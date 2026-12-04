@@ -5,10 +5,14 @@ import Foundation
 /// its first row: each page's entries in rows of one given height, and above each later page
 /// a divider of a given height.
 ///
-/// A numbered list draws each page as a grid of its own, and only the pages near the part on
+/// A numbered list draws its pages as grids of their own, and only those near the part on
 /// screen: the others are blank space of their height (`pages(near:reach:)`). Every height is
 /// given and none is measured, so where a page stands is arithmetic and no lazy container has
 /// to guess it.
+///
+/// A page is drawn in pieces of a few rows (`pieces(ofRows:)`), each a grid of its own. The
+/// pieces' spans are of this type too: what is said of a page here is then said of a piece,
+/// and a divider stands only above the pieces that begin a later page.
 nonisolated public struct ListPageSpans: Sendable, Equatable {
     public let columns: Int
     public let rowHeight: CGFloat
@@ -17,6 +21,9 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
     let starts: [Int]
     /// The top edge of each page's first row.
     let tops: [CGFloat]
+    /// Whether a divider stands above each page: above every page but the first, and above
+    /// the pieces that begin one of those.
+    let divided: [Bool]
     /// How many entries the pages hold together.
     let entryCount: Int
     /// From the first row's top edge to under the last row.
@@ -28,18 +35,27 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
     ///   - rowHeight: from one row's top edge to the next row's.
     ///   - dividerHeight: the height of what stands above each page but the first.
     public init(pages: [Int], columns: Int, rowHeight: CGFloat, dividerHeight: CGFloat = 0) {
+        self.init(
+            spans: pages.enumerated().map { (entries: $0.element, isDivided: $0.offset > 0) },
+            columns: columns, rowHeight: rowHeight, dividerHeight: dividerHeight
+        )
+    }
+
+    /// - Parameter spans: how many entries each span holds, in order, and whether a divider
+    ///   stands above it.
+    init(spans: [(entries: Int, isDivided: Bool)], columns: Int, rowHeight: CGFloat, dividerHeight: CGFloat) {
         self.columns = max(columns, 1)
         self.rowHeight = rowHeight
         self.dividerHeight = dividerHeight
         var starts: [Int] = []
         var tops: [CGFloat] = []
-        starts.reserveCapacity(pages.count)
-        tops.reserveCapacity(pages.count)
+        starts.reserveCapacity(spans.count)
+        tops.reserveCapacity(spans.count)
         var index = 0
         var y: CGFloat = 0
-        for (offset, page) in pages.enumerated() {
-            let entries = max(page, 0)
-            if offset > 0 { y += dividerHeight }
+        for span in spans {
+            let entries = max(span.entries, 0)
+            if span.isDivided { y += dividerHeight }
             starts.append(index)
             tops.append(y)
             index += entries
@@ -47,6 +63,7 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
         }
         self.starts = starts
         self.tops = tops
+        divided = spans.map(\.isDivided)
         entryCount = index
         height = y
     }
@@ -91,7 +108,7 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
         let through = stretch.upperBound + reach
         // The first page that ends at or below `from`, and the first that starts below `through`.
         let lower = Self.firstIndex(in: tops.count) { tops[$0] + height(ofPage: $0) >= from }
-        let upper = Self.firstIndex(in: tops.count) { tops[$0] - ($0 > 0 ? dividerHeight : 0) > through }
+        let upper = Self.firstIndex(in: tops.count) { tops[$0] - (divided[$0] ? dividerHeight : 0) > through }
         let first = min(lower, tops.count - 1)
         return first..<max(upper, first + 1)
     }

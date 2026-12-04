@@ -69,8 +69,9 @@ final class WallListTracker {
         kept = nil
     }
 
-    /// What a numbered list draws: the pages near where the scroll view was last seen and,
-    /// after a density change, those near where it was sent, until it has been seen there.
+    /// What a numbered list draws: the pieces of its pages near where the scroll view was
+    /// last seen and, after a density change, those near where it was sent, until it has
+    /// been seen there (`spans` holds a span for each piece).
     /// The scroll view reports its new offset only after the wall is drawn in its new layout,
     /// and what is drawn then must already be what the new offset shows.
     func drawn(of spans: ListPageSpans) -> ListPageSpans.Drawn {
