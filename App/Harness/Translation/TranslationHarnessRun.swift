@@ -49,6 +49,7 @@ actor TranslationHarnessRun {
             case .cancel: try await runCancels()
             case .load: try await runLoads()
             case .lines: try await runLines()
+            case .prepare: try await runPrepare()
             case .clean: break
             }
             return await finish(because: result.stoppedBecause ?? "done")

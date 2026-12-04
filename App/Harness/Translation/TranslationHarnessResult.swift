@@ -43,6 +43,10 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         var detector: String
         var reader: String
         var translator: String
+        /// The switch for drawn sound effects as asked, and whether it changes anything: a
+        /// detector that does not tell sound effects apart reads every box either way.
+        var translatesSoundEffects: Bool
+        var readsSoundEffects: Bool
         /// A language model's file used instead of the store's install.
         var translatorFile: String?
         /// What pages are drawn with: `fill` when the repaint model is off or not installed.

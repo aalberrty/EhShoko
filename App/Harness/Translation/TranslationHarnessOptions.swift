@@ -9,7 +9,8 @@ import Foundation
 ///
 /// | Argument | Default | Meaning |
 /// |---|---|---|
-/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML. `lines`: the translator alone over a file of lines. `clean`: deletes the harness's folder and cache (copy the results off first). |
+/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML. `lines`: the translator alone over a file of lines. `clean`: deletes the harness's folder and cache (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). |
+/// | `-TranslationHarnessArtifacts <id,id>` | the run's models | For `prepare`: the artifacts whose folders are made, emptied first; one the store has installed is left as it is. |
 /// | `-TranslationHarnessLabel <text>` | the run | Names the result file and is shown on screen. |
 /// | `-TranslationHarnessPagesFolder <path>` | `Documents/TranslationHarness/Pages` | The pages, taken in the order of their file names. |
 /// | `-TranslationHarnessPages <n>` | the folder's count | How many pages are asked for. More than the folder holds goes round it again; every page asked for has a number of its own, so none is found in the cache. |
@@ -18,6 +19,7 @@ import Foundation
 /// | `-TranslationHarnessDetector <choice>` | `k2xl` | `TextDetectorChoice`'s raw value. |
 /// | `-TranslationHarnessReader <choice>` | `cpt2` | `TextReaderChoice`'s raw value. |
 /// | `-TranslationHarnessTranslator <choice>` | `jmtFast1` | `TranslatorChoice`'s raw value. |
+/// | `-TranslationHarnessSoundEffects YES` | NO | The switch "Translate drawn sound effects" (`translatesSoundEffects`): every box the detector finds is read, translated and drawn. Off, as in the app by default, a box called a sound effect is read only in a balloon. |
 /// | `-TranslationHarnessModelFile <path>` | none | A language model's file in the container, used instead of the store's install of the translator. |
 /// | `-TranslationHarnessContext <n>` | the profile's | A language model's context length. |
 /// | `-TranslationHarnessRepaint <choice>` | `lamaManga` | `RepaintChoice`'s raw value; `off` draws without the repaint model. |
@@ -38,7 +40,7 @@ import Foundation
 /// after every page, so a run that is cut short keeps what it measured.
 nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     enum Run: String, Sendable, Codable {
-        case pages, cancel, load, lines, clean
+        case pages, cancel, load, lines, clean, prepare
     }
 
     enum Window: String, Sendable, Codable {
@@ -71,6 +73,7 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     var cancelAfter: Double = 0.3
     var linesFile = "Documents/TranslationHarness/lines.json"
     var exitsWhenDone = false
+    var artifacts: [String] = []
 
     static var atLaunch: TranslationHarnessOptions { TranslationHarnessOptions(defaults: .standard) }
 
@@ -92,7 +95,8 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
         modelSet = PageTranslationModelSet(
             detector: string("Detector").flatMap(TextDetectorChoice.init(rawValue:)) ?? .default,
             reader: string("Reader").flatMap(TextReaderChoice.init(rawValue:)) ?? .default,
-            translator: string("Translator").flatMap(TranslatorChoice.init(rawValue:)) ?? .default
+            translator: string("Translator").flatMap(TranslatorChoice.init(rawValue:)) ?? .default,
+            translatesSoundEffects: flag("SoundEffects")
         )
         modelFile = string("ModelFile")
         contextLength = number("Context").map { Int($0) }
@@ -112,6 +116,7 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
         cancelAfter = max(0, number("CancelAfter") ?? 0.3)
         linesFile = string("Lines") ?? linesFile
         exitsWhenDone = flag("ExitWhenDone")
+        artifacts = (string("Artifacts") ?? "").split(separator: ",").map { String($0) }
     }
 
     /// A path of the container as a file URL; an absolute path is taken as it is.
