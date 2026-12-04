@@ -192,7 +192,8 @@ extension TranslationHarnessRun {
         let set = setup.modelSet
         return TranslationHarnessResult.Setup(
             modelSetKey: set.key, detector: set.detector.rawValue, reader: set.reader.rawValue,
-            translator: set.translator.rawValue, translatorFile: options.modelFile, repaint: setup.repaint.key,
+            translator: set.translator.rawValue, translatesSoundEffects: set.translatesSoundEffects,
+            readsSoundEffects: set.readsSoundEffects, translatorFile: options.modelFile, repaint: setup.repaint.key,
             detectorUnits: pipeline?.detectorUnits?.harnessName ?? "preferred",
             readerUnits: pipeline?.readerUnits?.harnessName ?? "preferred",
             translatorUnits: set.translator.engine == .languageModel

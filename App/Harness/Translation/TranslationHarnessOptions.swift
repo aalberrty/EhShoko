@@ -19,6 +19,7 @@ import Foundation
 /// | `-TranslationHarnessDetector <choice>` | `k2xl` | `TextDetectorChoice`'s raw value. |
 /// | `-TranslationHarnessReader <choice>` | `cpt2` | `TextReaderChoice`'s raw value. |
 /// | `-TranslationHarnessTranslator <choice>` | `jmtFast1` | `TranslatorChoice`'s raw value. |
+/// | `-TranslationHarnessSoundEffects YES` | NO | The switch "Translate drawn sound effects" (`translatesSoundEffects`): every box the detector finds is read, translated and drawn. Off, as in the app by default, a box called a sound effect is read only in a balloon. |
 /// | `-TranslationHarnessModelFile <path>` | none | A language model's file in the container, used instead of the store's install of the translator. |
 /// | `-TranslationHarnessContext <n>` | the profile's | A language model's context length. |
 /// | `-TranslationHarnessRepaint <choice>` | `lamaManga` | `RepaintChoice`'s raw value; `off` draws without the repaint model. |
@@ -94,7 +95,8 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
         modelSet = PageTranslationModelSet(
             detector: string("Detector").flatMap(TextDetectorChoice.init(rawValue:)) ?? .default,
             reader: string("Reader").flatMap(TextReaderChoice.init(rawValue:)) ?? .default,
-            translator: string("Translator").flatMap(TranslatorChoice.init(rawValue:)) ?? .default
+            translator: string("Translator").flatMap(TranslatorChoice.init(rawValue:)) ?? .default,
+            translatesSoundEffects: flag("SoundEffects")
         )
         modelFile = string("ModelFile")
         contextLength = number("Context").map { Int($0) }
