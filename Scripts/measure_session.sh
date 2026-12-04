@@ -68,7 +68,6 @@
 #                      one (the saves take minutes).
 #   --gallery <url>    The gallery link the real app opens. Default: the one the baseline used.
 #   --page <url>       The link to that gallery's first image page.
-#   --uninstall        Remove the app from the device when the session is over.
 #   --after <command>  Run this (with sh -c) as soon as the last recording is made and the app
 #                      has ended, before the alert that says the device can be locked: for
 #                      what has to happen while the device is still awake and reachable, such
@@ -91,7 +90,6 @@ app=""
 out=""
 quick=NO
 light=YES
-uninstall=NO
 after=""
 list_only=NO
 plan=full
@@ -112,7 +110,6 @@ while [[ $# -gt 0 ]]; do
     --animation) light=NO; shift ;;
     --gallery) gallery="$2"; shift 2 ;;
     --page) page="$2"; shift 2 ;;
-    --uninstall) uninstall=YES; shift ;;
     --plan) plan="$2"; shift 2 ;;
     --seconds) hand_seconds="$2"; shift 2 ;;
     --width) width="$2"; shift 2 ;;
@@ -391,11 +388,6 @@ echo "[$(date +%H:%M:%S)] The device shows the rest screen; recording starts" >&
 session
 measure stop || { alert; alert; echo "[$(date +%H:%M:%S)] The app could not be ended: close it on the device by hand" >&2; }
 echo "finished=$(date '+%Y-%m-%d %H:%M:%S')" >> "$out/session.txt"
-
-if [[ "$uninstall" == YES ]]; then
-  xcrun devicectl device uninstall app --device "$device" "$bundle_id" > "$out/uninstall.log" 2>&1 \
-    || echo "measure_session.sh: could not remove the app (uninstall.log)" >&2
-fi
 
 if [[ -n "$after" ]]; then
   echo "[$(date +%H:%M:%S)] Running: $after" >&2

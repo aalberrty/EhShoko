@@ -183,10 +183,10 @@ enum DeviceWalks {
 
     // MARK: The offer
 
-    /// After a fresh install (`run_walks.sh --fresh` removes the app first), the offer shows
-    /// once, and not on the next launch. Runs on the real app (`live`): the harness keeps no
-    /// settings between launches. Only the offer is photographed: the real app's first screen
-    /// holds the site's covers.
+    /// After a fresh install (`run_walks.sh --fresh` removes the app from the simulator first),
+    /// the offer shows once, and not on the next launch. Runs on the real app (`live`): the
+    /// harness keeps no settings between launches. Only the offer is photographed: the real
+    /// app's first screen holds the site's covers.
     private static func offer(id: String, environment: WalkEnvironment) -> Walk {
         var live = environment
         live.fixture = .live
