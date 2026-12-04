@@ -9,7 +9,8 @@ import Foundation
 ///
 /// | Argument | Default | Meaning |
 /// |---|---|---|
-/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML. `lines`: the translator alone over a file of lines. `clean`: deletes the harness's folder and cache (copy the results off first). |
+/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML. `lines`: the translator alone over a file of lines. `clean`: deletes the harness's folder and cache (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). |
+/// | `-TranslationHarnessArtifacts <id,id>` | the run's models | For `prepare`: the artifacts whose folders are made, emptied first. |
 /// | `-TranslationHarnessLabel <text>` | the run | Names the result file and is shown on screen. |
 /// | `-TranslationHarnessPagesFolder <path>` | `Documents/TranslationHarness/Pages` | The pages, taken in the order of their file names. |
 /// | `-TranslationHarnessPages <n>` | the folder's count | How many pages are asked for. More than the folder holds goes round it again; every page asked for has a number of its own, so none is found in the cache. |
@@ -38,7 +39,7 @@ import Foundation
 /// after every page, so a run that is cut short keeps what it measured.
 nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     enum Run: String, Sendable, Codable {
-        case pages, cancel, load, lines, clean
+        case pages, cancel, load, lines, clean, prepare
     }
 
     enum Window: String, Sendable, Codable {
@@ -71,6 +72,7 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     var cancelAfter: Double = 0.3
     var linesFile = "Documents/TranslationHarness/lines.json"
     var exitsWhenDone = false
+    var artifacts: [String] = []
 
     static var atLaunch: TranslationHarnessOptions { TranslationHarnessOptions(defaults: .standard) }
 
@@ -112,6 +114,7 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
         cancelAfter = max(0, number("CancelAfter") ?? 0.3)
         linesFile = string("Lines") ?? linesFile
         exitsWhenDone = flag("ExitWhenDone")
+        artifacts = (string("Artifacts") ?? "").split(separator: ",").map { String($0) }
     }
 
     /// A path of the container as a file URL; an absolute path is taken as it is.
