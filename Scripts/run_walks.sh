@@ -32,7 +32,9 @@
 #   --dumps               Attach the accessibility tree at every screenshot (for writing walks).
 #   --keep-going          After a failed part of a walk, note it and go on with the next part
 #                         (to survey a new walk in one run); the walk still counts as failed.
-#   --fresh               Remove the app from the destination first (the offer after install).
+#   --fresh               Remove the app from the simulator first (the offer after install).
+#                         Refused for a device: removing an app there removes everything
+#                         it holds, which only its owner does, on the device.
 #   --release             Build Release with the HARNESS condition (optimised, as measured).
 #   --append <file>       Also append the table's rows to this Markdown file (one table for
 #                         several destinations).
@@ -105,6 +107,10 @@ print(booted[0] if len(booted) == 1 else "")')"
   *) die "destination must be simulator:<udid>, device:<udid> or booted" ;;
 esac
 
+# Nothing here removes anything from a device: an app removed there takes its data with it.
+[[ "$kind" == simulator || "$fresh" == NO ]] \
+  || die "--fresh is for simulators only: on a device, remove the app by hand if its owner wants that"
+
 if [[ "$kind" == simulator ]]; then
   xcode_destination="platform=iOS Simulator,id=$udid"
   platform=iphonesimulator
@@ -161,11 +167,7 @@ xctestrun="$(ls -t "$derived"/Build/Products/*_"$platform"*.xctestrun 2>/dev/nul
 
 if [[ "$fresh" == YES ]]; then
   echo "Removing $bundle_id from $udid" >&2
-  if [[ "$kind" == simulator ]]; then
-    xcrun simctl uninstall "$udid" "$bundle_id" || true
-  else
-    xcrun devicectl device uninstall app --device "$udid" "$bundle_id" >/dev/null 2>&1 || true
-  fi
+  xcrun simctl uninstall "$udid" "$bundle_id" || true
 fi
 
 # What the runner reads (UITests/Walk/Walk.swift, WalkEnvironment). xcodebuild hands
