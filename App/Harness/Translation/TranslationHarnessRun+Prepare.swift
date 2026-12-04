@@ -8,10 +8,23 @@ import Foundation
 /// compiled model into the artifact's folder and the harness writes its results into its
 /// own, so on a phone the app makes every folder first and `devicectl` only adds files.
 extension TranslationHarnessRun {
+    /// An artifact the store has installed is left as it is: its folders are the app's, and
+    /// emptying them would delete the models.
     func runPrepare() async throws {
-        let ids = options.artifacts.isEmpty ? neededArtifacts : options.artifacts.map(ModelArtifactID.init(rawValue:))
-        let notes = try await Self.prepareFolders(of: ids)
+        let asked = options.artifacts.isEmpty ? neededArtifacts : options.artifacts.map(ModelArtifactID.init(rawValue:))
+        let installed = await Self.installedArtifacts(among: asked)
+        for id in asked where installed.contains(id) {
+            result.notes.append("\(id.rawValue): installed, left as it is")
+        }
+        let notes = try await Self.prepareFolders(of: asked.filter { !installed.contains($0) })
         result.notes.append(contentsOf: notes)
+    }
+
+    @MainActor
+    private static func installedArtifacts(among ids: [ModelArtifactID]) async -> Set<ModelArtifactID> {
+        let store = PageTranslationModelStore.liveValue
+        await store.refresh()
+        return Set(ids.filter { store.state(of: $0) == .installed })
     }
 
     @concurrent
