@@ -325,6 +325,29 @@ extension ModelCatalog {
                 ]
             ),
             ModelArtifact(
+                id: ModelArtifactID("mt-sakura-1.5b"), version: "1",
+                role: .translator, sharing: .fromPublisher,
+                credit: ArtifactCredit(
+                    name: "Sakura-1.5B-Qwen2.5-v1.0 (Q5_K_S quantization)",
+                    author: "SakuraLLM (model); shing3232 (this quantized file)",
+                    source: .catalog("https://huggingface.co/shing3232/Sakura-1.5B-Qwen2.5-v1.0-GGUF-IMX"),
+                    licence: "CC BY-NC-SA 4.0 (SakuraLLM's official repository); the third party's repository states no licence",
+                    licenceText: .catalog("https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"),
+                    changes: nil,
+                    nonCommercial: true
+                ),
+                loading: .languageModel(promptFamily: "sakura"),
+                publisherAddresses: [
+                    .catalog("https://huggingface.co/shing3232/Sakura-1.5B-Qwen2.5-v1.0-GGUF-IMX/resolve/6b704808673c735e326dfa25fe6fe62ac6ebc401")
+                ],
+                files: [
+                    ModelFile(
+                        "sakura-1.5b-qwen2.5-v1.0-Q5KS.gguf",
+                        1_259_173_504, "6722487146c594984e4d222cae0b926c9715ffff712afb5f348b603417c01680"
+                    )
+                ]
+            ),
+            ModelArtifact(
                 id: ModelArtifactID("inp-lama-manga"), version: "1",
                 role: .repaint, sharing: .publicStore,
                 credit: ArtifactCredit(
