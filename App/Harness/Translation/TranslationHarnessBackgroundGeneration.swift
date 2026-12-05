@@ -40,7 +40,9 @@ nonisolated final class TranslationHarnessBackgroundGeneration: Sendable {
     private init(engine: LlamaEngine, prompt: [LlamaToken], loadMs: Double) {
         self.engine = engine
         self.loadMs = loadMs
-        task = Task.detached(priority: .userInitiated) {
+        // The priority the service gives a page's model work, so the turns compete with what
+        // a translation in work would be.
+        task = Task.detached(priority: .utility) {
             var record = Record(loadMs: loadMs)
             let clock = ContinuousClock()
             let start = clock.now
