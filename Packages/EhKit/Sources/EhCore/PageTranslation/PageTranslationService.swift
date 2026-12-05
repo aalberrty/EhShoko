@@ -20,7 +20,9 @@ import Foundation
 ///   before its first half ended writes nothing; one cancelled before its drawing ended keeps
 ///   the text its first half finished and writes no patch file.
 /// - **Loading.** The three models load when the first page needs them, the repaint model
-///   when the first block on artwork does. Everything is let go when the last session closes.
+///   when the first page has text on artwork: as soon as the detector finds text outside a
+///   balloon, so the load runs while that page is read. Everything is let go when the last
+///   session closes, and the memory that frees is handed back to the system soon after.
 /// - **A language model as the translator** is one of the three and follows the same rules:
 ///   loaded with the others when the first page needs text, one page ahead and not three
 ///   (`PageTranslationPolicy`), stopped within a token when its page is cancelled, and freed
@@ -120,10 +122,23 @@ public actor PageTranslationService {
     var hasExpired = false
     var loggedFailures = 0
     private var lastCommand: Task<Void, Never>?
+    /// Hands freed memory back after the last reader closed; a reader that opens meanwhile
+    /// stops it.
+    var memoryReturn: Task<Void, Never>?
+    let memoryReturnTimes: [Duration]
 
-    public init(environment: PageTranslationEnvironment) {
+    /// - Parameter memoryReturnTimes: how long after the last reader closed the freed memory
+    ///   is handed back to the system, each time counted from the close (`nil`: the times
+    ///   of `standardMemoryReturnTimes`).
+    public init(environment: PageTranslationEnvironment, memoryReturnTimes: [Duration]? = nil) {
         self.environment = environment
+        self.memoryReturnTimes = memoryReturnTimes ?? Self.standardMemoryReturnTimes
     }
+
+    /// Core ML and Metal let a model go on their own threads, a part at once and the rest
+    /// over the next seconds, so one call would be too early for most of it or leave the
+    /// memory with the app for longer than it needs to be. Each call takes milliseconds.
+    static let standardMemoryReturnTimes: [Duration] = [.seconds(1), .seconds(5), .seconds(15), .seconds(30)]
 
     // MARK: Commands
 
@@ -155,6 +170,8 @@ public actor PageTranslationService {
         switch command {
         case let .open(id, gid, events):
             guard sessions[id] == nil else { return }
+            memoryReturn?.cancel()
+            memoryReturn = nil
             sessions[id] = Session(gid: gid, events: events)
             sessionOrder.append(id)
             if await !refreshSetup() { await readStoredPages(of: id) }
@@ -228,7 +245,10 @@ public actor PageTranslationService {
         for work in session.pages.values { cancel(work) }
         session.events.finish()
         await environment.writer.flush()
-        if sessions.isEmpty { unloadModels() }
+        if sessions.isEmpty {
+            unloadModels()
+            returnFreedMemorySoon()
+        }
         pump()
     }
 
@@ -321,7 +341,8 @@ public actor PageTranslationService {
         modelToken += 1
     }
 
-    /// The repaint model, loaded the first time a block on artwork needs it.
+    /// The repaint model, loaded the first time a block on artwork needs it, or a little
+    /// before (`readyRepaintModel`).
     func repaintModel(token: Int) async throws -> any Inpainter {
         guard token == modelToken, let setup, let url = setup.repaintModel else { throw CancellationError() }
         switch inpainterState {

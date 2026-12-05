@@ -68,9 +68,12 @@ extension PageTranslationService {
     }
 
     /// Stage 0 and stages 1 to 4.
+    ///
+    /// - Parameter onTextOutsideBalloons: called once the detector has found text to read
+    ///   outside every balloon, while the page is still being read.
     static func text(
         _ page: PageTranslationPage, pipeline: PagePipeline, environment: PageTranslationEnvironment,
-        interval: PerformanceInterval
+        interval: PerformanceInterval, onTextOutsideBalloons: @escaping @Sendable () -> Void
     ) async -> TextOutcome {
         let decoded = await decodedPage(page, environment: environment)
         guard case let .page(image) = decoded else {
@@ -81,7 +84,9 @@ extension PageTranslationService {
         do {
             text = try await pipeline.text(of: image.bitmap) { stage in
                 switch stage {
-                case let .found(blocks): interval.event("Found \(blocks)")
+                case let .found(blocks, outsideBalloons):
+                    interval.event("Found \(blocks)")
+                    if outsideBalloons > 0, !Task.isCancelled { onTextOutsideBalloons() }
                 case let .read(blocks): interval.event("Read \(blocks)")
                 case let .translated(blocks): interval.event("Translated \(blocks)")
                 }
@@ -142,6 +147,14 @@ extension PageTranslationService {
             return .ended(StepEnd(error, as: .imageUnreadable))
         }
         return .page(DecodedPage(bitmap: bitmap, fetching: fetching, decoding: clock.now - decodeStart))
+    }
+}
+
+extension PageTranslation {
+    /// Whether a block that is drawn stands in no balloon the detector saw: such a page is
+    /// likely to ask for the repaint model.
+    var hasTranslatedTextOutsideBalloons: Bool {
+        regions.contains { $0.isTranslated && $0.balloonBox == nil }
     }
 }
 

@@ -186,9 +186,11 @@ extension PageTranslationService {
             if work.interval == nil { work.interval = PerformanceSignposts.begin(.pageTranslate, "redraw") }
             let (page, generation, token) = (work.page, work.generation, modelToken)
             // Only a page with text on artwork asks for the repaint model, and only then is
-            // it loaded.
+            // it loaded. A stored page that will ask starts the load now, while its image is
+            // fetched and looked at.
             let inpainter: (any Inpainter)? = setup.repaintModel == nil
                 ? nil : LazyInpainter { try await self.repaintModel(token: token) }
+            if translation.hasTranslatedTextOutsideBalloons { readyRepaintModel(token: token) }
             let task = Task(priority: .utility) { [environment] in
                 let outcome = await Self.draw(
                     page, translation: translation, bitmap: bitmap, inpainter: inpainter, environment: environment
@@ -228,9 +230,11 @@ extension PageTranslationService {
             if let since = work.waitingForModelsSince { work.report.waitingForModels = now - since }
             let interval = PerformanceSignposts.begin(.pageTranslate, "new")
             work.interval = interval
-            let (page, generation) = (work.page, work.generation)
+            let (page, generation, token) = (work.page, work.generation, modelToken)
             let task = Task(priority: .utility) { [environment] in
-                let outcome = await Self.text(page, pipeline: pipeline, environment: environment, interval: interval)
+                let outcome = await Self.text(page, pipeline: pipeline, environment: environment, interval: interval) {
+                    Task(priority: .utility) { await self.readyRepaintModel(token: token) }
+                }
                 await self.textEnded(key, generation, outcome)
             }
             work.task = task

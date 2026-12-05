@@ -8,7 +8,7 @@ public struct ModelCompiler: Sendable {
     public var compile: @Sendable (URL) async throws -> URL
     /// Loads a compiled model once with the compute units it will run on, so the system
     /// builds its program now and keeps it. A model with several functions is loaded once
-    /// for each of them.
+    /// for each of them, and a model that runs on the GPU is also run once.
     public var prepare: @Sendable (URL, ModelComputeUnits) async throws -> Void
 
     public init(
@@ -57,7 +57,8 @@ public struct ModelCompiler: Sendable {
         return (try? await asset.functionNames) ?? []
     }
 
-    /// One load, dropped at once: what stays is what the system keeps of it.
+    /// One load, dropped at once: what stays is what the system keeps of it. A model that
+    /// runs on the GPU is also run once (`runsOnceWhenPrepared`).
     private static func load(_ url: URL, units: ModelComputeUnits, function: String?) async throws {
         let configuration = MLModelConfiguration()
         configuration.computeUnits = switch units {
@@ -67,6 +68,38 @@ public struct ModelCompiler: Sendable {
         case .all: .all
         }
         configuration.functionName = function
-        _ = try await MLModel.load(contentsOf: url, configuration: configuration)
+        let model = try await MLModel.load(contentsOf: url, configuration: configuration)
+        guard runsOnceWhenPrepared(units), let input = zeroInput(for: model.modelDescription) else { return }
+        // A run that fails here is not a model that failed: it runs again when it is used.
+        _ = try? await model.prediction(from: input)
+    }
+
+    /// Whether preparing a model also runs it once, on zeros.
+    ///
+    /// For a model on the GPU the system builds its programs at the first run, not at the
+    /// load, and keeps them in the app's caches. Measured on the phone with the repaint
+    /// model: the first tile after an install took 6.1 s, the first tile of each later launch
+    /// 1.5 s, every other tile 0.5 s. Run once here, the difference is part of "Preparing"
+    /// and the first page with text on artwork does not pay it. A model on the Neural Engine
+    /// has its program built by the load, and its first run is as fast as the next.
+    static func runsOnceWhenPrepared(_ units: ModelComputeUnits) -> Bool {
+        units == .cpuAndGPU
+    }
+
+    /// Inputs of zeros for a model whose inputs are all arrays of a fixed shape, which is
+    /// what the repaint models take; `nil` for any other model, which is then not run.
+    static func zeroInput(for description: MLModelDescription) -> (any MLFeatureProvider)? {
+        var features: [String: MLFeatureValue] = [:]
+        for (name, input) in description.inputDescriptionsByName {
+            guard input.type == .multiArray, let constraint = input.multiArrayConstraint, !constraint.shape.isEmpty,
+                  constraint.shape.allSatisfy({ $0.intValue > 0 }),
+                  let array = try? MLMultiArray(shape: constraint.shape, dataType: constraint.dataType)
+            else { return nil }
+            // A new array's memory is not cleared.
+            array.withUnsafeMutableBytes { bytes, _ in _ = bytes.initializeMemory(as: UInt8.self, repeating: 0) }
+            features[name] = MLFeatureValue(multiArray: array)
+        }
+        guard !features.isEmpty else { return nil }
+        return try? MLDictionaryFeatureProvider(dictionary: features)
     }
 }

@@ -9,10 +9,18 @@ import Foundation
 /// own, so on a phone the app makes every folder first and `devicectl` only adds files.
 extension TranslationHarnessRun {
     /// An artifact the store has installed is left as it is: its folders are the app's, and
-    /// emptying them would delete the models.
+    /// emptying them would delete the models. Only `-TranslationHarnessReinstall YES` has it
+    /// deleted, by the store as Settings deletes a model, so that its files can be copied in
+    /// again and the next run measures an install.
     func runPrepare() async throws {
         let asked = options.artifacts.isEmpty ? neededArtifacts : options.artifacts.map(ModelArtifactID.init(rawValue:))
-        let installed = await Self.installedArtifacts(among: asked)
+        var installed = await Self.installedArtifacts(among: asked)
+        if options.reinstalls, !installed.isEmpty {
+            let deleted = asked.filter(installed.contains)
+            await Self.delete(deleted)
+            for id in deleted { result.notes.append("\(id.rawValue): was installed, deleted through the store") }
+            installed = []
+        }
         for id in asked where installed.contains(id) {
             result.notes.append("\(id.rawValue): installed, left as it is")
         }
@@ -25,6 +33,11 @@ extension TranslationHarnessRun {
         let store = PageTranslationModelStore.liveValue
         await store.refresh()
         return Set(ids.filter { store.state(of: $0) == .installed })
+    }
+
+    @MainActor
+    private static func delete(_ ids: [ModelArtifactID]) async {
+        await PageTranslationModelStore.liveValue.delete(ids)
     }
 
     @concurrent

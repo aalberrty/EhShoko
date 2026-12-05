@@ -56,7 +56,8 @@ public struct PagePipeline: Sendable {
             blocks[index].kind = rules.kind(of: blocks[index])
         }
         timings.blocksFound = blocks.count
-        onStage?(.found(blocks: blocks.count))
+        let outsideBalloons = blocks.count { rules.kindsRead.contains($0.kind) && $0.balloon == nil }
+        onStage?(.found(blocks: blocks.count, outsideBalloons: outsideBalloons))
 
         // Stage 3: each block on its own. One that reads as nothing is dropped.
         var start = clock.now
@@ -174,8 +175,10 @@ public struct PipelineRules: Sendable, Equatable {
 
 /// A stage of `PagePipeline.text(of:)` that has just ended.
 public enum PipelineStage: Sendable, Equatable {
-    /// Stages 1 and 2: `blocks` were found, sound effects among them.
-    case found(blocks: Int)
+    /// Stages 1 and 2: `blocks` were found, sound effects among them. `outsideBalloons` of
+    /// those that will be read stand in no balloon the detector saw: the first sign, before
+    /// anything is read, that the page has text on artwork.
+    case found(blocks: Int, outsideBalloons: Int)
     /// Stage 3: `blocks` have a reading.
     case read(blocks: Int)
     /// Stage 4: `blocks` have a translation.

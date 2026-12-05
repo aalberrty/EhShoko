@@ -15,6 +15,9 @@ import Synchronization
 nonisolated final class TranslationHarnessCalls: Sendable {
     enum Stage: String, Sendable, Codable, CaseIterable {
         case detect, read, translate, repaint
+        /// The first tile after the repaint model was loaded, counted apart from `repaint`:
+        /// the system readies the GPU's program inside that call.
+        case firstRepaint
     }
 
     struct Tally: Sendable, Codable, Equatable {
@@ -190,10 +193,26 @@ nonisolated struct TimedTranslator: PageTranslator {
 nonisolated struct TimedInpainter: Inpainter {
     let inner: any Inpainter
     let calls: TranslationHarnessCalls
+    /// One for each load of the model.
+    let firstCall: TranslationHarnessFirstCall
 
     @concurrent
     func repaint(tile: [UInt8], mask: [UInt8]) async throws -> [UInt8] {
-        try await calls.measure(.repaint) { try await inner.repaint(tile: tile, mask: mask) }
+        try await calls.measure(firstCall.take() ? .firstRepaint : .repaint) {
+            try await inner.repaint(tile: tile, mask: mask)
+        }
+    }
+}
+
+/// True once: for the first call of a model that was just loaded.
+nonisolated final class TranslationHarnessFirstCall: Sendable {
+    private let isTaken = Mutex(false)
+
+    func take() -> Bool {
+        isTaken.withLock { isTaken in
+            defer { isTaken = true }
+            return !isTaken
+        }
     }
 }
 

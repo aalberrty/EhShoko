@@ -11,10 +11,14 @@ import Foundation
 /// |---|---|---|
 /// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML. `lines`: the translator alone over a file of lines. `clean`: deletes the harness's folder and cache (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). |
 /// | `-TranslationHarnessArtifacts <id,id>` | the run's models | For `prepare`: the artifacts whose folders are made, emptied first; one the store has installed is left as it is. |
+/// | `-TranslationHarnessReinstall YES` | NO | For `prepare`: an installed artifact among those named is deleted first, through the store as Settings deletes it, so its files can be copied in again and the next run measures an install. |
 /// | `-TranslationHarnessLabel <text>` | the run | Names the result file and is shown on screen. |
 /// | `-TranslationHarnessPagesFolder <path>` | `Documents/TranslationHarness/Pages` | The pages, taken in the order of their file names. |
 /// | `-TranslationHarnessPages <n>` | the folder's count | How many pages are asked for. More than the folder holds goes round it again; every page asked for has a number of its own, so none is found in the cache. |
 /// | `-TranslationHarnessInterval <s>` | 0 | Seconds from one page being asked for to the next; 0 is back to back (the next once the page is done). |
+/// | `-TranslationHarnessRounds <n>` | 1 | For `pages`: the reader is opened, the pages run and the reader closed this many times in one launch. A later round loads every model again in a process that had them before, as a second gallery opened in one launch does, and what is left after its close tells memory kept once from memory that grows. |
+/// | `-TranslationHarnessAfterClose <s,s>` | `3` | The seconds after each close at which memory is noted. |
+/// | `-TranslationHarnessKeepFreedMemory YES` | NO | The service does not hand freed memory back to the system after the close, as before MT31: the figure to compare with. |
 /// | `-TranslationHarnessWindow <single\|reader>` | `single` | `single`: only the page on screen is asked for, so every call is that page's. `reader`: the window a reader sends (the page, three ahead, the one before), trimmed by the service's policy. |
 /// | `-TranslationHarnessDetector <choice>` | `k2xl` | `TextDetectorChoice`'s raw value. |
 /// | `-TranslationHarnessReader <choice>` | `cpt2` | `TextReaderChoice`'s raw value. |
@@ -74,6 +78,10 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     var linesFile = "Documents/TranslationHarness/lines.json"
     var exitsWhenDone = false
     var artifacts: [String] = []
+    var reinstalls = false
+    var rounds = 1
+    var afterCloseSeconds: [Double] = [3]
+    var keepsFreedMemory = false
 
     static var atLaunch: TranslationHarnessOptions { TranslationHarnessOptions(defaults: .standard) }
 
@@ -117,6 +125,11 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
         linesFile = string("Lines") ?? linesFile
         exitsWhenDone = flag("ExitWhenDone")
         artifacts = (string("Artifacts") ?? "").split(separator: ",").map { String($0) }
+        reinstalls = flag("Reinstall")
+        rounds = min(max(1, Int(number("Rounds") ?? 1)), 20)
+        let times = (string("AfterClose") ?? "").split(separator: ",").compactMap { Double($0) }.filter { $0 >= 0 }
+        if !times.isEmpty { afterCloseSeconds = times.sorted() }
+        keepsFreedMemory = flag("KeepFreedMemory")
     }
 
     /// A path of the container as a file URL; an absolute path is taken as it is.
