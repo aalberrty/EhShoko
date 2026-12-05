@@ -2,27 +2,32 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// One page of a numbered list in the wall (`WallListGrid.numbered`): under its divider, a
-/// lazy grid of its covers while the page is near the screen, and blank space of the same
-/// height while it is not.
+/// A piece of a page of a numbered list in the wall (`WallListGrid.numbered`): a few of the
+/// page's rows as a lazy grid of their own while the piece is near the screen, and blank
+/// space of the same height while it is not. The piece a later page begins with has the
+/// page's divider above it.
 ///
-/// A grid that has left the screen keeps every cell it built, so a page away from the
-/// screen is no grid at all. The grid has the page's height whatever it has measured, so
-/// the pages below it stand where `ListPageSpans` says, and it is a new one whenever its
+/// A grid that has left the screen keeps every cell it built, so a piece away from the
+/// screen is no grid at all. The grid has the height of its rows whatever it has measured,
+/// so what is below it stands where `ListPageSpans` says, and it is a new one whenever its
 /// columns or its density change, as the grid of a plain list is (`WallArrangement`).
 ///
-/// A view of its own, compared by what it draws: a scroll that brings another page near
-/// draws the wall again, and a page of which nothing changed is then left alone.
+/// A page is not one grid: a grid that comes near the screen under a finger builds what a
+/// screen shows of it at once, and where that was a whole page of 50 covers the wall stood
+/// still where the page began (`ListPageSpans.pieceRows`).
 ///
-/// What a page costs beside one grid for all: its grid builds its first row the moment it
-/// is made, a screen before that row is seen, and when the page has left, its cells go all
-/// at once. For the wall's cells that is a frame or two at a page's boundary.
-struct WallListPage: View, Equatable {
+/// A view of its own, compared by what it draws: a scroll that brings another piece near
+/// draws the wall again, and a piece of which nothing changed is then left alone.
+///
+/// What a piece costs beside one grid for all: its grid builds its first row the moment it
+/// is made, before that row is seen, and when the piece has left, its cells go all at once.
+struct WallListPagePiece: View, Equatable {
     let rows: ArraySlice<RankedEntry>
-    /// The number on the page's divider; `nil` for the first page, which has none.
+    /// The number on the divider above the piece; `nil` for a piece inside a page and for
+    /// the first page, which has none.
     let number: Int?
     let isNear: Bool
-    /// How high the page's rows are together.
+    /// How high the piece's rows are together.
     let height: CGFloat
     let dividerHeight: CGFloat
     let layout: WallGridLayout
@@ -34,7 +39,7 @@ struct WallListPage: View, Equatable {
 
     @Environment(\.openGallery) private var openGallery
 
-    /// What the page draws. The actions model and the prefetcher are the list's own for as
+    /// What the piece draws. The actions model and the prefetcher are the list's own for as
     /// long as it lives, and are not compared.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.isNear == rhs.isNear && lhs.number == rhs.number && lhs.height == rhs.height
@@ -54,7 +59,7 @@ struct WallListPage: View, Equatable {
                 }
                 // Both its width and its height are given, so the stack around it never asks
                 // the grid how large it is: a lazy grid answers by measuring its rows, and was
-                // asked whenever a page came or went.
+                // asked whenever a piece came or went.
                 .frame(width: width, height: height, alignment: .top)
                 .id(WallArrangement(layout))
             }

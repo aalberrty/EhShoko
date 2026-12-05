@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// For a page's divider that stands in the stack between the pages' lazy grids
-    /// (`WallListPage`): among VoiceOver's elements only while it is on screen.
+    /// (`WallListPagePiece`): among VoiceOver's elements only while it is on screen.
     ///
     /// A lazy grid has only the cells near the screen, so the elements end where its built
     /// cells end, and VoiceOver scrolls on from there. A divider further down that is there

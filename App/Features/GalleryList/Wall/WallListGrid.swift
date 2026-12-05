@@ -20,14 +20,15 @@ import SwiftUI
 /// grid has measured nothing and places its rows where they are. Its cells on screen are
 /// made again, once for each change.
 ///
-/// A numbered list's pages each have a grid of their own, under the page's divider, in the
-/// stack (`numbered`, `WallListPage`). The dividers cannot be among one grid's items without
-/// the faults above, and as headers of sections that hold nothing the grid on iOS 18 ends
-/// before its last row. One grid whose sections were the pages, as it was before, also lost
-/// its place about every second time the list came back from under a gallery. A grid that
-/// has left the screen keeps every cell it built, so only the pages near the screen are
-/// grids, and the others blank space of their height: every height is given, and where a
-/// page stands is arithmetic (`ListPageSpans`).
+/// A numbered list's pages are drawn in pieces of a few rows, each a grid of its own in the
+/// stack, the first piece of a later page under the page's divider (`numbered`,
+/// `WallListPagePiece`). The dividers cannot be among one grid's items without the faults
+/// above, and as headers of sections that hold nothing the grid on iOS 18 ends before its
+/// last row. One grid whose sections were the pages, as it was before, also lost its place
+/// about every second time the list came back from under a gallery. A grid that has left
+/// the screen keeps every cell it built, so only the pieces near the screen are grids, and
+/// the others blank space of their height: every height is given, and where a piece stands
+/// is arithmetic (`ListPageSpans`).
 ///
 /// Inside each `ForEach` the cell and its modifiers are written out without a condition
 /// (`spikes/S1.md`, rule 1). The grid adds no spacing of its own: the space under a row is
@@ -49,8 +50,8 @@ struct WallListGrid<Header: View>: View {
     /// A pinch: `+1` for larger covers, `-1` for smaller.
     let step: (Int) -> Void
 
-    /// What a numbered list drew when a scroll last changed it: which pages, and whether it
-    /// asks for the next one. It is worked out from where the wall is whenever the wall is
+    /// What a numbered list drew when a scroll last changed it: which pieces of its pages,
+    /// and whether it asks for the next page. It is worked out from where the wall is whenever the wall is
     /// drawn (`tracker`); a scroll changes nothing the wall is drawn from, so it writes its
     /// answer here when it is another, which draws the wall again.
     @State private var lastDrawn = ListPageSpans.Drawn()
@@ -62,18 +63,19 @@ struct WallListGrid<Header: View>: View {
         // Two scroll views, not one whose content is either form: the list is another one
         // when its pages come or go, and starts at its top.
         if let pages {
-            let spans = ListPageSpans(
+            let pieces = ListPageSpans(
                 pages: pages.sections, columns: layout.columns, rowHeight: layout.pitch,
                 dividerHeight: style.texts.metrics.dividerHeight
-            )
-            scroll(pages: spans) { numbered(pages, spans: spans) }
+            ).pieces()
+            scroll(pieces: pieces.spans) { numbered(pages, in: pieces) }
         } else {
-            scroll(pages: nil) { plain(input.feed.entries, phase: input.feed.phase) }
+            scroll(pieces: nil) { plain(input.feed.entries, phase: input.feed.phase) }
         }
     }
 
-    /// - Parameter pages: where a numbered list's pages stand; `nil` for every other list.
-    private func scroll(pages: ListPageSpans?, @ViewBuilder content: () -> some View) -> some View {
+    /// - Parameter pieces: where the pieces of a numbered list's pages stand; `nil` for every
+    ///   other list.
+    private func scroll(pieces: ListPageSpans?, @ViewBuilder content: () -> some View) -> some View {
         let feed = input.feed
         let entries = feed.entries
         return ScrollView {
@@ -91,8 +93,8 @@ struct WallListGrid<Header: View>: View {
             WallListTracker.Place(geometry)
         } action: { _, place in
             tracker.moved(to: place)
-            guard let pages else { return }
-            let drawn = tracker.drawn(of: pages)
+            guard let pieces else { return }
+            let drawn = tracker.drawn(of: pieces)
             if drawn != lastDrawn { lastDrawn = drawn }
         }
         .onScrollPhaseChange { [tracker] _, phase in
@@ -161,11 +163,12 @@ struct WallListGrid<Header: View>: View {
     }
 
     /// A numbered list's pages: the first page's covers, then each later page under its
-    /// divider, and the tiles of a page on its way.
-    private func numbered(_ pages: RankedPages, spans: ListPageSpans) -> some View {
+    /// divider, every page in its pieces, and the tiles of a page on its way.
+    private func numbered(_ pages: RankedPages, in pieces: ListPageSpans.Pieces) -> some View {
         // Worked out here, from where the wall is now: a page that arrived, or a density
-        // change, is drawn with the pages that are near it at once. `lastDrawn` is read so
+        // change, is drawn with the pieces that are near it at once. `lastDrawn` is read so
         // that a scroll's change draws the wall again, and follows what is drawn.
+        let spans = pieces.spans
         let drawn = tracker.drawn(of: spans)
         let last = lastDrawn
         return VStack(alignment: .leading, spacing: 0) {
@@ -174,9 +177,16 @@ struct WallListGrid<Header: View>: View {
             header
             VStack(alignment: .leading, spacing: 0) {
                 top
-                page(pages.first, number: nil, index: 0, of: spans, drawn: drawn)
-                ForEach(pages.later) { later in
-                    page(later.rows, number: later.number, index: later.index, of: spans, drawn: drawn)
+                ForEach(pieces.all) { piece in
+                    // A view of its own, which the wall drawn again leaves alone when nothing
+                    // of the piece changed.
+                    WallListPagePiece(
+                        rows: pages.rows(of: piece), number: pages.dividerNumber(above: piece),
+                        isNear: drawn.pages.contains(piece.id), height: spans.height(ofPage: piece.id),
+                        dividerHeight: spans.dividerHeight, layout: layout, style: style, selectedID: selectedID,
+                        actions: input.actions, prefetcher: prefetcher
+                    )
+                    .equatable()
                 }
                 if input.feed.footer == .loading {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
@@ -201,25 +211,12 @@ struct WallListGrid<Header: View>: View {
             .padding(.horizontal, WallGridLayout.margin)
         }
         .coordinateSpace(.named(WallListSpace.name))
-        // A page that becomes a grid or blank space inside someone else's animation does so
+        // A piece that becomes a grid or blank space inside someone else's animation does so
         // at once, as entries do.
         .transaction(value: drawn.pages) { $0.animation = nil }
         .onChange(of: drawn) { _, drawn in
             if drawn != last { lastDrawn = drawn }
         }
-    }
-
-    /// A page as a view of its own, which the wall drawn again leaves alone when nothing of
-    /// the page changed (`WallListPage`).
-    private func page(
-        _ rows: ArraySlice<RankedEntry>, number: Int?, index: Int, of spans: ListPageSpans, drawn: ListPageSpans.Drawn
-    ) -> some View {
-        WallListPage(
-            rows: rows, number: number, isNear: drawn.pages.contains(index), height: spans.height(ofPage: index),
-            dividerHeight: spans.dividerHeight, layout: layout, style: style, selectedID: selectedID,
-            actions: input.actions, prefetcher: prefetcher
-        )
-        .equatable()
     }
 
     /// About a screenful on a phone while the first page loads.
