@@ -76,6 +76,21 @@ import Testing
         }
     }
 
+    /// A language model gets its entry only after it ran on the iPhone inside the app's
+    /// pipeline, so a translator the app offers has every phone figure measured.
+    @Test func theTranslatorsOfferedAreTheOnesMeasuredOnThePhone() {
+        let offered = TranslatorChoice.allCases.filter { catalog.artifact($0.artifact) != nil }
+        #expect(offered == [.jmtFast1, .sakura1_5B])
+        for choice in offered {
+            let figures = PageTranslationMeasurements.figures(for: choice)
+            #expect(!figures.isEmpty && figures.allSatisfy { $0.value != .notMeasured }, "\(choice)")
+        }
+        let sakura = catalog.artifact(.sakura1_5B)
+        #expect(sakura?.loading == .languageModel(promptFamily: "sakura"))
+        #expect(sakura?.sharing == .fromPublisher)
+        #expect(sakura?.files.map(\.path) == ["sakura-1.5b-qwen2.5-v1.0-Q5KS.gguf"])
+    }
+
     /// The default detector comes first, and the one everyone may have before the last.
     @Test func detectorsFallBackInTheCatalogsOrder() {
         let detectors = catalog.artifacts(for: .detector).map(\.id)

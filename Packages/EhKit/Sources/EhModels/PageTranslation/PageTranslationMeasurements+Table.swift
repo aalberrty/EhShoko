@@ -60,13 +60,15 @@ extension PageTranslationMeasurements {
         row(.translator(.galTransl4B), .firstLoad, .seconds(4.7), .phone),
         row(.translator(.galTransl4B), .heat, .hotFrom(page: 5), .phone),
 
+        // Measured in the app's own pipeline on the phone, the repaint model on and the image
+        // cache full; the other language models' figures are each model alone.
         row(.translator(.sakura1_5B), .linesFullyRight, .tally(61, of: 88), .pagesMac),
         row(.translator(.sakura1_5B), .linesWithSeriousError, .tally(14, of: 88), .pagesMac),
-        row(.translator(.sakura1_5B), .timePerPage, .notMeasured, .phone),
-        row(.translator(.sakura1_5B), .memory, .notMeasured, .phone),
-        row(.translator(.sakura1_5B), .graphicsMemory, .notMeasured, .phone),
-        row(.translator(.sakura1_5B), .firstLoad, .notMeasured, .phone),
-        row(.translator(.sakura1_5B), .heat, .notMeasured, .phone),
+        row(.translator(.sakura1_5B), .timePerPage, .seconds(4.7), .phone),
+        row(.translator(.sakura1_5B), .memory, .megabytes(116), .phone),
+        row(.translator(.sakura1_5B), .graphicsMemory, .megabytes(1380), .phone),
+        row(.translator(.sakura1_5B), .firstLoad, .seconds(12.2), .phone),
+        row(.translator(.sakura1_5B), .heat, .coolFor(pages: 34), .phone),
 
         row(.translator(.hyMT2), .linesFullyRight, .tally(48, of: 88), .pagesMac, .largerFile),
         row(.translator(.hyMT2), .linesWithSeriousError, .tally(25, of: 88), .pagesMac, .largerFile),

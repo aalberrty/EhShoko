@@ -169,9 +169,10 @@ ARTIFACTS = [
     {
         # The judged file is a third party's quantization whose repository states no
         # licence. We pass nothing on: the app downloads it where the third party offers it,
-        # which serves the same bytes (size and SHA-256 compared on 2026-11-22).
+        # which serves the same bytes (size and SHA-256 compared on 2026-11-22 and on
+        # 2026-12-05, when it was listed after its run on the iPhone).
         "id": "mt-sakura-1.5b", "version": "1", "role": "translator", "sharing": "fromPublisher",
-        "loading": {"languageModel": "sakura"}, "listed": False,
+        "loading": {"languageModel": "sakura"},
         "publisher": [
             hugging_face("shing3232/Sakura-1.5B-Qwen2.5-v1.0-GGUF-IMX", "6b704808673c735e326dfa25fe6fe62ac6ebc401"),
         ],
