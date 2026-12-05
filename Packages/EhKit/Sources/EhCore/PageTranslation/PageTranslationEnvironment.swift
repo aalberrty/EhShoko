@@ -1,4 +1,5 @@
 import CoreML
+import Darwin
 import EhModels
 import EhPageTranslation
 import Foundation
@@ -68,6 +69,9 @@ public struct PageTranslationEnvironment: Sendable {
     public var heat: @Sendable () -> PageTranslationHeat
     public var isLowPowerModeEnabled: @Sendable () -> Bool
     public var now: @Sendable () -> Date
+    /// Hands the pages of memory that was freed back to the system; called a few times in
+    /// the half minute after the models were let go (`returnFreedPages`).
+    public var returnFreedMemory: @Sendable () -> Void
     public var logger: AppLogger
 
     /// A stage that is not given is the real one: the decoder, the repaint model on Core ML,
@@ -91,6 +95,7 @@ public struct PageTranslationEnvironment: Sendable {
         heat: (@Sendable () -> PageTranslationHeat)? = nil,
         isLowPowerModeEnabled: (@Sendable () -> Bool)? = nil,
         now: (@Sendable () -> Date)? = nil,
+        returnFreedMemory: (@Sendable () -> Void)? = nil,
         logger: AppLogger
     ) {
         self.prepare = prepare ?? Self.nothingToPrepare
@@ -105,6 +110,7 @@ public struct PageTranslationEnvironment: Sendable {
         self.heat = heat ?? Self.systemHeat
         self.isLowPowerModeEnabled = isLowPowerModeEnabled ?? Self.systemLowPowerMode
         self.now = now ?? Self.systemNow
+        self.returnFreedMemory = returnFreedMemory ?? Self.returnFreedPages
         self.logger = logger
     }
 
@@ -136,6 +142,18 @@ public struct PageTranslationEnvironment: Sendable {
     }
 
     static func systemNow() -> Date { .now }
+
+    /// Asks the allocator to give the system the pages of everything that has been freed.
+    ///
+    /// The allocator keeps freed pages for the next allocation, and they count as the app's
+    /// memory until the system is short of it. After the models are let go that is most of
+    /// what is left: on a Mac, 55 to 64 MB stayed above the starting figure 35 s after the
+    /// reader's close without this, and 6 MB with it. It takes the allocator's locks one zone
+    /// at a time (30 to 50 ms the first time after a close on that Mac, about 1 ms when there
+    /// is nothing to give), so it is called off the actors, when no reader is open.
+    static func returnFreedPages() {
+        _ = malloc_zone_pressure_relief(nil, 0)
+    }
 }
 
 // MARK: - The installed files of a setup

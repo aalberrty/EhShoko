@@ -58,12 +58,16 @@ final class TranslationWorld: Sendable {
         var log: [String] = []
         var pipelineLoads: [PipelineConfiguration] = []
         var inpainterLoads = 0
+        /// How often freed memory was handed back to the system.
+        var memoryReturns = 0
         var prepares = 0
         var fetches: [Int: Int] = [:]
         var unavailablePages: Set<Int> = []
         var animatedPages: Set<Int> = []
         var unreadablePages: Set<Int> = []
         var pagesWithoutText: Set<Int> = []
+        /// Pages on which the detector also finds a note outside every balloon.
+        var pagesWithNotes: Set<Int> = []
         var failsToLoadModels = false
         /// What loading the models throws, when set.
         var modelLoadError: (any Error)?
@@ -208,16 +212,26 @@ final class TranslationWorld: Sendable {
         return data as Data
     }
 
-    /// A stored page as the first half leaves it: one line of dialogue and a sound effect.
-    static func storedPage(_ page: Int, modelSet: PageTranslationModelSet = .default, translated: Bool = true) -> PageTranslation {
+    /// A stored page as the first half leaves it: one line of dialogue in a balloon and a
+    /// sound effect, and with `note` a translated note outside every balloon.
+    static func storedPage(
+        _ page: Int, modelSet: PageTranslationModelSet = .default, translated: Bool = true, note: Bool = false
+    ) -> PageTranslation {
         var regions = [TranslatedRegion(
             box: FractionalRect(x: 0.5, y: 0.5, width: 0.2, height: 0.3), kind: .soundEffect, isVertical: true, score: 0.8
         )]
         if translated {
             regions.insert(TranslatedRegion(
-                box: FractionalRect(x: 0.1, y: 0.1, width: 0.2, height: 0.4), kind: .dialogue, isVertical: true,
+                box: FractionalRect(x: 0.1, y: 0.1, width: 0.2, height: 0.4),
+                balloonBox: FractionalRect(x: 0.05, y: 0.05, width: 0.3, height: 0.5), kind: .dialogue, isVertical: true,
                 score: 0.9, source: "こんにちは", translation: "你好"
             ), at: 0)
+        }
+        if note {
+            regions.append(TranslatedRegion(
+                box: FractionalRect(x: 0.6, y: 0.1, width: 0.1, height: 0.2), kind: .aside, isVertical: true,
+                score: 0.7, source: "えっ", translation: "诶"
+            ))
         }
         return PageTranslation(
             gid: gid, pageIndex: page, modelSetKey: modelSet.key, imageWidth: width(of: page), imageHeight: height,
@@ -273,12 +287,15 @@ final class TranslationWorld: Sendable {
             heat: { [self] in value(\.heat) },
             isLowPowerModeEnabled: { [self] in value(\.isLowPower) },
             now: { Self.now },
+            returnFreedMemory: { [self] in set { $0.memoryReturns += 1 } },
             logger: .console()
         )
     }
 
-    func service() -> PageTranslationService {
-        PageTranslationService(environment: environment())
+    /// Freed memory is handed back once, at once after the last close, unless a test asks
+    /// for other times.
+    func service(memoryReturnTimes: [Duration] = [.zero]) -> PageTranslationService {
+        PageTranslationService(environment: environment(), memoryReturnTimes: memoryReturnTimes)
     }
 
     // MARK: The stub stages
@@ -335,6 +352,9 @@ private struct WorldDetector: TextDetector {
                 box: CGRect(x: 6, y: 6, width: 10, height: 30), kind: .dialogue, isVertical: true, score: 0.9,
                 balloon: Balloon(box: CGRect(x: 2, y: 2, width: 18, height: 40))
             ), at: 0)
+        }
+        if world.value({ $0.pagesWithNotes.contains(index) }) {
+            blocks.append(TextBlock(box: CGRect(x: 24, y: 40, width: 8, height: 16), kind: .aside, isVertical: true, score: 0.7))
         }
         return DetectedText(blocks: blocks)
     }

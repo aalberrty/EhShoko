@@ -24,6 +24,21 @@ import Testing
         )
     }
 
+    @Test func theFirstStageSaysHowManyBlocksToReadStandOutsideBalloons() async throws {
+        let page = try PageBitmap.blank(width: 400, height: 300)
+        func found(_ blocks: [TextBlock], rules: PipelineRules = PipelineRules()) async throws -> PipelineStage? {
+            let stages = Mutex<[PipelineStage]>([])
+            _ = try await Self.pipeline(blocks, rules: rules).text(of: page) { stage in stages.withLock { $0.append(stage) } }
+            return stages.withLock { $0.first }
+        }
+
+        // Balloons only, and a sound effect that is not read: nothing asks for a repaint.
+        #expect(try await found([Self.dialogue, Self.effect]) == .found(blocks: 2, outsideBalloons: 0))
+        // With the switch for sound effects on, the effect is read and stands outside.
+        let everyBox = PipelineRules(kindsRead: PipelineRules.everyKind)
+        #expect(try await found([Self.dialogue, Self.note, Self.effect], rules: everyBox) == .found(blocks: 3, outsideBalloons: 2))
+    }
+
     @Test func theStagesRunInOrderAndFillEachBlock() async throws {
         let log = StageLog()
         let stages = Mutex<[PipelineStage]>([])
@@ -32,7 +47,10 @@ import Testing
         let text = try await Self.pipeline(log: log).text(of: page) { stage in stages.withLock { $0.append(stage) } }
 
         #expect(log.all == ["detect 0", "read 38x108", "read 28x68", "translate こんにちは|えっ"])
-        #expect(stages.withLock { $0 } == [.found(blocks: 3), .read(blocks: 2), .translated(blocks: 2)])
+        // The note is the one block to read that stands outside a balloon.
+        #expect(stages.withLock { $0 } == [
+            .found(blocks: 3, outsideBalloons: 1), .read(blocks: 2), .translated(blocks: 2)
+        ])
         #expect(text.imageWidth == 400 && text.imageHeight == 300)
         #expect(text.blocks.map(\.source) == ["こんにちは", "えっ", ""])
         #expect(text.blocks.map(\.translation) == ["你好", "诶", ""])
