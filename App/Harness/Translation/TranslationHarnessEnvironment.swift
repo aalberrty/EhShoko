@@ -22,6 +22,9 @@ nonisolated enum TranslationHarnessEnvironment {
         loads: TranslationHarnessLoads, cache: TranslationHarnessCache
     ) -> PageTranslationEnvironment {
         let languageModel = TranslationHarnessLanguageModel.loader(options)
+        // `nil` is the service's own hand-back; the empty one is how it was before there was one.
+        var returnFreedMemory: (@Sendable () -> Void)?
+        if options.keepsFreedMemory { returnFreedMemory = {} }
         return PageTranslationEnvironment(
             setup: { setup },
             imageData: { url in try await readFile(url) },
@@ -43,7 +46,7 @@ nonisolated enum TranslationHarnessEnvironment {
                 do {
                     let model = try await LamaInpainter(compiledModel: url, computeUnits: units)
                     loads.add(what: "repaint", ms: TranslationHarnessCalls.milliseconds(.now - start), units: units)
-                    return TimedInpainter(inner: model, calls: calls)
+                    return TimedInpainter(inner: model, calls: calls, firstCall: TranslationHarnessFirstCall())
                 } catch {
                     loads.add(failed: "repaint", error: error, ms: TranslationHarnessCalls.milliseconds(.now - start))
                     throw error
@@ -51,6 +54,7 @@ nonisolated enum TranslationHarnessEnvironment {
             },
             writer: cache.writer,
             patchStore: cache.patchStore,
+            returnFreedMemory: returnFreedMemory,
             logger: .liveValue
         )
     }
@@ -109,10 +113,12 @@ nonisolated enum TranslationHarnessEnvironment {
 /// The models a run loaded and how long each took.
 nonisolated final class TranslationHarnessLoads: Sendable {
     private let start: ContinuousClock.Instant
+    private let sampler: TranslationHarnessSampler
     private let records = Mutex<[TranslationHarnessResult.Load]>([])
 
-    init(start: ContinuousClock.Instant) {
+    init(start: ContinuousClock.Instant, sampler: TranslationHarnessSampler) {
         self.start = start
+        self.sampler = sampler
     }
 
     var all: [TranslationHarnessResult.Load] { records.withLock { $0 } }
@@ -138,6 +144,8 @@ nonisolated final class TranslationHarnessLoads: Sendable {
     private var secondsSinceStart: Double { TranslationHarnessCalls.milliseconds(.now - start) / 1_000 }
 
     private func append(_ load: TranslationHarnessResult.Load) {
+        var load = load
+        load.memory = sampler.now()
         records.withLock { $0.append(load) }
     }
 }

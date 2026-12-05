@@ -33,6 +33,7 @@ actor TranslationHarnessRun {
     func run() async -> String {
         if options.run == .clean { return await clean() }
         result.thermal.atStart = ProcessInfo.processInfo.thermalState.harnessName
+        result.power.atStart = await TranslationHarnessResult.Power.Reading.current()
         if ProcessInfo.processInfo.thermalState != .nominal, !options.startsWhenWarm {
             return await finish(because: "not started: the thermal state is \(result.thermal.atStart ?? "?"), not nominal")
         }
@@ -164,6 +165,7 @@ actor TranslationHarnessRun {
         result.stoppedBecause = reason
         result.endedAt = .now
         result.thermal.atEnd = ProcessInfo.processInfo.thermalState.harnessName
+        result.power.atEnd = await TranslationHarnessResult.Power.Reading.current()
         result.memory.run = sampler.run
         result.memory.lifetimeFootprintPeak = TranslationHarnessSampler.lifetimePeak
         result.summary = TranslationHarnessSummary(result)

@@ -11,34 +11,57 @@ extension TranslationHarnessRun {
         var events: TranslationHarnessEvents
         var calls: TranslationHarnessCalls
         var loads: TranslationHarnessLoads
+        var openedAtS: Double
     }
 
-    func openService() async throws -> Service {
+    /// What every round of a run shares: the installed models and the harness's cache.
+    struct Ground {
+        var setup: PageTranslationSetup
+        var cache: TranslationHarnessCache
+    }
+
+    func prepareGround() async throws -> Ground {
         let store = try await waitForStore()
         let options = options
         let setup = try await MainActor.run { try TranslationHarnessEnvironment.setup(options, store: store) }
         result.setup = Self.record(of: setup, options: options)
         let cache = try await TranslationHarnessCache.open(keeping: options.keepsCache, droppingPatches: options.dropsPatches)
+        return Ground(setup: setup, cache: cache)
+    }
+
+    /// A service of its own for each round, as each opening of a reader finds nothing loaded.
+    func openService(on ground: Ground) async -> Service {
         let calls = TranslationHarnessCalls(recordsText: options.recordsText)
-        let loads = TranslationHarnessLoads(start: start)
+        let loads = TranslationHarnessLoads(start: start, sampler: sampler)
         let service = PageTranslationService(
             environment: TranslationHarnessEnvironment.make(
-                setup: setup, options: options, calls: calls, loads: loads, cache: cache
+                setup: ground.setup, options: options, calls: calls, loads: loads, cache: ground.cache
             )
         )
         let session = service.client.openSession(TranslationHarnessEnvironment.gid)
         let events = TranslationHarnessEvents()
         await events.listen(to: session.events)
-        return Service(session: session, events: events, calls: calls, loads: loads)
+        return Service(session: session, events: events, calls: calls, loads: loads, openedAtS: secondsSinceStart)
     }
 
-    /// Closes the session, waits for the models to be let go, and notes the memory then.
-    func close(_ service: Service) async {
+    /// Closes the session and notes the memory at each time after the close that was asked
+    /// for: the models are let go at the close, and what they freed is handed back to the
+    /// system a second later.
+    func close(_ service: Service, round: Int = 1) async {
         service.session.close()
         await service.events.stop()
-        result.loads = service.loads.all
-        try? await Task.sleep(for: .seconds(3))
-        result.memory.afterClose = sampler.now()
+        let closed = clock.now
+        result.loads.append(contentsOf: service.loads.all)
+        var record = TranslationHarnessResult.Round(
+            round: round, openedAtS: service.openedAtS, closedAtS: secondsSinceStart
+        )
+        for seconds in options.afterCloseSeconds {
+            try? await Task.sleep(until: closed + .seconds(seconds))
+            record.afterClose.append(.init(afterS: seconds, memory: sampler.now()))
+        }
+        result.memory.afterClose = (record.afterClose.first { $0.afterS >= 3 } ?? record.afterClose.last)?.memory
+        result.rounds.append(record)
+        await write()
     }
 
     // MARK: Pages
@@ -46,13 +69,26 @@ extension TranslationHarnessRun {
     func runPages() async throws {
         let files = try pageFiles()
         let count = options.pageCount > 0 ? options.pageCount : files.count
-        let service = try await openService()
-        defer { service.session.setWindow(.empty) }
-        let pages = (0..<count).map { PageTranslationPage(index: $0, imageURL: files[$0 % files.count]) }
-        var askedAt: [Int: Double] = [:]
-        _ = sampler.takeWindow()
-        _ = service.calls.take()
+        let ground = try await prepareGround()
+        for round in 1...options.rounds {
+            // A later round's pages have numbers of their own, so none is found stored.
+            let first = (round - 1) * count
+            let pages = (0..<count).map { PageTranslationPage(index: first + $0, imageURL: files[$0 % files.count]) }
+            let service = await openService(on: ground)
+            _ = sampler.takeWindow()
+            _ = service.calls.take()
+            await run(pages, round: round, through: service)
+            service.session.setWindow(.empty)
+            await close(service, round: round)
+            if result.stoppedBecause != nil { break }
+        }
+    }
 
+    /// Asks for each page in turn; a reason to stop is left in the result.
+    private func run(_ pages: [PageTranslationPage], round: Int, through service: Service) async {
+        var askedAt: [Int: Double] = [:]
+        let count = pages.count
+        let prefix = options.rounds > 1 ? "round \(round) of \(options.rounds) · " : ""
         for index in pages.indices {
             let asked = clock.now
             askedAt[index] = askedAt[index] ?? secondsSinceStart
@@ -63,23 +99,22 @@ extension TranslationHarnessRun {
                     askedAt[ahead] = secondsSinceStart
                 }
             }
-            await say("page \(index + 1) of \(count) · \(ProcessInfo.processInfo.thermalState.harnessName)")
-            guard let final = await service.events.waitForFinal(of: index, until: deadline) else {
+            await say("\(prefix)page \(index + 1) of \(count) · \(ProcessInfo.processInfo.thermalState.harnessName)")
+            guard let final = await service.events.waitForFinal(of: pages[index].index, until: deadline) else {
                 result.stoppedBecause = "time limit (\(options.maxMinutes) min) at page \(index + 1) of \(count)"
-                break
+                return
             }
             await keep(final, page: pages[index], askedAtS: askedAt[index] ?? 0, service: service)
             await write()
             if let reason = reasonToStop(after: final, page: index, of: count) {
                 result.stoppedBecause = reason
-                break
+                return
             }
             if options.interval > 0 {
                 let next = asked + .seconds(options.interval)
                 if next > clock.now { try? await Task.sleep(until: next) }
             }
         }
-        await close(service)
     }
 
     private func window(around index: Int, of pages: [PageTranslationPage]) -> PageTranslationWindow {
@@ -144,7 +179,7 @@ extension TranslationHarnessRun {
     func runCancels() async throws {
         let files = try pageFiles()
         let count = options.pageCount > 0 ? options.pageCount : 10
-        let service = try await openService()
+        let service = try await openService(on: prepareGround())
         defer { service.session.setWindow(.empty) }
 
         await say("loading the models with one page")

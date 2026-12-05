@@ -2,6 +2,7 @@
 import EhCore
 import EhPageTranslation
 import Foundation
+import UIKit
 
 /// What a run writes: `Documents/TranslationHarness/Results/<label>-<time>.json`. Times are
 /// milliseconds unless a name ends in `S` (seconds since the run began); sizes are bytes.
@@ -20,6 +21,8 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
     var store: Store?
     var memory = Memory()
     var thermal = Thermal()
+    var power = Power()
+    var rounds: [Round] = []
     var loads: [Load] = []
     var pages: [Page] = []
     var cancels: [Cancel] = []
@@ -76,12 +79,44 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         /// Before the model store was looked at: the app with no translation.
         var baseline: TranslationHarnessSampler.Sample?
         var afterStoreReady: TranslationHarnessSampler.Sample?
-        /// Three seconds after the session was closed, when every model should be let go.
+        /// After the last round's session was closed, when every model should be let go:
+        /// at the first of the times asked for that is three seconds or later (the default
+        /// and the figure of earlier results), else at the last. Every time of every round
+        /// is in `rounds`.
         var afterClose: TranslationHarnessSampler.Sample?
         /// The highest and lowest of the whole run, sampled every 50 ms.
         var run: TranslationHarnessSampler.Sample?
         var lifetimeFootprintPeak: UInt64?
         var ballast: Int = 0
+    }
+
+    /// One opening and closing of the reader (`-TranslationHarnessRounds`).
+    struct Round: Codable, Sendable {
+        struct AfterClose: Codable, Sendable {
+            var afterS: Double
+            var memory: TranslationHarnessSampler.Sample
+        }
+
+        /// From 1.
+        var round: Int
+        var openedAtS: Double
+        var closedAtS: Double
+        /// Memory at each time after the close that was asked for.
+        var afterClose: [AfterClose] = []
+    }
+
+    /// The battery when the run began and ended: a phone on its charger runs warmer.
+    struct Power: Codable, Sendable {
+        struct Reading: Codable, Sendable {
+            /// `unplugged`, `charging`, `full` or `unknown`.
+            var state: String
+            /// 0 to 1; `nil` when the device does not say.
+            var level: Double?
+            var isLowPowerModeEnabled: Bool
+        }
+
+        var atStart: Reading?
+        var atEnd: Reading?
     }
 
     struct Thermal: Codable, Sendable {
@@ -100,6 +135,8 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         var parts: [String: Double] = [:]
         var units: String?
         var failed: String?
+        /// The app's memory when the load ended.
+        var memory: TranslationHarnessSampler.Sample?
     }
 
     struct Page: Codable, Sendable {
@@ -276,6 +313,25 @@ nonisolated extension TranslationHarnessResult.Device {
             system: info.operatingSystemVersionString, isSimulator: isSimulator, isDebugBuild: isDebugBuild,
             isLowPowerModeEnabled: info.isLowPowerModeEnabled, processorCount: info.activeProcessorCount,
             physicalMemory: info.physicalMemory
+        )
+    }
+}
+
+nonisolated extension TranslationHarnessResult.Power.Reading {
+    @MainActor
+    static func current() -> Self {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        let state = switch device.batteryState {
+        case .unplugged: "unplugged"
+        case .charging: "charging"
+        case .full: "full"
+        case .unknown: "unknown"
+        @unknown default: "unknown"
+        }
+        return Self(
+            state: state, level: device.batteryLevel >= 0 ? Double(device.batteryLevel) : nil,
+            isLowPowerModeEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled
         )
     }
 }

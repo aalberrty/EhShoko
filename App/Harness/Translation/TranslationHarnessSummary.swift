@@ -11,6 +11,13 @@ nonisolated struct TranslationHarnessSummary: Codable, Sendable {
         var maxMs: Double
     }
 
+    struct AfterClose: Codable, Sendable {
+        var round: Int
+        var afterS: Double
+        var aboveBaselineMB: Double
+        var gpuMB: Double
+    }
+
     struct Check: Codable, Sendable {
         var what: String
         var budget: String
@@ -32,6 +39,17 @@ nonisolated struct TranslationHarnessSummary: Codable, Sendable {
     var repaintTiles: Int = 0
     var repaintTileMeanMs: Double?
     var repaintTileMaxMs: Double?
+    /// The first tile after each load of the repaint model, in the order of the loads: the
+    /// system readies the GPU's program in it. The first is the launch's first.
+    var repaintFirstTilesMs: [Double] = []
+    /// The longest of the tiles that were not a load's first.
+    var repaintLaterTileMaxMs: Double?
+    /// On the page with a load's first tile: from the drawing asking for the repaint model
+    /// to that tile's start, the longest of the run. It is the load when nothing started it
+    /// ahead, and next to nothing when the load ran while the page was read.
+    var repaintWaitBeforeFirstTileMaxMs: Double?
+    /// What was left after each close, at each time asked for.
+    var afterCloses: [AfterClose] = []
     var firstPageWaitingForModelsMs: Double?
     var peakAboveBaselineMB: Double?
     var gpuPeakMB: Double?
@@ -58,12 +76,21 @@ nonisolated struct TranslationHarnessSummary: Codable, Sendable {
         drawingWithoutRepaintModel = Self.statistic(drawn.compactMap(\.drawing?.withoutRepaintModelMs))
         writing = Self.statistic(drawn.compactMap(\.writingMs))
         pageTotal = Self.statistic(result.pages.compactMap(\.totalMs))
-        let tiles = result.pages.compactMap { $0.calls["repaint"] }
+        let firstTiles = result.pages.compactMap { $0.calls["firstRepaint"] }
+        let laterTiles = result.pages.compactMap { $0.calls["repaint"] }
+        let tiles = firstTiles + laterTiles
         repaintTiles = tiles.reduce(0) { $0 + $1.calls }
         if repaintTiles > 0 {
             repaintTileMeanMs = tiles.reduce(0) { $0 + $1.totalMs } / Double(repaintTiles)
             repaintTileMaxMs = tiles.map(\.longestMs).max()
         }
+        repaintFirstTilesMs = firstTiles.map(\.longestMs)
+        repaintLaterTileMaxMs = laterTiles.map(\.longestMs).max()
+        // With the single window every call between two pages' ends is the later page's.
+        repaintWaitBeforeFirstTileMaxMs = result.pages.compactMap { page -> Double? in
+            guard let first = page.calls["firstRepaint"], let repainting = page.drawing?.repaintingMs else { return nil }
+            return max(0, repainting - first.totalMs - (page.calls["repaint"]?.totalMs ?? 0))
+        }.max()
         firstPageWaitingForModelsMs = computed.first?.waitingForModelsMs
         let megabyte = 1_048_576.0
         // Only a run through the service is the reader's memory; the load run holds one model at a time.
@@ -74,6 +101,15 @@ nonisolated struct TranslationHarnessSummary: Codable, Sendable {
             }
             if let afterClose = result.memory.afterClose {
                 afterCloseAboveBaselineMB = (Double(afterClose.footprint) - Double(baseline.footprint)) / megabyte
+            }
+            afterCloses = result.rounds.flatMap { round in
+                round.afterClose.map { reading in
+                    AfterClose(
+                        round: round.round, afterS: reading.afterS,
+                        aboveBaselineMB: (Double(reading.memory.footprint) - Double(baseline.footprint)) / megabyte,
+                        gpuMB: Double(reading.memory.gpu) / megabyte
+                    )
+                }
             }
         }
         var hashes: [String: Set<String>] = [:]
@@ -111,6 +147,19 @@ nonisolated struct TranslationHarnessSummary: Codable, Sendable {
         if let tile = summary.repaintTileMaxMs {
             checks.append(Check(
                 what: "Each repaint model tile, worst", budget: "0.6 s", measured: seconds(tile), isWithin: tile <= 600
+            ))
+        }
+        // The same budget, told apart: the first tile after a load has the system's work in it.
+        if let first = summary.repaintFirstTilesMs.max() {
+            checks.append(Check(
+                what: "The first tile after the repaint model was loaded, worst", budget: "0.6 s",
+                measured: seconds(first), isWithin: first <= 600
+            ))
+        }
+        if let later = summary.repaintLaterTileMaxMs {
+            checks.append(Check(
+                what: "Every other repaint model tile, worst", budget: "0.6 s", measured: seconds(later),
+                isWithin: later <= 600
             ))
         }
         if let waiting = summary.firstPageWaitingForModelsMs {
