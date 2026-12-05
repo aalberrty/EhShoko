@@ -84,6 +84,9 @@ nonisolated public struct PageTranslationChoiceCard: Equatable, Sendable, Identi
         /// None of this user's sources offers it ("Not in the public store"). It is listed
         /// with its figures and cannot be chosen.
         case notOffered
+        /// A repaint model while this translator is in use: the two were measured not to fit
+        /// in memory together. It is listed with its figures and cannot be chosen.
+        case offForTranslator(TranslatorChoice)
     }
 
     public var choice: PageTranslationChoice
@@ -102,7 +105,12 @@ nonisolated public struct PageTranslationChoiceCard: Equatable, Sendable, Identi
 
     public var id: PageTranslationChoice { choice }
 
-    public var canBeChosen: Bool { availability != .notOffered }
+    public var canBeChosen: Bool {
+        switch availability {
+        case .notOffered, .offForTranslator: false
+        default: true
+        }
+    }
 }
 
 /// Figures measured on the same thing, under one heading.

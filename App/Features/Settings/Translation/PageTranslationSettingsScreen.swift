@@ -49,6 +49,11 @@ struct PageTranslationSettingsScreen: View {
             }
         } header: {
             Text(Strings.models).settingsSectionHeader()
+        } footer: {
+            // Why Repaint artwork reads "Off" although a repaint model is chosen.
+            if let translator = model.translatorKeepingRepaintOff {
+                Text(translator.repaintOffText).settingsFootnote()
+            }
         }
         .settingsRow()
     }

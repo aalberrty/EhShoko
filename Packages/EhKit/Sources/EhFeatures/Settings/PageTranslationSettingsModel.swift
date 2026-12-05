@@ -130,6 +130,12 @@ public final class PageTranslationSettingsModel {
     public var translator: TranslatorChoice { store.resolvedTranslator ?? settings.pageTranslationTranslator }
     public var repaint: RepaintChoice { store.resolvedRepaint }
 
+    /// The translator that keeps Repaint artwork off: it was measured not to fit in this
+    /// device's memory beside the repaint model. `nil` with every other translator. While it
+    /// is set, `repaint` is off, no repaint model can be chosen, and the setting keeps the
+    /// one that was chosen for another translator.
+    public var translatorKeepingRepaintOff: TranslatorChoice? { store.translatorWithoutRepaint }
+
     /// The choice of a kind pages are translated with now.
     public func current(_ role: ModelRole) -> PageTranslationChoice {
         switch role {
@@ -161,7 +167,15 @@ public final class PageTranslationSettingsModel {
     /// Whether this user can choose it: it needs no model, or its model is installed or
     /// offered by one of the user's sources.
     public func canChoose(_ choice: PageTranslationChoice) -> Bool {
-        choice.artifact.map(store.isAvailable) ?? true
+        guard heldOff(choice) == nil else { return false }
+        return choice.artifact.map(store.isAvailable) ?? true
+    }
+
+    /// The translator that keeps this choice off: for a repaint model, while the translator
+    /// leaves no room for one.
+    private func heldOff(_ choice: PageTranslationChoice) -> TranslatorChoice? {
+        guard case .repaint(let repaint) = choice, repaint != .off else { return nil }
+        return translatorKeepingRepaintOff
     }
 
     private func isListed(_ choice: PageTranslationChoice) -> Bool {
@@ -179,6 +193,7 @@ public final class PageTranslationSettingsModel {
 
     private func availability(of choice: PageTranslationChoice) -> PageTranslationChoiceCard.Availability {
         guard let id = choice.artifact else { return .noDownload }
+        if let translator = heldOff(choice) { return .offForTranslator(translator) }
         let offered = store.isAvailable(id)
         switch store.state(of: id) {
         case .installed: return .installed
@@ -200,6 +215,9 @@ public final class PageTranslationSettingsModel {
     public func choose(_ choice: PageTranslationChoice) async {
         guard canChoose(choice) else { return }
         let role = choice.role
+        // Off is not a choice while a translator keeps it off: taking it as one would
+        // replace the repaint model the setting keeps for another translator.
+        if role == .repaint, translatorKeepingRepaintOff != nil { return }
         let replaced = current(role)
         let wasDownloading = isSetDownloading
         // One download for each kind: a choice that was waiting is given up.

@@ -175,6 +175,9 @@ final class TranslationStoreHarness {
     let settings: SettingsStore
     /// The artifacts whose files were put in place.
     private(set) var copied: Set<ModelArtifactID> = []
+    /// Which translators leave no room for the repaint model; set before the store is first
+    /// used. None unless a test says so.
+    var memoryFit = PageTranslationMemoryFit(translatorsWithoutRepaint: [], measuredMemory: 0, deviceMemory: 0)
     private(set) lazy var store = PageTranslationModelStore(
         environment: ModelStoreEnvironment(
             catalog: TranslationSamples.catalog,
@@ -183,6 +186,7 @@ final class TranslationStoreHarness {
             compiler: ModelCompiler(compile: { $0 }, prepare: { _, _ in }),
             tokens: tokens,
             publicStore: nil,
+            memoryFit: memoryFit,
             freeSpace: { _ in .max },
             chunkSize: TranslationSamples.chunkSize,
             sleep: { _ in }
