@@ -31,6 +31,7 @@ struct Walk: Sendable {
 /// | `WALK_PATIENCE` | Seconds to wait for an element (default 20); raise it on a loaded Mac. |
 /// | `WALK_HOLD` | Seconds to wait after the walk's first launch before its next step, so that Instruments can attach to the app (`trace_walk.sh`). |
 /// | `WALK_KEEP_GOING` | `YES`: a failed step of the walk's top level is noted and the walk goes on with the next one (to survey a new walk in one run); the walk still fails. |
+/// | `WALK_FULL_AUDIT` | `YES`: every audit checks everything, also on an iPad from iOS 26 under the `tabs` bar, where the text-size probe is otherwise left out (`WalkRunner.auditTypes`); to reproduce the floating tab bar's layout loop. |
 /// | `WALK_DUMPS` | `YES`: every screenshot also attaches the screen's accessibility tree, for writing a walk. |
 struct WalkEnvironment: Sendable {
     enum Fixture: String, Sendable {
@@ -46,6 +47,7 @@ struct WalkEnvironment: Sendable {
     var dumpsTrees: Bool
     var holdAfterFirstLaunch: Double
     var keepsGoing: Bool
+    var auditsEverything: Bool
 
     static let current = WalkEnvironment(ProcessInfo.processInfo.environment)
 
@@ -64,6 +66,7 @@ struct WalkEnvironment: Sendable {
         dumpsTrees = environment["WALK_DUMPS"] == "YES"
         holdAfterFirstLaunch = environment["WALK_HOLD"].flatMap(Double.init) ?? 0
         keepsGoing = environment["WALK_KEEP_GOING"] == "YES"
+        auditsEverything = environment["WALK_FULL_AUDIT"] == "YES"
     }
 
     var isSignedIn: Bool { fixture == .signedIn }
