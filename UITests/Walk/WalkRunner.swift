@@ -82,25 +82,55 @@ final class WalkRunner {
         attach(attachment)
     }
 
-    /// The screen's accessibility audit, attached as `<walk>__audit-<nn>-<name>` with one line
-    /// per issue, and counted in the walk's notes. Every issue is handed back as handled, so the
-    /// audit reports and does not fail the walk.
+    /// The screen's accessibility audit (`auditTypes`), attached as `<walk>__audit-<nn>-<name>`
+    /// with one line per issue, and counted in the walk's notes. Every issue is handed back as
+    /// handled, so the audit reports and does not fail the walk.
     func audit(named name: String) {
         audits += 1
         var lines: [String] = []
+        let types = auditTypes
         do {
-            try app.performAccessibilityAudit { issue in
+            try app.performAccessibilityAudit(for: types) { issue in
                 lines.append(Self.line(for: issue))
                 return true
             }
         } catch {
             lines.append("The audit could not run: \(error.localizedDescription)")
         }
-        let attachment = XCTAttachment(string: lines.isEmpty ? "No issues." : lines.joined(separator: "\n"))
+        let skipped = types == .all ? [] : [Self.textSizeProbeSkipped]
+        let attachment = XCTAttachment(string: (skipped + (lines.isEmpty ? ["No issues."] : lines)).joined(separator: "\n"))
         attachment.name = String(format: "%@__audit-%02d-%@", walk.id, audits, name)
         attachment.lifetime = .keepAlways
         attach(attachment)
-        record.notes.append("audit \(name): \(lines.count) issue\(lines.count == 1 ? "" : "s")")
+        let note = "audit \(name): \(lines.count) issue\(lines.count == 1 ? "" : "s")"
+        record.notes.append(skipped.isEmpty ? note : note + " (text size not probed)")
+    }
+
+    /// What the audit checks. Everything, except on an iPad from iOS 26 under the `tabs` bar:
+    /// there the Dynamic Type and clipped-text checks are left out, because their probe steps
+    /// the text size quickly and UIKit's floating tab bar, with the bottom accessory the bar
+    /// keeps for Continue, can then lay itself out without end and leave the app busy for
+    /// good. A bare `TabView` with an accessory does the same, so it is the system's. Those two
+    /// checks still run on the phone, on iOS 18 and under the `command` bar, and everywhere
+    /// with `WALK_FULL_AUDIT`.
+    private var auditTypes: XCUIAccessibilityAuditType {
+        guard isPad, #available(iOS 26, *), walkUsesTabsBar, !environment.auditsEverything else { return .all }
+        return XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
+    }
+
+    private static let textSizeProbeSkipped =
+        "Dynamic Type and clipped text not checked: an iPad on iOS 26 under the tabs bar (the floating tab bar's layout loop)."
+
+    /// Whether the walk launches under the `tabs` bar: the app's default, unless its launch
+    /// arguments choose `command` (the harness's `-HarnessBar`, or the setting itself).
+    private var walkUsesTabsBar: Bool {
+        let arguments = walk.launch
+        for key in ["-HarnessBar", "-settings.designBar"] {
+            if let index = arguments.firstIndex(of: key), arguments.indices.contains(index + 1) {
+                return arguments[index + 1] != "command"
+            }
+        }
+        return true
     }
 
     /// "Contrast · Contrast nearly passed · “Couldn't load Popular” (type 48) at 20,398, 180×18";
@@ -148,7 +178,7 @@ final class WalkRunner {
             _ = try find(target)
             try tap(target)
         case .tapIfPresent(let target, let within):
-            if target.element(in: app).waitForExistence(timeout: within) {
+            if target.appears(in: app, within: within) {
                 try tap(target)
             }
         case .tapPoint(let x, let y):
@@ -188,9 +218,7 @@ final class WalkRunner {
         case .wait(let target, let timeout):
             _ = try find(target, timeout: timeout)
         case .waitGone(let target, let timeout):
-            let gone = NSPredicate(format: "exists == false")
-            let expectation = XCTNSPredicateExpectation(predicate: gone, object: target.element(in: app))
-            if XCTWaiter.wait(for: [expectation], timeout: scaled(timeout)) != .completed {
+            if !target.disappears(from: app, within: scaled(timeout)) {
                 throw WalkFailure(step: currentStep, reason: "\(target) was still there after \(Int(scaled(timeout))) s")
             }
         case .expect(let target):
@@ -218,7 +246,7 @@ final class WalkRunner {
         case .audit(let name):
             audit(named: name)
         case .ifPresent(let target, let within, let then, let otherwise):
-            let present = target.element(in: app).waitForExistence(timeout: within)
+            let present = target.appears(in: app, within: within)
             for step in present ? then : otherwise { try perform(step) }
         case .group(_, let steps):
             for step in steps { try perform(step) }
@@ -259,7 +287,7 @@ final class WalkRunner {
     private func find(_ target: Target, timeout: Double = Step.patience) throws -> XCUIElement {
         let element = target.element(in: app)
         let wait = scaled(timeout)
-        guard element.waitForExistence(timeout: wait) else {
+        guard target.appears(in: app, within: wait) else {
             if app.state != .runningForeground {
                 throw WalkFailure(step: currentStep, reason: "the app is not running (state \(app.state.rawValue)) while looking for \(target)")
             }

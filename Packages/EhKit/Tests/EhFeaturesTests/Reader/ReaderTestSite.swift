@@ -256,9 +256,11 @@ nonisolated final class ReaderTestSite: Sendable {
     }
 }
 
-/// Polls `condition` on the main actor until it holds, failing the test after `seconds`.
+/// Polls `condition` on the main actor until it holds, failing the test after `seconds`: two
+/// minutes, because every test of the package starts at once and on a slow machine a test's
+/// own tasks can wait most of a minute for their turn.
 func readerEventually(
-    _ seconds: Double = 30,
+    _ seconds: Double = 120,
     sourceLocation: SourceLocation = #_sourceLocation,
     _ condition: () -> Bool
 ) async {

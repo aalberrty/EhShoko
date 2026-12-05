@@ -30,9 +30,14 @@
 #   --app-args "<a>"      More launch arguments for every launch.
 #   --patience <s>        Seconds to wait for an element (default 20); raise it on a loaded Mac.
 #   --dumps               Attach the accessibility tree at every screenshot (for writing walks).
+#   --full-audit          Audits check everything, also the text-size probe that an iPad on
+#                         iOS 26 under the tabs bar otherwise leaves out (UIKit's floating tab
+#                         bar can lay itself out without end under it).
 #   --keep-going          After a failed part of a walk, note it and go on with the next part
 #                         (to survey a new walk in one run); the walk still counts as failed.
-#   --fresh               Remove the app from the destination first (the offer after install).
+#   --fresh               Remove the app from the simulator first (the offer after install).
+#                         Refused for a device: removing an app there removes everything
+#                         it holds, which only its owner does, on the device.
 #   --release             Build Release with the HARNESS condition (optimised, as measured).
 #   --append <file>       Also append the table's rows to this Markdown file (one table for
 #                         several destinations).
@@ -61,6 +66,7 @@ app_args=""
 patience=""
 dumps=NO
 keep_going=NO
+full_audit=NO
 fresh=NO
 configuration=Debug
 append=""
@@ -79,10 +85,11 @@ while [[ $# -gt 0 ]]; do
     --patience) patience="$2"; shift 2 ;;
     --dumps) dumps=YES; shift ;;
     --keep-going) keep_going=YES; shift ;;
+    --full-audit) full_audit=YES; shift ;;
     --fresh) fresh=YES; shift ;;
     --release) configuration=Release; shift ;;
     --append) append="$2"; shift 2 ;;
-    -h|--help) sed -n '2,48p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,50p' "$0"; exit 0 ;;
     --*) die "unknown option $1" ;;
     *) break ;;
   esac
@@ -104,6 +111,10 @@ print(booted[0] if len(booted) == 1 else "")')"
     [[ -n "$udid" ]] || die "booted needs exactly one booted simulator" ;;
   *) die "destination must be simulator:<udid>, device:<udid> or booted" ;;
 esac
+
+# Nothing here removes anything from a device: an app removed there takes its data with it.
+[[ "$kind" == simulator || "$fresh" == NO ]] \
+  || die "--fresh is for simulators only: on a device, remove the app by hand if its owner wants that"
 
 if [[ "$kind" == simulator ]]; then
   xcode_destination="platform=iOS Simulator,id=$udid"
@@ -161,11 +172,7 @@ xctestrun="$(ls -t "$derived"/Build/Products/*_"$platform"*.xctestrun 2>/dev/nul
 
 if [[ "$fresh" == YES ]]; then
   echo "Removing $bundle_id from $udid" >&2
-  if [[ "$kind" == simulator ]]; then
-    xcrun simctl uninstall "$udid" "$bundle_id" || true
-  else
-    xcrun devicectl device uninstall app --device "$udid" "$bundle_id" >/dev/null 2>&1 || true
-  fi
+  xcrun simctl uninstall "$udid" "$bundle_id" || true
 fi
 
 # What the runner reads (UITests/Walk/Walk.swift, WalkEnvironment). xcodebuild hands
@@ -177,6 +184,7 @@ export TEST_RUNNER_WALK_FIXTURE="$fixture"
 [[ -n "$patience" ]] && export TEST_RUNNER_WALK_PATIENCE="$patience"
 [[ "$dumps" == YES ]] && export TEST_RUNNER_WALK_DUMPS=YES
 [[ "$keep_going" == YES ]] && export TEST_RUNNER_WALK_KEEP_GOING=YES
+[[ "$full_audit" == YES ]] && export TEST_RUNNER_WALK_FULL_AUDIT=YES
 
 printf '%s\n' "destination=$destination" "set=$set" "fixture=$fixture" "configuration=$configuration" \
   "xctestrun=$xctestrun" "started=$(date '+%Y-%m-%d %H:%M:%S')" > "$out/run.txt"
