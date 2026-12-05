@@ -12,9 +12,9 @@ import SwiftUI
 /// so what is below it stands where `ListPageSpans` says, and it is a new one whenever its
 /// columns or its density change, as the grid of a plain list is (`WallArrangement`).
 ///
-/// A page is not one grid: a grid that comes near the screen under a finger builds most of
-/// a screenful of its cells in one update, and a page of 50 covers stopped the wall for a
-/// tenth of a second where it began (`ListPageSpans.pieceRows`).
+/// A page is not one grid: a grid that comes near the screen under a finger builds what a
+/// screen shows of it at once, and where that was a whole page of 50 covers the wall stood
+/// still where the page began (`ListPageSpans.pieceRows`).
 ///
 /// A view of its own, compared by what it draws: a scroll that brings another piece near
 /// draws the wall again, and a piece of which nothing changed is then left alone.

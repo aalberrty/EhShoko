@@ -25,11 +25,15 @@ extension ListPageSpans {
 
     /// How many rows a piece holds at most.
     ///
-    /// A lazy grid that comes near the screen under a finger builds most of a screenful of
-    /// its cells in one update. With a page of 50 as one grid, six covers to a row, that was
-    /// some 28 covers and then 18: the wall stood still for a tenth of a second where each
-    /// page began. A grid of four rows has less to build than that at any width, and the
-    /// pieces away from the screen are blank space, as whole pages were.
+    /// A lazy grid that comes near the screen under a finger builds what a screen shows of
+    /// it in one or two updates. With a page of 50 as one grid on an iPad on its long side,
+    /// ten covers to a row, that was the whole page, and the wall stood still where each
+    /// page began. In pieces of four rows that stop is half as long.
+    ///
+    /// Not fewer rows: every grid costs something when it is made and when it goes, so the
+    /// late frames of a scroll add up to more the smaller the pieces are. By script on that
+    /// iPad, against one grid for a page: a sixth more in pieces of four rows, two fifths
+    /// more in three, three fifths more in two, and more than twice as much in one.
     public static let pieceRows = 4
 
     /// The pages in pieces of at most `rows` rows each, in order: whole rows, and the last
