@@ -34,7 +34,8 @@ actor TranslationHarnessRun {
         if options.run == .clean { return await clean() }
         result.thermal.atStart = ProcessInfo.processInfo.thermalState.harnessName
         result.power.atStart = await TranslationHarnessResult.Power.Reading.current()
-        if ProcessInfo.processInfo.thermalState != .nominal, !options.startsWhenWarm {
+        // Receiving a file measures nothing, and its sitting has already looked at the heat.
+        if ProcessInfo.processInfo.thermalState != .nominal, !options.startsWhenWarm, options.run != .receive {
             return await finish(because: "not started: the thermal state is \(result.thermal.atStart ?? "?"), not nominal")
         }
         if options.ballastMB > 0 {
@@ -51,6 +52,7 @@ actor TranslationHarnessRun {
             case .load: try await runLoads()
             case .lines: try await runLines()
             case .prepare: try await runPrepare()
+            case .receive: try await runReceive()
             case .clean: break
             }
             return await finish(because: result.stoppedBecause ?? "done")
@@ -174,10 +176,14 @@ actor TranslationHarnessRun {
         return "\(options.label) · \(reason) · \(outputURL.lastPathComponent)"
     }
 
+    /// Deletes what the harnesses of a sitting made: this one's folder (pages, results, the
+    /// model files that were received) and cache, and the reader harness's reports and
+    /// made-up patch files. All of it is in folders the app made.
     private func clean() async -> String {
         try? FileManager.default.removeItem(at: TranslationHarnessOptions.folder)
+        try? FileManager.default.removeItem(at: ReaderHarnessFiles.directory)
         await TranslationHarnessCache.remove()
-        return "\(options.label) · the harness's pages, results and cache are deleted"
+        return "\(options.label) · the harness's pages, model files, results and cache are deleted"
     }
 }
 

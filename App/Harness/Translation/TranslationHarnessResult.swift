@@ -2,7 +2,6 @@
 import EhCore
 import EhPageTranslation
 import Foundation
-import UIKit
 
 /// What a run writes: `Documents/TranslationHarness/Results/<label>-<time>.json`. Times are
 /// milliseconds unless a name ends in `S` (seconds since the run began); sizes are bytes.
@@ -27,6 +26,10 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
     var pages: [Page] = []
     var cancels: [Cancel] = []
     var lines: Lines?
+    /// The language model of a `load` run with a model file (`TranslationHarnessRun+LanguageModel`).
+    var languageModel: LanguageModel?
+    /// What a `receive` run joined (`TranslationHarnessRun+Receive`).
+    var received: Received?
     var summary: TranslationHarnessSummary?
     var notes: [String] = []
 
@@ -39,6 +42,10 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         var isLowPowerModeEnabled: Bool
         var processorCount: Int
         var physicalMemory: UInt64
+        /// What the container's volume has free for files the user asked for, and in all:
+        /// read before files are copied in, since `devicectl` does not say.
+        var volumeFreeBytes: Int64?
+        var volumeBytes: Int64?
     }
 
     struct Setup: Codable, Sendable {
@@ -201,12 +208,22 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
     struct Cancel: Codable, Sendable {
         var index: Int
         var file: String
+        /// Seconds from the page being asked for to the cancel, or from `stage`'s first call.
         var cancelledAfterS: Double
-        /// The page was done before it could be cancelled.
+        /// The stage the cancel waited for (`-TranslationHarnessCancelStage`), and how long
+        /// after the page was asked for its first call began; `nil` when it never did.
+        var stage: String?
+        var msUntilStage: Double?
+        /// The page was done before it could be cancelled, and how it had ended.
         var finishedFirst: Bool
+        var endedAs: String?
         var callsUnderWay: [String]
         /// From the cancel to the return of the last model call under way.
         var msUntilIdle: Double
+        /// The model calls made for this page that had returned by then.
+        var calls: [String: TranslationHarnessCalls.Tally]?
+        /// A language model's answers for this page, the stopped one last.
+        var generations: [TranslationHarnessLanguageModel.Generation]?
     }
 
     struct Lines: Codable, Sendable {
@@ -242,16 +259,8 @@ nonisolated extension TranslationHarnessResult.Page {
         self.memory = memory
         self.thermal = thermal
         self.recorded = recorded
-        switch event.status {
-        case let .translated(overlay):
-            status = "translated"
-            variant = overlay.variant
-        case .nothingToDraw: status = "nothingToDraw"
-        case .skipped: status = "skipped"
-        case let .failed(failure): status = "failed: \(failure)"
-        case .loadingModels: status = "loadingModels"
-        case .translating: status = "translating"
-        }
+        status = event.status.harnessName
+        if case let .translated(overlay) = event.status { variant = overlay.variant }
         guard let report = event.report else { return }
         source = switch report.source {
         case .stored: "stored"
@@ -287,52 +296,6 @@ nonisolated extension TranslationHarnessResult.Page {
                 withoutRepaintModelMs: ms(drawing.total - drawing.repainting)
             )
         }
-    }
-}
-
-nonisolated extension TranslationHarnessResult.Device {
-    static var current: Self {
-        var system = utsname()
-        uname(&system)
-        let machine = withUnsafeBytes(of: system.machine) { bytes in
-            String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
-        }
-        let info = ProcessInfo.processInfo
-        #if targetEnvironment(simulator)
-        let isSimulator = true
-        #else
-        let isSimulator = false
-        #endif
-        #if DEBUG
-        let isDebugBuild = true
-        #else
-        let isDebugBuild = false
-        #endif
-        return Self(
-            model: info.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine,
-            system: info.operatingSystemVersionString, isSimulator: isSimulator, isDebugBuild: isDebugBuild,
-            isLowPowerModeEnabled: info.isLowPowerModeEnabled, processorCount: info.activeProcessorCount,
-            physicalMemory: info.physicalMemory
-        )
-    }
-}
-
-nonisolated extension TranslationHarnessResult.Power.Reading {
-    @MainActor
-    static func current() -> Self {
-        let device = UIDevice.current
-        device.isBatteryMonitoringEnabled = true
-        let state = switch device.batteryState {
-        case .unplugged: "unplugged"
-        case .charging: "charging"
-        case .full: "full"
-        case .unknown: "unknown"
-        @unknown default: "unknown"
-        }
-        return Self(
-            state: state, level: device.batteryLevel >= 0 ? Double(device.batteryLevel) : nil,
-            isLowPowerModeEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled
-        )
     }
 }
 

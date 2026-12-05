@@ -10,11 +10,13 @@ import Foundation
 extension TranslationHarnessRun {
     // MARK: Loads
 
-    /// Every Core ML model of the run's choices loaded once, one after the other, and let go:
+    /// A language model's file is loaded alone instead (`TranslationHarnessRun+LanguageModel`).
+    /// Otherwise every Core ML model of the run's choices loaded once, one after the other, and let go:
     /// each function of a model that has several (the translator's encoder: `L32`, `L64`,
     /// `L128`) on its own. In a fresh process this is what a first press after a launch pays
     /// for each model; right after an install it is the first load.
     func runLoads() async throws {
+        if let file = options.modelFile { return try await runLanguageModelLoads(file: file) }
         let store = try await waitForStore()
         let entries = await MainActor.run { [neededArtifacts, options] in
             neededArtifacts.compactMap { id -> (ModelArtifactID, InstalledModelFiles, MLComputeUnits)? in

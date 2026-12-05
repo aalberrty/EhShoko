@@ -68,6 +68,11 @@ nonisolated enum ReaderHarnessFiles {
         }
     }
 
+    /// Returns once everything asked for so far is written.
+    static func flush() {
+        queue.sync {}
+    }
+
     static func remove(_ name: String) {
         queue.async {
             try? FileManager.default.removeItem(at: directory.appending(path: name))

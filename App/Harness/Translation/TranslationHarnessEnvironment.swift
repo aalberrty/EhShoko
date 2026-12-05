@@ -21,7 +21,7 @@ nonisolated enum TranslationHarnessEnvironment {
         setup: PageTranslationSetup, options: TranslationHarnessOptions, calls: TranslationHarnessCalls,
         loads: TranslationHarnessLoads, cache: TranslationHarnessCache
     ) -> PageTranslationEnvironment {
-        let languageModel = TranslationHarnessLanguageModel.loader(options)
+        let languageModel = TranslationHarnessLanguageModel.loader(options, calls: calls)
         // `nil` is the service's own hand-back; the empty one is how it was before there was one.
         var returnFreedMemory: (@Sendable () -> Void)?
         if options.keepsFreedMemory { returnFreedMemory = {} }

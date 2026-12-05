@@ -11,12 +11,17 @@ import Foundation
 /// llama.cpp with its measured configuration), except that `-TranslationHarnessContext`
 /// replaces the profile's context, so a second context is measured without a catalog entry.
 nonisolated enum TranslationHarnessLanguageModel {
-    static func loader(_ options: TranslationHarnessOptions) -> PageTranslatorLoader.LanguageModelLoader {
+    /// With `calls`, every answer of the model is kept there, the ones a cancel stopped too.
+    static func loader(
+        _ options: TranslationHarnessOptions, calls: TranslationHarnessCalls? = nil
+    ) -> PageTranslatorLoader.LanguageModelLoader {
         let context = options.contextLength
         return PageTranslatorLoader.languageModelLoader { file, profile in
-            try await LlamaGenerationEngine.load(
+            let engine = try await LlamaGenerationEngine.load(
                 modelAt: file, configuration: LlamaConfiguration(contextLength: context ?? profile.contextLength)
             )
+            guard let calls else { return engine }
+            return TranslationHarnessRecordingEngine(inner: engine, calls: calls)
         }
     }
 
@@ -41,6 +46,54 @@ nonisolated enum TranslationHarnessLanguageModel {
         var nilLines: Int
         /// More than one means the page was split to fit the context.
         var requests: [Request]
+    }
+}
+
+nonisolated extension TranslationHarnessLanguageModel {
+    /// One answer of the model as the engine gave it. A page that ends keeps its answers in
+    /// `Page`; a page that was cancelled keeps nothing, so a cancel's record takes these.
+    struct Generation: Sendable, Codable, Equatable {
+        var promptTokens: Int
+        var generatedTokens: Int
+        /// Evaluating the prompt, up to the stop when the stop came first.
+        var promptMs: Double
+        var generationMs: Double
+        /// `stopped` for the answer a cancel ended: with no token generated it ended while
+        /// the prompt was evaluated.
+        var finish: String
+    }
+}
+
+nonisolated extension TranslationHarnessLanguageModel.Generation {
+    init(_ generation: TextGeneration) {
+        let ms = TranslationHarnessCalls.milliseconds
+        promptTokens = generation.promptTokens
+        generatedTokens = generation.generatedTokens
+        promptMs = ms(generation.promptDuration)
+        generationMs = ms(generation.generationDuration)
+        finish = String(describing: generation.finish)
+    }
+}
+
+/// The engine of the harness's language model, with every answer counted.
+nonisolated struct TranslationHarnessRecordingEngine: TextGenerationEngine {
+    let inner: any TextGenerationEngine
+    let calls: TranslationHarnessCalls
+
+    var contextLength: Int { inner.contextLength }
+
+    func tokenCount(of text: String) async throws -> Int {
+        try await inner.tokenCount(of: text)
+    }
+
+    func generate(_ prompt: String, options: TextGenerationOptions) async throws -> TextGeneration {
+        let generation = try await inner.generate(prompt, options: options)
+        calls.record(TranslationHarnessLanguageModel.Generation(generation))
+        return generation
+    }
+
+    func stop() {
+        inner.stop()
     }
 }
 

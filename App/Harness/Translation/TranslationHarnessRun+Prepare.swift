@@ -44,7 +44,7 @@ extension TranslationHarnessRun {
     nonisolated static func prepareFolders(of ids: [ModelArtifactID]) async throws -> [String] {
         let manager = FileManager.default
         var notes: [String] = []
-        for path in ["Pages", "Results"] {
+        for path in ["Pages", "Results", "Models"] {
             let folder = TranslationHarnessOptions.folder.appending(path: path, directoryHint: .isDirectory)
             try manager.createDirectory(at: folder, withIntermediateDirectories: true)
             try checkWritable(folder)

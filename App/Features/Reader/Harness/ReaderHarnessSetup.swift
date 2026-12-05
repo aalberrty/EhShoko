@@ -80,9 +80,11 @@ struct ReaderHarnessFailingPages: Equatable {
 /// | `-ReaderHarnessCheck firstpage` | Times the first page with the slot off and on, in turn. |
 /// | `-ReaderHarnessCheck rotation` | Turns the screen and changes the direction at the end of the gallery. |
 /// | `-ReaderHarnessCheck walk` | Walks the slot's behaviour: jumps, reloads, the slot switched off, a height change. |
-/// | `-ReaderHarnessCheck translation` | The made-up translation: the overlays' place in every reading mode, zoomed and after a turn of the screen; switching; a damaged file; what is released; page turns with and without it (`ReaderHarnessChecks+Translation.swift`); the compare wipe's cut, also while a page turns, and what moving it costs (`compare`, `ReaderHarnessChecks+TranslationCompare.swift`). With `-ReaderHarnessTranslationArm original\|translated` the page turns run one way only. |
+/// | `-ReaderHarnessCheck translation` | The made-up translation: the overlays' place in every reading mode, zoomed and after a turn of the screen; switching; a damaged file; what is released; page turns with and without it (`ReaderHarnessChecks+Translation.swift`); the compare wipe's cut, also while a page turns, and what moving it costs (`compare`, `ReaderHarnessChecks+TranslationCompare.swift`). With `-ReaderHarnessTranslationArm original\|translated` the page turns run one way only. With `-ReaderHarnessLanguageModel <path>` (a model file in the container) the page turns are made again while that model generates. |
 /// | `-ReaderHarnessModes a,b` | Only these modes of `calls`, or only these parts of `translation`. |
 /// | `-ReaderHarnessRepeat <n>` | Openings per case of `firstpage` (default 6). |
+/// | `-ReaderHarnessTurns <n>` | Page turns in each run of `translation`'s `paging` (default 40, at least 5). |
+/// | `-ReaderHarnessExitWhenDone YES` | Quits when the check has written its report. |
 /// | `-ReaderHarnessPose alone\|beside\|vertical` | Opens a short gallery on the closing page's slot: alone in the pager, beside the last page (landscape), or as the strip's block. |
 /// | `-ReaderHarnessPose status\|status-image` | Opens two pages side by side (landscape): a page that failed to resolve, or whose image failed, beside a page that downloads for two minutes, with a second failed page nearby: the page status views' reason, bytes and "Reload all". |
 /// | `-ReaderHarnessPose translated-ltr\|translated-rtl\|translated-vertical\|translated-dual\|translated-dual-rtl\|translated-zoom\|translated-turned` | Opens the translated gallery on page 2 and leaves it there: in a reading direction, two pages side by side, zoomed in on a patch's corner, or after a turn of the screen. With `-ReaderHarnessTranslation original` it shows the original. |
@@ -94,6 +96,7 @@ struct ReaderHarnessOptions {
     var check: String?
     var modes: [String] = []
     var repeatCount = 6
+    var turnCount = 40
     var pose: String?
     var look: Look?
 
@@ -106,6 +109,10 @@ struct ReaderHarnessOptions {
         let count = defaults.integer(forKey: "ReaderHarnessRepeat")
         if count > 0 {
             options.repeatCount = min(count, 50)
+        }
+        let turns = defaults.integer(forKey: "ReaderHarnessTurns")
+        if turns > 0 {
+            options.turnCount = min(max(turns, 5), 40)
         }
         options.pose = defaults.string(forKey: "ReaderHarnessPose")
         options.look = Look.allCases.first { "\($0)" == defaults.string(forKey: "ReaderHarnessLook") }
