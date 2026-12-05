@@ -34,6 +34,11 @@ import Foundation
 /// did before the store existed. The states that download need a private source for the
 /// detector, which is private-only: launch them with
 /// `-settings.pageTranslationSourceAddress https://models.example` unless the settings hold one.
+///
+/// `-PageTranslationSampleWithoutRepaint <translator>` (a `TranslatorChoice`'s raw value) makes
+/// that translator one that does not fit in memory beside the repaint model, so with it chosen
+/// (`ready` has Hy-MT2 installed: `-settings.pageTranslationTranslator hyMT2`) Repaint artwork
+/// is off and says why.
 enum PageTranslationSample: String {
     case ready, partial, empty, preparing, paused
     case downloading, offline, noSpace, failed, noSource, publicStore
@@ -60,11 +65,22 @@ enum PageTranslationSample: String {
             // `-PageTranslationSampleToken <text>` starts with a token kept.
             tokens: .inMemory(UserDefaults.standard.string(forKey: "PageTranslationSampleToken")),
             publicStore: state == .publicStore ? ModelCatalog.publicStoreAddress : nil,
+            memoryFit: memoryFit,
             // Less than any download needs (`spaceNeeded` adds 200 MB to what is left).
             freeSpace: { _ in state == .noSpace ? 150_000_000 : 64_000_000_000 },
             connectivity: { AsyncStream { $0.yield(!isOffline) } }
         )
         return PageTranslationModelStore(environment: environment, choices: choices)
+    }
+
+    /// The measured rule, or with `-PageTranslationSampleWithoutRepaint` one made-up translator
+    /// that leaves no room for the repaint model on any device.
+    private static var memoryFit: PageTranslationMemoryFit {
+        let name = UserDefaults.standard.string(forKey: "PageTranslationSampleWithoutRepaint")
+        guard let translator = name.flatMap(TranslatorChoice.init(rawValue:)) else {
+            return .measured(deviceMemory: ProcessInfo.processInfo.physicalMemory)
+        }
+        return PageTranslationMemoryFit(translatorsWithoutRepaint: [translator], measuredMemory: .max, deviceMemory: 0)
     }
 
     /// The Translation screen's model over the sample store, or `nil` without the argument.

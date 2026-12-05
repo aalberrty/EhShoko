@@ -73,6 +73,13 @@ extension PageTranslationChoice {
     }
 }
 
+extension TranslatorChoice {
+    /// "Off while GalTransl v4 4B is the translator: both do not fit in memory".
+    var repaintOffText: String {
+        Strings.Repaint.offForTranslator(PageTranslationChoice.translator(self).displayName)
+    }
+}
+
 extension MeasuredFigure.Kind {
     var label: String {
         typealias Figure = Strings.Figure
@@ -260,6 +267,7 @@ extension PageTranslationChoiceCard {
         case .preparing: parts.append(Strings.Status.preparing)
         case .failed(let failure): parts.append(failure.detail ?? Download.failed)
         case .notOffered: parts.append(Strings.notPublic)
+        case .offForTranslator(let translator): parts.append(translator.repaintOffText)
         }
         return parts.joined(separator: " · ")
     }

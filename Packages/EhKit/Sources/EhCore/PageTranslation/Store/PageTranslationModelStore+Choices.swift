@@ -27,8 +27,19 @@ extension PageTranslationModelStore {
         resolve(choices.modelSet().translator, among: TranslatorChoice.allCases) { $0.artifact }
     }
 
-    /// The chosen repaint model, another one when it cannot be had, or none.
+    /// The translator pages are translated with, when it leaves no room in this device's
+    /// memory for the repaint model (`PageTranslationMemoryFit`). While it is the translator
+    /// Repaint artwork is off; the setting keeps its repaint model for another translator.
+    public var translatorWithoutRepaint: TranslatorChoice? {
+        guard let translator = resolvedTranslator, !environment.memoryFit.allowsRepaint(with: translator)
+        else { return nil }
+        return translator
+    }
+
+    /// The chosen repaint model, another one when it cannot be had, or none: also none while
+    /// the translator leaves no room for one.
     public var resolvedRepaint: RepaintChoice {
+        guard translatorWithoutRepaint == nil else { return .off }
         let chosen = choices.repaint()
         guard let artifact = chosen.artifact, !isAvailable(artifact) else { return chosen }
         let models = RepaintChoice.allCases.filter { $0.artifact != nil }

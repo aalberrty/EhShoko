@@ -18,6 +18,11 @@ extension ReaderHarnessSession {
         // The harness's pages are of no use to the next launch.
         await ImagePipeline.cache.clearCache()
         status = "\(check): done"
+        // A script that waits for the app's end goes on at once, with the report written.
+        if UserDefaults.standard.bool(forKey: "ReaderHarnessExitWhenDone") {
+            ReaderHarnessFiles.flush()
+            exit(0)
+        }
     }
 
     private func begin(_ report: String, _ title: String) {

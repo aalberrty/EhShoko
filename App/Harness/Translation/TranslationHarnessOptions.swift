@@ -9,7 +9,7 @@ import Foundation
 ///
 /// | Argument | Default | Meaning |
 /// |---|---|---|
-/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML. `lines`: the translator alone over a file of lines. `clean`: deletes the harness's folder and cache (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). |
+/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML; with `-TranslationHarnessModelFile` the language model alone instead, twice (`TranslationHarnessRun+LanguageModel`). `lines`: the translator alone over a file of lines. `receive`: waits for the parts of `-TranslationHarnessModelFile` to be copied in and joins them (`TranslationHarnessRun+Receive`). `clean`: deletes the harness's folder (pages, results, received model files), its cache and the reader harness's reports (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). |
 /// | `-TranslationHarnessArtifacts <id,id>` | the run's models | For `prepare`: the artifacts whose folders are made, emptied first; one the store has installed is left as it is. |
 /// | `-TranslationHarnessReinstall YES` | NO | For `prepare`: an installed artifact among those named is deleted first, through the store as Settings deletes it, so its files can be copied in again and the next run measures an install. |
 /// | `-TranslationHarnessLabel <text>` | the run | Names the result file and is shown on screen. |
@@ -24,7 +24,7 @@ import Foundation
 /// | `-TranslationHarnessReader <choice>` | `cpt2` | `TextReaderChoice`'s raw value. |
 /// | `-TranslationHarnessTranslator <choice>` | `jmtFast1` | `TranslatorChoice`'s raw value. |
 /// | `-TranslationHarnessSoundEffects YES` | NO | The switch "Translate drawn sound effects" (`translatesSoundEffects`): every box the detector finds is read, translated and drawn. Off, as in the app by default, a box called a sound effect is read only in a balloon. |
-/// | `-TranslationHarnessModelFile <path>` | none | A language model's file in the container, used instead of the store's install of the translator. |
+/// | `-TranslationHarnessModelFile <path>` | none | A language model's file in the container, used instead of the store's install of the translator (name the translator with `-TranslationHarnessTranslator`). For `receive`: where the joined file goes. |
 /// | `-TranslationHarnessContext <n>` | the profile's | A language model's context length. |
 /// | `-TranslationHarnessRepaint <choice>` | `lamaManga` | `RepaintChoice`'s raw value; `off` draws without the repaint model. |
 /// | `-TranslationHarness{Detector,Reader,Translator,Repaint}Units <units>` | the catalog's | `cpuOnly`, `cpuAndGPU`, `cpuAndNeuralEngine` or `all`. |
@@ -36,7 +36,9 @@ import Foundation
 /// | `-TranslationHarnessRecordText YES` | NO | Keep each page's blocks, readings and translations in the result. |
 /// | `-TranslationHarnessKeepCache YES` | NO | Keep the harness's cache from the launch before, so its pages are found stored. |
 /// | `-TranslationHarnessDropPatches YES` | NO | With `KeepCache`: delete the patch files and keep the text, so stored pages are drawn again. |
-/// | `-TranslationHarnessCancelAfter <s>` | 0.3 | For `cancel`. |
+/// | `-TranslationHarnessCancelAfter <s,s>` | 0.3 | For `cancel`: the seconds before each cancel; several are taken in turn. |
+/// | `-TranslationHarnessCancelStage <stage>` | none | For `cancel`: the seconds count from the first call of this stage (`detect`, `read`, `translate`, `repaint`), not from the page being asked for, so a cancel lands in the translator whatever the page's reading took. |
+/// | `-TranslationHarnessCancelCold YES` | NO | For `cancel`: no whole page first, so the first cancel also meets the models' loading. For the simulator, whose detector finds text in its first call only. |
 /// | `-TranslationHarnessLines <path>` | `Documents/TranslationHarness/lines.json` | For `lines`: `{"pages": [{"page": …, "lines": [{"ja": …}]}]}`, the shape of the translator's reference files. |
 /// | `-TranslationHarnessExitWhenDone YES` | NO | Quit after writing the result. Otherwise the screen says it is done and the phone locks itself as usual. |
 ///
@@ -44,7 +46,7 @@ import Foundation
 /// after every page, so a run that is cut short keeps what it measured.
 nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     enum Run: String, Sendable, Codable {
-        case pages, cancel, load, lines, clean, prepare
+        case pages, cancel, load, lines, receive, clean, prepare
     }
 
     enum Window: String, Sendable, Codable {
@@ -74,7 +76,10 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     var recordsText = false
     var keepsCache = false
     var dropsPatches = false
-    var cancelAfter: Double = 0.3
+    /// Taken in turn, one for each cancel.
+    var cancelAfters: [Double] = [0.3]
+    var cancelStage: TranslationHarnessCalls.Stage?
+    var cancelWarmsUp = true
     var linesFile = "Documents/TranslationHarness/lines.json"
     var exitsWhenDone = false
     var artifacts: [String] = []
@@ -121,7 +126,10 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
         recordsText = flag("RecordText")
         keepsCache = flag("KeepCache")
         dropsPatches = flag("DropPatches")
-        cancelAfter = max(0, number("CancelAfter") ?? 0.3)
+        let afters = (string("CancelAfter") ?? "").split(separator: ",").compactMap { Double($0) }.filter { $0 >= 0 }
+        if !afters.isEmpty { cancelAfters = afters }
+        cancelStage = string("CancelStage").flatMap(TranslationHarnessCalls.Stage.init(rawValue:))
+        cancelWarmsUp = !flag("CancelCold")
         linesFile = string("Lines") ?? linesFile
         exitsWhenDone = flag("ExitWhenDone")
         artifacts = (string("Artifacts") ?? "").split(separator: ",").map { String($0) }

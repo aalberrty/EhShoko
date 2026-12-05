@@ -57,6 +57,7 @@ nonisolated final class TranslationHarnessCalls: Sendable {
         var tallies: [Stage: Tally] = [:]
         var text = Text()
         var languageModel: [TranslationHarnessLanguageModel.Page] = []
+        var generations: [TranslationHarnessLanguageModel.Generation] = []
         var underWay: [Int: Stage] = [:]
         var nextCall = 0
         var lastReturn: ContinuousClock.Instant?
@@ -103,18 +104,25 @@ nonisolated final class TranslationHarnessCalls: Sendable {
         state.withLock { $0.languageModel.append(page) }
     }
 
+    func record(_ generation: TranslationHarnessLanguageModel.Generation) {
+        state.withLock { $0.generations.append(generation) }
+    }
+
     /// What was counted since the last call, which starts again from nothing.
     func take() -> (
-        tallies: [String: Tally], text: Text?, languageModel: [TranslationHarnessLanguageModel.Page]
+        tallies: [String: Tally], text: Text?, languageModel: [TranslationHarnessLanguageModel.Page],
+        generations: [TranslationHarnessLanguageModel.Generation]
     ) {
         state.withLock { state in
             let tallies = Dictionary(uniqueKeysWithValues: state.tallies.map { ($0.key.rawValue, $0.value) })
             let text = recordsText ? state.text : nil
             let languageModel = state.languageModel
+            let generations = state.generations
             state.tallies = [:]
             state.text = Text()
             state.languageModel = []
-            return (tallies, text, languageModel)
+            state.generations = []
+            return (tallies, text, languageModel, generations)
         }
     }
 

@@ -89,6 +89,11 @@ public enum PageTranslationMeasurements {
     public static let testPageCount = 17
     /// The phone that every `.phone` figure was measured on. A model name, not localized text.
     public static let phoneName = "iPhone 14 Pro Max"
+    /// That phone's memory as it reports it, in bytes.
+    public static let phoneMemory: UInt64 = 5_911_085_056
+    /// The translators that did not fit in that phone's memory beside the repaint model and a
+    /// full image cache (`PageTranslationMemoryFit`). None until one is measured not to.
+    public static let translatorsWithoutRepaint: Set<TranslatorChoice> = []
 
     public static func figures(for choice: TextDetectorChoice) -> [MeasuredFigure] {
         figures(of: .detector(choice))

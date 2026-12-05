@@ -3,7 +3,8 @@ import CryptoKit
 import EhCore
 import Foundation
 
-/// The runs that drive the service: pages through it, and pages cancelled in it.
+/// The run that drives the service page by page, and what every run through the service
+/// shares (`TranslationHarnessRun+Cancels` is the other).
 extension TranslationHarnessRun {
     /// What a run that drives the service holds while it runs.
     struct Service {
@@ -130,7 +131,7 @@ extension TranslationHarnessRun {
         }
     }
 
-    private func keep(
+    func keep(
         _ final: TranslationHarnessEvents.Final, page: PageTranslationPage, askedAtS: Double, service: Service
     ) async {
         let thermal = ProcessInfo.processInfo.thermalState
@@ -168,56 +169,6 @@ extension TranslationHarnessRun {
     static func sha256(of file: URL) async -> String? {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-    }
-
-    // MARK: Cancels
-
-    /// One page translated whole first, so the models are loaded; then each page is asked for
-    /// and the window emptied `cancelAfter` seconds later. The time kept is from the cancel to
-    /// the return of the model call that was under way (a Core ML call cannot be stopped; a
-    /// language model stops between two tokens).
-    func runCancels() async throws {
-        let files = try pageFiles()
-        let count = options.pageCount > 0 ? options.pageCount : 10
-        let service = try await openService(on: prepareGround())
-        defer { service.session.setWindow(.empty) }
-
-        await say("loading the models with one page")
-        let warmUp = PageTranslationPage(index: 100_000, imageURL: files[0])
-        service.session.setWindow(PageTranslationWindow(onScreen: [warmUp]))
-        guard let final = await service.events.waitForFinal(of: warmUp.index, until: deadline) else {
-            result.stoppedBecause = "time limit before the models were loaded"
-            await close(service)
-            return
-        }
-        await keep(final, page: warmUp, askedAtS: 0, service: service)
-
-        for index in 0..<count {
-            guard !isPastDeadline else {
-                result.stoppedBecause = "time limit after \(index) cancels"
-                break
-            }
-            await say("cancel \(index + 1) of \(count)")
-            let page = PageTranslationPage(index: index, imageURL: files[index % files.count])
-            service.session.setWindow(PageTranslationWindow(onScreen: [page]))
-            try? await Task.sleep(for: .seconds(options.cancelAfter))
-            let cancelled = clock.now
-            let underWay = service.calls.stagesUnderWay
-            let finishedFirst = await service.events.final(of: index) != nil
-            service.session.setWindow(.empty)
-            let ms = await service.calls.idle(since: cancelled)
-            result.cancels.append(
-                TranslationHarnessResult.Cancel(
-                    index: index, file: page.imageURL.lastPathComponent, cancelledAfterS: options.cancelAfter,
-                    finishedFirst: finishedFirst, callsUnderWay: underWay.map(\.rawValue), msUntilIdle: ms
-                )
-            )
-            _ = service.calls.take()
-            await write()
-            // Let the service settle before the next page, so pages do not queue.
-            try? await Task.sleep(for: .milliseconds(300))
-        }
-        await close(service)
     }
 
     nonisolated static func record(
