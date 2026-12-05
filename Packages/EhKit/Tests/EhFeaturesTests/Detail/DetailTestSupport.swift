@@ -115,14 +115,15 @@ struct DetailEnvironment {
     }
 }
 
-/// Waits until `condition` holds, failing the test after 20 s. Generous because the whole
-/// suite runs in parallel on a busy machine.
+/// Waits until `condition` holds, failing the test after two minutes. Generous because every
+/// test of the package starts at once: on a slow machine a test's own tasks can wait most of
+/// a minute for their turn, and the limit is only there for a test that hangs.
 @MainActor
 func pollUntil(
     _ comment: Comment? = nil, sourceLocation: SourceLocation = #_sourceLocation,
     _ condition: () async -> Bool
 ) async {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+    let deadline = ContinuousClock.now.advanced(by: .seconds(120))
     while ContinuousClock.now < deadline {
         if await condition() { return }
         try? await Task.sleep(for: .milliseconds(10))
