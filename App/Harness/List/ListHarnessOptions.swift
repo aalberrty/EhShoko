@@ -10,7 +10,7 @@ import Foundation
 /// | `-HarnessSlot <name>` | `shelf` | The list view under test (`ListHarnessSlot`). |
 /// | `-HarnessCount <n>` | 500 | Synthetic galleries. |
 /// | `-HarnessTags YES` | NO | Rows show their tags (the slots that have a tag line). |
-/// | `-HarnessPageSize <n>` | 0 | The ranked slots' list comes in pages of n galleries, each later page under its divider, as Toplists loads them (the site's pages hold 25); 0 is one page. |
+/// | `-HarnessPageSize <n>` | 0 | The ranked slots' list comes in pages of n galleries, each later page under its divider, as Toplists loads them (the site's pages hold 50); 0 is one page. |
 /// | `-HarnessDock YES` | NO | A gallery dock (`ActionDock`) floats over the list, as the shell places it. |
 /// | `-HarnessBar YES` | NO | The command bar floats over the list instead, as the shell places it (`command` also works, as in the part harness). |
 /// | `-HarnessSpeed <pt/s>` | 2000 | Speed of the scripted scroll. |
