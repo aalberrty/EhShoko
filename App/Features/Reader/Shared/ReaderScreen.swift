@@ -53,6 +53,7 @@ struct ReaderScreen: View {
         .accessibilityAction(.escape) { dismiss() }
         .task { await model.start() }
         .onDisappear { model.close() }
+        .harnessReaderWalk(model)
     }
 }
 

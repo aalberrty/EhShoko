@@ -1,0 +1,199 @@
+import EhFeatures
+import SwiftUI
+
+extension View {
+    /// Hands a reader's model to the harness, which walks that reader when the launch asked
+    /// for it (`-HarnessReaderWalk`, `HarnessReaderWalk`); nothing in a build without the
+    /// harness. The reader's views and its model know nothing of the walk.
+    @ViewBuilder
+    func harnessReaderWalk(_ model: ReaderModel) -> some View {
+        #if DEBUG || HARNESS
+        modifier(HarnessReaderWalkHook(model: model))
+        #else
+        self
+        #endif
+    }
+}
+
+#if DEBUG || HARNESS
+private struct HarnessReaderWalkHook: ViewModifier {
+    let model: ReaderModel
+
+    /// The reader's own way out: what Close calls.
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            HarnessReaderWalk.shared.readerAppeared(model) { dismiss() }
+        }
+    }
+}
+
+/// What a launch asks of the reader walk.
+///
+/// | Argument | Default | Meaning |
+/// |---|---|---|
+/// | `-HarnessReaderWalk plain\|translated` | none | `plain` reads without Translate; `translated` presses Translate on the first page and waits for each page's translation. |
+/// | `-HarnessReaderWalkLink <url>` | none | A link to a page of the gallery, opened once the gallery's sheet (`-HarnessLink`) has lain still: the reader opens at that page. Without it the walk takes the first reader that opens, whoever opens it. |
+/// | `-HarnessReaderWalkSettle <s>` | 15 | How long the gallery's sheet lies still before the reader is opened: the footprint before the reader. |
+/// | `-HarnessReaderWalkPages <n>` | 6 | How many pages on the walk goes, one by one. |
+/// | `-HarnessReaderWalkWait <s>` | 45 | How long the app stays open after the reader closed, before it quits. |
+nonisolated struct HarnessReaderWalkPlan: Sendable {
+    var translates: Bool
+    var link: URL?
+    var settle: Double
+    var pages: Int
+    var wait: Double
+
+    static let atLaunch: HarnessReaderWalkPlan? = {
+        let defaults = UserDefaults.standard
+        guard let kind = defaults.string(forKey: "HarnessReaderWalk"), ["plain", "translated"].contains(kind) else {
+            return nil
+        }
+        func number(_ key: String, fallback: Double) -> Double {
+            defaults.object(forKey: key) == nil ? fallback : max(defaults.double(forKey: key), 0)
+        }
+        return HarnessReaderWalkPlan(
+            translates: kind == "translated",
+            link: defaults.string(forKey: "HarnessReaderWalkLink").flatMap(URL.init(string:)),
+            settle: number("HarnessReaderWalkSettle", fallback: 15),
+            pages: Int(number("HarnessReaderWalkPages", fallback: 6)),
+            wait: number("HarnessReaderWalkWait", fallback: 45)
+        )
+    }()
+}
+
+/// Reads a gallery in the real reader with nobody at the device, for the memory the reader
+/// holds while it is open and gives back after it closed: the real `ReaderScreen` and
+/// `ReaderModel`, the real translation service, pages from the site. Two launches, the same
+/// link: `-HarnessReaderWalk plain`, then `translated`, so that what translation adds is read
+/// like for like.
+///
+/// A walk: the gallery's sheet lies still, the reader opens at the linked page, the first
+/// page shows (and, translated, Translate is pressed and the page's translation waited for),
+/// the walk goes some pages on with a second's rest on each, closes the reader as Close does,
+/// waits, and quits. Every step is a mark in the footprint log (`HarnessFootprintLog`),
+/// which runs with every walk; the marks hold page numbers and nothing of a page. The link
+/// is in no mark.
+///
+/// What differs from a person: a page is reached by a jump (the slider's, as an accessibility
+/// adjustment makes it) and not by a swipe, and nothing is zoomed or compared.
+///
+/// It starts only on Wi-Fi: the pages come from the site.
+final class HarnessReaderWalk {
+    static let shared = HarnessReaderWalk()
+
+    let plan = HarnessReaderWalkPlan.atLaunch
+    private var hasBegun = false
+    private var walk: Task<Void, Never>?
+    private let log = HarnessFootprintLog.shared
+
+    /// From the root's launch actions: starts the log, opens the gallery's link, lets its
+    /// sheet lie still and opens the page's link. Quits when no reader comes of it.
+    func open(gallery: URL?, with openLink: (URL) -> Void) async {
+        guard let plan else { return }
+        await log.start()
+        let path = await TranslationHarnessNetwork.path()
+        guard path.isWiFi else {
+            await log.mark("walk: not on Wi-Fi (\(path.summary)); nothing is opened")
+            exit(0)
+        }
+        if let gallery {
+            openLink(gallery)
+        }
+        guard let link = plan.link else { return }
+        try? await Task.sleep(for: .seconds(plan.settle))
+        await log.mark("walk: opening the reader")
+        openLink(link)
+        try? await Task.sleep(for: .seconds(60))
+        if !hasBegun {
+            await log.mark("walk: no reader came in 60 s")
+            exit(0)
+        }
+    }
+
+    /// A reader is on screen. The first one of a launch that asked for a walk is walked.
+    func readerAppeared(_ model: ReaderModel, close: @escaping () -> Void) {
+        guard let plan, !hasBegun else { return }
+        hasBegun = true
+        // Not the reader's task: the walk outlives the reader it closes.
+        walk = Task { await self.walk(model, plan: plan, close: close) }
+    }
+
+    private func walk(_ model: ReaderModel, plan: HarnessReaderWalkPlan, close: () -> Void) async {
+        await log.start()
+        await log.mark("walk: a reader is there, \(plan.translates ? "translated" : "plain"), \(plan.pages) pages on")
+        _ = await until(30) { model.isReady }
+        var page = model.currentPage
+        await show(page, in: model)
+        let translates = plan.translates ? await pressTranslate(in: model) : false
+        if translates {
+            await translate(page, in: model)
+        }
+        for _ in 0..<plan.pages where page < model.pageCount {
+            page += 1
+            model.setSliderPage(page)
+            await show(page, in: model)
+            if translates {
+                await translate(page, in: model)
+            }
+            // What a reader's eyes take: the page rests before the next one is asked for.
+            try? await Task.sleep(for: .seconds(1))
+        }
+        await log.mark("walk: closing the reader")
+        close()
+        // The cover takes about half a second to go; the log marks when it has.
+        try? await Task.sleep(for: .seconds(plan.wait + 2))
+        await log.mark("walk: done")
+        exit(0)
+    }
+
+    /// Waits for `page` to be the current page with its image.
+    private func show(_ page: Int, in model: ReaderModel) async {
+        let isShown = await until(40) { model.currentPage == page && model.currentPageHasImage }
+        await log.mark(isShown ? "walk: page \(page) shown" : "walk: page \(page) has no image after 40 s")
+    }
+
+    /// Presses Translate; `false` when it did not turn on (no models here, or a gallery that
+    /// is not offered it), and the walk goes on without.
+    private func pressTranslate(in model: ReaderModel) async -> Bool {
+        model.toggleTranslation()
+        await log.mark("walk: Translate pressed")
+        if await until(5, { model.translation.isOn }) { return true }
+        await log.mark("walk: Translate did not turn on (\(model.translationAvailability)); going on without")
+        // A press without models opens the download sheet.
+        model.destination = nil
+        return false
+    }
+
+    /// Waits for what the service says of `page`: translated, nothing to translate, or failed.
+    private func translate(_ page: Int, in model: ReaderModel) async {
+        let translation = model.translation
+        let isSettled = await until(90) {
+            translation.overlay(at: page) != nil || translation.status == .nothingToDraw
+                || translation.status == .failed(page: page)
+        }
+        let outcome = if translation.overlay(at: page) != nil {
+            "translated"
+        } else if !isSettled {
+            "not translated after 90 s"
+        } else if translation.status == .nothingToDraw {
+            "has nothing to translate"
+        } else {
+            "failed"
+        }
+        await log.mark("walk: page \(page) \(outcome)")
+    }
+
+    /// Looks ten times a second until `condition` holds; `false` when `seconds` passed first.
+    private func until(_ seconds: Double, _ condition: () -> Bool) async -> Bool {
+        let end = ContinuousClock.now + .seconds(seconds)
+        while !condition() {
+            guard ContinuousClock.now < end, (try? await Task.sleep(for: .milliseconds(100))) != nil else {
+                return condition()
+            }
+        }
+        return true
+    }
+}
+#endif
