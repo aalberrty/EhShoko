@@ -63,6 +63,16 @@ final class WalkRunner {
         record.passed = true
     }
 
+    /// Why the current step failed, for a walk's own check to throw.
+    func failure(_ reason: String) -> WalkFailure {
+        WalkFailure(step: currentStep, reason: reason)
+    }
+
+    /// A line for the walk's record: what a check measured.
+    func note(_ text: String) {
+        record.notes.append("\(currentStep): \(text)")
+    }
+
     /// A screenshot attached under the walk's name: `<walk>__<nn>-<name>`.
     func screenshot(named name: String) {
         screenshots += 1
@@ -248,6 +258,8 @@ final class WalkRunner {
         case .ifPresent(let target, let within, let then, let otherwise):
             let present = target.appears(in: app, within: within)
             for step in present ? then : otherwise { try perform(step) }
+        case .check(_, let check):
+            try check(self)
         case .group(_, let steps):
             for step in steps { try perform(step) }
         case .optional(let steps):
