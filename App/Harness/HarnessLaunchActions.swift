@@ -14,6 +14,7 @@ extension View {
     /// | `-HarnessClearImageCache YES` | Empties the image cache, memory and disk, before the link is opened, so the cover and the pages download again. |
     /// | `-HarnessExitAfter <s>` | That many seconds after the root appears, writes the memory footprint to `Library/Caches/ListHarness/footprint.json` and quits, which ends the recording. |
     /// | `-HarnessFootprintLog YES` | Writes the memory footprint once a second, with a mark when a screen is presented over the root (the reader, a tip) and when it has gone, to `Library/Caches/ListHarness/footprint-log.txt` (`HarnessFootprintLog`). |
+    /// | `-HarnessReaderWalk plain\|translated` | Walks the reader with nobody at the device, with the footprint log: some pages on, the reader closed, a wait, the app quit (`HarnessReaderWalk` lists its other arguments). With it `-HarnessLink` is the gallery's link and `-HarnessReaderWalkLink` the link to the page the reader opens at. |
     ///
     /// A launch argument and not an `ehshoko://` link: a phone with two builds of the app may
     /// hand the link to the other one.
@@ -59,7 +60,7 @@ nonisolated struct HarnessLaunchRequest: Sendable {
         request.exitAfter = exitAfter > 0 ? exitAfter : nil
         request.logsFootprint = defaults.bool(forKey: "HarnessFootprintLog")
         let asksForNothing = request.link == nil && !request.clearsImageCache && request.exitAfter == nil
-            && !request.logsFootprint
+            && !request.logsFootprint && HarnessReaderWalkPlan.atLaunch == nil
         return asksForNothing ? nil : request
     }
 
@@ -73,7 +74,9 @@ nonisolated struct HarnessLaunchRequest: Sendable {
         if clearsImageCache {
             await HarnessImageCache.empty()
         }
-        if let link {
+        if HarnessReaderWalk.shared.plan != nil {
+            await HarnessReaderWalk.shared.open(gallery: link, with: open)
+        } else if let link {
             open(link)
         }
         guard let exitAfter else { return }
