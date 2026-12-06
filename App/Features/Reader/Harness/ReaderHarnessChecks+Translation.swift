@@ -8,7 +8,8 @@ import UIKit
 // (`ReaderHarnessTranslation`). Like the other checks it opens its own readers, takes no
 // touch and writes a report whose last line is `##### done`. `-ReaderHarnessModes` picks
 // parts of it: `off`, `place`, `switch`, `livetext`, `damaged`, `release`, `cost`, `paging`,
-// `compare`.
+// `compare`. The part `memory` runs only when it is named, and last: it ends the app with a
+// reader open (`ReaderHarnessChecks+TranslationMemory.swift`).
 extension ReaderHarnessSession {
     func checkTranslation() async {
         let report = ReaderHarnessExpectations(name: "translation-report.txt", title: "The translation overlay")
@@ -33,6 +34,10 @@ extension ReaderHarnessSession {
         for (name, check) in checks where parts.isEmpty || parts.contains(name) {
             status = "translation: \(name)"
             await check()
+        }
+        if parts.contains("memory") {
+            status = "translation: memory"
+            await checkMemory(report, translation)
         }
         await turn(toLandscape: false)
         report.finish()
