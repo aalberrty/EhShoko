@@ -12,7 +12,11 @@ import XCTest
 /// - the finger goes to either edge of the screen, and from one edge to the other in one drag:
 ///   the handle stops whole, 8 pt inside the safe area (clear of the sensor housing), and
 ///   that limit is reached;
-/// - a finger that comes down beside the handle's middle, anywhere in a 44 pt square, takes
+/// - on the way there, at every layout of the handle while the finger moved, the handle stood
+///   where the finger asked for it and never went back while the finger went on: the app's
+///   probe says so after each drag (`ReaderWipeProbe`, `-ReaderWipeProbe YES`). A handle that
+///   stands in two places on alternate frames looks like two handles and rests like one;
+/// - a finger that comes down beside the handle's middle, anywhere in the 44 pt square around it, takes
 ///   it, and the handle keeps its distance from the finger;
 /// - there is one handle, before and after every drag, and no drag turns the page or shows or
 ///   hides the controls; a tap on the handle does neither;
@@ -43,13 +47,13 @@ extension TranslationWalks {
         for direction in directions {
             var group: [Step] = open(
                 style, script: "translates",
-                extra: ["-settings.readingDirection", "<integer>\(direction.setting)</integer>"]
+                extra: ["-settings.readingDirection", "<integer>\(direction.setting)</integer>", "-ReaderWipeProbe", "YES"]
             )
             group += press()
             group += [.tap(compare), .pause(seconds: 2), .wait(wipeHandle)]
-            group.append(.group("upright", across(turned: false) + beside + undisturbed(direction)))
+            group.append(.group("upright", across(turned: false) + beside + undisturbed(direction, style)))
             group.append(.group("zoomed", zoomed))
-            group.append(.group("controls hidden", hidden))
+            group.append(.group("controls hidden", hidden(style)))
             if style == .ledger {
                 group.append(.group("sheet pulled up", pulledUp))
             }
@@ -95,11 +99,11 @@ extension TranslationWalks {
 
     /// The drags above turned no page and left the controls showing; a tap on the handle does
     /// neither; away from the handle a tap and a swipe do what they did before.
-    private static func undisturbed(_ direction: Direction) -> [Step] {
+    private static func undisturbed(_ direction: Direction, _ style: Style) -> [Step] {
         var steps: [Step] = [
-            .expect(page(103)), .expect(Screens.readerClose),
+            .expect(page(103)), controls(style, show: true),
             .check("tap the handle") { runner in try WipeDrags(runner).tap() },
-            .pause(seconds: 1), .expect(Screens.readerClose), .expect(page(103)),
+            .pause(seconds: 1), controls(style, show: true), .expect(page(103)),
         ]
         if direction.isPaged {
             // A swipe on the page above the handle turns it, as without Compare.
@@ -139,12 +143,20 @@ extension TranslationWalks {
     }
 
     /// The wipe stays while the controls hide; a drag of its handle does not bring them back.
-    private static let hidden: [Step] = [
-        .tapPoint(x: 0.5, y: 0.28), .waitGone(Screens.readerClose, timeout: 5),
-        drag(to: 0.3), drag(to: 0.7), drag(to: 0), drag(to: 1), drag(to: 0.5),
-        .pause(seconds: 1), .waitGone(Screens.readerClose, timeout: 1),
-        .tapPoint(x: 0.5, y: 0.28), .wait(Screens.readerClose),
-    ]
+    private static func hidden(_ style: Style) -> [Step] {
+        [
+            .tapPoint(x: 0.5, y: 0.28), controls(style, show: false),
+            drag(to: 0.3), drag(to: 0.7), drag(to: 0), drag(to: 1), drag(to: 0.5),
+            .pause(seconds: 1), controls(style, show: false),
+            .tapPoint(x: 0.5, y: 0.28), controls(style, show: true),
+        ]
+    }
+
+    private static func controls(_ style: Style, show: Bool) -> Step {
+        .check(show ? "the controls show" : "the controls are hidden") { runner in
+            try WipeDrags(runner).controls(show: show, in: style)
+        }
+    }
 
     /// Ledger's sheet at its open height: the handle stands in the part of the page above it.
     private static let pulledUp: [Step] = [
@@ -162,6 +174,7 @@ struct WipeDrags {
     /// The handle is a circle of this size, and stops `margin` inside the safe area's sides.
     static let size: CGFloat = 44
     static let margin: CGFloat = 8
+    static let probeIdentifier = "reader.wipe.probe"
 
     let runner: WalkRunner
 
@@ -213,8 +226,68 @@ struct WipeDrags {
         point(CGPoint(x: frame.midX, y: frame.midY)).tap()
     }
 
+    /// Waits until the reader's controls show, or are hidden. A hidden control stays in the
+    /// tree, and XCTest calls it hittable wherever nothing else lies under it: in the bands
+    /// above and below a page that does not fill the screen, which is where Close and Wall's
+    /// pill are. So this asks what cannot be mistaken: Ledger's sheet is presented only while
+    /// its controls show, and Wall's Close slides up out of the safe area as it hides (the
+    /// probe's element is at the safe area's top).
+    func controls(show: Bool, in style: Style) throws {
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while true {
+            if try controlsShow(in: style) == show { return }
+            guard Date() < deadline else {
+                throw runner.failure(show ? "the controls did not show" : "the controls were still showing")
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+    }
+
+    private func controlsShow(in style: Style) throws -> Bool {
+        if style == .ledger {
+            return TranslationWalks.grabber.element(in: app).exists
+        }
+        let close = Screens.readerCloseInTree.element(in: app)
+        let top = app.descendants(matching: .any).matching(identifier: Self.probeIdentifier).firstMatch
+        guard close.exists, top.exists else {
+            throw runner.failure("the reader's Close or the wipe's probe is not in the tree")
+        }
+        return close.frame.minY >= top.frame.minY
+    }
+
+    /// What the app's probe said after the last drag: "drag 3: 41 moves, worst 0.0 pt, 0 reversals".
+    private struct Probe {
+        var drags = 0
+        var moves = 0
+        var worst = 0.0
+        var reversals = 0
+        var text = ""
+
+        init(_ text: String) {
+            self.text = text
+            let numbers = text.split(whereSeparator: { !($0.isNumber || $0 == ".") }).compactMap { Double($0) }
+            guard numbers.count == 4 else {
+                drags = Int(numbers.first ?? 0)
+                return
+            }
+            drags = Int(numbers[0])
+            moves = Int(numbers[1])
+            worst = numbers[2]
+            reversals = Int(numbers[3])
+        }
+    }
+
+    private func probe() throws -> Probe {
+        let element = app.descendants(matching: .any).matching(identifier: Self.probeIdentifier).firstMatch
+        guard element.exists, let value = element.value as? String else {
+            throw runner.failure("the wipe's probe is not in the tree (launch with -ReaderWipeProbe YES)")
+        }
+        return Probe(value)
+    }
+
     private func drag(from start: CGPoint, toX x: CGFloat, handle before: CGRect, velocity: Double) throws {
         let limits = try limits()
+        let dragsBefore = try probe().drags
         point(start).press(
             forDuration: 0.15, thenDragTo: point(CGPoint(x: x, y: start.y)),
             withVelocity: XCUIGestureVelocity(rawValue: velocity), thenHoldForDuration: 0.4
@@ -226,9 +299,16 @@ struct WipeDrags {
             format: "finger %.1f → %.1f, handle %.1f → %.1f, belongs at %.1f (limits %.1f…%.1f): %.1f pt off",
             start.x, x, before.midX, after.midX, wanted, limits.lowerBound, limits.upperBound, off
         )
-        runner.note(line)
+        let probe = try probe()
+        runner.note(line + "; on the way: " + probe.text)
         guard abs(off) <= Self.tolerance else { throw runner.failure(line) }
-        guard after.minX >= 0, after.maxX <= app.frame.width else {
+        guard probe.drags == dragsBefore + 1, probe.moves >= 2 else {
+            throw runner.failure("the handle did not take the finger's drag (probe before: drag \(dragsBefore); after: \(probe.text))")
+        }
+        guard probe.worst <= Double(Self.tolerance), probe.reversals == 0 else {
+            throw runner.failure("on the way the handle left the finger: \(probe.text) (allowed \(Self.tolerance) pt, no reversal)")
+        }
+        guard after.midX - Self.size / 2 >= 0, after.midX + Self.size / 2 <= app.frame.width else {
             throw runner.failure("the handle is not whole on the screen: \(Self.text(after))")
         }
     }
