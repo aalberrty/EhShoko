@@ -1192,6 +1192,7 @@
 "reader.translate.switch" = "%@ に翻訳";
 "reader.translate.group" = "翻訳 · この %@ 上で";
 "reader.translate.status.preparing" = "翻訳の準備中…";
+"reader.translate.status.preparing.long_wait" = "アップデート後の初回は最大1分かかります。";
 "reader.translate.status.translating" = "%d ページ目を翻訳中…";
 "reader.translate.status.hold" = "「翻訳」を長押しすると原文を表示";
 "reader.translate.status.failed" = "%d ページ目を翻訳できませんでした";
@@ -1244,7 +1245,7 @@
 "settings.translation.desc.repaint.big_lama" = "同じことを汎用モデルで行います。サイズは大きめです";
 "settings.translation.repaint.off_for_translator" = "%@ で翻訳する間はオフ：両方はメモリに収まりません";
 "settings.translation.sound_effects" = "描き文字の効果音を翻訳";
-"settings.translation.sound_effects.footer" = "オンにすると、絵に描かれた効果音も消して翻訳するため、ページの変化が大きくなります。翻訳済みのページは、次に読むときにもう一度翻訳されます。";
+"settings.translation.sound_effects.footer" = "オンにすると、絵に描かれた効果音も消して翻訳するため、ページの変化が大きくなり、時間も約3倍かかります。翻訳済みのページは、次に読むときにもう一度翻訳されます。";
 "settings.translation.sound_effects.unavailable" = "%@ は効果音をほかの文字と区別しないため、この設定は何も変えません。";
 "settings.translation.figure.found_balloon" = "見つかった吹き出しの文字";
 "settings.translation.figure.found_notes" = "見つかった手書き文字";

@@ -37,6 +37,13 @@ extension ReaderTranslationStatus {
         }
     }
 
+    /// The second line under "Getting translation ready…" once it has lasted 5 s
+    /// (`ReaderTranslationModel.isGettingReadyLong`): after an update of the app the first
+    /// load takes up to a minute.
+    static var longWaitText: String {
+        Strings.Status.Preparing.longWait
+    }
+
     /// Shelf's line for a page that is done.
     static var doneText: String {
         "\(Strings.target) · \(Strings.Status.hold)"

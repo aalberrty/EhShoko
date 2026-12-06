@@ -1192,6 +1192,7 @@
 "reader.translate.switch" = "翻译为%@";
 "reader.translate.group" = "翻译 · 在此 %@ 上";
 "reader.translate.status.preparing" = "正在准备翻译…";
+"reader.translate.status.preparing.long_wait" = "更新后首次准备最多需要一分钟。";
 "reader.translate.status.translating" = "正在翻译第 %d 页…";
 "reader.translate.status.hold" = "按住“翻译”可查看原文";
 "reader.translate.status.failed" = "无法翻译第 %d 页";
@@ -1244,7 +1245,7 @@
 "settings.translation.desc.repaint.big_lama" = "效果相同，使用通用模型，体积更大";
 "settings.translation.repaint.off_for_translator" = "以 %@ 翻译时关闭：两者无法同时放入内存";
 "settings.translation.sound_effects" = "翻译画中的拟声词";
-"settings.translation.sound_effects.footer" = "开启后，画面上绘制的拟声词也会被擦除并翻译，因此每页的改动更大。已翻译的页面会在阅读时重新翻译。";
+"settings.translation.sound_effects.footer" = "开启后，画面上绘制的拟声词也会被擦除并翻译，因此每页的改动更大，耗时约为原来的三倍。已翻译的页面会在阅读时重新翻译。";
 "settings.translation.sound_effects.unavailable" = "%@ 不区分拟声词与其他文字，因此此设置不起作用。";
 "settings.translation.figure.found_balloon" = "找到的气泡文字";
 "settings.translation.figure.found_notes" = "找到的手写文字";

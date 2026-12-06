@@ -52,6 +52,11 @@ nonisolated struct ReaderTranslationPageStatuses: Equatable {
         return statuses[page].flatMap { ReaderTranslationStatus($0, page: page) }
     }
 
+    /// Whether a page in the window waits for the models to load.
+    var isLoadingModels: Bool {
+        statuses.values.contains(.loadingModels)
+    }
+
     /// Whether the page has failed, by the service or by the reader.
     func hasFailed(_ page: Int) -> Bool {
         status(of: page) == .failed(page: page)

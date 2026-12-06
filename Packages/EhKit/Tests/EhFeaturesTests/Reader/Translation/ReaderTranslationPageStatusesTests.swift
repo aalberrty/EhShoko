@@ -72,4 +72,15 @@ import Testing
         all.record(.translating, of: 5)
         #expect(!all.hasFailed(5))
     }
+
+    @Test func theModelsLoadWhileAnyPageInTheWindowWaitsForThem() {
+        var pages = statuses([4: .translating, 5: .loadingModels])
+        #expect(pages.isLoadingModels)
+        pages.keep(only: [4])
+        #expect(!pages.isLoadingModels)
+        #expect(!statuses([4: .failed(.pipelineFailed), 5: .nothingToDraw]).isLoadingModels)
+        pages = statuses([5: .loadingModels])
+        pages.clear()
+        #expect(!pages.isLoadingModels)
+    }
 }
