@@ -2301,6 +2301,10 @@ internal enum L10n {
           internal static func translating(_ p1: Int) -> String {
             return L10n.tr("Localizable", "reader.translate.status.translating", p1, fallback: "Translating page %d…")
           }
+          internal enum Preparing {
+            /// The first time after an update takes up to a minute.
+            internal static let longWait = L10n.tr("Localizable", "reader.translate.status.preparing.long_wait", fallback: "The first time after an update takes up to a minute.")
+          }
         }
         internal enum Wipe {
           /// 原文
@@ -2917,8 +2921,8 @@ internal enum L10n {
           }
         }
         internal enum SoundEffects {
-          /// When on, sound effects drawn on the artwork are also erased and translated, so pages change more. Pages already translated are translated again when you read them.
-          internal static let footer = L10n.tr("Localizable", "settings.translation.sound_effects.footer", fallback: "When on, sound effects drawn on the artwork are also erased and translated, so pages change more. Pages already translated are translated again when you read them.")
+          /// When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.
+          internal static let footer = L10n.tr("Localizable", "settings.translation.sound_effects.footer", fallback: "When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.")
           /// %@ does not tell sound effects from other text, so this changes nothing.
           internal static func unavailable(_ p1: Any) -> String {
             return L10n.tr("Localizable", "settings.translation.sound_effects.unavailable", String(describing: p1), fallback: "%@ does not tell sound effects from other text, so this changes nothing.")

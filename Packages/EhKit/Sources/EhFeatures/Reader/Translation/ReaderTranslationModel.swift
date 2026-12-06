@@ -56,6 +56,9 @@ public final class ReaderTranslationModel {
     /// Translate was pressed without models; it turns on when they are installed, as long as
     /// this reader is open.
     public private(set) var isWaitingForModels = false
+    /// The status is "Getting translation ready…" and the models have loaded for 5 s
+    /// (`ReaderTranslationLongWait`): the controls say the first time after an update is long.
+    public private(set) var isGettingReadyLong = false
     /// Whether the model store has been looked at: after the first page, or at a press.
     private var hasLookedAtStore = false
 
@@ -84,6 +87,7 @@ public final class ReaderTranslationModel {
     @ObservationIgnored private var pressTask: Task<Void, Never>?
     @ObservationIgnored private var installWatch: Task<Void, Never>?
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
+    @ObservationIgnored let longWait = ReaderTranslationLongWait()
 
     // Each is made on its first read: the store after the first page, the service at a press.
     @ObservationIgnored @Dependency(\.pageTranslation) private var pageTranslation
@@ -233,6 +237,8 @@ public final class ReaderTranslationModel {
         guard !isClosed else { return }
         isClosed = true
         for task in [countTask, pressTask, installWatch, eventsTask] { task?.cancel() }
+        longWait.stop()
+        isGettingReadyLong = false
         isWaitingForModels = false
         session?.close()
         session = nil
@@ -350,7 +356,11 @@ public final class ReaderTranslationModel {
         // A late event of a page that left the window, or of a reader that turned it off.
         guard isOn, sentWindow.pages.contains(where: { $0.index == page }) else { return }
         pageStatuses.record(event.status, of: page)
-        if page == host?.currentPage || pagesOnScreen.contains(page) { refreshStatus() }
+        if page == host?.currentPage || pagesOnScreen.contains(page) {
+            refreshStatus()
+        } else {
+            refreshLongWait()
+        }
     }
 
     private func refreshStatus() {
@@ -361,6 +371,17 @@ public final class ReaderTranslationModel {
         }
         if status != new { status = new }
         if failedPagesOnScreen != failed { failedPagesOnScreen = failed }
+        refreshLongWait()
+    }
+
+    /// The models load while a page in the window waits for them, whichever page the status
+    /// speaks for, so a page turn does not count the 5 s again.
+    private func refreshLongWait() {
+        longWait.update(isLoading: isOn && pageStatuses.isLoadingModels) { [weak self] in
+            self?.refreshLongWait()
+        }
+        let isLong = longWait.hasLasted && status == .gettingReady
+        if isGettingReadyLong != isLong { isGettingReadyLong = isLong }
     }
 
     private func sendDisplay() {
