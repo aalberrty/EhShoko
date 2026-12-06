@@ -60,8 +60,9 @@ extension PageTranslationMeasurements {
         row(.translator(.galTransl4B), .firstLoad, .seconds(4.7), .phone),
         row(.translator(.galTransl4B), .heat, .hotFrom(page: 5), .phone),
 
-        // Measured in the app's own pipeline on the phone, the repaint model on and the image
-        // cache full; the other language models' figures are each model alone.
+        // Sakura's and Hy-MT2's figures were measured in the app's own pipeline on the phone,
+        // the repaint model on and the image cache full. GalTransl's and Qwen3.5's are each
+        // model alone: in the pipeline they starved the other models and are not offered.
         row(.translator(.sakura1_5B), .linesFullyRight, .tally(61, of: 88), .pagesMac),
         row(.translator(.sakura1_5B), .linesWithSeriousError, .tally(14, of: 88), .pagesMac),
         row(.translator(.sakura1_5B), .timePerPage, .seconds(4.7), .phone),
@@ -72,11 +73,11 @@ extension PageTranslationMeasurements {
 
         row(.translator(.hyMT2), .linesFullyRight, .tally(48, of: 88), .pagesMac, .largerFile),
         row(.translator(.hyMT2), .linesWithSeriousError, .tally(25, of: 88), .pagesMac, .largerFile),
-        row(.translator(.hyMT2), .timePerPage, .seconds(6.0), .phone),
-        row(.translator(.hyMT2), .memory, .megabytes(163), .phone),
-        row(.translator(.hyMT2), .graphicsMemory, .megabytes(1394), .phone),
-        row(.translator(.hyMT2), .firstLoad, .seconds(1.3), .phone),
-        row(.translator(.hyMT2), .heat, .hotFrom(page: 11), .phone),
+        row(.translator(.hyMT2), .timePerPage, .seconds(3.3), .phone),
+        row(.translator(.hyMT2), .memory, .megabytes(145), .phone),
+        row(.translator(.hyMT2), .graphicsMemory, .megabytes(1393), .phone),
+        row(.translator(.hyMT2), .firstLoad, .seconds(0.3), .phone),
+        row(.translator(.hyMT2), .heat, .hotFrom(page: 20), .phone),
 
         row(.translator(.qwen35_4B), .linesFullyRight, .tally(42, of: 88), .pagesMac),
         row(.translator(.qwen35_4B), .linesWithSeriousError, .tally(32, of: 88), .pagesMac),

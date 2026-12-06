@@ -92,7 +92,9 @@ public enum PageTranslationMeasurements {
     /// That phone's memory as it reports it, in bytes.
     public static let phoneMemory: UInt64 = 5_911_085_056
     /// The translators that did not fit in that phone's memory beside the repaint model and a
-    /// full image cache (`PageTranslationMemoryFit`). None until one is measured not to.
+    /// full image cache (`PageTranslationMemoryFit`). None: the two translators offered
+    /// that hold graphics memory (Sakura 1.5B, Hy-MT2 1.8B) ran beside it, and the two 4B
+    /// models were as slow with it off as with it on, so they are not offered at all.
     public static let translatorsWithoutRepaint: Set<TranslatorChoice> = []
 
     public static func figures(for choice: TextDetectorChoice) -> [MeasuredFigure] {
