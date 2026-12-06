@@ -58,22 +58,48 @@ nonisolated enum StagePieces {
         canvas.box(86, y + 14, 10, 1.8, SchematicPalette.white)
     }
 
-    /// Ledger's reader sheet pulled up: the page number, the slider, a strip, two groups and
-    /// four pills.
+    /// Where Ledger's reader sheet pulled up starts: its height is the real open sheet's
+    /// (`LedgerSheetHeights`, 382 pt at the default text size) and the safe area under it, 416
+    /// of an iPhone 17's 874 pt, so 76 of the stage's 160 units.
+    static let openSheetTop: CGFloat = 84
+
+    /// Ledger's reader sheet pulled up: its rows at the real sheet's proportions (one point is
+    /// about 0.18 units): the page number, the slider, a strip, the reading group and four pills.
     private static func openSheet(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
-        canvas.drop(0, 78, 100, 82, 9, dy: -1.5, strength: 1.2)
-        canvas.box(0, 78, 100, 82, palette.surface, 9)
-        canvas.box(44, 80.5, 12, 1.6, palette.tertiary)
-        canvas.box(8, 86, 26, 5.5, palette.label)
-        canvas.box(70, 87.5, 22, 2.4, palette.tertiary)
-        ReaderSchematic.slider(canvas, x: 12, y: 97, width: 76)
-        ReaderSchematic.strip(canvas, top: 104, count: 9, width: 6)
-        canvas.box(6, 119, 88, 12, palette.raised, 4)
-        canvas.box(8, 121, 28, 8, palette.fill, 3)
-        canvas.box(6, 134, 88, 10, palette.raised, 4)
+        let top = openSheetTop
+        canvas.drop(0, top, 100, 160 - top, 9, dy: -1.5, strength: 1.2)
+        canvas.box(0, top, 100, 160 - top, palette.surface, 9)
+        canvas.box(44, top + 2.5, 12, 1.6, palette.tertiary)
+        // The header, 22 to 66 pt from the top.
+        canvas.box(8, top + 5.6, 26, 5, palette.label)
+        canvas.box(70, top + 6.9, 22, 2.4, palette.tertiary)
+        // The slider, to 102 pt; the strip, to 164 pt.
+        ReaderSchematic.slider(canvas, x: 12, y: top + 14.5, width: 76)
+        ReaderSchematic.strip(canvas, top: top + 20.3, count: 9, width: 5.5)
+        openSheetGroup(canvas, top: top + 31.8)
+        // The pills, 326 to 366 pt.
         for pill in 0..<4 {
-            canvas.box(6 + CGFloat(pill) * 22.7, 148, 20, 8, palette.fill, 4)
+            canvas.box(6 + CGFloat(pill) * 22.7, top + 59.6, 20, 7.3, palette.fill, 3.65)
+        }
+    }
+
+    /// The open sheet's reading group, 142 pt tall: the reading direction as a segmented
+    /// control, then Auto-play and Live Text, each with a symbol, its name and a switch.
+    private static func openSheetGroup(_ canvas: SchematicCanvas, top: CGFloat) {
+        let palette = canvas.palette
+        canvas.card(6, top, 88, 26, palette.raised, 4)
+        canvas.box(8.5, top + 1.6, 83, 5.9, palette.fill, 2.9)
+        canvas.box(9, top + 2.1, 27.3, 4.9, palette.surface, 2.4)
+        for (row, rowTop) in [top + 9.1, top + 17.5].enumerated() {
+            canvas.rule(16, rowTop, 78)
+            canvas.box(9.5, rowTop + 2.9, 3.4, 2.6, palette.secondary, 0.8)
+            canvas.box(16, rowTop + 3.3, row == 0 ? 18 : 15, 1.8, palette.label)
+            if row == 0 {
+                canvas.box(66, rowTop + 3.3, 9, 1.8, palette.tertiary)
+            }
+            canvas.box(80, rowTop + 2.1, 10, 4.2, palette.fill, 2.1)
+            canvas.circle(80.4, rowTop + 2.5, 3.4, SchematicPalette.white)
         }
     }
 
