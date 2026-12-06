@@ -80,7 +80,7 @@ import Testing
     /// pipeline, so a translator the app offers has every phone figure measured.
     @Test func theTranslatorsOfferedAreTheOnesMeasuredOnThePhone() {
         let offered = TranslatorChoice.allCases.filter { catalog.artifact($0.artifact) != nil }
-        #expect(offered == [.jmtFast1, .sakura1_5B])
+        #expect(offered == [.jmtFast1, .sakura1_5B, .hyMT2])
         for choice in offered {
             let figures = PageTranslationMeasurements.figures(for: choice)
             #expect(!figures.isEmpty && figures.allSatisfy { $0.value != .notMeasured }, "\(choice)")
@@ -89,6 +89,15 @@ import Testing
         #expect(sakura?.loading == .languageModel(promptFamily: "sakura"))
         #expect(sakura?.sharing == .fromPublisher)
         #expect(sakura?.files.map(\.path) == ["sakura-1.5b-qwen2.5-v1.0-Q5KS.gguf"])
+        // Hy-MT2 as the one file the phone ran; the larger file it was judged on is not one.
+        let hyMT2 = catalog.artifact(.hyMT2)
+        #expect(hyMT2?.loading == .languageModel(promptFamily: "hymt2"))
+        #expect(hyMT2?.sharing == .fromPublisher)
+        #expect(hyMT2?.files.map(\.path) == ["Hy-MT2-1.8B-Q4_K_M.gguf"])
+        #expect(hyMT2?.credit.nonCommercial == false)
+        // The 4B models ran too and starved the other models: nothing of them is listed,
+        // so nothing of them can be downloaded.
+        #expect(catalog.artifact(.galTransl4B) == nil && catalog.artifact(.qwen35_4B) == nil)
     }
 
     /// The default detector comes first, and the one everyone may have before the last.

@@ -53,8 +53,10 @@ def model_scope(repository):
 
 
 # In the order choices fall back: of a kind, an earlier model is preferred when the chosen
-# one cannot be had. `listed: False` keeps an artifact out of the catalog until it has been
-# measured on the phone; `--include <id>` adds it.
+# one cannot be had. `listed: False` keeps an artifact out of the catalog: a language model
+# is listed only after it ran on the iPhone inside the app's pipeline. The two 4B models
+# did and are not offered there (they leave the other models too little memory);
+# `--include <id>` adds one for a build that tries it on another device.
 #
 # sharing: fromPublisher (downloaded where its author offers it), publicStore (the project
 # may pass a copy on), privateOnly (it may not).
@@ -186,8 +188,10 @@ ARTIFACTS = [
         },
     },
     {
+        # Listed after its run on the iPhone (2026-12-05): the Q4_K_M file the phone ran.
+        # Its accuracy was judged on the larger Q6_K file, which the app never downloads.
         "id": "mt-hy-mt2-1.8b", "version": "1", "role": "translator", "sharing": "fromPublisher",
-        "loading": {"languageModel": "hymt2"}, "listed": False,
+        "loading": {"languageModel": "hymt2"},
         "publisher": [
             hugging_face("tencent/Hy-MT2-1.8B-GGUF", "a0c709d9fac510f2c807aa3af52872340dc37a4a"),
             model_scope("Tencent-Hunyuan/Hy-MT2-1.8B-GGUF"),
