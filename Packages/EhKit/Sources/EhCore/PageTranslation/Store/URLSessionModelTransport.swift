@@ -19,6 +19,10 @@ public final class URLSessionModelTransport: ModelTransport {
     private let handler: Handler
     private let identifier: String?
     private let resolver: ModelAddressResolver?
+    private let observer: TransferObserver?
+
+    /// Told how each range that is asked for was met. Called from any thread.
+    public typealias TransferObserver = @Sendable (ModelChunkRequest, ModelTransferStart) -> Void
 
     /// - Parameters:
     ///   - identifier: the background session's name, or `nil` for a session that is not one.
@@ -26,13 +30,19 @@ public final class URLSessionModelTransport: ModelTransport {
     ///   - resolverConfiguration: the session that takes a request with a token past the
     ///     redirects of its own host. A background session needs one; a session that asks
     ///     its delegate about redirects does not.
+    ///   - allowsCellularAccess: false keeps every transfer off mobile data and other
+    ///     networks the system calls expensive. The app's own transport allows them: its
+    ///     design has no "Wi-Fi only" switch. A measuring run on someone's phone does not.
+    ///   - observer: for a measuring run, which counts the requests a resumed download makes.
     public init(
         configuration: URLSessionConfiguration, identifier: String?, root: URL,
-        resolverConfiguration: URLSessionConfiguration? = nil
+        resolverConfiguration: URLSessionConfiguration? = nil, allowsCellularAccess: Bool = true,
+        observer: TransferObserver? = nil
     ) {
-        let handler = Handler(root: root)
+        let handler = Handler(root: root, allowsCellularAccess: allowsCellularAccess)
         self.handler = handler
         self.identifier = identifier
+        self.observer = observer
         session = URLSession(configuration: configuration, delegate: handler, delegateQueue: nil)
         resolver = resolverConfiguration.map(ModelAddressResolver.init(configuration:))
     }
@@ -44,8 +54,14 @@ public final class URLSessionModelTransport: ModelTransport {
 
     /// The transport of the app: a background session that sends no cookie, keeps no cache
     /// and wakes the app when its transfers are done.
-    public static func background(identifier: String, root: URL) -> URLSessionModelTransport {
+    public static func background(
+        identifier: String, root: URL, allowsCellularAccess: Bool = true, observer: TransferObserver? = nil
+    ) -> URLSessionModelTransport {
         let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
+        if !allowsCellularAccess {
+            configuration.allowsCellularAccess = false
+            configuration.allowsExpensiveNetworkAccess = false
+        }
         configuration.sessionSendsLaunchEvents = true
         configuration.isDiscretionary = false
         configuration.httpCookieStorage = nil
@@ -60,7 +76,8 @@ public final class URLSessionModelTransport: ModelTransport {
         resolving.urlCache = nil
         resolving.timeoutIntervalForRequest = 30
         return URLSessionModelTransport(
-            configuration: configuration, identifier: identifier, root: root, resolverConfiguration: resolving
+            configuration: configuration, identifier: identifier, root: root, resolverConfiguration: resolving,
+            allowsCellularAccess: allowsCellularAccess, observer: observer
         )
     }
 
@@ -78,13 +95,19 @@ public final class URLSessionModelTransport: ModelTransport {
             request.url = await resolver.address(for: request.url, token: request.token)
             try Task.checkCancellation()
         }
-        return try await withTaskCancellationHandler { [request] in
+        return try await withTaskCancellationHandler { [request, observer] in
             try await withCheckedThrowingContinuation { continuation in
                 switch handler.register(ticket, request: request, received: received, continuation, in: session) {
-                case .delivered: continuation.resume(returning: .finished)
-                case .alreadyAwaited: continuation.resume(throwing: ModelTransportFailure.rangeAlreadyAwaited)
-                case .joined: break
-                case .started(let task): task.resume()
+                case .delivered:
+                    observer?(request, .delivered)
+                    continuation.resume(returning: .finished)
+                case .alreadyAwaited:
+                    continuation.resume(throwing: ModelTransportFailure.rangeAlreadyAwaited)
+                case .joined:
+                    observer?(request, .joined)
+                case .started(let task):
+                    observer?(request, .started)
+                    task.resume()
                 }
                 // The task may have been cancelled before there was anything to stop.
                 if Task.isCancelled { handler.cancel(ticket) }
@@ -116,10 +139,12 @@ public enum ModelTransportFailure: Error, Equatable {
 
 private final class Handler: NSObject, URLSessionDownloadDelegate, Sendable {
     let root: URL
+    let allowsCellularAccess: Bool
     let state = TransferState()
 
-    init(root: URL) {
+    init(root: URL, allowsCellularAccess: Bool) {
         self.root = root
+        self.allowsCellularAccess = allowsCellularAccess
     }
 
     enum Registration: Sendable {
@@ -138,7 +163,9 @@ private final class Handler: NSObject, URLSessionDownloadDelegate, Sendable {
             guard state.waiters[ticket] == nil else { return .alreadyAwaited }
             state.waiters[ticket] = Waiter(continuation: continuation, received: received)
             if state.tasks[ticket] != nil { return .joined }
-            let task = session.downloadTask(with: ModelChunkDelivery.urlRequest(for: request))
+            let task = session.downloadTask(
+                with: ModelChunkDelivery.urlRequest(for: request, allowsCellularAccess: allowsCellularAccess)
+            )
             task.taskDescription = ticket.description
             state.tasks[ticket] = task
             return .started(task)

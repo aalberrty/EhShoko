@@ -19,6 +19,11 @@ struct MainApp: App {
             if HarnessRequest.atLaunch == .part {
                 PartHarnessDependencies.install(in: &$0)
             }
+            // The translation harness's download run counts the model store's transfers, on
+            // a store of its own over the app's folder and session.
+            if HarnessRequest.atLaunch == .translation {
+                TranslationHarnessStore.install(in: &$0)
+            }
             #endif
         }
     }

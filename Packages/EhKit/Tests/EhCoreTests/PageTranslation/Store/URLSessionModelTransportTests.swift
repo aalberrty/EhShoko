@@ -349,6 +349,51 @@ final class QuestionStubURLProtocol: StubURLProtocol, @unchecked Sendable {
         #expect(StubURLProtocol.seen(host: store).isEmpty)
     }
 
+    /// What a measuring run counts after the app was ended in the middle of a download: a
+    /// range that is in place is not asked of the source again, and the observer says so.
+    @Test func theObserverTellsANewRequestFromARangeThatHadArrived() async throws {
+        StubURLProtocol.serve(data, host: store)
+        let starts = Shared<[ModelTransferStart]>([])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let transport = URLSessionModelTransport(
+            configuration: configuration, identifier: nil, root: root, observer: { _, start in
+                starts.update { $0.append(start) }
+            }
+        )
+        let request = request(1024..<2048)
+
+        #expect(try await transport.fetch(request) { _ in } == .finished)
+        #expect(try await transport.fetch(request) { _ in } == .finished)
+
+        #expect(starts.get() == [.started, .delivered])
+        #expect(StubURLProtocol.seen(host: store).count == 1)
+    }
+
+    @Test func aTransportKeptOffMobileDataSaysSoInEveryRequest() async throws {
+        let request = request(0..<1024)
+
+        let open = ModelChunkDelivery.urlRequest(for: request)
+        let wifiOnly = ModelChunkDelivery.urlRequest(for: request, allowsCellularAccess: false)
+
+        #expect(open.allowsCellularAccess)
+        #expect(open.allowsExpensiveNetworkAccess)
+        #expect(!wifiOnly.allowsCellularAccess)
+        #expect(!wifiOnly.allowsExpensiveNetworkAccess)
+        // Nothing else about the request changes.
+        #expect(wifiOnly.allHTTPHeaderFields == open.allHTTPHeaderFields)
+        #expect(wifiOnly.url == open.url)
+    }
+
+    /// The tests are built without the `HARNESS` condition, as every release build is.
+    @Test func theAppsOwnTransportMayUseMobileDataUnlessTheBuildIsAMeasuringOne() {
+        #if HARNESS
+        #expect(!PageTranslationModelStore.liveTransportAllowsCellularAccess)
+        #else
+        #expect(PageTranslationModelStore.liveTransportAllowsCellularAccess)
+        #endif
+    }
+
     @Test func onlyItsOwnBackgroundSessionIsIts() {
         let transport = URLSessionModelTransport(configuration: .ephemeral, identifier: "the.session", root: root)
 

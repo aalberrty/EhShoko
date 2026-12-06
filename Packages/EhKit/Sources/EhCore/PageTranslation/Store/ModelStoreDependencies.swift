@@ -14,7 +14,10 @@ extension PageTranslationModelStore: DependencyKey {
         let layout = ModelStoreLayout.applicationSupport
         let environment = ModelStoreEnvironment(
             layout: layout,
-            transport: URLSessionModelTransport.background(identifier: backgroundSessionIdentifier, root: layout.root),
+            transport: URLSessionModelTransport.background(
+                identifier: backgroundSessionIdentifier, root: layout.root,
+                allowsCellularAccess: liveTransportAllowsCellularAccess
+            ),
             compiler: .coreML,
             tokens: .keychain,
             freeSpace: ModelStoreEnvironment.volumeFreeSpace,
@@ -23,6 +26,26 @@ extension PageTranslationModelStore: DependencyKey {
         )
         return PageTranslationModelStore(environment: environment, choices: .settings(SettingsStoreKey.liveValue))
     }()
+
+    /// Whether the app's own transfers may use mobile data. They may: the design has no
+    /// "Wi-Fi only" switch, and every build without the `HARNESS` compile condition, each
+    /// release among them, is as before.
+    ///
+    /// A build with `HARNESS` is only ever a measuring build on someone's phone. There a
+    /// measuring run leaves a download to the system, the system wakes the app when it is
+    /// done, and the app starts without the run's arguments: it is this store that then asks
+    /// again for a range that failed. In such a build it is kept to Wi-Fi like the run's own
+    /// store, so that no measurement spends the owner's data plan. The condition reaches the
+    /// package because it is given to `xcodebuild` on its command line, which sets it for
+    /// every target; the harness writes this value into each result, and a sitting does not
+    /// start on a build that says true.
+    public nonisolated static var liveTransportAllowsCellularAccess: Bool {
+        #if HARNESS
+        false
+        #else
+        true
+        #endif
+    }
 
     /// A store over an empty temporary folder whose transport reports an issue for any
     /// request, so a test that forgets to install its own can never reach the network.

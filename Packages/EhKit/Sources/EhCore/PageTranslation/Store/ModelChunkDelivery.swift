@@ -4,8 +4,18 @@ import Foundation
 enum ModelChunkDelivery {
     /// The request for one range: the range, the token for this address, and nothing else
     /// about the app or the user.
-    static func urlRequest(for request: ModelChunkRequest) -> URLRequest {
-        urlRequest(url: request.url, range: request.range, token: request.token)
+    ///
+    /// `allowsCellularAccess` is false for a transport that keeps to Wi-Fi: the request is then
+    /// refused mobile data and every other network the system calls expensive (a personal
+    /// hotspot), and waits for another network instead. It is a property of the request, so
+    /// the system keeps it with a transfer that outlives the app.
+    static func urlRequest(for request: ModelChunkRequest, allowsCellularAccess: Bool = true) -> URLRequest {
+        var urlRequest = urlRequest(url: request.url, range: request.range, token: request.token)
+        if !allowsCellularAccess {
+            urlRequest.allowsCellularAccess = false
+            urlRequest.allowsExpensiveNetworkAccess = false
+        }
+        return urlRequest
     }
 
     static func urlRequest(url: URL, range: Range<Int64>, token: String?) -> URLRequest {
