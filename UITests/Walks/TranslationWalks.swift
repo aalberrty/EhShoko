@@ -9,14 +9,14 @@
 /// | `translation-settings`, `translation-settings-large` | Settings › Translation, its four selection screens and Models and licences; at the default and the largest text size |
 /// | `translation-sheet` | The download sheet with no model source, and Open Settings pushed inside it |
 /// | `translation-shelf-two-pages`, `-wall-`, `-ledger-` | On an iPad in landscape with two pages: Translate on, Compare (Wall, Ledger), a failed page |
-/// | `translation-wipe-landscape` | Wall's Compare in landscape, the handle swiped to either end: it stops inside the safe area, clear of the sensor housing |
+/// | `translation-wipe-wall`, `-ledger` | Compare's handle taken by a finger and dragged, in each reading direction, upright and on the side: it stays under the finger to both ends, there is one of it, and it takes nothing from the page (`TranslationWalks+Wipe.swift`). These fail when the handle is not where the finger is |
 ///
 /// The walks report and never fail on an audit issue; the attachments list the issues.
 enum TranslationWalks {
     static let ids = Style.allCases.map { "translation-\($0.rawValue)" }
         + Style.allCases.map { "translation-\($0.rawValue)-large" }
         + Style.allCases.map { "translation-\($0.rawValue)-two-pages" }
-        + ["translation-settings", "translation-settings-large", "translation-sheet", "translation-wipe-landscape"]
+        + ["translation-settings", "translation-settings-large", "translation-sheet"] + wipeIDs
 
     private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
 
@@ -25,8 +25,10 @@ enum TranslationWalks {
         case "translation-settings": return settings(id: id, environment: environment, large: false)
         case "translation-settings-large": return settings(id: id, environment: environment, large: true)
         case "translation-sheet": return sheet(id: id, environment: environment)
-        case "translation-wipe-landscape": return wipeInLandscape(id: id, environment: environment)
         default: break
+        }
+        if id.hasPrefix("translation-wipe-"), let style = Style(rawValue: String(id.dropFirst("translation-wipe-".count))) {
+            return style == .shelf ? nil : wipe(id: id, style: style, environment: environment)
         }
         guard id.hasPrefix("translation-") else { return nil }
         var name = String(id.dropFirst("translation-".count))
@@ -50,23 +52,23 @@ enum TranslationWalks {
         return choices
     }
 
-    private static func launch(_ environment: WalkEnvironment, _ style: Style, large: Bool) -> [String] {
+    static func launch(_ environment: WalkEnvironment, _ style: Style, large: Bool) -> [String] {
         environment.baseArguments() + choices(style).arguments(for: environment.fixture)
             + ["-settings.pageTranslationSourceAddress", "https://models.example"]
             + (large ? largest : [])
     }
 
     private static let translate = Target.button("Translate")
-    private static let compare = Target.button("Compare")
-    private static let continueReading = Target.containing("Continue reading")
+    static let compare = Target.button("Compare")
+    static let continueReading = Target.containing("Continue reading")
 
     /// Launches with a script and a sample store, opens the reader from Continue and shows its
     /// controls: Shelf's and Wall's open hidden (in the tree, not on screen) and come with a tap
     /// on the page; Ledger's sheet is there at rest at the default text size, and comes with a
     /// tap at the largest.
-    private static func open(_ style: Style, script: String, sample: String = "ready") -> [Step] {
+    static func open(_ style: Style, script: String, sample: String = "ready", extra: [String] = []) -> [Step] {
         var steps: [Step] = [
-            .launch(extra: ["-HarnessTranslation", script, "-PageTranslationSample", sample]),
+            .launch(extra: ["-HarnessTranslation", script, "-PageTranslationSample", sample] + extra),
             .wait(continueReading), .pause(seconds: 1), .tap(continueReading), .pause(seconds: 4),
         ]
         let tapPage: [Step] = [.tapPoint(x: 0.5, y: 0.45), .pause(seconds: 1.5)]
@@ -78,7 +80,7 @@ enum TranslationWalks {
         return steps
     }
 
-    private static let grabber = Target(matches: [.label("Sheet Grabber")], type: .button)
+    static let grabber = Target(matches: [.label("Sheet Grabber")], type: .button)
 
     private static func look(_ name: String) -> [Step] {
         [.screenshot(name), .audit(name), .dump(name)]
@@ -89,7 +91,7 @@ enum TranslationWalks {
     private static let translateOff = Target(matches: [.valuePrefix("Translation off")], type: .button)
 
     /// Presses Translate until it is on, or until `done` shows (the download sheet).
-    private static func press(until done: Target? = nil) -> [Step] {
+    static func press(until done: Target? = nil) -> [Step] {
         let check = done.map { Step.ifPresent($0, within: 1, then: [], else: [.tap(translate)]) }
             ?? .ifPresent(translateOff, within: 1, then: [.tap(translate)], else: [])
         return [.tap(translate), .pause(seconds: 2), check]
@@ -194,33 +196,6 @@ enum TranslationWalks {
                 "-settings.readingDirection", "<integer>2</integer>",
             ],
             steps: steps
-        )
-    }
-
-    // MARK: The wipe in landscape
-
-    private static func wipeInLandscape(id: String, environment: WalkEnvironment) -> Walk {
-        let handle = Target.label("Compare original and translation")
-        var compare: [Step] = open(.wall, script: "translates")
-        compare += press()
-        compare += [.tap(Self.compare), .pause(seconds: 2)]
-        var turn: [Step] = [.turn(.landscapeLeft), .pause(seconds: 2)]
-        turn += look("landscape")
-        // A drag moves the handle only so far in landscape: several reach the end.
-        var toLeading: [Step] = Array(repeating: Step.drag(handle, dx: -400, dy: 0), count: 3)
-        toLeading += [.pause(seconds: 1), .screenshot("landscape-leading-end"), .dump("landscape-leading-end")]
-        var toTrailing: [Step] = Array(repeating: Step.drag(handle, dx: 400, dy: 0), count: 6)
-        toTrailing += [.pause(seconds: 1), .screenshot("landscape-trailing-end"), .dump("landscape-trailing-end")]
-        return Walk(
-            id: id, title: "Compare in landscape, the handle at either end",
-            launch: launch(environment, .wall, large: false) + [
-                "-settings.enablesLandscape", "<true/>", "-settings.readingDirection", "<integer>2</integer>",
-            ],
-            steps: [
-                .group("compare", compare), .group("turn", turn),
-                .group("leading end", toLeading), .group("trailing end", toTrailing),
-                .turn(.portrait),
-            ]
         )
     }
 

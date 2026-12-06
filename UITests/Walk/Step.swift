@@ -69,6 +69,9 @@ indirect enum Step: Sendable {
     /// The first steps if the target shows up within `within` seconds, otherwise the second:
     /// where designs or devices differ (a menu on one, a row on the other).
     case ifPresent(Target, within: Double, then: [Step], else: [Step])
+    /// A check a walk brings with it, reported under this name: it looks at the app through
+    /// the runner and fails the step with `WalkRunner.failure(_:)`.
+    case check(String, @MainActor @Sendable (WalkRunner) throws -> Void)
     /// Named steps, reported as "name › step".
     case group(String, [Step])
     /// Steps whose failure is noted but does not fail the walk.
@@ -119,6 +122,7 @@ indirect enum Step: Sendable {
         case .dump(let name): "dump \(name)"
         case .audit(let name): "audit \(name)"
         case .ifPresent(let target, _, _, _): "if \(target)"
+        case .check(let name, _): name
         case .group(let name, _): name
         case .optional: "optional"
         case .onPad: "on iPad"
