@@ -30,6 +30,11 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
     var languageModel: LanguageModel?
     /// What a `receive` run joined (`TranslationHarnessRun+Receive`).
     var received: Received?
+    /// What the `download`, `delete` and `store` runs saw of the model store
+    /// (`TranslationHarnessResult+Store`).
+    var download: Download?
+    var deleted: [Deleted]?
+    var storeStart: StoreStart?
     var summary: TranslationHarnessSummary?
     var notes: [String] = []
 

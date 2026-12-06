@@ -9,8 +9,14 @@ import Foundation
 ///
 /// | Argument | Default | Meaning |
 /// |---|---|---|
-/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML; with `-TranslationHarnessModelFile` the language model alone instead, twice (`TranslationHarnessRun+LanguageModel`). `lines`: the translator alone over a file of lines. `receive`: waits for the parts of `-TranslationHarnessModelFile` to be copied in and joins them (`TranslationHarnessRun+Receive`). `clean`: deletes the harness's folder (pages, results, received model files), its cache and the reader harness's reports (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). |
+/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML; with `-TranslationHarnessModelFile` the language model alone instead, twice (`TranslationHarnessRun+LanguageModel`). `lines`: the translator alone over a file of lines. `receive`: waits for the parts of `-TranslationHarnessModelFile` to be copied in and joins them (`TranslationHarnessRun+Receive`). `clean`: deletes the harness's folder (pages, results, received model files), its cache and the reader harness's reports (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). `download`: the model store downloads, checks, installs and prepares models over the network, as it does for Settings (`TranslationHarnessRun+Download`). `delete`: the store deletes the artifacts named, as Settings deletes a model. `store`: what a reader's first look at the model store costs on the main actor in a fresh process (`TranslationHarnessRun+Store`). |
 /// | `-TranslationHarnessArtifacts <id,id>` | the run's models | For `prepare`: the artifacts whose folders are made, emptied first; one the store has installed is left as it is. |
+/// | | | For `download`: what is downloaded; without it, what the store resolves the run's choices to (with no private source: the public default set). For `delete`: what is deleted; `all` is every artifact of the catalog and whatever a download left. |
+/// | `-TranslationHarnessSource <address>` | none | For `download`: a private store's address. Without it the run is someone who built the app: publishers and the public store only. No token is ever read or sent by this run. |
+/// | `-TranslationHarnessEndAt <0…1>` | none | For `download`: the app kills itself (as the system would) once this share of the bytes is here, after writing its result. The transfers stay with the system; the next `download` run goes on. |
+/// | `-TranslationHarnessLeaveAfter <s>` | none | For `download`: quits after this long, leaving the transfers to the system, so the screen is not kept awake for a long download. |
+/// | `-TranslationHarnessAnyNetwork YES` | NO | For `download`: start although the device is not on Wi-Fi, and let transfers use mobile data. Otherwise the run refuses off Wi-Fi and its transfers wait for Wi-Fi. |
+/// | `-TranslationHarnessOnWiFi YES` | NO | For `delete`: nothing is deleted unless the device is on Wi-Fi, for a delete that a download is to follow. |
 /// | `-TranslationHarnessReinstall YES` | NO | For `prepare`: an installed artifact among those named is deleted first, through the store as Settings deletes it, so its files can be copied in again and the next run measures an install. |
 /// | `-TranslationHarnessLabel <text>` | the run | Names the result file and is shown on screen. |
 /// | `-TranslationHarnessPagesFolder <path>` | `Documents/TranslationHarness/Pages` | The pages, taken in the order of their file names. |
@@ -46,7 +52,7 @@ import Foundation
 /// after every page, so a run that is cut short keeps what it measured.
 nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     enum Run: String, Sendable, Codable {
-        case pages, cancel, load, lines, receive, clean, prepare
+        case pages, cancel, load, lines, receive, clean, prepare, download, delete, store
     }
 
     enum Window: String, Sendable, Codable {
@@ -87,6 +93,11 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     var rounds = 1
     var afterCloseSeconds: [Double] = [3]
     var keepsFreedMemory = false
+    var source: String?
+    var endAt: Double?
+    var leaveAfter: Double?
+    var allowsAnyNetwork = false
+    var deletesOnWiFiOnly = false
 
     static var atLaunch: TranslationHarnessOptions { TranslationHarnessOptions(defaults: .standard) }
 
@@ -138,6 +149,11 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
         let times = (string("AfterClose") ?? "").split(separator: ",").compactMap { Double($0) }.filter { $0 >= 0 }
         if !times.isEmpty { afterCloseSeconds = times.sorted() }
         keepsFreedMemory = flag("KeepFreedMemory")
+        source = string("Source")
+        endAt = number("EndAt").flatMap { $0 > 0 && $0 < 1 ? $0 : nil }
+        leaveAfter = number("LeaveAfter").flatMap { $0 > 0 ? $0 : nil }
+        allowsAnyNetwork = flag("AnyNetwork")
+        deletesOnWiFiOnly = flag("OnWiFi")
     }
 
     /// A path of the container as a file URL; an absolute path is taken as it is.

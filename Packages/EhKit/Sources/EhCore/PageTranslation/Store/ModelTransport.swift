@@ -30,6 +30,17 @@ public enum ModelChunkOutcome: Sendable, Equatable {
     case refused(status: Int, retryAfter: Duration?)
 }
 
+/// How a range that was asked of the app's transport was met: what tells a range fetched
+/// again from one that had arrived, or was still on its way, when the app was started again.
+public enum ModelTransferStart: String, Sendable, Hashable {
+    /// The range was in place: a transfer of an earlier run had delivered it.
+    case delivered
+    /// The system still had the transfer of an earlier request, and it was joined.
+    case joined
+    /// A new request went to the source.
+    case started
+}
+
 /// Moves the bytes of model files. The model store's one way to the network: it sends no
 /// cookie and nothing about the user, and tests replace it the way site tests replace the
 /// HTTP transport.

@@ -53,6 +53,9 @@ actor TranslationHarnessRun {
             case .lines: try await runLines()
             case .prepare: try await runPrepare()
             case .receive: try await runReceive()
+            case .download: try await runDownload()
+            case .delete: try await runDelete()
+            case .store: try await runStoreStart()
             case .clean: break
             }
             return await finish(because: result.stoppedBecause ?? "done")
@@ -130,7 +133,7 @@ actor TranslationHarnessRun {
         return (store, record)
     }
 
-    private nonisolated static func name(of state: ModelArtifactState) -> String {
+    nonisolated static func name(of state: ModelArtifactState) -> String {
         switch state {
         case .missing: "missing"
         case .waiting: "waiting"
@@ -162,7 +165,8 @@ actor TranslationHarnessRun {
         }
     }
 
-    private func finish(because reason: String) async -> String {
+    @discardableResult
+    func finish(because reason: String) async -> String {
         sampler.stop()
         result.stoppedBecause = reason
         result.endedAt = .now
