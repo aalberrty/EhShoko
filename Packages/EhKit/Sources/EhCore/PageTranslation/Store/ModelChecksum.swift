@@ -13,8 +13,16 @@ enum ModelChecksum {
         defer { try? handle.close() }
         var hasher = SHA256()
         var blocks = 0
-        while let block = try handle.read(upToCount: blockSize), !block.isEmpty {
-            hasher.update(data: block)
+        var more = true
+        while more {
+            // A block the file handle gives may stay alive until a pool is emptied, and
+            // nothing empties one before this function returns: without a pool of its own
+            // the blocks add up to the file.
+            more = try autoreleasepool {
+                guard let block = try handle.read(upToCount: blockSize), !block.isEmpty else { return false }
+                hasher.update(data: block)
+                return true
+            }
             blocks += 1
             if blocks.isMultiple(of: 64) { try Task.checkCancellation() }
         }
