@@ -73,7 +73,9 @@ private struct ReaderTranslationWipeLayer: View {
         let lineX = current * track.width
         GlassGroup {
             ZStack {
-                ReaderTranslationWipeLabels(lineX: lineX, width: track.width)
+                ReaderTranslationWipeLabels(
+                    lineX: lineX, leading: track.leadingInset, trailing: track.width - track.trailingInset
+                )
                 ZStack(alignment: .leading) {
                     Color.clear
                         .allowsHitTesting(false)
@@ -276,22 +278,31 @@ private struct ReaderTranslationWipeHandle: View {
 /// the reading direction. A label the line reaches fades, so it never names the wrong side.
 /// The labels are in the same words in every language, as Wall's pill is.
 private struct ReaderTranslationWipeLabels: View {
+    /// The line, across the engine's frame.
     let lineX: CGFloat
-    let width: CGFloat
+    /// The safe area's sides across the same frame: the labels are laid out inside them,
+    /// which on a phone on its side is 62 pt from the frame's.
+    let leading: CGFloat
+    let trailing: CGFloat
 
     /// The room a label needs beside the line: its width and the edge inset.
     private static let room: CGFloat = 76
 
+    private var showsOriginal: Bool { lineX > leading + Self.room }
+    private var showsTranslated: Bool { lineX < trailing - Self.room }
+
     var body: some View {
         HStack {
             ReaderTranslationWipeLabel(text: Strings.Wipe.original)
-                .opacity(lineX > Self.room ? 1 : 0)
+                .opacity(showsOriginal ? 1 : 0)
             Spacer(minLength: 0)
             ReaderTranslationWipeLabel(text: Strings.Wipe.translated)
-                .opacity(lineX < width - Self.room ? 1 : 0)
+                .opacity(showsTranslated ? 1 : 0)
         }
-        .animation(.easeOut(duration: 0.15), value: lineX > Self.room)
-        .animation(.easeOut(duration: 0.15), value: lineX < width - Self.room)
+        .animation(.easeOut(duration: 0.15), value: showsOriginal)
+        .animation(.easeOut(duration: 0.15), value: showsTranslated)
+        // A drag moves the line with animations off; a label still fades.
+        .transaction { $0.disablesAnimations = false }
         .padding(.horizontal, ReaderMetrics.edgeInset)
         .padding(.top, ReaderMetrics.topInset + ReaderMetrics.closeSize + Tokens.Spacing.small)
         .frame(maxHeight: .infinity, alignment: .top)

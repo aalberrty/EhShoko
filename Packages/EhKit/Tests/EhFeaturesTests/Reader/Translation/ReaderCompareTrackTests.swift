@@ -32,6 +32,19 @@ import Testing
         }
     }
 
+    @Test func theSafeAreaIsInsideTheFrameOnAPhoneOnItsSide() {
+        #expect(upright.leadingInset == 0)
+        #expect(upright.trailingInset == 0)
+        #expect(onItsSide.leadingInset == 62)
+        #expect(onItsSide.trailingInset == 62)
+        // A frame narrower than the safe area has none, and so has one not laid out.
+        let narrow = makeTrack(engine: 120...900, safeArea: 0...1024)
+        #expect(narrow.leadingInset == 0)
+        #expect(narrow.trailingInset == 0)
+        #expect(makeTrack(engine: nil, safeArea: 62...894).leadingInset == 0)
+        #expect(makeTrack(engine: 0...956, safeArea: nil).trailingInset == 0)
+    }
+
     @Test func aFingerMovesTheLineAsFarAsItMoved() throws {
         let track = onItsSide
         let from = try #require(track.fraction(atX: 300))

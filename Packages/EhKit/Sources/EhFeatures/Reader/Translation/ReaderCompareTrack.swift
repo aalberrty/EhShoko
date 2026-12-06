@@ -40,6 +40,20 @@ nonisolated public struct ReaderCompareTrack: Equatable, Sendable {
         return fraction(at: lower)...fraction(at: upper)
     }
 
+    /// How far the safe area's leading side is inside the engine's frame: on a phone on its
+    /// side, what lies beside the sensor housing. What is laid out in the safe area (the two
+    /// labels) starts this far from where the line's fraction does.
+    public var leadingInset: CGFloat {
+        guard let engine, let safeArea else { return 0 }
+        return max(safeArea.lowerBound - engine.lowerBound, 0)
+    }
+
+    /// How far the safe area's trailing side is inside the engine's frame.
+    public var trailingInset: CGFloat {
+        guard let engine, let safeArea else { return 0 }
+        return max(engine.upperBound - safeArea.upperBound, 0)
+    }
+
     /// The fraction nearest to `fraction` that the line may take, or `nil` where it may take
     /// none.
     public func clamped(_ fraction: CGFloat) -> CGFloat? {
