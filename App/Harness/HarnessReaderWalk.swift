@@ -29,6 +29,21 @@ private struct HarnessReaderWalkHook: ViewModifier {
     }
 }
 
+private extension UIView {
+    /// The reader engine's view of `page` under this view, if it has one.
+    func readerPageView(of page: Int) -> ReaderPageView? {
+        if let view = self as? ReaderPageView {
+            return view.page == page ? view : nil
+        }
+        for subview in subviews {
+            if let view = subview.readerPageView(of: page) {
+                return view
+            }
+        }
+        return nil
+    }
+}
+
 /// What a launch asks of the reader walk.
 ///
 /// | Argument | Default | Meaning |
@@ -74,7 +89,7 @@ nonisolated struct HarnessReaderWalkPlan: Sendable {
 /// the walk goes some pages on with a second's rest on each, closes the reader as Close does,
 /// waits, and quits. Every step is a mark in the footprint log (`HarnessFootprintLog`),
 /// which runs with every walk; the marks hold page numbers and nothing of a page. The link
-/// is in no mark.
+/// is in no mark. Before it quits the walk empties the image cache.
 ///
 /// What differs from a person: a page is reached by a jump (the slider's, as an accessibility
 /// adjustment makes it) and not by a swipe, and nothing is zoomed or compared.
@@ -130,6 +145,7 @@ final class HarnessReaderWalk {
         if translates {
             await translate(page, in: model)
         }
+        await rest()
         for _ in 0..<plan.pages where page < model.pageCount {
             page += 1
             model.setSliderPage(page)
@@ -137,21 +153,39 @@ final class HarnessReaderWalk {
             if translates {
                 await translate(page, in: model)
             }
-            // What a reader's eyes take: the page rests before the next one is asked for.
-            try? await Task.sleep(for: .seconds(1))
+            await rest()
         }
         await log.mark("walk: closing the reader")
         close()
-        // The cover takes about half a second to go; the log marks when it has.
+        // The cover takes about a second to go; the log marks when it has.
         try? await Task.sleep(for: .seconds(plan.wait + 2))
+        // Nothing of a page stays behind in the cache; after the wait, so that no reading
+        // of what the closed reader left is of an emptied cache.
+        await HarnessImageCache.empty()
         await log.mark("walk: done")
         exit(0)
     }
 
-    /// Waits for `page` to be the current page with its image.
+    /// What a reader's eyes take: a page rests before the next one is asked for.
+    private func rest() async {
+        try? await Task.sleep(for: .seconds(1))
+    }
+
+    /// Waits for `page` to be the current page with its image on screen.
     private func show(_ page: Int, in model: ReaderModel) async {
-        let isShown = await until(40) { model.currentPage == page && model.currentPageHasImage }
+        let isShown = await until(40) { model.currentPage == page && Self.showsImage(of: page) }
         await log.mark(isShown ? "walk: page \(page) shown" : "walk: page \(page) has no image after 40 s")
+    }
+
+    /// Whether the engine's view of `page` shows its bitmap. The model knows a page's address
+    /// and not whether it has arrived, so the walk looks into the app's windows, from
+    /// outside, as the footprint log does.
+    private static func showsImage(of page: Int) -> Bool {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.flatMap(\.windows).contains { window in
+            guard let view = window.readerPageView(of: page) else { return false }
+            return !view.imageView.isHidden && view.imageView.image != nil
+        }
     }
 
     /// Presses Translate; `false` when it did not turn on (no models here, or a gallery that
