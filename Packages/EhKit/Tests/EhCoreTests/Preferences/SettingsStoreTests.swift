@@ -49,7 +49,6 @@ import Testing
         .detectsLinksFromClipboard: { $0.detectsLinksFromClipboard = $1.detectsLinksFromClipboard },
         .backgroundBlurRadius: { $0.backgroundBlurRadius = $1.backgroundBlurRadius },
         .autoLockPolicy: { $0.autoLockPolicy = $1.autoLockPolicy },
-        .listDisplayMode: { $0.listDisplayMode = $1.listDisplayMode },
         .preferredColorScheme: { $0.preferredColorScheme = $1.preferredColorScheme },
         .accentColor: { $0.accentColor = $1.accentColor },
         .appIconType: { $0.appIconType = $1.appIconType },
@@ -126,6 +125,19 @@ import Testing
         let storage = PreferenceStorage.ephemeral()
         storage.defaults.set(rawValue, forKey: "settings.appIconType")
         #expect(SettingsStore(storage: storage).appIconType == .default)
+    }
+
+    /// Installs from before the list display mode went still hold its value; it is skipped,
+    /// and the settings around it read as stored.
+    @Test func aRemovedSettingsStoredValueIsSkipped() {
+        let storage = PreferenceStorage.ephemeral()
+        storage.defaults.set(1, forKey: "settings.listDisplayMode")
+        storage.defaults.set(2, forKey: "settings.preferredColorScheme")
+        var expected = Setting()
+        expected.preferredColorScheme = .dark
+        let store = SettingsStore(storage: storage)
+        #expect(store.setting == expected)
+        #expect(storage.storedSettingKeys == [.preferredColorScheme])
     }
 
     // MARK: Gallery host

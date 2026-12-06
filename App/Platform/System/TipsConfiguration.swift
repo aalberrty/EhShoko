@@ -10,7 +10,8 @@ import TipKit
 ///
 /// `Tips.configure` opens the store, which is file I/O, so it runs once, off the main actor,
 /// after the first screen is up: never on the launch path. Until it has run TipKit shows no
-/// tip, and the tip's anchor costs nothing more than an unconfigured `popoverTip`.
+/// tip, and the tip's anchor costs nothing more than a clear source view whose wait for the
+/// tip's status has no answer yet.
 nonisolated enum TipsConfiguration {
     private static let isConfigured = Mutex(false)
 
