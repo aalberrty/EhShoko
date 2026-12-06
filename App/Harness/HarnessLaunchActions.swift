@@ -13,7 +13,7 @@ extension View {
     /// | `-HarnessLink <url>` | Opens the link once, as a link from outside would be opened: a gallery link opens the gallery sheet, a link to an image page also opens the reader at that page. |
     /// | `-HarnessClearImageCache YES` | Empties the image cache, memory and disk, before the link is opened, so the cover and the pages download again. |
     /// | `-HarnessExitAfter <s>` | That many seconds after the root appears, writes the memory footprint to `Library/Caches/ListHarness/footprint.json` and quits, which ends the recording. |
-    /// | `-HarnessFootprintLog YES` | Writes the memory footprint once a second, with a mark when a screen is presented over the root (the reader) and when it has gone, to `Library/Caches/ListHarness/footprint-log.txt` (`HarnessFootprintLog`). |
+    /// | `-HarnessFootprintLog YES` | Writes the memory footprint once a second, with a mark when a screen is presented over the root (the reader, a tip) and when it has gone, to `Library/Caches/ListHarness/footprint-log.txt` (`HarnessFootprintLog`). |
     ///
     /// A launch argument and not an `ehshoko://` link: a phone with two builds of the app may
     /// hand the link to the other one.

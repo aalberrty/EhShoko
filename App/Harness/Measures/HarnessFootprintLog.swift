@@ -5,12 +5,13 @@ import UIKit
 /// in the real reader: how much is left some time after the reader closed. A launch with
 /// `-HarnessFootprintLog YES` writes `Library/Caches/ListHarness/footprint-log.txt`, one line a
 /// second: seconds since the log began, the time of day, the footprint in megabytes, and a
-/// mark where something happened. The marks are `covers <n>`: how many screens are presented
-/// over the root, looked at four times a second and written when the number changes. The
-/// reader is such a cover, so `covers 1` is where it opened and `covers 0` where it had
-/// gone; the log looks from outside and the reader knows nothing of it. Every line is
-/// written out at once, so the log is whole when the app is swiped away. The harness's
-/// `clean` deletes it.
+/// mark where something happened. The marks are `covers <n> <styles>`: how many screens are
+/// presented over the root and each one's `UIModalPresentationStyle` (its raw value, from
+/// the root up), looked at four times a second and written when they change. The reader is
+/// such a cover, over the whole screen, and a tip or a menu is one too, as a popover: so
+/// `covers 1 0` is where the reader opened and `covers 0` where it had gone. The log looks
+/// from outside and the reader knows nothing of it. Every line is written out at once, so
+/// the log is whole when the app is swiped away. The harness's `clean` deletes it.
 actor HarnessFootprintLog {
     static let shared = HarnessFootprintLog()
 
@@ -34,15 +35,16 @@ actor HarnessFootprintLog {
         origin = .now
         write("log began")
         sampling = Task(priority: .utility) { [weak self] in
-            var covers = 0
+            var covers: [Int] = []
             var quarters = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 quarters += 1
-                let now = await Self.presentedCount()
+                let now = await Self.presentedStyles()
                 if now != covers {
                     covers = now
-                    await self?.write("covers \(now)")
+                    let styles = now.map(String.init).joined(separator: ",")
+                    await self?.write(now.isEmpty ? "covers 0" : "covers \(now.count) \(styles)")
                 } else if quarters.isMultiple(of: 4) {
                     await self?.write("")
                 }
@@ -50,17 +52,18 @@ actor HarnessFootprintLog {
         }
     }
 
-    /// How many screens are presented over the key window's root, one over the other.
+    /// The presentation styles of the screens presented over the key window's root, one over
+    /// the other, from the root up.
     @MainActor
-    private static func presentedCount() -> Int {
+    private static func presentedStyles() -> [Int] {
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
         var top = windows.first(where: \.isKeyWindow)?.rootViewController
-        var count = 0
+        var styles: [Int] = []
         while let next = top?.presentedViewController {
-            count += 1
+            styles.append(next.modalPresentationStyle.rawValue)
             top = next
         }
-        return count
+        return styles
     }
 
     private func write(_ mark: String) {
