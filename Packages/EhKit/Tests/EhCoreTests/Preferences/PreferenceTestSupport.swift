@@ -47,7 +47,6 @@ extension Setting {
         setting.detectsLinksFromClipboard = true
         setting.backgroundBlurRadius = 30
         setting.autoLockPolicy = .min5
-        setting.listDisplayMode = .thumbnail
         setting.preferredColorScheme = .dark
         setting.accentColor = RGBColor(red: 0.1, green: 0.25, blue: 0.3)
         // The default while there is one icon (see `SettingKey.singleValued`).

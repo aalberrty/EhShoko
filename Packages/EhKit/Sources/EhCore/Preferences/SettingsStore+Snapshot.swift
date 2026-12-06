@@ -15,7 +15,6 @@ extension SettingsStore {
         setting.detectsLinksFromClipboard = detectsLinksFromClipboard
         setting.backgroundBlurRadius = backgroundBlurRadius
         setting.autoLockPolicy = autoLockPolicy
-        setting.listDisplayMode = listDisplayMode
         setting.preferredColorScheme = preferredColorScheme
         setting.accentColor = accentColor
         setting.appIconType = appIconType
@@ -65,7 +64,6 @@ extension SettingsStore {
         detectsLinksFromClipboard = setting.detectsLinksFromClipboard
         backgroundBlurRadius = setting.backgroundBlurRadius
         autoLockPolicy = setting.autoLockPolicy
-        listDisplayMode = setting.listDisplayMode
         preferredColorScheme = setting.preferredColorScheme
         accentColor = setting.accentColor
         appIconType = setting.appIconType

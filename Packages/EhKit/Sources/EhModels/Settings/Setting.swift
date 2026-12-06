@@ -25,9 +25,6 @@ public struct Setting: Sendable, Equatable {
     public var autoLockPolicy: AutoLockPolicy = .never
 
     // Appearance
-    /// Legacy defaulted to `.thumbnail` on iPad-width screens; the app applies that
-    /// default itself because this module cannot know the screen.
-    public var listDisplayMode: ListDisplayMode = .detail
     public var preferredColorScheme: PreferredColorScheme = .automatic
     public var accentColor: RGBColor = .systemBlue
     public var appIconType: AppIconType = .default

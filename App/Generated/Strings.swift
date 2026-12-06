@@ -69,8 +69,6 @@ internal enum L10n {
     }
     internal enum Website {
       internal enum Response {
-        /// ExHentai did not accept your login. The login may have expired, or this account may not have access to ExHentai. Log in again in Settings › Account, or switch the gallery host to E-Hentai there.
-        internal static let exhentaiAccessDenied = L10n.tr("Localizable", "error_view.title.exhentai_access_denied", fallback: "ExHentai did not accept your login. The login may have expired, or this account may not have access to ExHentai. Log in again in Settings › Account, or switch the gallery host to E-Hentai there.")
         /// This gallery has been removed or is unavailable.
         internal static let galleryUnavailable = L10n.tr("Constant", "website.response.gallery_unavailable", fallback: "This gallery has been removed or is unavailable.")
         /// Constant.strings
@@ -221,10 +219,6 @@ internal enum L10n {
         internal static func stars(_ p1: Any) -> String {
           return L10n.tr("Localizable", "common.value.stars", String(describing: p1), fallback: "%@ stars")
         }
-        /// %@ times
-        internal static func times(_ p1: Any) -> String {
-          return L10n.tr("Localizable", "common.value.times", String(describing: p1), fallback: "%@ times")
-        }
       }
     }
     internal enum ConfirmationDialog {
@@ -334,9 +328,6 @@ internal enum L10n {
         internal static let imageResolution = L10n.tr("Localizable", "eh_setting_view.description.image_resolution", fallback: "Images are normally resized to 1280 pixels wide for viewing. You can choose another width here. For now, widths above 1280 are limited to donors, Hath Perk holders and accounts with a user ID below 3,000,000.")
         /// The site already shrinks images to fit your screen. You can also cap how large an image is shown; the image itself isn't resampled. Use 0 for no limit.
         internal static let imageSize = L10n.tr("Localizable", "eh_setting_view.description.image_size", fallback: "The site already shrinks images to fit your screen. You can also cap how large an image is shown; the image itself isn't resampled. Use 0 for no limit.")
-        /// Use this if an H@H client runs on your local network behind the same public IP you browse from, and your router can't route requests back to its own address.
-        /// If the client runs on the device you browse with, enter the loopback address (127.0.0.1:port). If it runs on another device on your network, enter that device's local IP address. Some browsers block sites from opening local addresses; you may need to allow the site for this to work.
-        internal static let ipAddressPort = L10n.tr("Localizable", "eh_setting_view.description.ip_address_port", fallback: "Use this if an H@H client runs on your local network behind the same public IP you browse from, and your router can't route requests back to its own address.\nIf the client runs on the device you browse with, enter the loopback address (127.0.0.1:port). If it runs on another device on your network, enter that device's local IP address. Some browsers block sites from opening local addresses; you may need to allow the site for this to work.")
         /// Some older parts of the site's interface are off by default. You can turn them on here.
         internal static let optionalUIElements = L10n.tr("Localizable", "eh_setting_view.description.optional_UI_elements", fallback: "Some older parts of the site's interface are off by default. You can turn them on here.")
         /// Stars on galleries you've rated are colored: by default red for 2 stars or fewer, green for 2.5 to 4 and blue for 4.5 or 5. To change this, enter five letters, one per star: R (red), G (green), B (blue) or Y (yellow). The default, RRGGB, makes stars 1 and 2 red, 3 and 4 green and 5 blue.
@@ -383,8 +374,6 @@ internal enum L10n {
           internal static let galleryPageThumbnailLabeling = L10n.tr("Localizable", "eh_setting_view.section.title.gallery_page_thumbnail_labeling", fallback: "Thumbnail labels")
           /// Tags
           internal static let galleryTags = L10n.tr("Localizable", "eh_setting_view.section.title.gallery_tags", fallback: "Tags")
-          /// H@H client on your network
-          internal static let hathLocalNetworkHost = L10n.tr("Localizable", "eh_setting_view.section.title.hath_local_network_host", fallback: "H@H client on your network")
           /// Image loading
           internal static let imageLoadSettings = L10n.tr("Localizable", "eh_setting_view.section.title.image_load_settings", fallback: "Image loading")
           /// Image size
@@ -442,8 +431,6 @@ internal enum L10n {
         internal static let imageResolution = L10n.tr("Localizable", "eh_setting_view.title.image_resolution", fallback: "Resolution")
         /// Maximum size
         internal static let imageSize = L10n.tr("Localizable", "eh_setting_view.title.image_size", fallback: "Maximum size")
-        /// IP address and port
-        internal static let ipAddressPort = L10n.tr("Localizable", "eh_setting_view.title.ip_address_port", fallback: "IP address and port")
         /// Load images through H@H
         internal static let loadImagesThroughTheHathNetwork = L10n.tr("Localizable", "eh_setting_view.title.load_images_through_the_hath_network", fallback: "Load images through H@H")
         /// Star colors
@@ -495,14 +482,6 @@ internal enum L10n {
         internal enum Value {
           /// Default
           internal static let `default` = L10n.tr("Localizable", "enum.app_icon_type.value.default", fallback: "Default")
-          /// Developer
-          internal static let developer = L10n.tr("Localizable", "enum.app_icon_type.value.developer", fallback: "Developer")
-          /// NOT MY PRESIDENT
-          internal static let notMyPresident = L10n.tr("Localizable", "enum.app_icon_type.value.not_my_president", fallback: "NOT MY PRESIDENT")
-          /// Stand with Ukraine (2022)
-          internal static let standWithUkraine2022 = L10n.tr("Localizable", "enum.app_icon_type.value.stand_with_ukraine_2022", fallback: "Stand with Ukraine (2022)")
-          /// Ukiyo-e
-          internal static let ukiyoe = L10n.tr("Localizable", "enum.app_icon_type.value.ukiyoe", fallback: "Ukiyo-e")
         }
       }
       internal enum ArchiveResolution {
@@ -2821,8 +2800,6 @@ internal enum L10n {
         internal enum Price {
           /// Free
           internal static let free = L10n.tr("Localizable", "struct.hath_archive.price.free", fallback: "Free")
-          /// Unavailable
-          internal static let notAvailable = L10n.tr("Localizable", "struct.hath_archive.price.not_available", fallback: "Unavailable")
         }
       }
       internal enum User {
@@ -2846,8 +2823,6 @@ internal enum L10n {
         internal static let favorites = L10n.tr("Localizable", "tab_item.title.favorites", fallback: "Favorites")
         /// Home
         internal static let home = L10n.tr("Localizable", "tab_item.title.home", fallback: "Home")
-        /// Settings
-        internal static let setting = L10n.tr("Localizable", "tab_item.title.setting", fallback: "Settings")
       }
     }
     internal enum TagDetailView {

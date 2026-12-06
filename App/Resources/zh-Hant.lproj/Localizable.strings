@@ -31,7 +31,6 @@
 // MARK: Common value
 "common.value.stars" = "%@ 顆星";
 "common.value.pages" = "%@ 頁";
-"common.value.times" = "%@ 次";
 "common.value.day" = "%@ 天";
 "common.value.days" = "%@ 天";
 "common.value.hour" = "%@ 小時";
@@ -48,7 +47,6 @@
 // MARK: TabItem
 "tab_item.title.home" = "首頁";
 "tab_item.title.favorites" = "收藏";
-"tab_item.title.setting" = "設定";
 
 // MARK: ToolbarItem
 "toolbar_item.button.filters" = "過濾";
@@ -213,11 +211,6 @@
 "enum.preferred_color_scheme.value.dark" = "深色";
 // AppIconType
 "enum.app_icon_type.value.default" = "預設";
-"enum.app_icon_type.value.ukiyoe" = "浮世繪";
-"enum.app_icon_type.value.developer" = "開發者";
-"enum.app_icon_type.value.stand_with_ukraine_2022" = "聲援烏克蘭（2022）";
-"enum.app_icon_type.value.not_my_president" = "NOT MY PRESIDENT";
-// ListDisplayMode
 
 // MARK: AppIconView
 "app_icon_view.title.app_icon" = "App 圖示";
@@ -260,7 +253,6 @@
 "archives_view.button.download_to_hath_client" = "傳送到 H@H 用戶端";
 // HathArchive
 "struct.hath_archive.price.free" = "免費";
-"struct.hath_archive.price.not_available" = "無法使用";
 // ArchiveResolution
 "enum.archive_resolution.value.original" = "原圖";
 
@@ -509,10 +501,6 @@
 
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "縮圖標註";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "標註";
-
-"eh_setting_view.section.title.hath_local_network_host" = "區域網路中的 H@H 用戶端";
-"eh_setting_view.title.ip_address_port" = "IP 位址與連接埠";
-"eh_setting_view.description.ip_address_port" = "如果你的 H@H 用戶端在區域網路中執行，與你瀏覽時使用同一個公用 IP，而路由器無法將要求轉回自己的位址，請使用此設定。\n如果用戶端在你用來瀏覽的裝置上執行，請輸入回送位址（127.0.0.1:連接埠）。如果在區域網路中的另一台裝置上執行，請輸入該裝置的區域網路 IP 位址。部分瀏覽器會阻止網站存取區域網路位址，可能需要允許本網站才能運作。";
 
 "eh_setting_view.section.title.original_images" = "載入原始檔案而非重新取樣的版本。如果你在上方選擇了「自動」以外的寬度且影像比它更寬，或原圖超過 10 MiB（一年以前的畫廊為 4 MiB），仍會使用重新取樣的版本。";
 "eh_setting_view.title.use_original_images" = "使用原圖";
