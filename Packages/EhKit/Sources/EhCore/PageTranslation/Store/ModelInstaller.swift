@@ -10,6 +10,14 @@ struct ModelArtifactSurvey: Sendable, Equatable {
     /// Every file is in place but nothing says they were checked: files copied in, or an
     /// install that was cut short.
     var isComplete = false
+    /// Bytes on disk of what the built way downloads (`ModelArtifact.builtDownloadSize`);
+    /// 0 for an artifact that cannot be built.
+    var builtBytesOnDisk: Int64 = 0
+
+    /// The bytes on disk of the way that is taken.
+    func fetchedBytes(built: Bool) -> Int64 {
+        built ? builtBytesOnDisk : bytesOnDisk
+    }
 }
 
 /// Everything the model store does to files on disk: looking at what is there, checking
@@ -19,15 +27,22 @@ actor ModelInstaller {
     let layout: ModelStoreLayout
     let catalog: ModelCatalog
     private let compiler: ModelCompiler
+    let builder: ModelBuilder
     private let downloader: ModelDownloader
     /// One heavy step at a time: an actor alone lets a second install start while the
     /// first waits for Core ML.
-    private let heavyWork = ModelWorkSlots(1)
+    let heavyWork = ModelWorkSlots(1)
+    /// Whether what a build of an earlier run left behind has been removed.
+    private var hasRemovedLeftBuilds = false
 
-    init(layout: ModelStoreLayout, catalog: ModelCatalog, compiler: ModelCompiler, downloader: ModelDownloader) {
+    init(
+        layout: ModelStoreLayout, catalog: ModelCatalog, compiler: ModelCompiler, builder: ModelBuilder,
+        downloader: ModelDownloader
+    ) {
         self.layout = layout
         self.catalog = catalog
         self.compiler = compiler
+        self.builder = builder
         self.downloader = downloader
     }
 
@@ -35,6 +50,7 @@ actor ModelInstaller {
 
     func survey() -> [ModelArtifactID: ModelArtifactSurvey] {
         try? layout.prepareRoot()
+        removeLeftBuilds()
         var surveys: [ModelArtifactID: ModelArtifactSurvey] = [:]
         for artifact in catalog.artifacts {
             surveys[artifact.id] = survey(artifact)
@@ -44,7 +60,9 @@ actor ModelInstaller {
 
     func survey(_ artifact: ModelArtifact) -> ModelArtifactSurvey {
         if let record = record(of: artifact) {
-            return ModelArtifactSurvey(record: record, bytesOnDisk: artifact.downloadSize)
+            return ModelArtifactSurvey(
+                record: record, bytesOnDisk: artifact.downloadSize, builtBytesOnDisk: artifact.builtDownloadSize ?? 0
+            )
         }
         var survey = ModelArtifactSurvey(isComplete: true)
         for file in artifact.files {
@@ -55,7 +73,30 @@ actor ModelInstaller {
                 survey.bytesOnDisk += downloader.bytesOnDisk(of: file, in: artifact.id)
             }
         }
+        if let plan = artifact.build {
+            let fetched = (plan.files + artifact.filesNotBuilt).map { bytesOnDisk(of: $0, in: artifact) }
+            // Once the package is built what it was made from is gone, and counts as fetched.
+            survey.builtBytesOnDisk = isPackageInPlace(of: artifact)
+                ? artifact.builtDownloadSize ?? 0 : fetched.reduce(0, +)
+        }
         return survey
+    }
+
+    private func bytesOnDisk(of file: ModelFile, in artifact: ModelArtifact) -> Int64 {
+        isInPlace(file, of: artifact) ? file.size : downloader.bytesOnDisk(of: file, in: artifact.id)
+    }
+
+    /// Whether every file of the artifact's packages is in place, downloaded or built.
+    func isPackageInPlace(of artifact: ModelArtifact) -> Bool {
+        artifact.files.filter { $0.package != nil }.allSatisfy { isInPlace($0, of: artifact) }
+    }
+
+    /// Removes the folder builds are made in, once in the app's life and before the first
+    /// build of it: whatever is there is what a build left when the app was killed.
+    private func removeLeftBuilds() {
+        guard !hasRemovedLeftBuilds else { return }
+        hasRemovedLeftBuilds = true
+        ModelFiles.remove(layout.buildFolder)
     }
 
     /// The record of `artifact`, when it is of this version and everything it lists exists.
@@ -70,7 +111,7 @@ actor ModelInstaller {
 
     /// Whether `file` needs no download: it is there at its size, or the package it belongs
     /// to has been compiled already (the package is deleted once it is).
-    private func isInPlace(_ file: ModelFile, of artifact: ModelArtifact) -> Bool {
+    func isInPlace(_ file: ModelFile, of artifact: ModelArtifact) -> Bool {
         if ModelFiles.size(of: layout.url(of: file, in: artifact.id)) == file.size { return true }
         guard let package = file.package else { return false }
         return !ModelFiles.exists(layout.folder(of: artifact.id).appending(path: package))
@@ -79,9 +120,9 @@ actor ModelInstaller {
 
     // MARK: Checking
 
-    private func mismatchedFiles(of artifact: ModelArtifact) async throws -> [ModelFile] {
+    private func mismatchedFiles(among files: [ModelFile], of artifact: ModelArtifact) async throws -> [ModelFile] {
         var mismatched: [ModelFile] = []
-        for file in artifact.files {
+        for file in files {
             let url = layout.url(of: file, in: artifact.id)
             guard ModelFiles.size(of: url) == file.size else { continue }
             if try await ModelChecksum.sha256(of: url) != file.sha256 { mismatched.append(file) }
@@ -91,17 +132,28 @@ actor ModelInstaller {
 
     /// The files of `artifact` that are in place but are not what the catalog lists.
     func uncheckedFiles(of artifact: ModelArtifact) async throws -> [ModelFile] {
-        try await heavyWork.withSlot { try await self.mismatchedFiles(of: artifact) }
+        try await uncheckedFiles(among: artifact.files, of: artifact)
+    }
+
+    private func uncheckedFiles(among files: [ModelFile], of artifact: ModelArtifact) async throws -> [ModelFile] {
+        try await heavyWork.withSlot { try await self.mismatchedFiles(among: files, of: artifact) }
     }
 
     /// The files still to download. A file in place that does not match the catalog is
     /// refused: it is removed and downloaded like a missing one.
-    func filesToDownload(of artifact: ModelArtifact) async throws -> [ModelFile] {
+    ///
+    /// With `built`, the files of the built way: what the package is built from and the
+    /// files a build does not give. A package that was built already, by a run that was cut
+    /// short after it, is kept and nothing is fetched for it again.
+    func filesToDownload(of artifact: ModelArtifact, built: Bool = false) async throws -> [ModelFile] {
         try layout.prepareRoot()
-        for file in try await uncheckedFiles(of: artifact) {
+        let plan = built ? artifact.build : nil
+        for file in try await uncheckedFiles(among: artifact.files + (plan?.files ?? []), of: artifact) {
             ModelFiles.remove(layout.url(of: file, in: artifact.id))
         }
-        return artifact.files.filter { !isInPlace($0, of: artifact) }
+        guard let plan else { return artifact.files.filter { !isInPlace($0, of: artifact) } }
+        let wanted = (isPackageInPlace(of: artifact) ? plan.notices : plan.files) + artifact.filesNotBuilt
+        return wanted.filter { !isInPlace($0, of: artifact) }
     }
 
     // MARK: Installing
@@ -134,11 +186,19 @@ actor ModelInstaller {
             }
             items.append(.init(path: file.path, isCompiledModel: false))
         }
+        // What a package was built from is not needed beside it: a run that was cut short
+        // between building and clearing up left it, and the files were found in place since.
+        if let plan = artifact.build { removeInputs(of: plan, in: artifact.id) }
+        // The notices that came with a recipe stay beside the model built by it, and say
+        // that it was built here.
+        let notices = artifact.build?.notices ?? []
+        let isBuilt = !notices.isEmpty && notices.allSatisfy { isInPlace($0, of: artifact) }
+        if isBuilt { items += notices.map { .init(path: $0.path, isCompiledModel: false) } }
         let needsPreparing = if case .coreML = artifact.loading { !artifact.packages.isEmpty } else { false }
         let record = InstalledArtifact(
             catalogVersion: catalog.version, artifact: artifact.id, version: artifact.version, items: items,
             bytes: items.reduce(0) { $0 + ModelFiles.totalSize(of: layout.url(ofPath: $1.path, in: artifact.id)) },
-            isPrepared: !needsPreparing
+            isPrepared: !needsPreparing, builtOnDevice: isBuilt ? true : nil
         )
         try write(record)
         return record
@@ -176,7 +236,7 @@ actor ModelInstaller {
 
     /// Removes what unfinished downloads of `artifact` left, keeping files that are whole.
     func discardPartialDownloads(of artifact: ModelArtifact) {
-        for file in artifact.files {
+        for file in artifact.files + (artifact.build?.files ?? []) {
             downloader.discard(ModelFileJob(artifact: artifact.id, file: file, sources: []))
         }
     }

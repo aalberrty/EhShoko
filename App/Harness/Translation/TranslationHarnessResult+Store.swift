@@ -25,6 +25,8 @@ nonisolated extension TranslationHarnessResult {
         var samples: [Sample] = []
         /// Every range the store asked of its transport in this launch, and how it was met.
         var transfers: [Transfer] = []
+        /// Every package built on the device in this launch, from its author's file.
+        var builds: [Build] = []
         /// Files hashed again by the harness after the install, against the catalog.
         var verified: [Verified] = []
         /// When every byte was here, and when every artifact was installed and prepared.
@@ -86,6 +88,31 @@ nonisolated extension TranslationHarnessResult {
             var endedAtS: Double?
             /// `finished`, `refused <status>`, `cancelled` or the error.
             var outcome: String?
+        }
+
+        /// A package the app's builder made. The store shows no state of its own for it: on
+        /// the timeline it is a part of `installing`.
+        struct Build: Codable, Sendable {
+            var artifact: String
+            var startedAtS: Double
+            /// The builder alone: not the download before it, not the compiling after it.
+            var seconds: Double
+            /// The process's highest footprint since it started, before the build and after:
+            /// the build raised it when the second is the larger.
+            var lifetimeFootprintPeakBefore: UInt64
+            var lifetimeFootprintPeakAfter: UInt64
+            /// The files of the package, hashed by the harness before the store compiled it.
+            var files: [File]
+            /// `built`, `cancelled` or the error.
+            var outcome: String
+
+            struct File: Codable, Sendable {
+                /// The file's path in the catalog.
+                var path: String
+                var bytes: Int64
+                var sha256: String?
+                var isTheCatalogs: Bool
+            }
         }
 
         struct Verified: Codable, Sendable {

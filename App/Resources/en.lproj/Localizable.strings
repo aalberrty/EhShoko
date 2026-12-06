@@ -1240,6 +1240,8 @@
 "settings.translation.default" = "Default";
 "settings.translation.installed" = "Installed";
 "settings.translation.needs" = "Needs %@";
+"settings.translation.built" = "Built on this %@ from its author's file";
+"settings.translation.built.confirm" = "This model is built on this %1$@ from its author's file, a %2$@ download. Its author states:";
 "settings.translation.desc.repaint.off" = "No download; a smooth fill behind text on artwork";
 "settings.translation.desc.repaint.lama_manga" = "Redraws the artwork behind the text";
 "settings.translation.desc.repaint.big_lama" = "The same with a general model, larger";

@@ -52,6 +52,8 @@ public final class PageTranslationSettingsModel {
     public internal(set) var isClearingTranslatedPages = false
     /// A licence's full text, from the file beside its model, shown in a sheet.
     public var licence: LicenceText?
+    /// A model that is built on this device, asked about before anything is downloaded.
+    public var builtOffer: BuiltModelOffer?
     /// The notices of llama.cpp and the fonts, read when Models and licences first opens.
     public internal(set) var notices: [PageTranslationNotice] = []
 
@@ -159,16 +161,17 @@ public final class PageTranslationSettingsModel {
                 isPending: pending[role] == choice,
                 availability: availability(of: choice),
                 isPrivateOnly: choice.artifact.flatMap { store.catalog.artifact($0)?.sharing } == .privateOnly,
+                isBuiltOnDevice: choice.artifact.map(isBuiltOnDevice) ?? false,
                 figureGroups: MeasuredFigureGroup.grouping(choice.figures)
             )
         }
     }
 
-    /// Whether this user can choose it: it needs no model, or its model is installed or
-    /// offered by one of the user's sources.
+    /// Whether this user can choose it: it needs no model, or its model is installed,
+    /// offered by one of the user's sources, or built on this device.
     public func canChoose(_ choice: PageTranslationChoice) -> Bool {
         guard heldOff(choice) == nil else { return false }
-        return choice.artifact.map(store.isAvailable) ?? true
+        return choice.artifact.map { store.isAvailable($0) || store.isBuiltOnDevice($0) } ?? true
     }
 
     /// The translator that keeps this choice off: for a repaint model, while the translator
@@ -183,22 +186,28 @@ public final class PageTranslationSettingsModel {
     }
 
     /// "Default" is the best model this user's sources offer (`README.md` section 15.4):
-    /// the settings' default when it can be had, else the first of its kind that can.
+    /// the settings' default when it can be had, else the first of its kind that can. A
+    /// model this user would build on the device is a choice and never the default, also
+    /// once it is installed.
     private func resolvedDefault(_ role: ModelRole) -> PageTranslationChoice {
         let preferred = PageTranslationChoice.preferredDefault(for: role)
-        if canChoose(preferred) { return preferred }
+        if canBeDefault(preferred) { return preferred }
         let all = PageTranslationChoice.all(for: role).filter(isListed)
-        return all.first { $0.artifact != nil && canChoose($0) } ?? all.first { $0.artifact == nil } ?? preferred
+        return all.first { $0.artifact != nil && canBeDefault($0) } ?? all.first { $0.artifact == nil } ?? preferred
+    }
+
+    private func canBeDefault(_ choice: PageTranslationChoice) -> Bool {
+        canChoose(choice) && choice.artifact.map(store.isBuiltOnDevice) != true
     }
 
     private func availability(of choice: PageTranslationChoice) -> PageTranslationChoiceCard.Availability {
         guard let id = choice.artifact else { return .noDownload }
         if let translator = heldOff(choice) { return .offForTranslator(translator) }
-        let offered = store.isAvailable(id)
+        let offered = store.isAvailable(id) || store.isBuiltOnDevice(id)
         switch store.state(of: id) {
         case .installed: return .installed
         case .waiting:
-            let total = store.catalog.artifact(id)?.downloadSize ?? 0
+            let total = store.downloadSize(of: id)
             let left = store.bytesToDownload(for: [id])
             return .downloading(ModelTransferProgress(completedBytes: total - left, totalBytes: total))
         case .downloading(let progress): return .downloading(progress)
@@ -211,9 +220,18 @@ public final class PageTranslationSettingsModel {
 
     // MARK: Choosing
 
-    /// Chooses a model of one kind. A choice that cannot be had does nothing.
+    /// Chooses a model of one kind. A choice that cannot be had does nothing; one that is
+    /// built on this device is asked about first (`builtOffer`).
     public func choose(_ choice: PageTranslationChoice) async {
         guard canChoose(choice) else { return }
+        if let offer = offer(forBuilding: choice) {
+            builtOffer = offer
+            return
+        }
+        await take(choice)
+    }
+
+    func take(_ choice: PageTranslationChoice) async {
         let role = choice.role
         // Off is not a choice while a translator keeps it off: taking it as one would
         // replace the repaint model the setting keeps for another translator.
@@ -226,7 +244,9 @@ public final class PageTranslationSettingsModel {
         }
         if choice == replaced || choice.artifact.map({ store.state(of: $0) == .installed }) ?? true {
             apply(choice)
-        } else if setWorks, let id = choice.artifact {
+        } else if let id = choice.artifact, setWorks || store.isBuiltOnDevice(id) {
+            // A model built on this device always waits for its install, also when nothing
+            // works yet: until it is installed the set is the one without it.
             pending[role] = choice
             store.download([id])
             watchPending()

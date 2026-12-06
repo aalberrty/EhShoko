@@ -15,7 +15,8 @@ import Testing
             transport: StubModelTransport(), layout: layout, chunkSize: StoreSamples.chunkSize, slots: ModelWorkSlots(4)
         )
         return ModelInstaller(
-            layout: layout, catalog: StoreSamples.catalog, compiler: compiler.compiler, downloader: downloader
+            layout: layout, catalog: StoreSamples.catalog, compiler: compiler.compiler,
+            builder: StubBuilder().builder, downloader: downloader
         )
     }
 

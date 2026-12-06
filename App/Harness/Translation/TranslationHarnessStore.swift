@@ -15,12 +15,15 @@ import Synchronization
 ///   someone's phone goes on after the app is gone, wherever the phone is carried.
 /// - Its transport counts: every range asked of it is kept with how it was met, which is what
 ///   shows that a download taken up again fetches no finished range a second time.
+/// - Its builder counts too: a package built on the device from its author's file is timed, and
+///   its files are hashed once more before the store compiles the package and deletes it.
 ///
 /// It stands in for the app's store for the whole process (`install`, called from `MainApp`
 /// before anything reads a dependency): a process can have one session of a background
 /// identifier, and the app delegate's wake-up for that session must reach this store too.
 nonisolated enum TranslationHarnessStore {
     static let transfers = TranslationHarnessTransferLog()
+    static let builds = TranslationHarnessBuildLog()
 
     /// The app's background session behind the counting transport.
     static let transport: TranslationHarnessTransport = {
@@ -40,6 +43,7 @@ nonisolated enum TranslationHarnessStore {
             layout: .applicationSupport,
             transport: transport,
             compiler: .coreML,
+            builder: ModelBuilder { try await builds.timing($0) },
             tokens: .inMemory(),
             freeSpace: ModelStoreEnvironment.volumeFreeSpace,
             connectivity: ModelStoreEnvironment.networkPath,
@@ -170,6 +174,59 @@ nonisolated final class TranslationHarnessTransferLog: Sendable {
                     host: entry.host, met: entry.met?.rawValue, askedAtS: seconds(entry.asked),
                     firstBytesSeen: entry.firstBytesSeen, endedAtS: entry.ended.map(seconds), outcome: entry.outcome
                 )
+            }
+        }
+    }
+}
+
+/// Every package a launch built on the device: how long the app's builder took, what the
+/// process's highest footprint was before and after, and the checksum of each file it wrote.
+nonisolated final class TranslationHarnessBuildLog: Sendable {
+    private struct Entry {
+        var record: TranslationHarnessResult.Download.Build
+        var started: ContinuousClock.Instant
+    }
+
+    private let entries = Mutex<[Entry]>([])
+
+    /// Runs the app's builder for `request` and keeps what it took. The package is the
+    /// builder's, untouched; an error is the builder's too.
+    func timing(_ request: ModelBuildRequest) async throws -> URL {
+        typealias Build = TranslationHarnessResult.Download.Build
+        let started = ContinuousClock.now
+        var record = Build(
+            artifact: request.recipe.artifact, startedAtS: 0, seconds: 0,
+            lifetimeFootprintPeakBefore: TranslationHarnessSampler.lifetimePeak, lifetimeFootprintPeakAfter: 0,
+            files: [], outcome: "built"
+        )
+        defer { entries.withLock { $0.append(Entry(record: record, started: started)) } }
+        do {
+            let package = try await ModelBuilder.recipes.build(request)
+            record.seconds = TranslationHarnessCalls.milliseconds(ContinuousClock.now - started) / 1_000
+            record.lifetimeFootprintPeakAfter = TranslationHarnessSampler.lifetimePeak
+            for file in request.files {
+                // The catalog's path starts with the package's name; the built one has its own.
+                let inside = file.package.map { String(file.path.dropFirst($0.count + 1)) } ?? file.path
+                let hash = try? await TranslationHarnessRun.sha256(ofLargeFile: package.appending(path: inside))
+                record.files.append(
+                    Build.File(path: file.path, bytes: file.size, sha256: hash, isTheCatalogs: hash == file.sha256.lowercased())
+                )
+            }
+            return package
+        } catch {
+            record.seconds = TranslationHarnessCalls.milliseconds(ContinuousClock.now - started) / 1_000
+            record.lifetimeFootprintPeakAfter = TranslationHarnessSampler.lifetimePeak
+            record.outcome = error is CancellationError ? "cancelled" : "error: \(error)"
+            throw error
+        }
+    }
+
+    func all(since start: ContinuousClock.Instant) -> [TranslationHarnessResult.Download.Build] {
+        entries.withLock { entries in
+            entries.map { entry in
+                var record = entry.record
+                record.startedAtS = TranslationHarnessCalls.milliseconds(entry.started - start) / 1_000
+                return record
             }
         }
     }

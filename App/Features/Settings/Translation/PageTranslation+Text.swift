@@ -253,6 +253,14 @@ extension PageTranslationSettingsModel.TopAction {
     }
 }
 
+extension BuiltModelOffer {
+    /// What is said before the author's file is downloaded. The author's sentence follows
+    /// as it was written: it is quoted, not translated.
+    var message: String {
+        Strings.Built.confirm(PageTranslationDevice.name, bytes.byteText) + "\n\n“\(authorsTerms)”"
+    }
+}
+
 extension PageTranslationChoiceCard {
     /// "Default · Installed", "Needs 2.5 GB", "Downloading · 412 MB of 1.1 GB".
     var statusText: String {

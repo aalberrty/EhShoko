@@ -54,12 +54,15 @@ extension PageTranslationModelStore {
             privateStore: address, token: token, publicStore: environment.publicStore
         )
         let surveys = await installer.survey()
+        // An artifact built on the device counts with what it is built from, which is what
+        // is fetched and what the room is needed for.
         let left = artifacts.reduce(Int64(0)) { total, artifact in
-            total + max(0, artifact.downloadSize - (surveys[artifact.id]?.bytesOnDisk ?? 0))
+            let onDisk = surveys[artifact.id]?.fetchedBytes(built: isBuiltOnDevice(artifact.id)) ?? 0
+            return total + max(0, downloadSize(of: artifact.id) - onDisk)
         }
         // The one line a download leaves in the log when it starts: after the app was
         // closed, "still to fetch" is what shows that nothing is fetched twice.
-        let total = artifacts.reduce(Int64(0)) { $0 + $1.downloadSize }
+        let total = artifacts.reduce(Int64(0)) { $0 + downloadSize(of: $1.id) }
         let names = artifacts.map(\.id.rawValue).joined(separator: ", ")
         environment.log("Downloading \(names): \(left) of \(total) bytes still to fetch.")
         guard left > 0 else { return .ready(configuration) }
@@ -83,36 +86,76 @@ extension PageTranslationModelStore {
             case .ready(let ready): configuration = ready
             }
             try Task.checkCancellation()
-            guard configuration.offers(artifact) else { throw ModelStoreFailure.noSource }
-
-            let files = try await installer.filesToDownload(of: artifact)
-            let total = artifact.downloadSize
-            let inPlace = total - files.reduce(0) { $0 + $1.size }
-            let progress = ModelDownloadProgress { [weak self] sequence, bytes in
-                let progress = ModelTransferProgress(completedBytes: inPlace + bytes, totalBytes: total)
-                Task { @MainActor in self?.note(progress, sequence, for: id) }
-            }
-            progressSequences[id] = 0
-            states[id] = .downloading(ModelTransferProgress(
-                completedBytes: min(max(inPlace, bytesOnDisk[id] ?? 0), total), totalBytes: total
-            ))
-            let downloader = downloader
-            try await withThrowingTaskGroup(of: Void.self) { group in
-                for file in files {
-                    let job = ModelFileJob(
-                        artifact: id, file: file, sources: configuration.sources(for: file, of: artifact)
-                    )
-                    group.addTask { try await downloader.download(job, progress: progress) }
-                }
-                // The first file that cannot be had ends the others.
-                for try await _ in group {}
-            }
-            bytesOnDisk[id] = total
+            try await fetchOrBuild(artifact, from: configuration)
             try await install(artifact)
         } catch {
             if case .downloading(let progress) = state(of: id) { bytesOnDisk[id] = progress.completedBytes }
             settle(id, after: error)
         }
+    }
+
+    /// Puts every file of `artifact` in place, checked: downloaded where a source offers
+    /// it, and otherwise, where the catalog has a plan, its package built on the device.
+    ///
+    /// A store comes first, so whoever has the package in a private store gets it there as
+    /// before. The package is built only when there is no such store, or when the store
+    /// answers that it does not have the file.
+    private func fetchOrBuild(_ artifact: ModelArtifact, from configuration: ModelSourceConfiguration) async throws {
+        let id = artifact.id
+        if configuration.offers(artifact), !storesWithout.contains(id) {
+            do {
+                let files = try await installer.filesToDownload(of: artifact)
+                return try await fetch(files, of: artifact) { configuration.sources(for: $0, of: artifact) }
+            } catch ModelStoreFailure.refused(status: 404) where configuration.canBuild(artifact) {
+                environment.log("No store has \(id): it is built on this device from its author's file.")
+                storesWithout.insert(id)
+                try await checkRoom(forBuilding: artifact)
+            }
+        }
+        guard configuration.canBuild(artifact) else { throw ModelStoreFailure.noSource }
+        let files = try await installer.filesToDownload(of: artifact, built: true)
+        try await fetch(files, of: artifact) { configuration.buildSources(for: $0, of: artifact) }
+        // No phase of its own on screen: a build is a part of installing.
+        states[id] = .installing
+        try await installer.build(artifact)
+    }
+
+    /// Downloads `files`, the ones of `artifact`'s download that are not in place yet.
+    private func fetch(
+        _ files: [ModelFile], of artifact: ModelArtifact, sources: (ModelFile) -> [ModelFileSource]
+    ) async throws {
+        let id = artifact.id
+        let total = downloadSize(of: id)
+        let inPlace = total - files.reduce(0) { $0 + $1.size }
+        let progress = ModelDownloadProgress { [weak self] sequence, bytes in
+            let progress = ModelTransferProgress(completedBytes: inPlace + bytes, totalBytes: total)
+            Task { @MainActor in self?.note(progress, sequence, for: id) }
+        }
+        progressSequences[id] = 0
+        states[id] = .downloading(ModelTransferProgress(
+            completedBytes: min(max(inPlace, bytesOnDisk[id] ?? 0), total), totalBytes: total
+        ))
+        let downloader = downloader
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for file in files {
+                let job = ModelFileJob(artifact: id, file: file, sources: sources(file))
+                group.addTask { try await downloader.download(job, progress: progress) }
+            }
+            // The first file that cannot be had ends the others.
+            for try await _ in group {}
+        }
+        bytesOnDisk[id] = total
+    }
+
+    /// The room was checked for the store's download; what a build fetches is larger.
+    private func checkRoom(forBuilding artifact: ModelArtifact) async throws {
+        let onDisk = await installer.survey(artifact).builtBytesOnDisk
+        let left = max(0, downloadSize(of: artifact.id) - onDisk)
+        bytesOnDisk[artifact.id] = onDisk
+        guard left > 0 else { return }
+        let needed = ModelStoreEnvironment.spaceNeeded(forDownloading: left)
+        let available = await Self.freeSpace(environment)
+        if available < needed { throw ModelStoreFailure.noSpace(needed: needed, available: available) }
     }
 
     private func note(_ progress: ModelTransferProgress, _ sequence: Int, for id: ModelArtifactID) {
@@ -167,7 +210,10 @@ extension PageTranslationModelStore {
             run(for: id) { store in
                 guard store.records[id] == nil else { return }
                 await store.installer.discardPartialDownloads(of: artifact)
-                store.bytesOnDisk[id] = await store.installer.survey(artifact).bytesOnDisk
+                // A store is asked first again the next time.
+                store.storesWithout.remove(id)
+                let survey = await store.installer.survey(artifact)
+                store.bytesOnDisk[id] = survey.fetchedBytes(built: store.isBuiltOnDevice(id))
                 store.states[id] = .missing
             }
         }
@@ -187,6 +233,7 @@ extension PageTranslationModelStore {
             records[id] = nil
             bytesOnDisk[id] = 0
             states[id] = .missing
+            storesWithout.remove(id)
             uncheckedCopies.remove(id)
             triedPreparing.remove(id)
             forget(id)

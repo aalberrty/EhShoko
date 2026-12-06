@@ -26,6 +26,9 @@ public final class PageTranslationModelStore {
     public internal(set) var uncheckedCopies: Set<ModelArtifactID> = []
     /// For each artifact that is not installed, the bytes of its download that are on disk.
     var bytesOnDisk: [ModelArtifactID: Int64] = [:]
+    /// Artifacts a store was asked for and does not have, whose package is therefore built
+    /// on the device (`isBuiltOnDevice`).
+    var storesWithout: Set<ModelArtifactID> = []
 
     /// Called before models are deleted, so that whoever has them loaded lets go first.
     @ObservationIgnored public var unloadBeforeDeleting: (@MainActor ([ModelArtifactID]) async -> Void)?
@@ -59,7 +62,7 @@ public final class PageTranslationModelStore {
         self.downloader = downloader
         installer = ModelInstaller(
             layout: environment.layout, catalog: environment.catalog, compiler: environment.compiler,
-            downloader: downloader
+            builder: environment.builder, downloader: downloader
         )
     }
 
@@ -89,13 +92,21 @@ public final class PageTranslationModelStore {
         records.values.reduce(0) { $0 + $1.bytes }
     }
 
-    /// What is left to fetch for `artifacts`: their sizes in the catalog less what is on
-    /// disk already.
+    /// What is left to fetch for `artifacts`: their download sizes less what is on disk
+    /// already.
     public func bytesToDownload(for artifacts: [ModelArtifactID]) -> Int64 {
         artifacts.reduce(0) { total, id in
-            guard records[id] == nil, let artifact = catalog.artifact(id) else { return total }
-            return total + max(0, artifact.downloadSize - (bytesOnDisk[id] ?? 0))
+            guard records[id] == nil else { return total }
+            return total + max(0, downloadSize(of: id) - (bytesOnDisk[id] ?? 0))
         }
+    }
+
+    /// What this user downloads for an artifact: its files in the catalog, or, when its
+    /// package is built on the device, what it is built from. 0 for an artifact the catalog
+    /// does not list.
+    public func downloadSize(of id: ModelArtifactID) -> Int64 {
+        guard let artifact = catalog.artifact(id) else { return 0 }
+        return isBuiltOnDevice(id) ? artifact.builtDownloadSize ?? artifact.downloadSize : artifact.downloadSize
     }
 
     /// The private store's address, when what the user typed is one.
@@ -141,7 +152,7 @@ public final class PageTranslationModelStore {
         for artifact in catalog.artifacts where !isBusy(artifact.id) {
             let survey = surveys[artifact.id] ?? ModelArtifactSurvey()
             records[artifact.id] = survey.record
-            bytesOnDisk[artifact.id] = survey.bytesOnDisk
+            bytesOnDisk[artifact.id] = survey.fetchedBytes(built: isBuiltOnDevice(artifact.id))
             if survey.record != nil {
                 states[artifact.id] = .installed
             } else {
@@ -252,8 +263,11 @@ public final class PageTranslationModelStore {
             records[id] = record
         }
         states[id] = .installed
+        storesWithout.remove(id)
         forget(id)
-        environment.log("Installed \(id): \(record.bytes) bytes on disk.")
+        environment.log(
+            "Installed \(id)\(record.isBuilt ? ", built on this device" : ""): \(record.bytes) bytes on disk."
+        )
     }
 
     /// A first load that fails is not an install that failed: the model loads when it is used.
@@ -274,12 +288,19 @@ public final class PageTranslationModelStore {
         }
         let failure = Self.failure(from: error)
         states[id] = .failed(failure)
+        storesWithout.remove(id)
         forget(id)
         environment.log("\(id) stopped: \(failure) (\(error))")
     }
 
     static func failure(from error: any Error) -> ModelStoreFailure {
         if let failure = error as? ModelStoreFailure { return failure }
+        // A package built on the device that is not the catalog's is a file that does not
+        // match; every other way a build ends is an install that failed.
+        if let build = error as? ModelBuildError {
+            if case .mismatch = build { return .checksumMismatch }
+            return .installFailed
+        }
         let cocoa = error as NSError
         let outOfSpace = (cocoa.domain == NSCocoaErrorDomain && cocoa.code == NSFileWriteOutOfSpaceError)
             || (cocoa.domain == NSPOSIXErrorDomain && cocoa.code == Int(ENOSPC))
@@ -292,7 +313,7 @@ public final class PageTranslationModelStore {
         case .downloading(let progress), .paused(let progress): return progress
         default: break
         }
-        let total = catalog.artifact(id)?.downloadSize ?? 0
+        let total = downloadSize(of: id)
         return ModelTransferProgress(completedBytes: min(bytesOnDisk[id] ?? 0, total), totalBytes: total)
     }
 

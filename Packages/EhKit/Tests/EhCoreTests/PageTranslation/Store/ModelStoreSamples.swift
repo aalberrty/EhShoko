@@ -76,7 +76,8 @@ enum StoreSamples {
     static let catalog = ModelCatalog(version: 7, artifacts: [
         ModelArtifact(
             id: .k2xl, version: "1", role: .detector, sharing: .privateOnly,
-            credit: credit("Detector A", nonCommercial: true), loading: .coreML(.cpuAndNeuralEngine), files: files(of: .k2xl)
+            credit: credit("Detector A", nonCommercial: true), loading: .coreML(.cpuAndNeuralEngine), files: files(of: .k2xl),
+            build: StoreBuildSamples.plan
         ),
         ModelArtifact(
             id: .v4s, version: "2", role: .detector, sharing: .publicStore, credit: credit("Detector B"),
@@ -132,6 +133,7 @@ final class StoreHarness {
     let root: URL
     let transport: StubModelTransport
     let compiler = StubCompiler()
+    let builder = StubBuilder()
     let tokens: ModelSourceTokenStore
     let settings = StoreChoices()
     let freeSpace = Shared<Int64>(.max)
@@ -170,6 +172,7 @@ final class StoreHarness {
             layout: ModelStoreLayout(root: root),
             transport: transport,
             compiler: compiler.compiler,
+            builder: builder.builder,
             tokens: tokens,
             publicStore: publicStore,
             memoryFit: memoryFit,

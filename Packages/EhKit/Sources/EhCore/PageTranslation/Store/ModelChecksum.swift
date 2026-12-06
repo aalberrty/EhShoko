@@ -76,11 +76,15 @@ final class ModelPartFile {
         try handle.seek(toOffset: 0)
         var remaining = length
         while remaining > 0 {
-            guard let block = try handle.read(upToCount: Int(min(Int64(ModelChecksum.blockSize), remaining))),
-                  !block.isEmpty
-            else { throw CocoaError(.fileReadCorruptFile) }
-            hasher.update(data: block)
-            remaining -= Int64(block.count)
+            // A pool for each block, as in `ModelChecksum.sha256(of:)`: without one the
+            // blocks of a download that goes on add up to what is already here.
+            remaining -= try autoreleasepool {
+                guard let block = try handle.read(upToCount: Int(min(Int64(ModelChecksum.blockSize), remaining))),
+                      !block.isEmpty
+                else { throw CocoaError(.fileReadCorruptFile) }
+                hasher.update(data: block)
+                return Int64(block.count)
+            }
         }
         try handle.seekToEnd()
     }
@@ -89,10 +93,17 @@ final class ModelPartFile {
     func append(contentsOf chunk: URL) throws {
         let source = try FileHandle(forReadingFrom: chunk)
         defer { try? source.close() }
-        while let block = try source.read(upToCount: ModelChecksum.blockSize), !block.isEmpty {
-            try handle.write(contentsOf: block)
-            hasher.update(data: block)
-            length += Int64(block.count)
+        var more = true
+        while more {
+            // A pool for each block: a range is 32 MiB, and without one the blocks of every
+            // range joined in a row stay until the caller's pool is emptied.
+            more = try autoreleasepool {
+                guard let block = try source.read(upToCount: ModelChecksum.blockSize), !block.isEmpty else { return false }
+                try handle.write(contentsOf: block)
+                hasher.update(data: block)
+                length += Int64(block.count)
+                return true
+            }
         }
     }
 

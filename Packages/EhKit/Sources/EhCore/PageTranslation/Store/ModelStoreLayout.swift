@@ -11,6 +11,9 @@ import Foundation
 ///   <artifact>/<path>.part              …while it is being put together
 ///   <artifact>/<path>.chunk-<n>         …a range that arrived before its turn
 ///   <artifact>/<Name>.mlmodelc          A compiled package; the package itself is deleted
+///   <artifact>/source/<file>            Its author's file, until the package is built from it
+///   <artifact>/recipe/<file>            The recipe of that build; its notices stay
+///   builds/                             A package while it is being built
 /// ```
 ///
 /// Not in Caches: the system empties that folder when space is short, and losing gigabytes
@@ -63,6 +66,12 @@ public struct ModelStoreLayout: Sendable, Hashable {
         folder(of: artifact).appending(path: "installed.json", directoryHint: .notDirectory)
     }
 
+    /// Where a package is built before it is moved into its artifact's folder: on the same
+    /// volume, so the move is a rename, and in one place, so what a kill leaves is found.
+    var buildFolder: URL {
+        root.appending(path: "builds", directoryHint: .isDirectory)
+    }
+
     var intentURL: URL {
         root.appending(path: "downloads.json", directoryHint: .notDirectory)
     }
@@ -97,6 +106,11 @@ public struct InstalledArtifact: Sendable, Hashable, Codable {
     /// Its Core ML models have been loaded once since the install, so the system has built
     /// their programs. Always true for an artifact that needs no such step.
     public var isPrepared: Bool
+    /// Its package was built on this device from its author's file. Absent in the record of
+    /// a downloaded one, and in every record written before packages could be built.
+    public var builtOnDevice: Bool?
+
+    public var isBuilt: Bool { builtOnDevice == true }
 }
 
 /// What `downloads.json` records: the artifacts that were asked for and are not installed

@@ -1240,6 +1240,8 @@
 "settings.translation.default" = "默认";
 "settings.translation.installed" = "已安装";
 "settings.translation.needs" = "需要 %@";
+"settings.translation.built" = "在此 %@ 上由作者的文件生成";
+"settings.translation.built.confirm" = "此模型由作者的文件在此 %1$@ 上生成，需下载 %2$@。作者声明：";
 "settings.translation.desc.repaint.off" = "无需下载；在画面上的文字底下平滑填色";
 "settings.translation.desc.repaint.lama_manga" = "重绘文字底下的画面";
 "settings.translation.desc.repaint.big_lama" = "效果相同，使用通用模型，体积更大";

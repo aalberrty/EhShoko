@@ -1240,6 +1240,8 @@
 "settings.translation.default" = "デフォルト";
 "settings.translation.installed" = "インストール済み";
 "settings.translation.needs" = "%@ が必要";
+"settings.translation.built" = "作者のファイルをもとに、この %@ 上で作成";
+"settings.translation.built.confirm" = "このモデルは、作者のファイル（%2$@ のダウンロード）をもとに、この %1$@ 上で作成されます。作者による説明：";
 "settings.translation.desc.repaint.off" = "ダウンロード不要。絵の上の文字の下をなめらかに塗りつぶします";
 "settings.translation.desc.repaint.lama_manga" = "文字の下の絵を描き直します";
 "settings.translation.desc.repaint.big_lama" = "同じことを汎用モデルで行います。サイズは大きめです";
