@@ -18,6 +18,7 @@ import XCTest
 ///   stands in two places on alternate frames looks like two handles and rests like one;
 /// - a finger that comes down beside the handle's middle, anywhere in the 44 pt square around it, takes
 ///   it, and the handle keeps its distance from the finger;
+/// - at each limit the label the line has reached is gone and the other one is there;
 /// - there is one handle, before and after every drag, and no drag turns the page or shows or
 ///   hides the controls; a tap on the handle does neither;
 /// - zoomed in, with the controls hidden, and in Ledger with the sheet pulled up.
@@ -81,10 +82,19 @@ extension TranslationWalks {
         let shot = turned ? "side" : "upright"
         return [
             drag(to: 0.3), drag(to: 0.72), drag(to: 0.55, velocity: 150), drag(to: 0.18, velocity: 1800),
-            drag(to: 0), .screenshot("\(shot)-leading-end"),
-            drag(to: 1, velocity: 1200), .screenshot("\(shot)-trailing-end"),
-            drag(to: 0, velocity: 1200), drag(to: 0.5),
+            drag(to: 0), labels(original: false, translated: true), .screenshot("\(shot)-leading-end"),
+            drag(to: 1, velocity: 1200), labels(original: true, translated: false), .screenshot("\(shot)-trailing-end"),
+            drag(to: 0, velocity: 1200), drag(to: 0.5), labels(original: true, translated: true),
         ]
+    }
+
+    /// The two labels that name the sides: the one the line has reached is gone, so that it
+    /// never names the wrong side, upright and on the side.
+    private static func labels(original: Bool, translated: Bool) -> Step {
+        .check("the label the line reached is gone, the other is there") { runner in
+            try WipeDrags(runner).label("reader.wipe.original", isThere: original)
+            try WipeDrags(runner).label("reader.wipe.translated", isThere: translated)
+        }
     }
 
     /// A finger beside the handle's middle: inside the circle, and in the corners of its 44 pt
@@ -224,6 +234,18 @@ struct WipeDrags {
     func tap() throws {
         let frame = try one().frame
         point(CGPoint(x: frame.midX, y: frame.midY)).tap()
+    }
+
+    /// Waits until one of the wipe's two labels is in the tree, or out of it.
+    func label(_ identifier: String, isThere: Bool) throws {
+        let label = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        let deadline = Date(timeIntervalSinceNow: 3)
+        while label.exists != isThere {
+            guard Date() < deadline else {
+                throw runner.failure("#\(identifier) is \(isThere ? "not there" : "still there")")
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
     }
 
     /// Waits until the reader's controls show, or are hidden. A hidden control stays in the

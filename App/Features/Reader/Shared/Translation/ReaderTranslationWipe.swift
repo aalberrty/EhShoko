@@ -292,12 +292,20 @@ private struct ReaderTranslationWipeLabels: View {
     private var showsTranslated: Bool { lineX < trailing - Self.room }
 
     var body: some View {
+        // A label that does not show is not there: a glass shape is taken out of its group,
+        // not made transparent in it.
         HStack {
-            ReaderTranslationWipeLabel(text: Strings.Wipe.original)
-                .opacity(showsOriginal ? 1 : 0)
+            if showsOriginal {
+                ReaderTranslationWipeLabel(text: Strings.Wipe.original)
+                    .walkIdentifier("reader.wipe.original")
+                    .transition(.opacity)
+            }
             Spacer(minLength: 0)
-            ReaderTranslationWipeLabel(text: Strings.Wipe.translated)
-                .opacity(showsTranslated ? 1 : 0)
+            if showsTranslated {
+                ReaderTranslationWipeLabel(text: Strings.Wipe.translated)
+                    .walkIdentifier("reader.wipe.translated")
+                    .transition(.opacity)
+            }
         }
         .animation(.easeOut(duration: 0.15), value: showsOriginal)
         .animation(.easeOut(duration: 0.15), value: showsTranslated)
