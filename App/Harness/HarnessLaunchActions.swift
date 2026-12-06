@@ -13,6 +13,7 @@ extension View {
     /// | `-HarnessLink <url>` | Opens the link once, as a link from outside would be opened: a gallery link opens the gallery sheet, a link to an image page also opens the reader at that page. |
     /// | `-HarnessClearImageCache YES` | Empties the image cache, memory and disk, before the link is opened, so the cover and the pages download again. |
     /// | `-HarnessExitAfter <s>` | That many seconds after the root appears, writes the memory footprint to `Library/Caches/ListHarness/footprint.json` and quits, which ends the recording. |
+    /// | `-HarnessFootprintLog YES` | Writes the memory footprint once a second, with a mark when a screen is presented over the root (the reader) and when it has gone, to `Library/Caches/ListHarness/footprint-log.txt` (`HarnessFootprintLog`). |
     ///
     /// A launch argument and not an `ehshoko://` link: a phone with two builds of the app may
     /// hand the link to the other one.
@@ -46,6 +47,7 @@ nonisolated struct HarnessLaunchRequest: Sendable {
     var link: URL?
     var clearsImageCache = false
     var exitAfter: Double?
+    var logsFootprint = false
 
     /// The request of the launch arguments, or `nil` when they ask for nothing.
     static var atLaunch: HarnessLaunchRequest? {
@@ -55,7 +57,9 @@ nonisolated struct HarnessLaunchRequest: Sendable {
         request.clearsImageCache = defaults.bool(forKey: "HarnessClearImageCache")
         let exitAfter = defaults.double(forKey: "HarnessExitAfter")
         request.exitAfter = exitAfter > 0 ? exitAfter : nil
+        request.logsFootprint = defaults.bool(forKey: "HarnessFootprintLog")
         let asksForNothing = request.link == nil && !request.clearsImageCache && request.exitAfter == nil
+            && !request.logsFootprint
         return asksForNothing ? nil : request
     }
 
@@ -63,6 +67,9 @@ nonisolated struct HarnessLaunchRequest: Sendable {
     func perform(open: (URL) -> Void) async {
         // A footprint left by an earlier run must not pass for this one's.
         await HarnessFootprint.removeLast()
+        if logsFootprint {
+            await HarnessFootprintLog.shared.start()
+        }
         if clearsImageCache {
             await HarnessImageCache.empty()
         }

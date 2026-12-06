@@ -1,6 +1,7 @@
 #if DEBUG || HARNESS
 import EhCore
 import EhFeatures
+import os
 import QuartzCore
 import UIKit
 
@@ -86,20 +87,7 @@ extension ReaderHarnessSession {
         let asked = run.recorder.lines.count
         let contents = Self.patchContents(run)
         let before = Self.footprint()
-        let meter = ReaderHarnessFrameMeter()
-        var costs: [Double] = []
-        meter.start()
-        for index in 0..<240 {
-            // A finger going across and back, a little each frame.
-            let phase = Double(index) / 120 * .pi
-            let fraction = 0.5 - 0.42 * cos(phase)
-            let started = CACurrentMediaTime()
-            run.model.proxy.setTranslationDisplay(.compare(fraction: fraction))
-            CATransaction.flush()
-            costs.append((CACurrentMediaTime() - started) * 1_000)
-            try? await Task.sleep(for: .milliseconds(8))
-        }
-        let frames = meter.stop()
+        let (costs, frames) = await sweep(run)
         report.expect("the line still cuts where it is", ReaderHarnessExpectations.cutError(run, fraction: 0.08).map { $0.worst < 0.1 } ?? false, "")
         report.expect(
             "no patch file was read", ReaderTranslationOverlayLoader.loadCount == loads,
@@ -122,8 +110,32 @@ extension ReaderHarnessSession {
         report.expect("the reader closed: every overlay is gone", left == 0, "\(left) of \(overlays.count) left")
     }
 
+    /// The line moved 240 times, a finger going across and back, a little each frame: what
+    /// each move cost on the main thread with its commit, and the frames delivered meanwhile.
+    /// The moves are the signpost interval `TranslationCompareSweep`, so that a recording of
+    /// Instruments can be read for them alone.
+    func sweep(_ run: ReaderHarnessRun) async -> (costs: [Double], frames: ReaderHarnessFrameMeter.Result) {
+        let signposter = OSSignposter(subsystem: PerformanceSignposts.subsystem, category: PerformanceSignposts.category)
+        let meter = ReaderHarnessFrameMeter()
+        var costs: [Double] = []
+        let interval = signposter.beginInterval("TranslationCompareSweep")
+        meter.start()
+        for index in 0..<240 {
+            let phase = Double(index) / 120 * .pi
+            let fraction = 0.5 - 0.42 * cos(phase)
+            let started = CACurrentMediaTime()
+            run.model.proxy.setTranslationDisplay(.compare(fraction: fraction))
+            CATransaction.flush()
+            costs.append((CACurrentMediaTime() - started) * 1_000)
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+        let frames = meter.stop()
+        signposter.endInterval("TranslationCompareSweep", interval)
+        return (costs, frames)
+    }
+
     /// Each patch layer's image, by identity, in order: what a new bitmap would change.
-    private static func patchContents(_ run: ReaderHarnessRun) -> [ObjectIdentifier] {
+    static func patchContents(_ run: ReaderHarnessRun) -> [ObjectIdentifier] {
         run.pageViews.flatMap { $0.translation.view?.layer.sublayers ?? [] }.compactMap { layer in
             layer.contents.map { ObjectIdentifier($0 as AnyObject) }
         }
