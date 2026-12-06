@@ -44,31 +44,46 @@ private struct ReaderTranslationWipeLayer: View {
     /// The line's place across the engine's width, from 0 to 1; read from the model the first
     /// time, so the wipe comes back where it was left.
     @State private var fraction: CGFloat?
-    /// The fraction when the finger came down on the handle.
-    @State private var dragStart: CGFloat?
+    /// While a finger is on the handle: how far from the line it came down, on the screen. The
+    /// line keeps that distance from the finger, so taking the handle does not move it.
+    @State private var grip: CGFloat?
+    /// Whether a finger is on the handle. The system sets it back when the finger lifts and
+    /// also when it takes the touch away (a turn of the screen, a system gesture), which ends
+    /// no drag by itself: a grip left from such a drag would move the line at the next touch.
+    @GestureState private var isTaken = false
     /// The drag as a signpost interval, so that a recording of Instruments' hitches can be
     /// read for the time a finger moved the line and for no other.
     @State private var dragInterval: PerformanceInterval?
-    /// The engine's frame and the safe area's, on the screen: in landscape the sensor housing
-    /// lies between the two.
-    @State private var frame: CGRect = .zero
-    @State private var safeFrame: CGRect = .zero
-
-    private var width: CGFloat { frame.width }
+    /// The engine's frame and the safe area's, on the screen, and the line's limits between
+    /// them: in landscape the sensor housing lies between the two.
+    @State private var track = ReaderCompareTrack(
+        reach: ReaderTranslationWipeMetrics.handleSize / 2 + Tokens.Spacing.small
+    )
+    #if DEBUG || HARNESS
+    /// For the walks that drag the handle (`ReaderWipeProbe`); `nil` unless the launch asks.
+    @State private var probe = ReaderWipeProbe.atLaunch
+    #endif
 
     var body: some View {
+        withProbeReadout(wipe)
+    }
+
+    @ViewBuilder private var wipe: some View {
         let current = fraction ?? CGFloat(translation.compareFraction)
+        let lineX = current * track.width
         GlassGroup {
             ZStack {
-                ReaderTranslationWipeLabels(lineX: current * width, width: width)
+                ReaderTranslationWipeLabels(
+                    lineX: lineX, leading: track.leadingInset, trailing: track.width - track.trailingInset
+                )
                 ZStack(alignment: .leading) {
                     Color.clear
                         .allowsHitTesting(false)
-                    ReaderTranslationWipeColumn(handle: handle(current))
-                        .offset(x: current * width - ReaderTranslationWipeMetrics.handleSize / 2)
+                    probed(ReaderTranslationWipeColumn(handle: handle(current)))
+                        .offset(x: lineX - ReaderTranslationWipeMetrics.handleSize / 2)
                 }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
-                    frame = newFrame
+                .onGeometryChange(for: ClosedRange<CGFloat>.self) { Self.sides(of: $0) } action: { sides in
+                    track.engine = sides
                     keepHandleInside()
                 }
                 // The engine's own frame (`ReaderEngineFrame`), so the line's fraction is the
@@ -78,58 +93,116 @@ private struct ReaderTranslationWipeLayer: View {
                 .padding(.bottom, viewport.bottomInset)
                 .ignoresSafeArea()
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { newFrame in
-                safeFrame = newFrame
+            .onGeometryChange(for: ClosedRange<CGFloat>.self) { Self.sides(of: $0) } action: { sides in
+                track.safeArea = sides
                 keepHandleInside()
             }
         }
+        .onChange(of: isTaken) { _, isTaken in
+            if !isTaken { release() }
+        }
+    }
+
+    nonisolated private static func sides(of geometry: GeometryProxy) -> ClosedRange<CGFloat> {
+        let frame = geometry.frame(in: .global)
+        return frame.minX...max(frame.minX, frame.maxX)
     }
 
     private func handle(_ current: CGFloat) -> some View {
         ReaderTranslationWipeHandle(fraction: current) { newFraction in
-            move(to: newFraction)
+            move(to: track.clamped(newFraction))
         }
+        // A finger takes the handle anywhere in a square around the circle, not only on it.
+        .contentShape(Rectangle().inset(by: -ReaderTranslationWipeMetrics.touchMargin))
         .gesture(drag)
     }
 
+    /// The finger's place is read on the screen. The handle moves with the line, so in the
+    /// handle's own space (a gesture's default) a finger that moves with it stands still: a
+    /// drag measured there gave the line only what it still lacked, on alternate touches.
     private var drag: some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($isTaken) { _, isTaken, _ in isTaken = true }
             .onChanged { value in
-                let start = dragStart ?? fraction ?? CGFloat(translation.compareFraction)
-                if dragStart == nil {
-                    dragStart = start
-                    dragInterval = PerformanceSignposts.begin(.compareDrag)
+                let grip = grip ?? take(at: value.startLocation.x)
+                // Whatever animation is in flight around it, the line is under the finger in
+                // this frame.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                let asked = track.fraction(atX: value.location.x - grip)
+                tellProbe(asked: asked)
+                withTransaction(transaction) {
+                    move(to: asked)
                 }
-                guard width > 0 else { return }
-                move(to: start + value.translation.width / width)
-            }
-            .onEnded { _ in
-                dragStart = nil
-                dragInterval?.end()
-                dragInterval = nil
             }
     }
 
-    /// Keeps the handle whole on the screen and clear of the sensor housing (8 pt inside the
-    /// safe area's side), then tells the model, which tells the engine.
-    private func move(to newFraction: CGFloat) {
-        guard width > 0 else { return }
-        let leadingInset = safeFrame.isEmpty ? 0 : max(safeFrame.minX - frame.minX, 0)
-        let trailingInset = safeFrame.isEmpty ? 0 : max(frame.maxX - safeFrame.maxX, 0)
-        let half = ReaderTranslationWipeMetrics.handleSize / 2 + Tokens.Spacing.small
-        let lower = (leadingInset + half) / width
-        let upper = 1 - (trailingInset + half) / width
-        guard lower < upper else { return }
-        let clamped = min(max(newFraction, lower), upper)
-        guard clamped != fraction else { return }
-        fraction = clamped
-        translation.setCompareFraction(clamped)
+    /// A finger came down at `x` on the screen: how far from the line.
+    private func take(at x: CGFloat) -> CGFloat {
+        let grip = x - track.position(of: fraction ?? CGFloat(translation.compareFraction))
+        self.grip = grip
+        dragInterval = PerformanceSignposts.begin(.compareDrag)
+        return grip
+    }
+
+    private func release() {
+        grip = nil
+        dragInterval?.end()
+        dragInterval = nil
+        tellProbeOfLift()
+    }
+
+    /// Moves the line and tells the model, which tells the engine. `nil` (the frame is not
+    /// laid out, or has no room for the handle) moves nothing.
+    private func move(to newFraction: CGFloat?) {
+        guard let newFraction, newFraction != fraction else { return }
+        fraction = newFraction
+        translation.setCompareFraction(Double(newFraction))
+    }
+
+    // MARK: The walks' probe
+
+    /// The column with the probe's reading of where it is laid out; the column itself in a
+    /// build without the harness, and without a probe.
+    @ViewBuilder
+    private func probed(_ column: some View) -> some View {
+        #if DEBUG || HARNESS
+        column.wipeProbeHandle(probe)
+        #else
+        column
+        #endif
+    }
+
+    /// The wipe with the element the walks read the probe from.
+    @ViewBuilder
+    private func withProbeReadout(_ wipe: some View) -> some View {
+        #if DEBUG || HARNESS
+        wipe.wipeProbeReadout(probe)
+        #else
+        wipe
+        #endif
+    }
+
+    /// The finger asked for the line at `fraction`.
+    private func tellProbe(asked fraction: CGFloat?) {
+        #if DEBUG || HARNESS
+        if let probe, let fraction {
+            probe.fingerAsked(for: track.position(of: fraction))
+        }
+        #endif
+    }
+
+    private func tellProbeOfLift() {
+        #if DEBUG || HARNESS
+        probe?.lifted()
+        #endif
     }
 
     /// After a turn or a resize, the line keeps its fraction unless the handle would leave the
-    /// room `move(to:)` allows.
+    /// room the track allows: whole on the screen and clear of the sensor housing (8 pt inside
+    /// the safe area's side).
     private func keepHandleInside() {
-        move(to: fraction ?? CGFloat(translation.compareFraction))
+        move(to: track.clamped(fraction ?? CGFloat(translation.compareFraction)))
     }
 }
 
@@ -140,6 +213,8 @@ enum ReaderTranslationWipeMetrics {
     static let lineWidth: CGFloat = 3
     /// The labels' height.
     static let labelHeight: CGFloat = 26
+    /// How far around the handle a finger still takes it: a square of 60 pt.
+    static let touchMargin: CGFloat = 8
 }
 
 /// The line from the top of the engine's frame to its bottom, interrupted by the handle in the
@@ -184,7 +259,6 @@ private struct ReaderTranslationWipeHandle: View {
             .foregroundStyle(look.label)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: ReaderTranslationWipeMetrics.handleSize, height: ReaderTranslationWipeMetrics.handleSize)
-            .contentShape(.circle)
             .glassSurface(in: .circle, isInteractive: true)
             .accessibilityElement()
             .accessibilityLabel(Strings.A11y.wipe)
@@ -204,22 +278,39 @@ private struct ReaderTranslationWipeHandle: View {
 /// the reading direction. A label the line reaches fades, so it never names the wrong side.
 /// The labels are in the same words in every language, as Wall's pill is.
 private struct ReaderTranslationWipeLabels: View {
+    /// The line, across the engine's frame.
     let lineX: CGFloat
-    let width: CGFloat
+    /// The safe area's sides across the same frame: the labels are laid out inside them,
+    /// which on a phone on its side is 62 pt from the frame's.
+    let leading: CGFloat
+    let trailing: CGFloat
 
     /// The room a label needs beside the line: its width and the edge inset.
     private static let room: CGFloat = 76
 
+    private var showsOriginal: Bool { lineX > leading + Self.room }
+    private var showsTranslated: Bool { lineX < trailing - Self.room }
+
     var body: some View {
+        // A label that does not show is not there: a glass shape is taken out of its group,
+        // not made transparent in it.
         HStack {
-            ReaderTranslationWipeLabel(text: Strings.Wipe.original)
-                .opacity(lineX > Self.room ? 1 : 0)
+            if showsOriginal {
+                ReaderTranslationWipeLabel(text: Strings.Wipe.original)
+                    .walkIdentifier("reader.wipe.original")
+                    .transition(.opacity)
+            }
             Spacer(minLength: 0)
-            ReaderTranslationWipeLabel(text: Strings.Wipe.translated)
-                .opacity(lineX < width - Self.room ? 1 : 0)
+            if showsTranslated {
+                ReaderTranslationWipeLabel(text: Strings.Wipe.translated)
+                    .walkIdentifier("reader.wipe.translated")
+                    .transition(.opacity)
+            }
         }
-        .animation(.easeOut(duration: 0.15), value: lineX > Self.room)
-        .animation(.easeOut(duration: 0.15), value: lineX < width - Self.room)
+        .animation(.easeOut(duration: 0.15), value: showsOriginal)
+        .animation(.easeOut(duration: 0.15), value: showsTranslated)
+        // A drag moves the line with animations off; a label still fades.
+        .transaction { $0.disablesAnimations = false }
         .padding(.horizontal, ReaderMetrics.edgeInset)
         .padding(.top, ReaderMetrics.topInset + ReaderMetrics.closeSize + Tokens.Spacing.small)
         .frame(maxHeight: .infinity, alignment: .top)
