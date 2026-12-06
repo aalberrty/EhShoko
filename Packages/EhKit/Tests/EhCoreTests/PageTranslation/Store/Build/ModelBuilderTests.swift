@@ -124,8 +124,9 @@ import Testing
         let fractions = seen.get()
         #expect(fractions.count == 10)
         #expect(fractions == fractions.sorted())
-        #expect(fractions.first ?? 0 > 0)
-        #expect(fractions.last ?? 0 > 0.9 && fractions.last ?? 2 <= 1)
+        // The first block is 24 of the recipe's 245 values.
+        #expect(fractions.first == 24.0 / 245)
+        #expect(fractions.last == 1)
     }
 
     // MARK: Nothing is left behind

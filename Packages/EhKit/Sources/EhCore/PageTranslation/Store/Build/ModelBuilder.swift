@@ -36,8 +36,8 @@ public struct ModelBuildRequest: Sendable {
     public var files: [ModelFile]
     /// Where the package is built. On the volume it will be kept on, moving it is a rename.
     public var temporaryFolder: URL
-    /// Told how far the build is, from 0 to 1, after each block of the weight file, on
-    /// the task that builds.
+    /// Told how far the build is after each block of the weight file, as the share of its
+    /// values that are written, which ends at 1. Called on the task that builds.
     public var progress: (@Sendable (Double) -> Void)?
 
     public init(
@@ -172,7 +172,8 @@ enum ModelPackageBuild {
         progress: (@Sendable (Double) -> Void)?
     ) throws {
         let writer = try WeightBlobWriter(url: url, blockCount: blobs.count)
-        var bytesWritten = 0
+        let allValues = blobs.reduce(0) { $0 + $1.count }
+        var valuesWritten = 0
         for (number, blob) in blobs.enumerated() {
             try Task.checkCancellation()
             try writer.beginBlock(byteCount: blob.count * 2)
@@ -193,8 +194,8 @@ enum ModelPackageBuild {
                     "block \(number): its rule gives \(written) values, not \(blob.count)"
                 )
             }
-            bytesWritten += blob.count * 2
-            progress?(size > 0 ? min(1, Double(bytesWritten) / Double(size)) : 1)
+            valuesWritten += blob.count
+            progress?(allValues > 0 ? Double(valuesWritten) / Double(allValues) : 1)
         }
         guard try writer.finish() == size else { throw ModelBuildError.invalidRecipe("the weight file's size") }
     }
