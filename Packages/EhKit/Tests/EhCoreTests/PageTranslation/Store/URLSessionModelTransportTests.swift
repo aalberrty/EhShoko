@@ -385,6 +385,15 @@ final class QuestionStubURLProtocol: StubURLProtocol, @unchecked Sendable {
         #expect(wifiOnly.url == open.url)
     }
 
+    /// The tests are built without the `HARNESS` condition, as every release build is.
+    @Test func theAppsOwnTransportMayUseMobileDataUnlessTheBuildIsAMeasuringOne() {
+        #if HARNESS
+        #expect(!PageTranslationModelStore.liveTransportAllowsCellularAccess)
+        #else
+        #expect(PageTranslationModelStore.liveTransportAllowsCellularAccess)
+        #endif
+    }
+
     @Test func onlyItsOwnBackgroundSessionIsIts() {
         let transport = URLSessionModelTransport(configuration: .ephemeral, identifier: "the.session", root: root)
 

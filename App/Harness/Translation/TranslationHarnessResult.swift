@@ -51,6 +51,10 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         /// read before files are copied in, since `devicectl` does not say.
         var volumeFreeBytes: Int64?
         var volumeBytes: Int64?
+        /// Whether the app's own model store, the one a background wake uses, may fetch over
+        /// mobile data. False in a build with the `HARNESS` condition; a sitting on someone's
+        /// phone does not start on a build that says true.
+        var appStoreAllowsMobileData: Bool?
     }
 
     struct Setup: Codable, Sendable {

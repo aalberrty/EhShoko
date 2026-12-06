@@ -29,7 +29,8 @@ nonisolated extension TranslationHarnessResult.Device {
             system: info.operatingSystemVersionString, isSimulator: isSimulator, isDebugBuild: isDebugBuild,
             isLowPowerModeEnabled: info.isLowPowerModeEnabled, processorCount: info.activeProcessorCount,
             physicalMemory: info.physicalMemory, volumeFreeBytes: volume?.volumeAvailableCapacityForImportantUsage,
-            volumeBytes: volume?.volumeTotalCapacity.map(Int64.init)
+            volumeBytes: volume?.volumeTotalCapacity.map(Int64.init),
+            appStoreAllowsMobileData: PageTranslationModelStore.liveTransportAllowsCellularAccess
         )
     }
 }
