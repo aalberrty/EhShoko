@@ -189,6 +189,13 @@ private struct LedgerTranslationGroup: View {
 /// segmented control is how to see the original, and the switch names the target. The line
 /// keeps its height whatever it says, so the open sheet, and the page above it, do not move
 /// with every page.
+///
+/// The one exception: once getting ready has lasted 5 s, a second line in caption under the
+/// status says the first time after an update takes up to a minute, as a grouped list's
+/// header takes a second line, and goes when the models are ready. The open sheet already
+/// stands at its tallest where the group shows, so the sheet and the page keep their place;
+/// the rows under the line move down by it, at the default text size into the sheet's bottom
+/// inset. VoiceOver reads it with the status.
 private struct LedgerTranslationLine: View {
     let model: ReaderModel
 
@@ -198,6 +205,29 @@ private struct LedgerTranslationLine: View {
     var body: some View {
         let status = model.translation.status
         let text = status?.text(showsDone: false) ?? model.translationAvailability.installingText
+        let note = model.translation.isGettingReadyLong ? ReaderTranslationStatus.longWaitText : nil
+        VStack(alignment: .leading, spacing: 0) {
+            line(status: status, text: text, note: note)
+                .padding(.top, 3)
+                .frame(height: LedgerReaderMetrics.translationLineHeight)
+            if let note {
+                Text(note)
+                    .font(.caption)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, Tokens.Spacing.xSmall)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
+        }
+        .foregroundStyle(look.secondaryLabel)
+        .padding(.leading, LedgerReaderMetrics.translationLineInset)
+        .padding(.trailing, Tokens.Spacing.small)
+        .animation(.smooth(duration: 0.25), value: note != nil)
+    }
+
+    private func line(status: ReaderTranslationStatus?, text: String?, note: String?) -> some View {
         HStack(spacing: 6) {
             if let text {
                 if status?.isWorking == true {
@@ -213,6 +243,8 @@ private struct LedgerTranslationLine: View {
                     .font(.footnote)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    // The second line is read with the status, not as an element of its own.
+                    .accessibilityLabel(note.map { "\(text), \($0)" } ?? text)
                 Spacer(minLength: Tokens.Spacing.small)
                 if status?.offersRetry == true {
                     Button(ReaderTranslationStatus.retryTitle) {
@@ -235,11 +267,6 @@ private struct LedgerTranslationLine: View {
                 Spacer(minLength: 0)
             }
         }
-        .foregroundStyle(look.secondaryLabel)
-        .padding(.leading, LedgerReaderMetrics.translationLineInset)
-        .padding(.trailing, Tokens.Spacing.small)
-        .padding(.top, 3)
-        .frame(height: LedgerReaderMetrics.translationLineHeight)
     }
 }
 

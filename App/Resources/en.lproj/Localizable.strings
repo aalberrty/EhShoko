@@ -1192,6 +1192,7 @@
 "reader.translate.switch" = "Translate to %@";
 "reader.translate.group" = "Translation · on this %@";
 "reader.translate.status.preparing" = "Getting translation ready…";
+"reader.translate.status.preparing.long_wait" = "The first time after an update takes up to a minute.";
 "reader.translate.status.translating" = "Translating page %d…";
 "reader.translate.status.hold" = "Hold Translate to see the original";
 "reader.translate.status.failed" = "Couldn't translate page %d";
@@ -1244,7 +1245,7 @@
 "settings.translation.desc.repaint.big_lama" = "The same with a general model, larger";
 "settings.translation.repaint.off_for_translator" = "Off while %@ is the translator: both do not fit in memory";
 "settings.translation.sound_effects" = "Translate drawn sound effects";
-"settings.translation.sound_effects.footer" = "When on, sound effects drawn on the artwork are also erased and translated, so pages change more. Pages already translated are translated again when you read them.";
+"settings.translation.sound_effects.footer" = "When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.";
 "settings.translation.sound_effects.unavailable" = "%@ does not tell sound effects from other text, so this changes nothing.";
 "settings.translation.figure.found_balloon" = "Balloon text found";
 "settings.translation.figure.found_notes" = "Handwritten notes found";

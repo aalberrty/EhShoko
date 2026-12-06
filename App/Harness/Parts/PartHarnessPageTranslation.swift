@@ -23,10 +23,11 @@ import Synchronization
 /// | `translates` | In work for a second, then translated; a page translated before at once |
 /// | `working` | In work, for good |
 /// | `preparing` | Waiting for the models, for good |
+/// | `preparesSlowly` | Waiting for the models for 10 s (long enough for the second line under "Getting translation ready…"), then as `translates` |
 /// | `fails` | In work, then failed; Retry fails again a second later |
 /// | `failsEven` | An even page as `fails`, an odd page as `translates`. The reader is left on page 103, so in a spread or the strip the other page fails |
 enum PartHarnessPageTranslation: String {
-    case translates, working, preparing, fails, failsEven
+    case translates, working, preparing, preparesSlowly, fails, failsEven
 
     static let atLaunch = UserDefaults.standard.string(forKey: "HarnessTranslation").flatMap(Self.init)
 
@@ -124,6 +125,12 @@ nonisolated private final class PartHarnessTranslationService: Sendable {
             case .preparing:
                 yield(.loadingModels)
                 return
+            case .preparesSlowly:
+                yield(.loadingModels)
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled else { return }
+                yield(.translating)
+                try? await Task.sleep(for: .seconds(1))
             case .working:
                 yield(.translating)
                 return

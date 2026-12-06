@@ -129,7 +129,9 @@ private struct WallReaderPillSegment: View {
 /// The toast: the current page's status ("Translating page 23…" with a spinner, "Getting
 /// translation ready…", "Couldn't translate page 23" with Retry). A page that is done has
 /// none: the pill is how to see the original. Not in the hierarchy while there is nothing to
-/// say.
+/// say. When getting ready has lasted 5 s, a second line under the status says the first
+/// time after an update takes up to a minute; where the row has no room for the taller toast
+/// beside the pill, it stands over the pill as a long status does.
 private struct WallReaderTranslationToast: View {
     let model: ReaderModel
 
@@ -140,6 +142,7 @@ private struct WallReaderTranslationToast: View {
 
     var body: some View {
         let status = model.translation.status
+        let note = model.translation.isGettingReadyLong ? ReaderTranslationStatus.longWaitText : nil
         Group {
             if let status, let text = status.text(showsDone: false) {
                 HStack(spacing: Tokens.Spacing.small) {
@@ -153,20 +156,28 @@ private struct WallReaderTranslationToast: View {
                             .foregroundStyle(look.secondaryLabel)
                             .accessibilityHidden(true)
                     }
-                    Text(text)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(look.label)
-                        // A second line rather than a cut, where the toast stands over the
-                        // pill and is still too narrow (a large text size).
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(text)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(look.label)
+                        if let note {
+                            Text(note)
+                                .font(.footnote)
+                                .foregroundStyle(look.secondaryLabel)
+                        }
+                    }
+                    // A second line rather than a cut, where the toast stands over the
+                    // pill and is still too narrow (a large text size).
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
                     if status.offersRetry {
                         retry
                     }
                 }
                 .padding(.leading, Tokens.Spacing.medium)
                 .padding(.trailing, status.offersRetry ? Tokens.Spacing.xSmall + 2 : Tokens.Spacing.large)
+                .padding(.vertical, note == nil ? 0 : Tokens.Spacing.small)
                 .frame(minHeight: WallReaderMetrics.rowHeight)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .glassSurface(in: .capsule)
@@ -177,6 +188,7 @@ private struct WallReaderTranslationToast: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: status)
+        .animation(.smooth(duration: 0.25), value: note != nil)
     }
 
     /// Retry, a small capsule in the tint on the toast's glass.
