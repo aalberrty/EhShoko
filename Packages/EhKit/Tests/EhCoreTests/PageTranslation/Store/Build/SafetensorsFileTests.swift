@@ -54,7 +54,23 @@ import Testing
         #expect(try file.floats(of: table, from: 5, count: 7) == Array(values[5..<12]))
         #expect(try file.floats(of: table, from: 23, count: 1) == [values[23]])
         #expect(try file.floats(of: table, from: 24, count: 0).isEmpty)
-        #expect(try file.bytes(of: table, from: 2, count: 3).count == 12)
+    }
+
+    /// The table is checked when the file is opened; a file that loses its end afterwards
+    /// is found when the tensor is read.
+    @Test func aFileThatShrinksAfterItWasOpenedIsUnreadable() throws {
+        defer { scratch.remove() }
+        let data = try SafetensorsSample.data(MadeUpTensors.small)
+        let url = scratch.url("shrinks.safetensors")
+        try data.write(to: url)
+        let file = try SafetensorsFile(url: url)
+        let last = try #require(MadeUpTensors.small.last)
+
+        let other = try FileHandle(forWritingTo: url)
+        try other.truncate(atOffset: UInt64(data.count - 2))
+        try other.close()
+
+        #expect(throws: ModelBuildError.self) { try file.floats(of: file.tensor(named: last.name)) }
     }
 
     @Test func readingPastATensorIsRefused() throws {

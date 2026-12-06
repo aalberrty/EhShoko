@@ -81,6 +81,7 @@ import Testing
             build: \(elapsed)
             footprint before: \(Double(before.now) / megabyte) MiB
             highest footprint seen after a block: \(Double(highest.get()) / megabyte) MiB
+            footprint when the build returned: \(Double(after.now) / megabyte) MiB
             added by the build, by that: \(Double(highest.get() - before.now) / megabyte) MiB
             highest footprint of the process, before the build: \(Double(before.highest) / megabyte) MiB
             highest footprint of the process, after the build: \(Double(after.highest) / megabyte) MiB

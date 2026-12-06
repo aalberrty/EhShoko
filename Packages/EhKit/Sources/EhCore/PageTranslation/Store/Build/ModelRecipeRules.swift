@@ -69,13 +69,10 @@ enum ModelRecipeRules {
         var done = 0
         while done < count {
             let piece = min(pieceSize, count - done)
-            let data = try source.bytes(of: tensor, from: first + done, count: piece)
+            let values = try source.floats(of: tensor, from: first + done, count: piece)
             let halves = [UInt16](unsafeUninitializedCapacity: piece) { buffer, initialized in
-                data.withUnsafeBytes { raw in
-                    for index in 0..<piece {
-                        let pattern = raw.loadUnaligned(fromByteOffset: index * 4, as: UInt32.self)
-                        buffer.initializeElement(at: index, to: HalfFloat.bits(float32: UInt32(littleEndian: pattern)))
-                    }
+                for index in 0..<piece {
+                    buffer.initializeElement(at: index, to: HalfFloat.bits(float32: values[index].bitPattern))
                 }
                 initialized = piece
             }

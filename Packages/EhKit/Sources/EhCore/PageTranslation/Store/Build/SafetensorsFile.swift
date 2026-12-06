@@ -1,5 +1,11 @@
 import Foundation
 
+// The numbers are read into memory as the file holds them, which is little-endian, as every
+// platform the app runs on is.
+#if _endian(big)
+#error("SafetensorsFile reads 32-bit values in the host's byte order, which must be little-endian")
+#endif
+
 /// A safetensors file, read in pieces.
 ///
 /// The format: eight bytes holding a length, that many bytes of JSON naming each tensor with
@@ -73,35 +79,33 @@ final class SafetensorsFile {
         throw ModelBuildError.wrongSource("there is no tensor \(name)")
     }
 
-    /// The bytes of `count` values of `tensor`, the first of them its value number `first`.
-    func bytes(of tensor: Tensor, from first: Int, count: Int) throws -> Data {
+    /// `count` values of `tensor`, the first of them its value number `first`.
+    ///
+    /// They are read straight into the array that is returned, by the system's own call:
+    /// nothing else holds them, and nothing waits for a pool to be emptied, which over a
+    /// whole build would add up to the file.
+    func floats(of tensor: Tensor, from first: Int, count: Int) throws -> [Float] {
         guard first >= 0, count >= 0, first <= tensor.count - count else {
             throw ModelBuildError.invalidRecipe(
                 "\(count) values from \(first) of \(tensor.name), which has \(tensor.count)"
             )
         }
-        guard count > 0 else { return Data() }
-        let length = count * Self.bytesPerValue
-        try handle.seek(toOffset: tensor.offset + UInt64(first * Self.bytesPerValue))
-        var data = Data()
-        // One read may return less than was asked for; only the end of the file ends it.
-        while data.count < length, let more = try handle.read(upToCount: length - data.count), !more.isEmpty {
-            data.append(more)
-        }
-        guard data.count == length else {
-            throw ModelBuildError.unreadableSource("the file ends inside \(tensor.name)")
-        }
-        return data
-    }
-
-    func floats(of tensor: Tensor, from first: Int, count: Int) throws -> [Float] {
-        let data = try bytes(of: tensor, from: first, count: count)
-        return [Float](unsafeUninitializedCapacity: count) { buffer, initialized in
-            data.withUnsafeBytes { raw in
-                for index in 0..<count {
-                    let pattern = raw.loadUnaligned(fromByteOffset: index * Self.bytesPerValue, as: UInt32.self)
-                    buffer.initializeElement(at: index, to: Float(bitPattern: UInt32(littleEndian: pattern)))
+        guard count > 0 else { return [] }
+        let start = tensor.offset + UInt64(first * Self.bytesPerValue)
+        let descriptor = handle.fileDescriptor
+        return try [Float](unsafeUninitializedCapacity: count) { buffer, initialized in
+            let bytes = UnsafeMutableRawBufferPointer(buffer)
+            var done = 0
+            // One read may give less than was asked for; only the end of the file ends it.
+            while done < bytes.count {
+                let place = bytes.baseAddress.map { $0 + done }
+                let read = pread(descriptor, place, bytes.count - done, off_t(start) + off_t(done))
+                if read < 0, errno == EINTR { continue }
+                guard read >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                guard read > 0 else {
+                    throw ModelBuildError.unreadableSource("the file ends inside \(tensor.name)")
                 }
+                done += read
             }
             initialized = count
         }

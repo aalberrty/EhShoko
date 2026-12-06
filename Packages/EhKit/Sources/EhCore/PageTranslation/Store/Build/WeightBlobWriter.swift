@@ -27,7 +27,7 @@ final class WeightBlobWriter {
     static let bufferSize = 1 << 20
 
     private let handle: FileHandle
-    private var pending = Data()
+    private var pending: [UInt8] = []
     /// Where the next byte goes.
     private var position = 0
     private var blocksLeft: Int
@@ -90,7 +90,7 @@ final class WeightBlobWriter {
         guard byteCount <= bytesLeftInBlock else {
             throw ModelBuildError.invalidRecipe("a block is longer than its size")
         }
-        values.withUnsafeBufferPointer { pending.append($0) }
+        values.withUnsafeBytes { pending.append(contentsOf: $0) }
         position += byteCount
         bytesLeftInBlock -= byteCount
         try flushIfFull()
@@ -122,7 +122,17 @@ final class WeightBlobWriter {
 
     private func flush() throws {
         guard !pending.isEmpty else { return }
-        try handle.write(contentsOf: pending)
+        let descriptor = handle.fileDescriptor
+        // By the system's own call, from the one buffer: nothing else comes to hold the bytes.
+        try pending.withUnsafeBytes { bytes in
+            var done = 0
+            while done < bytes.count {
+                let written = write(descriptor, bytes.baseAddress.map { $0 + done }, bytes.count - done)
+                if written < 0, errno == EINTR { continue }
+                guard written > 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                done += written
+            }
+        }
         pending.removeAll(keepingCapacity: true)
     }
 }
