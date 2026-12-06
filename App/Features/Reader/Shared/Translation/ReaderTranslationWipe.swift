@@ -1,3 +1,4 @@
+import EhCore
 import EhFeatures
 import SwiftUI
 
@@ -45,6 +46,9 @@ private struct ReaderTranslationWipeLayer: View {
     @State private var fraction: CGFloat?
     /// The fraction when the finger came down on the handle.
     @State private var dragStart: CGFloat?
+    /// The drag as a signpost interval, so that a recording of Instruments' hitches can be
+    /// read for the time a finger moved the line and for no other.
+    @State private var dragInterval: PerformanceInterval?
     /// The engine's frame and the safe area's, on the screen: in landscape the sensor housing
     /// lies between the two.
     @State private var frame: CGRect = .zero
@@ -92,11 +96,18 @@ private struct ReaderTranslationWipeLayer: View {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 let start = dragStart ?? fraction ?? CGFloat(translation.compareFraction)
-                if dragStart == nil { dragStart = start }
+                if dragStart == nil {
+                    dragStart = start
+                    dragInterval = PerformanceSignposts.begin(.compareDrag)
+                }
                 guard width > 0 else { return }
                 move(to: start + value.translation.width / width)
             }
-            .onEnded { _ in dragStart = nil }
+            .onEnded { _ in
+                dragStart = nil
+                dragInterval?.end()
+                dragInterval = nil
+            }
     }
 
     /// Keeps the handle whole on the screen and clear of the sensor housing (8 pt inside the
