@@ -14,7 +14,7 @@ struct WallReaderTranslateCircle: View {
 
     var body: some View {
         let availability = model.translationAvailability
-        ReaderTranslationSlot(availability: availability) {
+        ReaderTranslationSlot(availability: availability, dimsItself: true) {
             WallReaderTranslateButton(
                 model: model, availability: availability,
                 isOn: model.translation.isOn, pagesTranslatedBefore: model.translation.pagesTranslatedBefore
@@ -38,6 +38,8 @@ private struct WallReaderTranslateButton: View {
             Image(systemName: "translate")
                 .font(.body.weight(.semibold))
                 .foregroundStyle(isOn ? onTint : look.label)
+                // Inside the glass: Wall's container does not take an opacity from outside.
+                .opacity(ReaderTranslationDimming.opacity(for: availability))
                 // While on, the circle is the tint and the dot would vanish into it; the
                 // stored pages already show.
                 .readerTranslationMark(!isOn && pagesTranslatedBefore > 0)

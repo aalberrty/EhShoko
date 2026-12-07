@@ -71,10 +71,12 @@ import Testing
         let models = harness.models
         models.deviceCheck = FeatureDeviceCheck().environment()
         let store = models.store
-        let modelSet = try #require(store.resolvedModelSet)
+        // Under the choices as made: before the folder is read they cannot be resolved.
         let record = PageTranslationDeviceCheckRecord(
-            install: FeatureDeviceCheck.install, modelSetKey: PageTranslationModelStore.deviceCheckKey(modelSet),
-            repaint: store.resolvedRepaint, date: .now, measurement: nil, reference: nil, failures: [.modelsFailed]
+            install: FeatureDeviceCheck.install,
+            modelSetKey: PageTranslationModelStore.deviceCheckKey(models.settings.pageTranslationModelSet),
+            repaint: models.settings.pageTranslationRepaint, date: .now, measurement: nil, reference: nil,
+            failures: [.modelsFailed]
         )
         let url = ModelStoreLayout(root: models.root).deviceCheckURL
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

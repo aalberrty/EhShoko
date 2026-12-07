@@ -28,11 +28,11 @@ extension PageTranslationModelStore {
 
     /// The refusal a kept result gives the current choices, known without the folder: a reader
     /// dims Translate by it after its first page, before anything is pressed. `nil` without a
-    /// failed result that holds. Whether the models are still installed needs the folder.
+    /// failed result that holds. It is held against the choices as made: what they resolve to,
+    /// and whether the models are still installed, needs the folder (and the source's token).
     public var keptRefusal: PageTranslationDeviceRefusal? {
-        guard let check = environment.deviceCheck, let modelSet = resolvedModelSet, let record = deviceCheckRecord,
-              !record.passed,
-              record.holds(for: check.install, modelSetKey: Self.deviceCheckKey(modelSet), repaint: resolvedRepaint)
+        guard let check = environment.deviceCheck, let record = deviceCheckRecord, !record.passed,
+              record.holds(for: check.install, modelSetKey: Self.deviceCheckKey(choices.modelSet()), repaint: choices.repaint())
         else { return nil }
         return .check(record.failures)
     }
