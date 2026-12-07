@@ -6,12 +6,12 @@ extension EhClient {
     /// The gallery page with all comments: detail, tags, comments, the API key, the daily
     /// greeting when the page carries one, and the gallery's first preview page (thumbnails
     /// and viewer links), which this page is.
+    ///
+    /// Loaded from exhentai.org when e-hentai.org does not show the gallery
+    /// (`onExhentaiWhenAbsent`); the response's `galleryURL` says which address answered.
     public func galleryDetail(gid: String, galleryURL: URL) async throws -> GalleryDetailResponse {
-        try await perform { builder in
-            let data = try await body(builder.galleryDetail(galleryURL: galleryURL))
-            // Some galleries carry invalid UTF-8 in their titles or comments.
-            let document = try Parser.htmlDocument(data: data, recoversInvalidUTF8: true)
-            return try Parser.parseGalleryDetailResponse(doc: document, gid: gid)
+        try await onExhentaiWhenAbsent(galleryURL) { url in
+            try await detailPage(gid: gid, galleryURL: url)
         }
     }
 
@@ -37,6 +37,39 @@ extension EhClient {
         }
     }
 
+    /// Runs `load` on the gallery's address and, when e-hentai.org does not show the gallery
+    /// (`AppError.notOnEhentai`) and the cookies hold an ExHentai login, again on the same
+    /// gallery's exhentai.org address. A refusal there leaves `notOnEhentai`; anything else
+    /// ExHentai says (a removal, a ban, a network failure) is what it is. The one place that
+    /// moves a gallery to ExHentai: callers keep the address the answer came from.
+    private func onExhentaiWhenAbsent<Value>(
+        _ galleryURL: URL, _ load: (URL) async throws -> Value
+    ) async throws -> Value {
+        do {
+            return try await load(galleryURL)
+        } catch AppError.notOnEhentai {
+            guard cookies.hasExhentaiLogin,
+                  let exhentaiURL = EhURL.replacingHost(of: galleryURL, with: .exhentai)
+            else { throw AppError.notOnEhentai }
+            do {
+                return try await load(exhentaiURL)
+            } catch let error as AppError where error.isAccessRefusal {
+                throw AppError.notOnEhentai
+            }
+        }
+    }
+
+    private func detailPage(gid: String, galleryURL: URL) async throws -> GalleryDetailResponse {
+        try await perform(function: "galleryDetail(gid:galleryURL:)") { builder in
+            let data = try await body(builder.galleryDetail(galleryURL: galleryURL))
+            // Some galleries carry invalid UTF-8 in their titles or comments.
+            let document = try Parser.htmlDocument(data: data, recoversInvalidUTF8: true)
+            var response = try Parser.parseGalleryDetailResponse(doc: document, gid: gid)
+            response.galleryURL = galleryURL
+            return response
+        }
+    }
+
     public func archive(archiveURL: URL) async throws -> ArchiveInfo {
         try await perform { builder in
             let data = try await body(builder.galleryArchive(archiveURL: archiveURL))
@@ -53,7 +86,9 @@ extension EhClient {
     ///
     /// Two steps, as in legacy: the gallery page on e-hentai.org for its archive URL, then
     /// that archive page for the funds. A gallery page without an archive link throws
-    /// `AppError.notFound`.
+    /// `AppError.notFound`. A gallery only on ExHentai has no page on e-hentai.org and fails
+    /// with `notOnEhentai`; trying exhentai.org would not help, because its archive page is
+    /// the one that did not show the funds.
     public func archiveFunds(galleryURL: URL) async throws -> GalleryFunds {
         try await perform { builder in
             guard let detailRequest = builder.galleryArchiveFunds(galleryURL: galleryURL)
@@ -95,11 +130,16 @@ extension EhClient {
     /// reader's slider all take both halves from it, so nobody fetches the page again for the
     /// half someone else kept. A link may be a multi-page-viewer URL (`EhURL.isMPVURL`), in
     /// which case the gallery is read through the MPV operations.
+    ///
+    /// Loaded from exhentai.org when e-hentai.org does not show the gallery
+    /// (`onExhentaiWhenAbsent`), for a reader opened from an address saved before.
     public func previewPage(galleryURL: URL, pageNumber: Int) async throws -> PreviewPage {
-        try await perform { builder in
-            let data = try await body(builder.galleryPreviewPage(galleryURL: galleryURL, pageNum: pageNumber))
-            let document = try Parser.htmlDocument(data: data)
-            return try Parser.parsePreviewPage(doc: document)
+        try await onExhentaiWhenAbsent(galleryURL) { url in
+            try await perform(function: "previewPage(galleryURL:pageNumber:)") { builder in
+                let data = try await body(builder.galleryPreviewPage(galleryURL: url, pageNum: pageNumber))
+                let document = try Parser.htmlDocument(data: data)
+                return try Parser.parsePreviewPage(doc: document)
+            }
         }
     }
 

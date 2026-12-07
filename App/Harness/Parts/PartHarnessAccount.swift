@@ -19,6 +19,8 @@ import Synchronization
 /// | `-HarnessSignInAfter <s>` | Starts signed out and signs in after s seconds. |
 /// | `-HarnessLatency <s>` | How long the client takes to answer, 0.3 s by default. |
 /// | `-HarnessFixturePath <file>`, `-HarnessFixturePath<n> <file>` | A favourites page from a file on the Mac, which a simulator can read, for every folder or for folder n (`all` for All), instead of the generated one. |
+/// | `-HarnessSignInAnswer challenge` or `rejected` | The sign-in form's request is answered with Cloudflare's challenge (403), or accepted without the sign-in cookies, as the forum does for a wrong password. |
+/// | `-HarnessGalleryNotice YES` | Every gallery page answers with e-hentai.org's "removed or unavailable" notice (404), as it does for a gallery only ExHentai shows. |
 ///
 /// Every request the client is asked for is written to `Documents/harness-requests.txt`, one
 /// line each: the time, the method, the URL and what the harness answered (`served`,
@@ -29,6 +31,13 @@ nonisolated struct PartHarnessAccount: Sendable {
     var loadsLists = false
     var signInAfter: Double?
     var latency = 0.3
+    var signInAnswer: SignInAnswer?
+    var showsGalleryNotice = false
+
+    /// How the harness's forum answers the sign-in form.
+    enum SignInAnswer: String {
+        case challenge, rejected
+    }
 
     static let atLaunch: PartHarnessAccount = {
         let defaults = UserDefaults.standard
@@ -37,6 +46,8 @@ nonisolated struct PartHarnessAccount: Sendable {
         account.loadsLists = defaults.bool(forKey: "HarnessNetwork") || defaults.bool(forKey: "HarnessLibraryNetwork")
         let after = defaults.double(forKey: "HarnessSignInAfter")
         account.signInAfter = after > 0 ? after : nil
+        account.signInAnswer = defaults.string(forKey: "HarnessSignInAnswer").flatMap(SignInAnswer.init)
+        account.showsGalleryNotice = defaults.bool(forKey: "HarnessGalleryNotice")
         if defaults.object(forKey: "HarnessLatency") != nil {
             account.latency = max(defaults.double(forKey: "HarnessLatency"), 0)
         }

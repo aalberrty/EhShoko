@@ -32,21 +32,26 @@ extension Parser {
             return (detail.detail, state)
         }
 
-        if let reason = doc.at_xpath("//div [@class='d']")?.at_xpath("//p")?.text {
-            if let rangeA = reason.range(of: "copyright claim by "),
-               let rangeB = reason.range(of: ".Sorry about that."),
-               rangeA.upperBound <= rangeB.lowerBound
-            {
-                let owner = String(reason[rangeA.upperBound..<rangeB.lowerBound])
-                throw AppError.copyrightClaim(owner)
-            } else {
-                throw AppError.expunged(reason)
-            }
+        if let notice = parseGalleryNotice(doc: doc) {
+            throw notice
         } else if let banInterval = parseBanInterval(doc: doc) {
             throw AppError.ipBanned(banInterval)
         } else {
             throw AppError.parseFailed
         }
+    }
+
+    /// The notice a gallery's pages show in place of the gallery: `copyrightClaim` with the
+    /// claimant, or `expunged` with the notice's text.
+    static func parseGalleryNotice(doc: HTMLDocument) -> AppError? {
+        guard let reason = doc.at_xpath("//div [@class='d']")?.at_xpath("//p")?.text else { return nil }
+        if let rangeA = reason.range(of: "copyright claim by "),
+           let rangeB = reason.range(of: ".Sorry about that."),
+           rangeA.upperBound <= rangeB.lowerBound
+        {
+            return .copyrightClaim(String(reason[rangeA.upperBound..<rangeB.lowerBound]))
+        }
+        return .expunged(reason)
     }
 
     /// The API key embedded in a gallery detail page's script.

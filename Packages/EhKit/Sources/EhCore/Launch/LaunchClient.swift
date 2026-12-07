@@ -76,13 +76,16 @@ extension DependencyValues {
 enum CookieHousekeeping {
     /// Legacy ran these in the order remove `yay`, sync ExHentai cookies, ignore offensive,
     /// fill the other host. Filling the other host first means credentials copied from
-    /// e-hentai.org reach s.exhentai.org in the same launch instead of the next one.
+    /// e-hentai.org reach s.exhentai.org in the same launch instead of the next one. The
+    /// forum's copy of the login comes last, so that the launch's account upkeep can ask
+    /// ExHentai for `igneous` through the forum.
     @concurrent
     static func run(_ cookies: CookieStore) async {
         cookies.removeYay()
         cookies.fulfillAnotherHostField()
         cookies.syncExCookies()
         cookies.ignoreOffensive()
+        cookies.shareForumCookies()
     }
 }
 

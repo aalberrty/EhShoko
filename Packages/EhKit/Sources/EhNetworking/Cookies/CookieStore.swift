@@ -15,6 +15,11 @@ public struct CookieStore: Sendable {
     static let exhentaiURL = GalleryHost.exhentai.url
     // The image host of ExHentai, which needs the same login cookies as the main site.
     static let sexhentaiURL = URL(string: "https://s.exhentai.org/")!
+    static let forumURL = URL(string: "https://forums.e-hentai.org/")!
+    /// The domain of the forum's sign-in cookies, which covers e-hentai.org and the forum.
+    public static let ehentaiDomain = ".e-hentai.org"
+    /// The domain of ExHentai's cookies, which covers its image host.
+    public static let exhentaiDomain = ".exhentai.org"
     static let oneYear: TimeInterval = 60 * 60 * 24 * 365
 
     // MARK: Primitives
@@ -95,6 +100,11 @@ extension CookieStore {
     public var didLogin: Bool {
         hasLogin(for: Self.ehentaiURL, requiresIgneous: false)
             || hasLogin(for: Self.exhentaiURL, requiresIgneous: true)
+    }
+
+    /// ExHentai holds a complete login with a usable `igneous`, so its pages can be asked for.
+    public var hasExhentaiLogin: Bool {
+        hasLogin(for: Self.exhentaiURL, requiresIgneous: true)
     }
 
     /// The member id (the API's `apiuid`) on `host`, or an empty string.
@@ -192,6 +202,19 @@ extension CookieStore {
         setOrEditCookie(for: Self.exhentaiURL, name: CookieName.ignoreOffensive, value: "1")
     }
 
+    /// Makes the e-hentai.org login reach forums.e-hentai.org as well, where ExHentai now asks
+    /// whether the user is signed in (`remoteapi.php`). Logins stored before were written for
+    /// e-hentai.org alone, which the forum never receives. Does nothing when the forum's
+    /// domain already holds them.
+    public func shareForumCookies() {
+        for name in [CookieName.ipbMemberId, CookieName.ipbPassHash] {
+            let value = cookie(named: name, for: Self.ehentaiURL)
+            guard value.status == .valid, cookie(named: name, for: Self.forumURL).rawValue != value.rawValue
+            else { continue }
+            adoptCookie(name: name, value: value.rawValue, domain: Self.ehentaiDomain)
+        }
+    }
+
     /// When only one host has a member id and pass hash, copies them to the other.
     public func fulfillAnotherHostField() {
         let ehMemberID = memberID(for: .ehentai)
@@ -221,6 +244,22 @@ extension CookieStore {
             for url in state.host.cookieURLs {
                 setOrEditCookie(for: url, name: cookieState.key, value: value)
             }
+        }
+    }
+
+    /// Stores a sign-in cookie on the domain the site gave it, so that `.e-hentai.org` reaches
+    /// the forum too, after removing every cookie of that name its host would receive. Lasts
+    /// a year, as the site's sign-in cookies do.
+    public func adoptCookie(name: String, value: String, domain: String) {
+        let host = domain.hasPrefix(".") ? String(domain.dropFirst()) : domain
+        guard !host.isEmpty, let url = URL(string: "https://\(host)/") else { return }
+        removeCookie(named: name, for: url)
+        let properties: [HTTPCookiePropertyKey: Any] = [
+            .domain: domain, .path: "/", .name: name, .value: value,
+            .expires: Date(timeIntervalSinceNow: Self.oneYear)
+        ]
+        if let cookie = HTTPCookie(properties: properties) {
+            storage.setCookie(cookie)
         }
     }
 

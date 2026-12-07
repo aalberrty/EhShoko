@@ -1446,16 +1446,22 @@ internal enum L10n {
         internal static let retry = L10n.tr("Localizable", "error_view.button.retry", fallback: "Try again")
       }
       internal enum Headline {
+        /// Browser check needed
+        internal static let challenge = L10n.tr("Localizable", "error_view.headline.challenge", fallback: "Browser check needed")
         /// ExHentai refused the sign-in
         internal static let exhentaiAccessDenied = L10n.tr("Localizable", "error_view.headline.exhentai_access_denied", fallback: "ExHentai refused the sign-in")
         /// Sign-in required
         internal static let loginRequired = L10n.tr("Localizable", "error_view.headline.login_required", fallback: "Sign-in required")
+        /// Not on E-Hentai
+        internal static let notOnEhentai = L10n.tr("Localizable", "error_view.headline.not_on_ehentai", fallback: "Not on E-Hentai")
         /// Unreadable page
         internal static let parseFailed = L10n.tr("Localizable", "error_view.headline.parse_failed", fallback: "Unreadable page")
         /// Server error
         internal static let serverError = L10n.tr("Localizable", "error_view.headline.server_error", fallback: "Server error")
       }
       internal enum Title {
+        /// The site asked for a check that only a web page can answer, so this couldn't load. Sign in again on the web page in Settings › Account, then try again.
+        internal static let challenge = L10n.tr("Localizable", "error_view.title.challenge", fallback: "The site asked for a check that only a web page can answer, so this couldn't load. Sign in again on the web page in Settings › Account, then try again.")
         /// This gallery was taken down after a copyright claim by %@.
         internal static func copyrightClaim(_ p1: Any) -> String {
           return L10n.tr("Localizable", "error_view.title.copyright_claim", String(describing: p1), fallback: "This gallery was taken down after a copyright claim by %@.")
@@ -1477,6 +1483,8 @@ internal enum L10n {
         internal static let network = L10n.tr("Localizable", "error_view.title.network", fallback: "Couldn't connect to the site.")
         /// There's nothing here.
         internal static let notFound = L10n.tr("Localizable", "error_view.title.not_found", fallback: "There's nothing here.")
+        /// This gallery doesn't exist on E-Hentai. Try opening it with an account that can access ExHentai.
+        internal static let notOnEhentai = L10n.tr("Localizable", "error_view.title.not_on_ehentai", fallback: "This gallery doesn't exist on E-Hentai. Try opening it with an account that can access ExHentai.")
         /// The site returned a page that EhShoko could not read. The site may have changed, or it may be temporarily unavailable.
         internal static let parsing = L10n.tr("Localizable", "error_view.title.parsing", fallback: "The site returned a page that EhShoko could not read. The site may have changed, or it may be temporarily unavailable.")
         /// The server answered with error %@ instead of a page. It may be temporarily unavailable.
@@ -2056,6 +2064,20 @@ internal enum L10n {
       internal static let reason = L10n.tr("Localizable", "local_authorization.reason", fallback: "Unlock EhShoko to continue.")
     }
     internal enum LoginView {
+      internal enum Button {
+        /// Sign in on the web page
+        internal static let webLogin = L10n.tr("Localizable", "login_view.button.web_login", fallback: "Sign in on the web page")
+      }
+      internal enum Challenge {
+        /// The E-Hentai forum now checks each sign-in in a way only a web page can answer. Sign in on the forum's web page instead; EhShoko keeps that sign-in.
+        internal static let body = L10n.tr("Localizable", "login_view.challenge.body", fallback: "The E-Hentai forum now checks each sign-in in a way only a web page can answer. Sign in on the forum's web page instead; EhShoko keeps that sign-in.")
+        /// The forum asks for a browser check
+        internal static let title = L10n.tr("Localizable", "login_view.challenge.title", fallback: "The forum asks for a browser check")
+      }
+      internal enum Failed {
+        /// The forum didn't accept your sign-in. Check your username and password and try again, or sign in on the web page.
+        internal static let notAccepted = L10n.tr("Localizable", "login_view.failed.not_accepted", fallback: "The forum didn't accept your sign-in. Check your username and password and try again, or sign in on the web page.")
+      }
       internal enum Title {
         /// Sign in
         internal static let login = L10n.tr("Localizable", "login_view.title.login", fallback: "Sign in")
@@ -2063,6 +2085,10 @@ internal enum L10n {
         internal static let password = L10n.tr("Localizable", "login_view.title.password", fallback: "Password")
         /// Username
         internal static let username = L10n.tr("Localizable", "login_view.title.username", fallback: "Username")
+      }
+      internal enum Web {
+        /// Finishing sign-in…
+        internal static let finishing = L10n.tr("Localizable", "login_view.web.finishing", fallback: "Finishing sign-in…")
       }
     }
     internal enum LogsView {

@@ -13,6 +13,9 @@ extension AppError {
         case .networkingFailed: .wifiExclamationmark
         case .parseFailed: .rectangleAndTextMagnifyingglass
         case .exhentaiAccessDenied: .personCropCircleBadgeXmark
+        case .loginNotAccepted: .personCropCircleBadgeExclamationmark
+        case .challenged: .exclamationmarkShieldFill
+        case .notOnEhentai: .eyeSlashCircleFill
         case .loginRequired: .personCropCircleBadgeQuestionmarkFill
         case .serverError: .serverRack
         case .notFound, .unknown, .noUpdates, .webImageFailed: .questionmarkCircleFill
@@ -27,8 +30,10 @@ extension AppError {
         case .exhentaiAccessDenied: L10n.Localizable.ErrorView.Headline.exhentaiAccessDenied
         case .loginRequired: L10n.Localizable.ErrorView.Headline.loginRequired
         case .serverError: L10n.Localizable.ErrorView.Headline.serverError
+        case .challenged: L10n.Localizable.ErrorView.Headline.challenge
+        case .notOnEhentai: L10n.Localizable.ErrorView.Headline.notOnEhentai
         case .databaseCorrupted, .copyrightClaim, .ipBanned, .expunged, .networkingFailed,
-             .webImageFailed, .noUpdates, .notFound, .unknown:
+             .webImageFailed, .noUpdates, .notFound, .unknown, .loginNotAccepted:
             nil
         }
     }
@@ -59,6 +64,12 @@ extension AppError {
             return L10n.Localizable.ErrorView.Title.exhentaiAccessDenied
         case .loginRequired:
             return L10n.Localizable.ErrorView.Title.loginRequired
+        case .loginNotAccepted:
+            return L10n.Localizable.LoginView.Failed.notAccepted
+        case .challenged:
+            return L10n.Localizable.ErrorView.Title.challenge
+        case .notOnEhentai:
+            return L10n.Localizable.ErrorView.Title.notOnEhentai
         case .serverError(let status):
             return [L10n.Localizable.ErrorView.Title.serverError("\(status)"), tryLater].joined(separator: "\n")
         case .noUpdates, .webImageFailed:
