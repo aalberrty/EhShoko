@@ -11,8 +11,8 @@ import Testing
 @Suite struct PageTranslationDeviceCheckFeatureTests {
     // MARK: The reader
 
-    /// The chip is known without the store's folder: Translate is dimmed from the start, and a
-    /// press shows the note at once and asks for nothing.
+    /// The chip is known without the store's folder: Translate is dimmed from the first page
+    /// on, and a press shows the note at once and asks for nothing.
     @Test func onATurnedDownChipTranslateIsDimmedAndAPressShowsTheNote() async throws {
         let harness = try ReaderTranslationHarness()
         harness.models.deviceCheck = FeatureDeviceCheck().environment(modelIdentifier: "iPad8,7")
@@ -54,6 +54,8 @@ import Testing
         let harness = try ReaderTranslationHarness()
         harness.models.deviceCheck = check.environment()
         try await harness.models.installDefaultSet()
+        let store = harness.models.store
+        await waitFor("the check failed") { store.requiredModelsState == .notCapable(.check([.modelsFailed])) }
         let model = await harness.openedModel()
 
         model.toggleTranslation()
@@ -80,10 +82,11 @@ import Testing
         #expect(model.canChoose(.detector(.v4s)))
         #expect(!model.canChoose(.translator(.galTransl4B)))
         #expect(model.canChoose(.repaint(.off)))
+        let before = harness.transport.requests.count
         model.performTopAction()
         harness.store.downloadRequiredModels()
         try await Task.sleep(for: .milliseconds(50))
-        #expect(harness.transport.requests.isEmpty)
+        #expect(harness.transport.requests.count == before)
     }
 
     @Test func aFailedCheckOffersCheckAgain() async throws {

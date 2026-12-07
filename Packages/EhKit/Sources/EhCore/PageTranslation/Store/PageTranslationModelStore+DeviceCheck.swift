@@ -163,8 +163,10 @@ extension PageTranslationModelStore {
                     return .failed(error)
                 }
             }
-            group.addTask { @MainActor in
-                for await _ in changes where conditions().wait != nil { return .interrupted }
+            group.addTask {
+                for await _ in changes {
+                    if await conditions().wait != nil { return .interrupted }
+                }
                 return nil
             }
             var outcome = DeviceCheckOutcome.cancelled
@@ -184,13 +186,16 @@ extension PageTranslationModelStore {
     private func waitForConditions(_ check: PageTranslationDeviceCheckEnvironment) async {
         let changes = check.conditionChanges()
         let conditions = check.conditions
+        let recheck = Self.conditionRecheck
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { @MainActor in
-                for await _ in changes where conditions().wait == nil { return }
+            group.addTask {
+                for await _ in changes {
+                    if await conditions().wait == nil { return }
+                }
                 // No more changes will be told: only looking again is left.
-                try? await Task.sleep(for: Self.conditionRecheck)
+                try? await Task.sleep(for: recheck)
             }
-            group.addTask { try? await Task.sleep(for: Self.conditionRecheck) }
+            group.addTask { try? await Task.sleep(for: recheck) }
             await group.next()
             group.cancelAll()
         }

@@ -104,14 +104,16 @@ public final class ReaderTranslationModel {
 
     // MARK: What the controls read
 
-    /// The availability for a gallery that is not marked as another language. A chip that is
-    /// turned down is known without the folder, so Translate is dimmed from the start. Until
-    /// the store has read its folder, installed models cannot be told from missing ones; the
-    /// reader then says `.ready`, and a press reads the folder before it decides.
+    /// The availability for a gallery that is not marked as another language. The store is
+    /// first looked at once the first page is shown. A chip that is turned down is known then
+    /// without the folder, so Translate is dimmed from the first page on. Until the store has
+    /// read its folder, installed models cannot be told from missing ones; the reader then
+    /// says `.ready`, and a press reads the folder before it decides.
     func availability(isOtherLanguage: Bool) -> ReaderTranslationAvailability {
         if isOtherLanguage { return .unavailable }
+        guard hasLookedAtStore else { return .ready }
         if let chip = store.turnedDownChip { return .notCapable(.chip(chip)) }
-        guard hasLookedAtStore, store.isLoaded else { return .ready }
+        guard store.isLoaded else { return .ready }
         return ReaderTranslationAvailability(store.requiredModelsState)
     }
 
