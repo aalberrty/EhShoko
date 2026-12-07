@@ -89,10 +89,11 @@ extension PageTranslationModelStore {
 
     /// Where the required models stand together.
     public var requiredModelsState: ModelSetState {
+        if let chip = turnedDownChip { return .notCapable(.chip(chip)) }
         guard resolvedModelSet != nil else { return .unavailable }
         let ids = requiredArtifacts
         let states = ids.map(state(of:))
-        if states.allSatisfy({ $0 == .installed }) { return .ready }
+        if states.allSatisfy({ $0 == .installed }) { return deviceCheckSetState }
 
         var progress = ModelTransferProgress(completedBytes: 0, totalBytes: 0)
         for id in ids {

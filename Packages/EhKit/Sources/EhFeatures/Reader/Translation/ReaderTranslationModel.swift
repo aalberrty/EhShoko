@@ -16,6 +16,8 @@ protocol ReaderTranslationHost: AnyObject {
     func translationImageURL(of page: Int) -> URL?
     /// Translate was pressed and the models are not installed: the download sheet opens.
     func translationNeedsModels()
+    /// Translate was pressed on a device that cannot translate pages: a note says why.
+    func translationNotCapable(_ refusal: PageTranslationDeviceRefusal)
 }
 
 /// Page translation in one reader (`README` 4.1, 4.2, 7.4, 7.5 and 8).
@@ -102,11 +104,13 @@ public final class ReaderTranslationModel {
 
     // MARK: What the controls read
 
-    /// The availability for a gallery that is not marked as another language. Until the
-    /// store has read its folder, installed models cannot be told from missing ones; the
+    /// The availability for a gallery that is not marked as another language. A chip that is
+    /// turned down is known without the folder, so Translate is dimmed from the start. Until
+    /// the store has read its folder, installed models cannot be told from missing ones; the
     /// reader then says `.ready`, and a press reads the folder before it decides.
     func availability(isOtherLanguage: Bool) -> ReaderTranslationAvailability {
         if isOtherLanguage { return .unavailable }
+        if let chip = store.turnedDownChip { return .notCapable(.chip(chip)) }
         guard hasLookedAtStore, store.isLoaded else { return .ready }
         return ReaderTranslationAvailability(store.requiredModelsState)
     }
@@ -251,8 +255,13 @@ public final class ReaderTranslationModel {
         let store = store
         if !store.isLoaded { await store.refresh() }
         guard !isClosed else { return }
-        if store.requiredModelsState == .ready {
+        // Models chosen since the folder was read may be due a check.
+        store.checkDeviceIfDue()
+        let state = store.requiredModelsState
+        if state == .ready {
             turnOn()
+        } else if case .notCapable(let refusal) = state {
+            host?.translationNotCapable(refusal)
         } else {
             isWaitingForModels = true
             watchInstall()

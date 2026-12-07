@@ -11,6 +11,7 @@ extension PageTranslationModelStore: DependencyKey {
     /// the Keychain, and the page translation settings.
     public nonisolated static let liveValue: PageTranslationModelStore = {
         @Dependency(\.appLogger) var logger
+        @Dependency(\.applicationClient) var application
         let layout = ModelStoreLayout.applicationSupport
         let environment = ModelStoreEnvironment(
             layout: layout,
@@ -22,7 +23,10 @@ extension PageTranslationModelStore: DependencyKey {
             tokens: .keychain,
             freeSpace: ModelStoreEnvironment.volumeFreeSpace,
             connectivity: ModelStoreEnvironment.networkPath,
-            log: { logger.info($0, category: "PageTranslationModels") }
+            log: { logger.info($0, category: "PageTranslationModels") },
+            deviceCheck: .live(
+                isInForeground: application.isInForeground, foregroundChanges: application.foregroundChanges
+            )
         )
         return PageTranslationModelStore(environment: environment, choices: .settings(SettingsStoreKey.liveValue))
     }()

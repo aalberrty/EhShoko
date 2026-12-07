@@ -11,10 +11,17 @@ extension ReaderModel: ReaderTranslationHost {
         translation.availability(isOtherLanguage: isMarkedOtherLanguage)
     }
 
-    /// Translate: on, off, or the download sheet when the models are not installed.
+    /// Translate: on, off, the download sheet when the models are not installed, or the note
+    /// that says why this device cannot translate pages.
     public func toggleTranslation() {
-        guard translationAvailability != .unavailable else { return }
-        translation.press()
+        switch translationAvailability {
+        case .unavailable:
+            return
+        case .notCapable(let refusal) where !translation.isOn:
+            translationNote = refusal
+        case .needsModels, .installing, .ready, .notCapable:
+            translation.press()
+        }
     }
 
     /// The Retry of "Couldn't translate page 23": every failed page on screen.
@@ -65,5 +72,9 @@ extension ReaderModel: ReaderTranslationHost {
 
     func translationNeedsModels() {
         destination = .translationDownload
+    }
+
+    func translationNotCapable(_ refusal: PageTranslationDeviceRefusal) {
+        translationNote = refusal
     }
 }

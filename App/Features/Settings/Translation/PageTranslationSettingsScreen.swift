@@ -124,6 +124,14 @@ private struct PageTranslationTopCard: View {
                         .font(.footnote)
                         .foregroundStyle(look.secondaryLabel)
                 }
+                if case .notCapable(let refusal) = state {
+                    PageTranslationRefusalReasons(refusal: refusal)
+                }
+                if model.canCheckAgain {
+                    Button(L10n.Localizable.Settings.Translation.Check.again) { model.checkAgain() }
+                        .buttonStyle(.bordered)
+                        .padding(.top, Tokens.Spacing.xSmall)
+                }
                 if let action = model.topAction {
                     Button(action.title) { model.performTopAction() }
                         .buttonStyle(.borderedProminent)

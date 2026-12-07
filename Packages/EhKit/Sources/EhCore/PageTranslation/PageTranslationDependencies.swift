@@ -149,10 +149,17 @@ extension PageTranslationEnvironment {
                     // A model chosen while it was downloading becomes the choice once it is
                     // installed, also when the Translation screen was never opened again.
                     store.applyPendingChoices(in: settings)
+                    store.checkDeviceIfDue()
                     guard let modelSet = store.resolvedModelSet else { return nil }
-                    return PageTranslationSetup.resolve(modelSet: modelSet, repaint: store.resolvedRepaint) {
+                    var setup = PageTranslationSetup.resolve(modelSet: modelSet, repaint: store.resolvedRepaint) {
                         store.installedFiles(of: $0)
                     }
+                    // Nothing new is translated while the device check runs or has not passed.
+                    switch store.requiredModelsState {
+                    case .checking, .notCapable: setup.pipeline = nil
+                    default: break
+                    }
+                    return setup
                 }
             },
             imageData: { url in

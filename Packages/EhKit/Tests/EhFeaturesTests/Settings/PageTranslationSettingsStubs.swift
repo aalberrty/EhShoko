@@ -184,6 +184,8 @@ final class TranslationStoreHarness {
     var catalog = TranslationSamples.catalog
     var publicStore: URL?
     var builder = ModelBuilder { _ in throw ModelBuildError.invalidRecipe("this test builds nothing") }
+    /// The device check; none unless a test gives one, so installed models are ready.
+    var deviceCheck: PageTranslationDeviceCheckEnvironment?
     private(set) lazy var store = PageTranslationModelStore(
         environment: ModelStoreEnvironment(
             catalog: catalog,
@@ -196,7 +198,8 @@ final class TranslationStoreHarness {
             memoryFit: memoryFit,
             freeSpace: { _ in .max },
             chunkSize: TranslationSamples.chunkSize,
-            sleep: { _ in }
+            sleep: { _ in },
+            deviceCheck: deviceCheck
         ),
         choices: .settings(settings)
     )

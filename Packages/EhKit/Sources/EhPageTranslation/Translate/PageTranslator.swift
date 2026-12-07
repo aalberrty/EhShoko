@@ -10,6 +10,16 @@ public protocol PageTranslator: Sendable {
     ///
     /// Throws `CancellationError` when the calling task is cancelled between two lines.
     func translate(_ lines: [String]) async throws -> [String?]
+
+    /// Returns once everything the translator loads behind its first use is loaded: the Core ML
+    /// translator's longer input lengths. The device check waits for it, so a warm-up leaves no
+    /// part of the translator's first load for the reader to pay.
+    func finishLoading() async throws
+}
+
+extension PageTranslator {
+    /// Most translators load everything before they are handed out.
+    public func finishLoading() async throws {}
 }
 
 /// How a `TranslatorChoice` becomes a translator.

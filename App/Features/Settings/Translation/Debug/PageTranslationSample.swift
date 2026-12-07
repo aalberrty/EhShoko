@@ -31,6 +31,7 @@ import Foundation
 /// | `publicStore` | Nothing, no private source as in `noSource`, and the public store: what someone who builds the app sees first |
 /// | `built` | The public store's set, no private source: KoharuLayout 2XL is a choice that is built on the device, and asks first |
 /// | `builtInstalled` | The same with KoharuLayout 2XL installed as a build leaves it, its notices beside it |
+/// | `chip`, `missed`, `misread`, `untranslated`, `misplaced`, `slow`, `memory`, `interrupted`, `modelsFailed`, `checking`, `waitingHeat`, `waitingLowPower` | The device check's states (`PageTranslationSample+DeviceCheck.swift`) |
 ///
 /// Only `publicStore` and the two built states have the public store; the other states have
 /// none, so each shows what it did before the store existed. Nothing is ever built: a download
@@ -45,6 +46,8 @@ import Foundation
 enum PageTranslationSample: String {
     case ready, partial, empty, preparing, paused
     case downloading, offline, noSpace, failed, noSource, publicStore, built, builtInstalled
+    case chip, missed, misread, untranslated, misplaced, slow, memory, interrupted, modelsFailed
+    case checking, waitingHeat, waitingLowPower
 
     /// Someone without a private source, with the public store.
     private var isPublicUser: Bool {
@@ -78,7 +81,8 @@ enum PageTranslationSample: String {
             memoryFit: memoryFit,
             // Less than any download needs (`spaceNeeded` adds 200 MB to what is left).
             freeSpace: { _ in state == .noSpace ? 150_000_000 : 64_000_000_000 },
-            connectivity: { AsyncStream { $0.yield(!isOffline) } }
+            connectivity: { AsyncStream { $0.yield(!isOffline) } },
+            deviceCheck: state.deviceCheck
         )
         return PageTranslationModelStore(environment: environment, choices: choices)
     }
@@ -125,15 +129,17 @@ enum PageTranslationSample: String {
     static func prepare() async {
         guard let state = atLaunch, !isPrepared else { return }
         isPrepared = true
-        await write(state, catalog: catalog, root: root)
+        let chosen = ChosenSet(settings)
+        await write(state, catalog: catalog, root: root, chosen: chosen)
     }
 
     @concurrent
-    private nonisolated static func write(_ state: Self, catalog: ModelCatalog, root: URL) async {
+    private nonisolated static func write(_ state: Self, catalog: ModelCatalog, root: URL, chosen: ChosenSet) async {
         let files = FileManager()
         try? files.removeItem(at: root)
         let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
         let publicSet: [ModelArtifactID] = [.v4s, .cpt2, .jmtFast1, .lamaManga]
+        writeDeviceCheck(state, chosen: chosen, root: root)
         let installed: [ModelArtifactID] = switch state {
         case .ready: defaultSet + [.v4s, .hyMT2]
         case .partial, .paused, .downloading, .offline, .noSpace, .failed: [.cpt2, .jmtFast1, .lamaManga]
@@ -141,11 +147,15 @@ enum PageTranslationSample: String {
         case .preparing: defaultSet
         case .built: publicSet
         case .builtInstalled: publicSet + [.k2xl]
+        case .chip: []
+        case .missed, .misread, .untranslated, .misplaced, .slow, .memory, .interrupted, .modelsFailed, .checking,
+             .waitingHeat, .waitingLowPower:
+            chosen.artifacts
         }
         switch state {
         case .paused: writeDownload(of: .k2xl, isPaused: true, catalog: catalog, root: root)
         case .downloading, .offline, .noSpace, .failed: writeDownload(of: .k2xl, isPaused: false, catalog: catalog, root: root)
-        case .ready, .partial, .empty, .preparing, .noSource, .publicStore, .built, .builtInstalled: break
+        default: break
         }
         for id in installed {
             guard let artifact = catalog.artifact(id) else { continue }

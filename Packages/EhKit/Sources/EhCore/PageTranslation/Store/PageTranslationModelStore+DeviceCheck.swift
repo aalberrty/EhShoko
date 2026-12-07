@@ -1,0 +1,242 @@
+import EhModels
+import EhPageTranslation
+import Foundation
+
+// Whether this device can translate pages: its chip, and the check that translates a page.
+//
+// The check is the last step of preparing. It runs when the current choices' models are all
+// installed and no result holds for them on this install of the app on this build of the
+// system: after a download, and after an update of either at the first look at the store (a
+// press of Translate, Settings › Translation), never at launch. While it is due or running the
+// models are not ready, so no reader translates beside it.
+
+extension PageTranslationModelStore {
+    /// The chip this device is turned down for. Nothing is downloaded on such a device.
+    public var turnedDownChip: String? {
+        environment.deviceCheck?.turnedDownChip
+    }
+
+    /// Where the check stands for the current choices, whose models are all installed.
+    var deviceCheckSetState: ModelSetState {
+        guard let check = environment.deviceCheck else { return .ready }
+        if let activity = deviceCheckActivity { return .checking(activity) }
+        guard let modelSet = resolvedModelSet, let record = deviceCheckRecord,
+              record.holds(for: check.install, modelSetKey: Self.deviceCheckKey(modelSet), repaint: resolvedRepaint)
+        else { return .checking(.running) }
+        return record.passed ? .ready : .notCapable(.check(record.failures))
+    }
+
+    /// What a result is kept for: the three models. The switch for sound effects is not part
+    /// of it, as the check page has none.
+    public nonisolated static func deviceCheckKey(_ modelSet: PageTranslationModelSet) -> String {
+        [modelSet.detector.key, modelSet.reader.key, modelSet.translator.key].joined(separator: ".")
+    }
+
+    // MARK: Starting
+
+    /// Starts the check when it is due: the current choices' models are all installed and
+    /// idle, and no result holds for them on this install.
+    public func checkDeviceIfDue() {
+        guard deviceCheckTask == nil, let check = environment.deviceCheck, let run = deviceCheckRun(check),
+              deviceCheckRecord?.holds(for: check.install, modelSetKey: run.key, repaint: run.repaint) != true
+        else { return }
+        startDeviceCheck(check, run)
+    }
+
+    /// "Check again": runs the check now, whatever it found before.
+    public func checkDeviceAgain() {
+        guard deviceCheckTask == nil, let check = environment.deviceCheck, let run = deviceCheckRun(check) else { return }
+        startDeviceCheck(check, run)
+    }
+
+    /// Stops a check that is running and waits until it has let go of the models. Its
+    /// result stays what it was.
+    func stopDeviceCheck() async {
+        guard let task = deviceCheckTask else { return }
+        task.cancel()
+        await task.value
+    }
+
+    private struct DeviceCheckRun {
+        var input: PageTranslationCheckInput
+        var key: String
+        var modelSet: PageTranslationModelSet
+        var repaint: RepaintChoice
+        var artifacts: [ModelArtifactID]
+    }
+
+    /// What the check would run with now, or `nil` while it cannot run: the chip is turned
+    /// down, the folder has not been read, the app was woken in the background, the harness
+    /// holds the check, or one of the models is not installed or has work under way.
+    private func deviceCheckRun(_ check: PageTranslationDeviceCheckEnvironment) -> DeviceCheckRun? {
+        guard check.turnedDownChip == nil, isLoaded, !defersPreparing, !holdsDeviceCheck, let modelSet = resolvedModelSet
+        else { return nil }
+        let artifacts = requiredArtifacts
+        guard artifacts.allSatisfy({ state(of: $0) == .installed && !isBusy($0) }) else { return nil }
+        let setup = PageTranslationSetup.resolve(modelSet: modelSet, repaint: resolvedRepaint) { installedFiles(of: $0) }
+        guard let pipeline = setup.pipeline else { return nil }
+        let input = PageTranslationCheckInput(
+            pipeline: pipeline, repaintModel: setup.repaintModel, repaintUnits: setup.repaintUnits
+        )
+        return DeviceCheckRun(
+            input: input, key: Self.deviceCheckKey(modelSet), modelSet: modelSet, repaint: setup.repaint, artifacts: artifacts
+        )
+    }
+
+    private func startDeviceCheck(_ check: PageTranslationDeviceCheckEnvironment, _ run: DeviceCheckRun) {
+        deviceCheckGeneration += 1
+        let generation = deviceCheckGeneration
+        deviceCheckActivity = .running
+        deviceCheckTask = Task { [weak self] in
+            await self?.runDeviceCheck(check, run)
+            guard let self, self.deviceCheckGeneration == generation else { return }
+            self.deviceCheckTask = nil
+            self.deviceCheckActivity = nil
+            // Choices made while it ran may want a check of their own.
+            if !Task.isCancelled { self.checkDeviceIfDue() }
+        }
+    }
+
+    // MARK: Running
+
+    private enum DeviceCheckOutcome {
+        case measured(PageTranslationCheckMeasurement)
+        /// The device's conditions changed during the run, or the app was suspended.
+        case interrupted
+        case cancelled
+        case failed(any Error)
+    }
+
+    private func runDeviceCheck(_ check: PageTranslationDeviceCheckEnvironment, _ run: DeviceCheckRun) async {
+        // Whoever has the models loaded lets go first, so the check measures them alone.
+        await unloadBeforeDeleting?(run.artifacts)
+        let start = PageTranslationCheckStart(
+            install: check.install, modelSetKey: run.key, repaint: run.repaint, date: check.now()
+        )
+        while !Task.isCancelled {
+            if let wait = check.conditions().wait {
+                deviceCheckActivity = .waiting(wait)
+                await waitForConditions(check)
+                continue
+            }
+            deviceCheckActivity = .running
+            await installer.write(start)
+            let outcome = await measure(check, run.input)
+            await installer.removeDeviceCheckStart()
+            switch outcome {
+            case .measured(let measurement):
+                // A run that ended hot or in the background is not the device's.
+                guard check.conditions().wait == nil else { continue }
+                let reference = PageTranslationMeasurements.checkPageReference(for: run.modelSet, repaint: run.repaint)
+                let failures = PageTranslationDeviceCheckRecord.failures(of: measurement, reference: reference)
+                await record(start, measurement: measurement, reference: reference, failures: failures)
+                return
+            case .interrupted:
+                continue
+            case .cancelled:
+                return
+            case .failed(let error):
+                guard !Task.isCancelled else { return }
+                environment.log("The device check's models did not run: \(error)")
+                await record(start, measurement: nil, reference: nil, failures: [.modelsFailed])
+                return
+            }
+        }
+    }
+
+    /// One run, stopped when the device's conditions turn against it.
+    private func measure(
+        _ check: PageTranslationDeviceCheckEnvironment, _ input: PageTranslationCheckInput
+    ) async -> DeviceCheckOutcome {
+        let changes = check.conditionChanges()
+        let conditions = check.conditions
+        let measure = check.measure
+        return await withTaskGroup(of: DeviceCheckOutcome?.self) { group in
+            group.addTask {
+                do {
+                    return .measured(try await measure(input))
+                } catch is CancellationError {
+                    return .cancelled
+                } catch is PageTranslationCheckInterruption {
+                    return .interrupted
+                } catch {
+                    return .failed(error)
+                }
+            }
+            group.addTask { @MainActor in
+                for await _ in changes where conditions().wait != nil { return .interrupted }
+                return nil
+            }
+            var outcome = DeviceCheckOutcome.cancelled
+            while let next = await group.next() {
+                guard let next else { continue }
+                outcome = next
+                group.cancelAll()
+                break
+            }
+            return outcome
+        }
+    }
+
+    /// Returns once the conditions allow a run, or the check was stopped. A change that was
+    /// not reported is found by looking again every `conditionRecheck`: a wait on the clock,
+    /// not on the environment's `sleep`, which tests make return at once.
+    private func waitForConditions(_ check: PageTranslationDeviceCheckEnvironment) async {
+        let changes = check.conditionChanges()
+        let conditions = check.conditions
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { @MainActor in
+                for await _ in changes where conditions().wait == nil { return }
+                // No more changes will be told: only looking again is left.
+                try? await Task.sleep(for: Self.conditionRecheck)
+            }
+            group.addTask { try? await Task.sleep(for: Self.conditionRecheck) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
+    static let conditionRecheck: Duration = .seconds(30)
+
+    private func record(
+        _ start: PageTranslationCheckStart, measurement: PageTranslationCheckMeasurement?, reference: Double?,
+        failures: [PageTranslationCheckFailure]
+    ) async {
+        let record = PageTranslationDeviceCheckRecord(
+            install: start.install, modelSetKey: start.modelSetKey, repaint: start.repaint, date: start.date,
+            measurement: measurement, reference: reference, failures: failures
+        )
+        await installer.write(record)
+        deviceCheckRecord = record
+        environment.log(Self.summary(of: record))
+    }
+
+    /// The one line a check leaves in the log.
+    static func summary(of record: PageTranslationDeviceCheckRecord) -> String {
+        var line = "Device check of \(record.modelSetKey), repaint \(record.repaint): "
+        line += record.passed ? "passed" : "failed (\(record.failures.map { "\($0)" }.joined(separator: ", ")))"
+        if let measurement = record.measurement {
+            line += String(
+                format: "; timed run %.2f s, warm-up %.2f s, load %.2f s, %lld MB added",
+                measurement.timed.total, measurement.warmUp.total, measurement.loadSeconds,
+                measurement.memoryAdded / 1_048_576
+            )
+        }
+        if let reference = record.reference { line += String(format: ", reference %.2f s", reference) }
+        return line + "."
+    }
+
+    // MARK: Reading
+
+    /// Reads the stored result. A mark that a check was running, left by a run of the app
+    /// that ended during it, becomes a result: the system most likely ended the app for its
+    /// memory, and the check is not run again by itself.
+    func readDeviceCheck() async {
+        guard let check = environment.deviceCheck, deviceCheckTask == nil else { return }
+        deviceCheckRecord = await installer.deviceCheckRecord()
+        guard let start = await installer.deviceCheckStart() else { return }
+        await installer.removeDeviceCheckStart()
+        guard start.install == check.install else { return }
+        await record(start, measurement: nil, reference: nil, failures: [.interrupted])
+    }
+}

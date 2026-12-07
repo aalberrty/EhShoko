@@ -56,6 +56,7 @@ actor TranslationHarnessRun {
             case .download: try await runDownload()
             case .delete: try await runDelete()
             case .store: try await runStoreStart()
+            case .check: try await runChecks()
             case .clean: break
             }
             return await finish(because: result.stoppedBecause ?? "done")
@@ -83,6 +84,7 @@ actor TranslationHarnessRun {
             await self?.say(line)
         }
         result.store = record.record
+        try await waitForDeviceCheck(record.store)
         result.memory.afterStoreReady = sampler.now()
         return record.store
     }

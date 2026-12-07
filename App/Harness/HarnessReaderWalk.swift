@@ -194,6 +194,17 @@ final class HarnessReaderWalk {
         model.toggleTranslation()
         await log.mark("walk: Translate pressed")
         if await until(5, { model.translation.isOn }) { return true }
+        // After an update the press meets the models getting ready (the device check): the
+        // sheet says so, and Translate turns on by itself when they are.
+        if model.translation.isWaitingForModels, model.translationAvailability == .installing(nil) {
+            await log.mark("walk: Translate waits for the models to get ready")
+            let isOn = await until(240) { model.translation.isOn }
+            model.destination = nil
+            if isOn {
+                await log.mark("walk: Translate on")
+                return true
+            }
+        }
         await log.mark("walk: Translate did not turn on (\(model.translationAvailability)); going on without")
         // A press without models opens the download sheet.
         model.destination = nil

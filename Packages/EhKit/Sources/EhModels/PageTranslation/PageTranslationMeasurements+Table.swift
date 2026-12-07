@@ -115,6 +115,30 @@ extension PageTranslationMeasurements {
         row(.pair(.v4s, .cpt2), .linesReadExactlyWithSoundEffects, .tally(93, of: 130), .pagesMac),
         row(.pair(.v4s, .narSmall), .linesReadExactly, .tally(86, of: 130), .pagesMac),
         row(.pair(.v4s, .narSmall), .linesReadExactlyWithSoundEffects, .tally(86, of: 130), .pagesMac),
+
+        // The device check's page, each stage with each choice, warm, on the phone: the time
+        // the check holds a device to (three times the set's sum). Measured in a phone sitting
+        // (MT36); until then not measured, and the check does not judge speed.
+        row(.checkPage(.detector(.k2xl)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.detector(.yolo26s)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.detector(.v4s)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.detector(.rtmdet2)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.reader(.cpt2)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.reader(.narSmall)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.jmtFast1)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.galTransl4B)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.sakura1_5B)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.hyMT2)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.qwen35_4B)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.drawing(.off)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.drawing(.lamaManga)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.drawing(.bigLama)), .timePerPage, .notMeasured, .phone),
+
+        // The iPad Pro 12.9-inch of 2018 (A12X), the default set over 14 test pages (MT20): a
+        // page on average, and the memory above reading without translation. Why the A12
+        // generation is turned down before any download.
+        row(.device(.a12x), .timePerPage, .seconds(20.7), .ipadA12X),
+        row(.device(.a12x), .memory, .megabytes(1325), .ipadA12X),
     ]
 
     private static func row(

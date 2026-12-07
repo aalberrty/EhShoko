@@ -37,6 +37,8 @@ import Testing
         + TranslatorChoice.allCases.map(Subject.translator)
         + RepaintChoice.allCases.map(Subject.repaint)
         + pairs
+        + CheckPageStage.allCases.map(Subject.checkPage)
+        + MeasuredDevice.allCases.map(Subject.device)
 
     private static func expectedRows(_ subject: Subject) -> [Kind] {
         switch subject {
@@ -45,6 +47,8 @@ import Testing
         case .translator: translatorRows
         case let .repaint(choice): choice.artifact == nil ? repaintOffRows : repaintModelRows
         case .pair: pairRows
+        case .checkPage: [.timePerPage]
+        case .device: [.timePerPage, .memory]
         }
     }
 
@@ -127,6 +131,34 @@ import Testing
 
     /// What the app reads with the default pair on the 17 pages, as the opt-in tier scored it:
     /// more with the switch for sound effects on.
+    /// The check's reference is a sum of measured stages, never a guess: while one stage of a set
+    /// is not measured, the set has none.
+    @Test func theCheckPagesReferenceIsTheSumOfMeasuredStages() {
+        for stage in CheckPageStage.allCases {
+            #expect(PageTranslationMeasurements.checkPageTime(stage).basis == .phone, "\(stage)")
+        }
+        let set = PageTranslationModelSet.default
+        let stages = CheckPageStage.stages(of: set, repaint: .lamaManga)
+        let measured = stages.compactMap { stage -> Double? in
+            if case let .seconds(seconds) = PageTranslationMeasurements.checkPageTime(stage).value { return seconds }
+            return nil
+        }
+        let reference = PageTranslationMeasurements.checkPageReference(for: set, repaint: .lamaManga)
+        if measured.count == stages.count {
+            #expect(reference == measured.reduce(0, +))
+        } else {
+            #expect(reference == nil)
+        }
+    }
+
+    /// The A12X iPad's own figures, which the reason for turning its chip down shows.
+    @Test func theA12XIPadsFiguresAreMT20s() {
+        #expect(PageTranslationMeasurements.figures(for: .a12x) == [
+            MeasuredFigure(kind: .timePerPage, value: .seconds(20.7), basis: .ipadA12X),
+            MeasuredFigure(kind: .memory, value: .megabytes(1325), basis: .ipadA12X),
+        ])
+    }
+
     @Test func theDefaultPairReadsWhatThePipelineReads() {
         let set = PageTranslationModelSet.default
         let off = PageTranslationMeasurements.linesReadExactly(detector: set.detector, reader: set.reader)

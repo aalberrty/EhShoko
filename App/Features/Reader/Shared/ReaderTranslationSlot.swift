@@ -15,6 +15,7 @@ import SwiftUI
 /// | `.needsModels` | The control; a press opens the download sheet |
 /// | `.installing(progress)` | The control with the download's progress (`downloadFraction`, `installingText`); a press opens the sheet |
 /// | `.ready` | The control; a press turns Translate on or off in this reader |
+/// | `.notCapable(refusal)` | The control, dimmed; a press shows a note that says why this device cannot translate pages |
 ///
 /// The pieces every design's content shares are in `Reader/Shared/Translation/`: the status
 /// texts, the mark for pages translated before and what VoiceOver reads.
@@ -28,6 +29,11 @@ struct ReaderTranslationSlot<Content: View>: View {
             EmptyView()
         case .needsModels, .installing, .ready:
             content()
+        case .notCapable:
+            // Still a button, so a press can say why; dimmed the same in every design.
+            content().opacity(Self.dimmedOpacity)
         }
     }
+
+    static var dimmedOpacity: Double { 0.4 }
 }

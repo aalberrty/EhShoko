@@ -41,6 +41,11 @@ nonisolated public struct ReaderTranslationDownloadContent: Hashable, Sendable {
         case noSource
         case noSpace(needed: Int64, available: Int64)
         case checksumMismatch
+        /// Everything is installed and the app checks that this device can translate pages,
+        /// or waits to.
+        case checking(PageTranslationCheckActivity)
+        /// This device cannot translate pages, and why.
+        case notCapable(PageTranslationDeviceRefusal)
     }
 
     /// The bar's fraction; `nil` for no bar.
@@ -85,6 +90,14 @@ nonisolated public struct ReaderTranslationDownloadContent: Hashable, Sendable {
             detail = .preparing
             secondary = nil
             primary = .keepReading
+        case .checking(let activity):
+            fraction = 1
+            detail = .checking(activity)
+            secondary = nil
+            primary = .keepReading
+        case .notCapable(let refusal):
+            detail = .notCapable(refusal)
+            primary = .openSettings
         case .ready:
             line = .ready
             secondary = nil
