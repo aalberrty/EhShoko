@@ -17,7 +17,7 @@ extension ReaderModel: ReaderTranslationHost {
         switch translationAvailability {
         case .unavailable:
             return
-        case .notCapable(let refusal) where !translation.isOn:
+        case .notCapable(let refusal) where !translation.isOn && translation.isRefusalSettled:
             translationNote = refusal
         case .needsModels, .installing, .ready, .notCapable:
             translation.press()

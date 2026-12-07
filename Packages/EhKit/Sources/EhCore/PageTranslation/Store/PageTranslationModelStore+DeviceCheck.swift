@@ -26,6 +26,27 @@ extension PageTranslationModelStore {
         return record.passed ? .ready : .notCapable(.check(record.failures))
     }
 
+    /// The refusal a kept result gives the current choices, known without the folder: a reader
+    /// dims Translate by it after its first page, before anything is pressed. `nil` without a
+    /// failed result that holds. Whether the models are still installed needs the folder.
+    public var keptRefusal: PageTranslationDeviceRefusal? {
+        guard let check = environment.deviceCheck, let modelSet = resolvedModelSet, let record = deviceCheckRecord,
+              !record.passed,
+              record.holds(for: check.install, modelSetKey: Self.deviceCheckKey(modelSet), repaint: resolvedRepaint)
+        else { return nil }
+        return .check(record.failures)
+    }
+
+    /// Reads the kept result alone, one small file off the main actor, while the folder has not
+    /// been read; reading the folder does the rest (a run the app did not survive, a new check).
+    public func readKeptDeviceCheck() async {
+        guard environment.deviceCheck != nil, !isLoaded, deviceCheckRecord == nil else { return }
+        let kept = await installer.deviceCheckRecord()
+        // The folder's read may have kept a newer one meanwhile.
+        guard !isLoaded, deviceCheckRecord == nil else { return }
+        deviceCheckRecord = kept
+    }
+
     /// What a result is kept for: the three models. The switch for sound effects is not part
     /// of it, as the check page has none.
     public nonisolated static func deviceCheckKey(_ modelSet: PageTranslationModelSet) -> String {

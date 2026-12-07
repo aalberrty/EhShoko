@@ -63,6 +63,32 @@ import Testing
         #expect(harness.service.opened.isEmpty)
     }
 
+    /// A failed check kept from an earlier launch dims Translate after the first page, before
+    /// the folder is read. A press reads the folder first: with the models deleted since, it
+    /// offers them again and not the note.
+    @Test func aFailedCheckKeptFromBeforeDimsTranslateBeforeAPress() async throws {
+        let harness = try ReaderTranslationHarness()
+        let models = harness.models
+        models.deviceCheck = FeatureDeviceCheck().environment()
+        let store = models.store
+        let modelSet = try #require(store.resolvedModelSet)
+        let record = PageTranslationDeviceCheckRecord(
+            install: FeatureDeviceCheck.install, modelSetKey: PageTranslationModelStore.deviceCheckKey(modelSet),
+            repaint: store.resolvedRepaint, date: .now, measurement: nil, reference: nil, failures: [.modelsFailed]
+        )
+        let url = ModelStoreLayout(root: models.root).deviceCheckURL
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(record).write(to: url)
+        let model = await harness.openedModel()
+
+        await readerEventually { model.translationAvailability == .notCapable(.check([.modelsFailed])) }
+        #expect(!store.isLoaded)
+
+        model.toggleTranslation()
+        await readerEventually { model.destination == .translationDownload }
+        #expect(model.translationNote == nil)
+    }
+
     // MARK: Settings
 
     @Test func aTurnedDownChipOffersNoDownloadInSettings() async throws {
@@ -162,10 +188,12 @@ nonisolated final class FeatureDeviceCheck: Sendable {
 
     struct ModelsDidNotLoad: Error {}
 
+    static let install = PageTranslationInstall(app: "1.0 (1)", folder: "F", system: "S")
+
     func environment(modelIdentifier: String = "iPhone15,3") -> PageTranslationDeviceCheckEnvironment {
         PageTranslationDeviceCheckEnvironment(
             modelIdentifier: modelIdentifier,
-            install: PageTranslationInstall(app: "1.0 (1)", folder: "F", system: "S"),
+            install: Self.install,
             conditions: { PageTranslationCheckConditions(heat: .nominal, isLowPowerModeEnabled: false, isInForeground: true) },
             conditionChanges: { AsyncStream { _ in } },
             measure: { [self] _ in

@@ -105,16 +105,23 @@ public final class ReaderTranslationModel {
     // MARK: What the controls read
 
     /// The availability for a gallery that is not marked as another language. The store is
-    /// first looked at once the first page is shown. A chip that is turned down is known then
-    /// without the folder, so Translate is dimmed from the first page on. Until the store has
-    /// read its folder, installed models cannot be told from missing ones; the reader then
-    /// says `.ready`, and a press reads the folder before it decides.
+    /// first looked at once the first page is shown. A chip that is turned down, and a failed
+    /// check kept from before, are known then without the folder, so Translate is dimmed from
+    /// the first page on. Until the store has read its folder, installed models cannot be told
+    /// from missing ones; the reader then says `.ready`, and a press reads the folder before it
+    /// decides.
     func availability(isOtherLanguage: Bool) -> ReaderTranslationAvailability {
         if isOtherLanguage { return .unavailable }
         guard hasLookedAtStore else { return .ready }
         if let chip = store.turnedDownChip { return .notCapable(.chip(chip)) }
-        guard store.isLoaded else { return .ready }
+        guard store.isLoaded else { return store.keptRefusal.map(ReaderTranslationAvailability.notCapable) ?? .ready }
         return ReaderTranslationAvailability(store.requiredModelsState)
+    }
+
+    /// Whether a press may show the note at once: a kept result is held against the folder
+    /// first, as its models may have been deleted since.
+    var isRefusalSettled: Bool {
+        store.turnedDownChip != nil || store.isLoaded
     }
 
     /// What the engine shows over its pages now.
@@ -404,7 +411,8 @@ public final class ReaderTranslationModel {
 
     private func readCount() async {
         // The store is made here, not before: it opens the download session. It reads no
-        // folder; which models the choices resolve to needs none.
+        // folder (which models the choices resolve to needs none), only a kept check result.
+        await store.readKeptDeviceCheck()
         guard let key = store.resolvedModelSet?.key else { return }
         let count = (try? await database.pageTranslationCount(gid: gid, modelSetKey: key)) ?? 0
         guard !isClosed, count != pagesTranslatedBefore else { return }
