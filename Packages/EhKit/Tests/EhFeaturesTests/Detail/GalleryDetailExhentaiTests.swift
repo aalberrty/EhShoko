@@ -66,6 +66,25 @@ import Testing
         #expect(stored?.galleryURL == DetailEnvironment.galleryURL)
     }
 
+    @Test func actionsOnTheMovedGalleryGoToExhentai() async throws {
+        let env = try await DetailEnvironment()
+        signInToExhentai(env)
+        env.transport.on(.host("e-hentai.org"), reply: .html(SitePages.removalNotice, status: 404))
+        env.transport.on(.host("exhentai.org"), reply: .fixture("Parser/Gallery/GalleryDetail.html"))
+        let model = env.makeDetailModel()
+        await model.load()
+        #expect(model.gallery.galleryURL == Self.exhentaiURL)
+
+        model.favorite(category: 1)
+        model.rate(8)
+        let posts = { env.transport.requests.filter { $0.httpMethod == "POST" } }
+        await pollUntil { posts().count == 2 }
+
+        // E-Hentai is still the selected site; the gallery is acted on where it was found.
+        #expect(Set(posts().compactMap { $0.url?.host }) == ["exhentai.org"])
+        #expect(Set(posts().compactMap { $0.url?.path }) == ["/gallerypopups.php", "/api.php"])
+    }
+
     private func signInToExhentai(_ env: DetailEnvironment) {
         env.logIn()
         for name in [CookieName.ipbMemberId, CookieName.ipbPassHash] {

@@ -43,7 +43,7 @@ extension Parser {
 
     /// The notice a gallery's pages show in place of the gallery: `copyrightClaim` with the
     /// claimant, or `expunged` with the notice's text.
-    static func parseGalleryNotice(doc: HTMLDocument) -> AppError? {
+    public static func parseGalleryNotice(doc: HTMLDocument) -> AppError? {
         guard let reason = doc.at_xpath("//div [@class='d']")?.at_xpath("//p")?.text else { return nil }
         if let rangeA = reason.range(of: "copyright claim by "),
            let rangeB = reason.range(of: ".Sorry about that."),

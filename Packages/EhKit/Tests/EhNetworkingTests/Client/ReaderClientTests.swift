@@ -116,7 +116,7 @@ struct ReaderClientTests {
         )))
 
         let image = try await harness.client.mpvPageImage(
-            gid: "3103480", index: 5, mpvKey: "mpv", imageKey: "img", skipServerIdentifier: "9-9"
+            gid: "3103480", index: 5, mpvKey: "mpv", imageKey: "img", mpvURL: nil, skipServerIdentifier: "9-9"
         )
 
         let request = try harness.onlyRequest()
@@ -141,7 +141,7 @@ struct ReaderClientTests {
         let harness = ClientHarness()
 
         let error = await thrownError {
-            try await harness.client.mpvPageImage(gid: "abc", index: 1, mpvKey: "m", imageKey: "i")
+            try await harness.client.mpvPageImage(gid: "abc", index: 1, mpvKey: "m", imageKey: "i", mpvURL: nil)
         }
 
         #expect(error as? AppError == .unknown)

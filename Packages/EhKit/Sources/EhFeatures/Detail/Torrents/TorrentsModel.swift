@@ -10,6 +10,8 @@ import Observation
 public final class TorrentsModel {
     public let gid: String
     public let token: String
+    /// The gallery's address, whose site lists the torrents.
+    public let galleryURL: URL?
 
     public private(set) var torrents: [GalleryTorrent] = []
     public private(set) var loadingState: LoadingState = .idle
@@ -30,9 +32,10 @@ public final class TorrentsModel {
     @ObservationIgnored @Dependency(\.clipboardClient) private var clipboard
 
     /// - Parameter directory: Where downloaded `.torrent` files go; legacy used Caches.
-    public init(gid: String, token: String, directory: URL = .cachesDirectory) {
+    public init(gid: String, token: String, galleryURL: URL?, directory: URL = .cachesDirectory) {
         self.gid = gid
         self.token = token
+        self.galleryURL = galleryURL
         self.directory = directory
     }
 
@@ -43,7 +46,8 @@ public final class TorrentsModel {
         let client = client
         let gid = gid
         let token = token
-        let outcome = await Outcome.of { try await client.torrents(gid: gid, token: token) }
+        let galleryURL = galleryURL
+        let outcome = await Outcome.of { try await client.torrents(gid: gid, token: token, galleryURL: galleryURL) }
         switch outcome {
         case .cancelled:
             loadingState = .idle

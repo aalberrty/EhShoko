@@ -13,10 +13,14 @@ extension EhClient {
     /// every failure through `EhClientError.resolve`, which explains a body that failed to
     /// parse by the response the operation last received (`OperationTrace`). Failures decided
     /// by the server's answer are reported to `onFailure`, once per operation.
+    ///
+    /// With `siteOf`, a gallery's or a viewer page's address, the builder is for that address's
+    /// site when it is one of the two: a gallery found on exhentai.org while E-Hentai is
+    /// selected is acted on where it is, with that site's cookies.
     func perform<T>(
-        function: String = #function, _ body: (EhRequestBuilder) async throws -> T
+        function: String = #function, siteOf url: URL? = nil, _ body: (EhRequestBuilder) async throws -> T
     ) async throws -> T {
-        let builder = EhRequestBuilder(host: host())
+        let builder = EhRequestBuilder(host: url.flatMap(EhURL.galleryHost(of:)) ?? host())
         let trace = OperationTrace()
         do {
             return try await OperationTrace.$current.withValue(trace) {

@@ -19,21 +19,31 @@ extension EhClient {
     /// to its gallery.
     ///
     /// An image-page link is loaded first to find its gallery URL; the gallery page is then
-    /// loaded plainly (without `hc=1`). Throws `AppError.parseFailed` when that page is not a
-    /// gallery, where legacy failed with `.unknown`.
+    /// loaded plainly (without `hc=1`). Throws the page's notice (a removal, a copyright claim)
+    /// when it shows one, else `AppError.parseFailed` when that page is not a gallery, where
+    /// legacy failed with `.unknown`.
+    ///
+    /// A link to a gallery e-hentai.org does not show is followed on exhentai.org when ExHentai
+    /// is signed in (`onExhentaiWhenAbsent`); the gallery then carries its exhentai.org address.
     public func gallery(from url: URL) async throws -> Gallery {
-        try await perform { builder in
-            var galleryURL = url
-            if EhURL.analyze(url).isGalleryImageURL {
-                let data = try await body(builder.galleryReverse(url: url))
+        try await onExhentaiWhenAbsent(url) { link in
+            try await perform(function: "gallery(from:)") { builder in
+                var galleryURL = link
+                if EhURL.analyze(link).isGalleryImageURL {
+                    let data = try await body(builder.galleryReverse(url: link))
+                    let document = try Parser.htmlDocument(data: data)
+                    do {
+                        galleryURL = try Parser.parseGalleryURL(doc: document)
+                    } catch {
+                        throw Parser.parseGalleryNotice(doc: document) ?? error
+                    }
+                }
+                let data = try await body(builder.galleryReverse(url: galleryURL))
                 let document = try Parser.htmlDocument(data: data)
-                galleryURL = try Parser.parseGalleryURL(doc: document)
+                guard let gallery = Parser.parseGallery(doc: document, galleryURL: galleryURL)
+                else { throw Parser.parseGalleryNotice(doc: document) ?? AppError.parseFailed }
+                return gallery
             }
-            let data = try await body(builder.galleryReverse(url: galleryURL))
-            let document = try Parser.htmlDocument(data: data)
-            guard let gallery = Parser.parseGallery(doc: document, galleryURL: galleryURL)
-            else { throw AppError.parseFailed }
-            return gallery
         }
     }
 
@@ -114,8 +124,9 @@ extension EhClient {
         }
     }
 
-    public func torrents(gid: String, token: String) async throws -> [GalleryTorrent] {
-        try await perform { builder in
+    /// The torrents page of the site of `galleryURL`, the gallery's address.
+    public func torrents(gid: String, token: String, galleryURL: URL?) async throws -> [GalleryTorrent] {
+        try await perform(siteOf: galleryURL) { builder in
             let data = try await body(builder.galleryTorrents(gid: gid, token: token))
             let document = try Parser.htmlDocument(data: data)
             return Parser.parseGalleryTorrents(doc: document)

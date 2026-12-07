@@ -34,7 +34,7 @@ struct LedgerGallerySheet: View {
         case .archives(let archiveURL):
             LedgerArchivesSheet(gallery: model.gallery, archiveURL: archiveURL)
         case .torrents:
-            LedgerTorrentsSheet(gid: model.gallery.gid, token: model.gallery.token)
+            LedgerTorrentsSheet(gallery: model.gallery)
         case .tagDetail(let detail):
             LedgerTagDetailSheet(detail: detail, model: model)
         case .comments, .previews, .galleryInfos, .reader:

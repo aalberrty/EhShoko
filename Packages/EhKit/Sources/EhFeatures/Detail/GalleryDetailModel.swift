@@ -17,7 +17,7 @@ public final class GalleryDetailModel {
     /// The gallery as opened, with the address its page was last loaded from: a gallery
     /// E-Hentai does not show moves to exhentai.org once the client found it there, and its
     /// reader, history and Continue follow.
-    public private(set) var gallery: Gallery
+    public internal(set) var gallery: Gallery
 
     // MARK: Content
 
@@ -78,9 +78,8 @@ public final class GalleryDetailModel {
     /// What the opener asked for; run once, after the first load.
     @ObservationIgnored private var pendingIntent: DetailIntent?
     @ObservationIgnored private var initialLoad: Task<Void, Never>?
-    /// The history's record of this visit, and then of the address the gallery moved to; each
-    /// write waits for the one before, so the history ends with the latest address.
-    @ObservationIgnored private var recording: Task<Void, Never>?
+    /// The history's last write for this visit (`GalleryDetailModel+History`).
+    @ObservationIgnored var recording: Task<Void, Never>?
     /// Counts the fetched pages that were applied. What is prepared off the main actor for a
     /// page (or for what is stored, which is older than any page) is dropped when a newer
     /// page has been applied meanwhile.
@@ -339,24 +338,6 @@ public final class GalleryDetailModel {
                 logger.error("Could not store the detail of a gallery: \(error)", category: "Detail")
             }
         }
-    }
-
-    /// Writes `gallery` to the history, after any earlier write of this screen.
-    private func record(_ gallery: Gallery) {
-        let previous = recording
-        let database = database
-        recording = Task {
-            await previous?.value
-            try? await database.recordOpened(gallery)
-        }
-    }
-
-    /// Takes the address the page was loaded from when it is not the gallery's: the client
-    /// found the gallery on exhentai.org.
-    private func follow(_ galleryURL: URL?) {
-        guard let galleryURL, galleryURL != gallery.galleryURL else { return }
-        gallery = gallery.moved(to: galleryURL)
-        record(gallery)
     }
 
     /// Legacy stored every greeting and announced it when it brought something and the New Dawn
