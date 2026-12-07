@@ -270,16 +270,20 @@ import Testing
         #expect(store.requiredModelsState == .notCapable(.chip("A12X")))
     }
 
-    /// Models that are on such a device stay, and are never checked.
+    /// Models that are on such a device stay, and are never checked or loaded.
     @Test func aTurnedDownChipKeepsWhatIsInstalled() async throws {
         let stub = DeviceCheckStub()
-        let store = try harness(stub, modelIdentifier: "iPhone11,8").store
+        let harness = try harness(stub, modelIdentifier: "iPhone11,8")
+        let store = harness.store
 
         await installAndCheck(store)
+        await store.refresh()
+        await store.waitUntilIdle()
 
         for id in defaultSet { #expect(store.state(of: id) == .installed) }
         #expect(store.requiredModelsState == .notCapable(.chip("A12")))
         #expect(stub.calls == 0)
+        #expect(harness.compiler.prepared.isEmpty)
     }
 
     // MARK: Deleting

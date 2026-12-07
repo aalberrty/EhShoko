@@ -218,7 +218,8 @@ public final class PageTranslationModelStore {
 
     /// The first load of models that were installed while the app was in the background.
     private func prepareInstalledModels() {
-        guard !defersPreparing else { return }
+        // A chip that is turned down loads nothing: on an A12X one load is over a gigabyte.
+        guard !defersPreparing, turnedDownChip == nil else { return }
         for artifact in catalog.artifacts {
             let id = artifact.id
             guard let record = records[id], !record.isPrepared, !isBusy(id), triedPreparing.insert(id).inserted
@@ -271,7 +272,7 @@ public final class PageTranslationModelStore {
         states[id] = .installing
         var record = try await installer.install(artifact)
         records[id] = record
-        if !record.isPrepared, !defersPreparing {
+        if !record.isPrepared, !defersPreparing, turnedDownChip == nil {
             states[id] = .preparing
             triedPreparing.insert(id)
             record = await prepared(artifact, record)

@@ -49,10 +49,12 @@ extension TranslationHarnessRun {
     func waitForDeviceCheck(_ store: PageTranslationModelStore) async throws {
         let start = secondsSinceStart
         var ran = false
-        while let activity = await MainActor.run(body: { store.deviceCheckActivity }) {
-            ran = true
-            guard !isPastDeadline else { throw TranslationHarnessError("the device check did not end: \(activity)") }
-            await say("the device check: \(activity)")
+        // The required models' state as well: a model of the app's choices may still be
+        // prepared after an update, and the check starts when it is done.
+        while let pending = await MainActor.run(body: { Self.pendingCheck(of: store) }) {
+            if pending.isRunning { ran = true }
+            guard !isPastDeadline else { throw TranslationHarnessError("the device check did not end: \(pending.text)") }
+            await say("the device check: \(pending.text)")
             try await Task.sleep(for: .milliseconds(500))
         }
         let (record, state) = await MainActor.run { (store.deviceCheckRecord, "\(store.requiredModelsState)") }
@@ -60,6 +62,18 @@ extension TranslationHarnessRun {
             ranInThisRun: ran, endedAtS: ran ? secondsSinceStart : nil, waitedS: secondsSinceStart - start,
             record: record, stateAfter: state
         )
+    }
+
+    /// What the app's own check is doing or waiting for; `nil` when it is neither running nor
+    /// due (or held by this launch).
+    @MainActor
+    private static func pendingCheck(of store: PageTranslationModelStore) -> (text: String, isRunning: Bool)? {
+        if let activity = store.deviceCheckActivity { return ("\(activity)", true) }
+        switch store.requiredModelsState {
+        case .preparing: return ("due once the models are prepared", false)
+        case .checking where !store.holdsDeviceCheck: return ("due", false)
+        default: return nil
+        }
     }
 }
 
