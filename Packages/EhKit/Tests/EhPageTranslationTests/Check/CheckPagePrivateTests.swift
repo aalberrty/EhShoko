@@ -77,10 +77,10 @@ import Testing
     /// for a piece no block found.
     static func distances(of text: PageText, on page: CheckPage) -> [Int?] {
         page.items.map { item in
-            let isFound = text.blocks.contains { CheckPageGrade.share(of: item.textBox, coveredBy: $0.box) >= CheckPageGrade.foundCover }
-            guard isFound else { return nil }
-            let reading = text.blocks.filter { item.area.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
-                .sorted { $0.box.midX > $1.box.midX }.map(\.source).joined()
+            let own = text.blocks.filter { item.area.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
+                .sorted { $0.box.midX > $1.box.midX }
+            guard CheckPageGrade.coveredShare(of: item.textBox, by: own.map(\.box)) >= CheckPageGrade.foundCover else { return nil }
+            let reading = own.map(\.source).joined()
             return CheckPageGrade.editDistance(CheckPageGrade.normalized(reading), CheckPageGrade.normalized(item.text))
         }
     }
