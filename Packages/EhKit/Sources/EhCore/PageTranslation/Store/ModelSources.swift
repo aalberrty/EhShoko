@@ -45,6 +45,26 @@ public struct ModelSourceConfiguration: Sendable, Hashable {
         }
     }
 
+    /// Whether the device can build `artifact`'s package itself: it has a plan for it, and
+    /// the public store, which holds the recipe, is there. This way is never taken by
+    /// itself where a source offers the artifact (`offers`).
+    public func canBuild(_ artifact: ModelArtifact) -> Bool {
+        artifact.build != nil && publicStore != nil
+    }
+
+    /// Where a file of the built way is looked for: the author's file at its own address,
+    /// everything else in the public store (the recipe and its notices, and the artifact's
+    /// licence and credits, which the project may pass on where it may not pass on the
+    /// package). The private store's token goes to neither.
+    public func buildSources(for file: ModelFile, of artifact: ModelArtifact) -> [ModelFileSource] {
+        guard let plan = artifact.build, let publicStore else { return [] }
+        if file == plan.source {
+            return [ModelFileSource(kind: .publisher, url: plan.sourceAddress, token: nil)]
+        }
+        let storePath = "\(artifact.id.rawValue)/\(artifact.version)/\(file.path)"
+        return [ModelFileSource(kind: .publicStore, url: publicStore.appending(path: storePath), token: nil)]
+    }
+
     /// Where `file` is looked for, in order: its publisher, the private store, the public
     /// store, each left out when it does not apply. A source that does not have the file
     /// answers "not found" and the next is asked.

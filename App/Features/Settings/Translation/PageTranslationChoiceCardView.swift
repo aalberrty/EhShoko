@@ -6,6 +6,8 @@ import SwiftUI
 /// Installed", "Needs 2.5 GB"), and every figure measured for it under the heading of what it
 /// was measured on, a caveat under the figure that needs one.
 ///
+/// A model that is built on this device says so under its state.
+///
 /// Content, not a control layer: the look's raised colour, no glass, no shadow. It takes a value
 /// and reads no store. To VoiceOver the head is the button, with the selected trait, and each
 /// figure is an element of its own that names what it was measured on.
@@ -58,6 +60,11 @@ struct PageTranslationChoiceCardView: View {
                 if let summary = card.choice.summary {
                     Text(summary)
                         .font(.subheadline)
+                        .foregroundStyle(look.secondaryLabel)
+                }
+                if card.isBuiltOnDevice {
+                    Text(L10n.Localizable.Settings.Translation.built(PageTranslationDevice.name))
+                        .font(.footnote)
                         .foregroundStyle(look.secondaryLabel)
                 }
                 // Only where the licence is the reason: a model the project may pass on is

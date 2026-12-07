@@ -178,14 +178,21 @@ final class TranslationStoreHarness {
     /// Which translators leave no room for the repaint model; set before the store is first
     /// used. None unless a test says so.
     var memoryFit = PageTranslationMemoryFit(translatorsWithoutRepaint: [], measuredMemory: 0, deviceMemory: 0)
+    /// The catalog, the public store and the builder; set before the store is first used.
+    /// The samples' catalog, no public store and a builder that builds nothing unless a
+    /// test says otherwise.
+    var catalog = TranslationSamples.catalog
+    var publicStore: URL?
+    var builder = ModelBuilder { _ in throw ModelBuildError.invalidRecipe("this test builds nothing") }
     private(set) lazy var store = PageTranslationModelStore(
         environment: ModelStoreEnvironment(
-            catalog: TranslationSamples.catalog,
+            catalog: catalog,
             layout: ModelStoreLayout(root: root),
             transport: transport,
             compiler: ModelCompiler(compile: { $0 }, prepare: { _, _ in }),
+            builder: builder,
             tokens: tokens,
-            publicStore: nil,
+            publicStore: publicStore,
             memoryFit: memoryFit,
             freeSpace: { _ in .max },
             chunkSize: TranslationSamples.chunkSize,

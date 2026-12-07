@@ -100,6 +100,9 @@ nonisolated public struct PageTranslationChoiceCard: Equatable, Sendable, Identi
     /// Its licence does not let the project pass it on: only a private store can have it.
     /// Says why a choice that is `notOffered` is, where the reason is its licence.
     public var isPrivateOnly: Bool
+    /// Its model is one built on this device from the file its author publishes: the
+    /// installed copy was, or that is this user's way to it.
+    public var isBuiltOnDevice: Bool
     /// Its figures grouped by what they were measured on, in the table's order.
     public var figureGroups: [MeasuredFigureGroup]
 

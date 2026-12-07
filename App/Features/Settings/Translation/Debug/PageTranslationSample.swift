@@ -29,9 +29,12 @@ import Foundation
 /// | `failed` | The same with sources that answer 404: the download stops at once |
 /// | `noSource` | Nothing, and no private source whatever the settings say: no detector can be had. The store and the Translation screen read settings of the sample's own, a copy of the app's with the address blank, so both show no source and an address typed there is the sample's |
 /// | `publicStore` | Nothing, no private source as in `noSource`, and the public store: what someone who builds the app sees first |
+/// | `built` | The public store's set, no private source: KoharuLayout 2XL is a choice that is built on the device, and asks first |
+/// | `builtInstalled` | The same with KoharuLayout 2XL installed as a build leaves it, its notices beside it |
 ///
-/// Only `publicStore` has the public store; the other states have none, so each shows what it
-/// did before the store existed. The states that download need a private source for the
+/// Only `publicStore` and the two built states have the public store; the other states have
+/// none, so each shows what it did before the store existed. Nothing is ever built: a download
+/// in the sample ends with a checksum that does not match, before a build would start. The states that download need a private source for the
 /// detector, which is private-only: launch them with
 /// `-settings.pageTranslationSourceAddress https://models.example` unless the settings hold one.
 ///
@@ -41,7 +44,12 @@ import Foundation
 /// is off and says why.
 enum PageTranslationSample: String {
     case ready, partial, empty, preparing, paused
-    case downloading, offline, noSpace, failed, noSource, publicStore
+    case downloading, offline, noSpace, failed, noSource, publicStore, built, builtInstalled
+
+    /// Someone without a private source, with the public store.
+    private var isPublicUser: Bool {
+        self == .publicStore || self == .built || self == .builtInstalled
+    }
 
     static let atLaunch = UserDefaults.standard.string(forKey: "PageTranslationSample").flatMap(Self.init)
 
@@ -62,9 +70,11 @@ enum PageTranslationSample: String {
                 compile: { $0 },
                 prepare: { _, _ in try await Task.sleep(for: .seconds(atLaunch == .preparing ? 20 : 0)) }
             ),
+            // Nothing is built in the sample, whatever a download gives.
+            builder: ModelBuilder { _ in throw ModelBuildError.unreadableSource("the sample builds nothing") },
             // `-PageTranslationSampleToken <text>` starts with a token kept.
             tokens: .inMemory(UserDefaults.standard.string(forKey: "PageTranslationSampleToken")),
-            publicStore: state == .publicStore ? ModelCatalog.publicStoreAddress : nil,
+            publicStore: state.isPublicUser ? ModelCatalog.publicStoreAddress : nil,
             memoryFit: memoryFit,
             // Less than any download needs (`spaceNeeded` adds 200 MB to what is left).
             freeSpace: { _ in state == .noSpace ? 150_000_000 : 64_000_000_000 },
@@ -95,12 +105,14 @@ enum PageTranslationSample: String {
     }
 
     /// The settings the sample's store and Translation screen read: the app's, or for
-    /// `noSource` and `publicStore` a copy of them with the address blank, kept apart from the
+    /// `noSource` and the public user's states a copy of them with the address blank, kept apart from the
     /// app's so the sample does not wipe an address the app holds.
     private static let settings: SettingsStore = {
         @Dependency(\.settings) var appSettings
         let suite = "PageTranslationSample"
-        guard atLaunch == .noSource || atLaunch == .publicStore, let defaults = UserDefaults(suiteName: suite) else { return appSettings }
+        guard let state = atLaunch, state == .noSource || state.isPublicUser,
+              let defaults = UserDefaults(suiteName: suite)
+        else { return appSettings }
         defaults.removePersistentDomain(forName: suite)
         var setting = appSettings.setting
         setting.pageTranslationSourceAddress = ""
@@ -121,16 +133,19 @@ enum PageTranslationSample: String {
         let files = FileManager()
         try? files.removeItem(at: root)
         let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
+        let publicSet: [ModelArtifactID] = [.v4s, .cpt2, .jmtFast1, .lamaManga]
         let installed: [ModelArtifactID] = switch state {
         case .ready: defaultSet + [.v4s, .hyMT2]
         case .partial, .paused, .downloading, .offline, .noSpace, .failed: [.cpt2, .jmtFast1, .lamaManga]
         case .empty, .noSource, .publicStore: []
         case .preparing: defaultSet
+        case .built: publicSet
+        case .builtInstalled: publicSet + [.k2xl]
         }
         switch state {
         case .paused: writeDownload(of: .k2xl, isPaused: true, catalog: catalog, root: root)
         case .downloading, .offline, .noSpace, .failed: writeDownload(of: .k2xl, isPaused: false, catalog: catalog, root: root)
-        case .ready, .partial, .empty, .preparing, .noSource, .publicStore: break
+        case .ready, .partial, .empty, .preparing, .noSource, .publicStore, .built, .builtInstalled: break
         }
         for id in installed {
             guard let artifact = catalog.artifact(id) else { continue }
@@ -143,11 +158,23 @@ enum PageTranslationSample: String {
                 let text = "The full text of \(artifact.credit.licence), as the file beside the model holds it."
                 files.createFile(atPath: folder.appending(path: "LICENSE").path(percentEncoded: false), contents: Data(text.utf8))
             }
-            let record: [String: Any] = [
+            var items: [[String: Any]] = [["path": item, "isCompiledModel": isCoreML]]
+            var record: [String: Any] = [
                 "catalogVersion": catalog.version, "artifact": id.rawValue, "version": artifact.version,
-                "items": [["path": item, "isCompiledModel": isCoreML]],
                 "bytes": artifact.downloadSize, "isPrepared": state != .preparing || !isCoreML
             ]
+            // As a build leaves it: the notices that came with what it was built by, kept.
+            if state == .builtInstalled, let plan = artifact.build {
+                for notice in plan.notices {
+                    let url = folder.appending(path: notice.path)
+                    try? files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    let text = "The notice \(notice.path), as the file kept beside the built model holds it."
+                    files.createFile(atPath: url.path(percentEncoded: false), contents: Data(text.utf8))
+                    items.append(["path": notice.path, "isCompiledModel": false])
+                }
+                record["builtOnDevice"] = true
+            }
+            record["items"] = items
             if let data = try? JSONSerialization.data(withJSONObject: record) {
                 files.createFile(atPath: folder.appending(path: "installed.json").path(percentEncoded: false), contents: data)
             }

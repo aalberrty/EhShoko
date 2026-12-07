@@ -8,7 +8,10 @@
 Checks, for App/Resources/*.lproj/Localizable.strings:
   - every file has the same key set (reports keys missing from a file, or extra in it);
   - no key appears twice in one file;
-  - every key has the same format specifiers (type and position) in every language;
+  - every key has the same format specifiers (type and position) in every language, except
+    that a translation of a key in MAY_LEAVE_OUT_LAST may leave out its last arguments;
+  - no format skips a position (a `%2$@` with no `%1$...`): what Foundation does with an
+    argument that no specifier reads, when a later one is read, is not documented;
   - App/Generated/Strings.swift's `enum Localizable` is exactly what SwiftGen's
     `structured-swift5` template produces from en.lproj (swiftgen.yml). SwiftGen is not
     required: this script reproduces that template, so a later `swiftgen` run gives no diff.
@@ -78,6 +81,23 @@ def specifiers(value):
     return result
 
 
+def skipped_position(found):
+    """The first position below the highest one that no specifier reads, or None."""
+    return next((i for i in range(1, max(found, default=0) + 1) if i not in found), None)
+
+
+# Keys whose translations may leave out arguments, from the last one back: the Chinese texts
+# say "this device" (本机) where the others name it, so the device's name is the last argument.
+# An argument that no specifier reads is ignored when it is a last one, as in printf.
+MAY_LEAVE_OUT_LAST = {"settings.translation.built", "settings.translation.built.confirm"}
+
+
+def leaves_out_last(expected, actual):
+    """Whether `actual` is `expected` with one or more of its last arguments left out."""
+    return (len(actual) < len(expected) and skipped_position(actual) is None
+            and all(expected.get(position) == kind for position, kind in actual.items()))
+
+
 COMMENTS = {}
 
 
@@ -103,10 +123,15 @@ def check():
             problems.append(f"{language}: missing {key}")
         for key in sorted(table.keys() - reference.keys()):
             problems.append(f"{language}: not in en: {key}")
+        for key in sorted(table.keys()):
+            skipped = skipped_position(specifiers(table[key]))
+            if skipped is not None:
+                problems.append(f"{language}: {key}: no specifier reads argument {skipped}")
         for key in sorted(reference.keys() & table.keys()):
             expected, actual = specifiers(reference[key]), specifiers(table[key])
-            if expected != actual:
-                problems.append(f"{language}: {key}: format {actual} differs from en {expected}")
+            if expected == actual or (key in MAY_LEAVE_OUT_LAST and leaves_out_last(expected, actual)):
+                continue
+            problems.append(f"{language}: {key}: format {actual} differs from en {expected}")
     return tables, files, problems
 
 

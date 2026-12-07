@@ -2780,6 +2780,10 @@ internal enum L10n {
         }
       }
       internal enum Translation {
+        /// Built on this %@ from its author's file
+        internal static func built(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "settings.translation.built", String(describing: p1), fallback: "Built on this %@ from its author's file")
+        }
         /// Default
         internal static let `default` = L10n.tr("Localizable", "settings.translation.default", fallback: "Default")
         /// Japanese to Chinese on this device, models, storage
@@ -2806,8 +2810,6 @@ internal enum L10n {
         }
         /// Not in the public store
         internal static let notPublic = L10n.tr("Localizable", "settings.translation.not_public", fallback: "Not in the public store")
-        /// Your own copy, not checked
-        internal static let ownCopy = L10n.tr("Localizable", "settings.translation.own_copy", fallback: "Your own copy, not checked")
         /// This pair read %1$d of %2$d lines exactly on our %3$d test pages
         internal static func pair(_ p1: Int, _ p2: Int, _ p3: Int) -> String {
           return L10n.tr("Localizable", "settings.translation.pair", p1, p2, p3, fallback: "This pair read %1$d of %2$d lines exactly on our %3$d test pages")
@@ -2838,6 +2840,12 @@ internal enum L10n {
           /// On %@
           internal static func phone(_ p1: Any) -> String {
             return L10n.tr("Localizable", "settings.translation.basis.phone", String(describing: p1), fallback: "On %@")
+          }
+        }
+        internal enum Built {
+          /// This model is built on this %2$@ from its author's file, a %1$@ download. Its author states:
+          internal static func confirm(_ p1: Any, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.built.confirm", String(describing: p1), String(describing: p2), fallback: "This model is built on this %2$@ from its author's file, a %1$@ download. Its author states:")
           }
         }
         internal enum Credit {
@@ -2897,18 +2905,12 @@ internal enum L10n {
           }
         }
         internal enum NotPublic {
-          /// Its license does not let this project pass it on. It can be chosen with a private source or your own copy.
-          internal static let why = L10n.tr("Localizable", "settings.translation.not_public.why", fallback: "Its license does not let this project pass it on. It can be chosen with a private source or your own copy.")
+          /// Its license does not let this project pass it on. It can be chosen with a private source.
+          internal static let why = L10n.tr("Localizable", "settings.translation.not_public.why", fallback: "Its license does not let this project pass it on. It can be chosen with a private source.")
         }
         internal enum Note {
           /// Judged on a larger file of the same model
           internal static let largerFile = L10n.tr("Localizable", "settings.translation.note.larger_file", fallback: "Judged on a larger file of the same model")
-        }
-        internal enum OwnCopy {
-          /// Use this file? This app cannot check a copy you made yourself.
-          internal static let confirm = L10n.tr("Localizable", "settings.translation.own_copy.confirm", fallback: "Use this file? This app cannot check a copy you made yourself.")
-          /// How to add your own copy
-          internal static let how = L10n.tr("Localizable", "settings.translation.own_copy.how", fallback: "How to add your own copy")
         }
         internal enum Pair {
           /// This pair was not tested together

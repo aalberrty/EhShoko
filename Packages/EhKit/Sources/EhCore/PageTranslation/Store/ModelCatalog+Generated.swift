@@ -42,7 +42,38 @@ extension ModelCatalog {
                         "CREDITS.md",
                         622, "37d0df43ea192736ed0826fac1ed7229f519adce566f699271aa9db825455dec"
                     )
-                ]
+                ],
+                build: ModelBuildPlan(
+                    source: ModelFile(
+                        "source/model.safetensors",
+                        161_292_684, "9bf6d2cbd7793c956d8c857bb1672a396eb7f100eb0682f86830d05e31168efb"
+                    ),
+                    sourceAddress: .catalog("https://huggingface.co/mayocream/koharu-layout-rfdetr-seg-2xl-1152/resolve/aed55fdb8ca953c6bec33cf6ed6dd52a9b72bfa2/model.safetensors"),
+                    recipe: ModelFile(
+                        "recipe/recipe.json",
+                        44_488, "7a274049a5cc4130d3e93e6b339c76ac99340064e3ea9e27a35cb0c03068e7e0"
+                    ),
+                    template: ModelFile(
+                        "recipe/model.mlmodel.template",
+                        410_529, "131005c43c0740abd447ba67ef85c609e58e71644c3109d6d346c36fd0c60879"
+                    ),
+                    manifest: ModelFile(
+                        "recipe/Manifest.json",
+                        617, "cbb1226401e21abed64ed5ac76b8132dbe0f4ab545d764021555797800f93b4e"
+                    ),
+                    notices: [
+                        ModelFile(
+                            "recipe/NOTICE.md",
+                            2_389, "a7551772aadedbfb642ae2e34246d56df12acdf8b5545f6c5b6c99a0c7e43f3b"
+                        ),
+                        ModelFile(
+                            "recipe/LICENSE",
+                            11_345, "8cabf52c61130fc97a7e5da5e3685ccf44841c0c53d6f881189369b136603cca"
+                        )
+                    ],
+                    noticeName: "RF-DETR, the software whose network this model is: Apache-2.0",
+                    authorsTerms: "Users are responsible for obtaining Manga109 and complying with its terms and all applicable rights."
+                )
             ),
             ModelArtifact(
                 id: ModelArtifactID("det-yolo26s"), version: "1",

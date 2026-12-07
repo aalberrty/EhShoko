@@ -101,6 +101,7 @@ extension TranslationHarnessRun {
                 result.download?.downloadedAfterS = now
             }
             result.download?.transfers = TranslationHarnessStore.transfers.all(since: start)
+            result.download?.builds = TranslationHarnessStore.builds.all(since: start)
 
             let percent = total > 0 ? Int(Double(look.bytesHere) / total * 100) : 100
             if let failure = look.failure { throw TranslationHarnessError(failure) }
@@ -162,11 +163,13 @@ extension TranslationHarnessRun {
         await store.refresh()
         let ids = asked.isEmpty ? store.requiredArtifacts : asked.map(ModelArtifactID.init(rawValue:))
         let known = ids.filter { store.catalog.artifact($0) != nil }
+        // What this user downloads: for a package built on the device, what it is built from.
         let artifacts = known.compactMap(store.catalog.artifact).map { artifact in
-            TranslationHarnessResult.Download.Artifact(
-                id: artifact.id.rawValue, bytes: artifact.downloadSize, sharing: artifact.sharing.rawValue,
+            let size = store.downloadSize(of: artifact.id)
+            return TranslationHarnessResult.Download.Artifact(
+                id: artifact.id.rawValue, bytes: size, sharing: artifact.sharing.rawValue,
                 stateAtStart: name(of: store.state(of: artifact.id)),
-                bytesHereAtStart: artifact.downloadSize - store.bytesToDownload(for: [artifact.id])
+                bytesHereAtStart: size - store.bytesToDownload(for: [artifact.id])
             )
         }
         let start = DownloadStart(
@@ -183,7 +186,7 @@ extension TranslationHarnessRun {
         var look = DownloadLook(states: [], bytesHere: 0, isInstalled: true, failure: nil)
         for id in ids {
             let state = store.state(of: id)
-            let size = store.catalog.artifact(id)?.downloadSize ?? 0
+            let size = store.downloadSize(of: id)
             look.states.append((id.rawValue, name(of: state)))
             if state != .installed { look.isInstalled = false }
             switch state {

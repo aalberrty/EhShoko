@@ -13,14 +13,23 @@ The files come from one of two places:
                      and, under a heading naming the artifact, `| file | size | sha256 | … |`
                      for a model its author hosts).
 
+A model whose package a device builds itself from its author's file ("build" in ARTIFACTS)
+also needs the folder `Scripts/translation_recipe.py make` wrote for it:
+
+  --recipe <artifact>=<dir>   the recipe, the description without its trained numbers, the
+                              list of files, and the notices that go with them. Each is
+                              hashed; the author's file is the one the recipe names, with
+                              its size and checksum.
+
 What is not a checksum is written here, in ARTIFACTS: what each model does, whose it is,
 its licence, what was changed, whether a copy may be passed on, how it is loaded, and where
 its author offers it. The private store's address is never part of the catalog.
 
-  python3 Scripts/translation_catalog.py --manifest MANIFEST.md --write
+  python3 Scripts/translation_catalog.py --manifest MANIFEST.md --recipe det-k2xl-768=recipe/ --write
   python3 Scripts/translation_catalog.py --folder store/ --files mt-jmt-fast-1=jmt/dl --check
   python3 Scripts/translation_catalog.py --manifest MANIFEST.md --json
   python3 Scripts/translation_catalog.py --folder test-store/ --only det-v4s
+  python3 Scripts/translation_catalog.py --manifest MANIFEST.md --recipe det-k2xl-768=recipe/ --uploads store/
 
 `--write` replaces ModelCatalog+Generated.swift, `--check` exits 1 when that file is not what
 would be written, `--json` prints the catalog as the app's `ModelCatalog` decodes it.
@@ -28,6 +37,11 @@ would be written, `--json` prints the catalog as the app's `ModelCatalog` decode
 store folder, so a credit is never one thing in the app and another beside the model. With
 none of them the Swift source goes to standard output. A table of every artifact with its
 file count and size goes to standard error.
+
+`--uploads <dir>` prints what the public store must hold for the artifacts a device builds:
+each local file, its path in the store, its size and its SHA-256, as the catalog expects
+them. `<dir>` is a folder laid out like a model store that holds those artifacts' own
+LICENSE and CREDITS.md, which are checked against the catalog. Nothing is uploaded.
 """
 import argparse
 import hashlib
@@ -64,10 +78,23 @@ def model_scope(repository):
 # A credit says what the CREDITS.md beside the model says, word for word: `--credits` checks
 # it. nonCommercial is a licence's own term; a model whose card states no licence at all has
 # it False and says so in "licence".
+#
+# build: the package may not be passed on, but a device can build it from the file its author
+# publishes ("source", that file's own address at a pinned revision) and a recipe in the
+# public store. "notice" names whose software the package's description follows; "authorsTerms"
+# is what the author's card says about the terms of the file, word for word.
 ARTIFACTS = [
     {
         "id": "det-k2xl-768", "version": "1", "role": "detector", "sharing": "privateOnly",
         "loading": {"coreML": "cpuAndNeuralEngine"},
+        "build": {
+            "source": hugging_face(
+                "mayocream/koharu-layout-rfdetr-seg-2xl-1152", "aed55fdb8ca953c6bec33cf6ed6dd52a9b72bfa2"
+            ) + "/model.safetensors",
+            "notice": "RF-DETR, the software whose network this model is: Apache-2.0",
+            "authorsTerms": "Users are responsible for obtaining Manga109 and complying with its terms and "
+                            "all applicable rights.",
+        },
         "credit": {
             "name": "KoharuLayout RF-DETR-Seg-2XL (768 px)", "author": "mayocream",
             "source": "https://huggingface.co/mayocream/koharu-layout-rfdetr-seg-2xl-1152",
@@ -317,13 +344,94 @@ def read_manifest(path):
     return found
 
 
+RECIPE_FOLDER = "recipe"
+SOURCE_FOLDER = "source"
+RECIPE_FILES = {"recipe": "recipe.json", "template": "model.mlmodel.template", "manifest": "Manifest.json"}
+RECIPE_NOTICES = ["NOTICE.md", "LICENSE"]
+PACKAGE = ".mlpackage"
+
+
+def build_plan(spec, files, folder):
+    """The plan by which a device builds `spec`'s package: the recipe's files hashed from
+    `folder`, and the author's file as the recipe names it."""
+    name = spec["id"]
+    if folder is None:
+        fail(f"{name} is built on the device: give --recipe {name}=<the folder translation_recipe.py wrote>")
+    for file in list(RECIPE_FILES.values()) + RECIPE_NOTICES:
+        if not (folder / file).is_file():
+            fail(f"{name}: {folder} has no {file}")
+    recipe = json.loads((folder / RECIPE_FILES["recipe"]).read_text(encoding="utf-8"))
+    source = recipe.get("source", {})
+    packages = sorted({path.split(PACKAGE)[0] + PACKAGE for path, _, _ in files if PACKAGE + "/" in path})
+    by_path = {path: (size, digest) for path, size, digest in files}
+    if recipe.get("format") != 1 or recipe.get("artifact") != name:
+        fail(f"{name}: {folder} holds a recipe of format {recipe.get('format')} for {recipe.get('artifact')}")
+    if packages != [recipe.get("package")]:
+        fail(f"{name}: the recipe gives {recipe.get('package')} and the artifact's packages are {packages}")
+    if not SHA.match(source.get("sha256", "")) or not isinstance(source.get("bytes"), int) or source["bytes"] <= 0:
+        fail(f"{name}: the recipe does not say which file of the author's it is for")
+    if spec["build"]["source"].rsplit("/", 1)[-1] != source.get("file"):
+        fail(f"{name}: the recipe is for {source.get('file')}, the address is {spec['build']['source']}")
+
+    def entry(file):
+        path = folder / file
+        return (f"{RECIPE_FOLDER}/{file}", path.stat().st_size, sha256(path))
+
+    plan = {key: entry(file) for key, file in RECIPE_FILES.items()}
+    # The list of files is the package's own, and the description has the package's size.
+    package = packages[0]
+    if plan["manifest"][1:] != by_path.get(f"{package}/Manifest.json"):
+        fail(f"{name}: the recipe's Manifest.json is not the package's")
+    if plan["template"][1] != by_path.get(f"{package}/Data/com.apple.CoreML/model.mlmodel", (None,))[0]:
+        fail(f"{name}: the recipe's description is not as long as the package's")
+    return {
+        **plan,
+        "source": (f"{SOURCE_FOLDER}/{source['file']}", source["bytes"], source["sha256"]),
+        "sourceAddress": spec["build"]["source"],
+        "notices": [entry(file) for file in RECIPE_NOTICES],
+        "noticeName": spec["build"]["notice"],
+        "authorsTerms": spec["build"]["authorsTerms"],
+        "folder": folder,
+    }
+
+
+def built_size(artifact):
+    """What a device downloads to build `artifact`'s package, in bytes."""
+    plan = artifact["plan"]
+    files = [plan["source"], plan["recipe"], plan["template"], plan["manifest"]] + plan["notices"]
+    return sum(size for _, size, _ in files) + sum(
+        size for path, size, _ in artifact["files"] if PACKAGE + "/" not in path)
+
+
+def uploads(catalog, folder):
+    """What the public store must hold for the artifacts a device builds, as a table."""
+    rows = ["| Local file | Path in the public store | Bytes | SHA-256 |", "|---|---|---:|---|"]
+    for artifact in catalog["artifacts"]:
+        if "plan" not in artifact:
+            continue
+        plan, prefix = artifact["plan"], f"{artifact['id']}/{artifact['version']}"
+        for path, size, digest in [plan["recipe"], plan["template"], plan["manifest"]] + plan["notices"]:
+            local = plan["folder"] / path.split("/", 1)[1]
+            rows.append(f"| `{local}` | `{prefix}/{path}` | {size:,} | `{digest}` |")
+        for path, size, digest in artifact["files"]:
+            if PACKAGE + "/" in path:
+                continue
+            local = folder / prefix / path
+            if not local.is_file() or (local.stat().st_size, sha256(local)) != (size, digest):
+                fail(f"{local} is not the {path} the catalog lists for {artifact['id']}")
+            rows.append(f"| `{local}` | `{prefix}/{path}` | {size:,} | `{digest}` |")
+    if len(rows) == 2:
+        fail("no artifact of this catalog is built on the device")
+    return "\n".join(rows)
+
+
 def ordered(files):
     """Model files in their given order, then the licence and the credits."""
     last = {"LICENSE": 1, "CREDITS.md": 2}
     return sorted(files, key=lambda item: last.get(item[0], 0))
 
 
-def build(sources, include, only, catalog_version):
+def build(sources, include, only, catalog_version, recipes):
     artifacts = []
     for spec in ARTIFACTS:
         if only and spec["id"] not in only:
@@ -347,7 +455,12 @@ def build(sources, include, only, catalog_version):
             fail(f"{spec['id']} needs a LICENSE and a CREDITS.md beside its files")
         if (spec["sharing"] == "fromPublisher") != bool(spec.get("publisher")):
             fail(f"{spec['id']}: only a model its author hosts has publisher addresses")
-        artifacts.append({**spec, "files": ordered(files)})
+        if "build" in spec and spec["sharing"] != "privateOnly":
+            fail(f"{spec['id']}: only a package that may not be passed on is built on the device")
+        entry = {**spec, "files": ordered(files)}
+        if "build" in spec:
+            entry["plan"] = build_plan(spec, files, recipes.get(spec["id"]))
+        artifacts.append(entry)
     return {"version": catalog_version, "artifacts": artifacts}
 
 
@@ -406,6 +519,37 @@ def swift_loading(loading):
     return f".languageModel(promptFamily: {swift_string(loading['languageModel'])})"
 
 
+def swift_file(path, size, digest, indent):
+    return [
+        f"{indent}ModelFile(",
+        f"{indent}    {swift_string(path)},",
+        f"{indent}    {size:_}, {swift_string(digest)}",
+        f"{indent})",
+    ]
+
+
+def swift_plan(plan):
+    indent = " " * 20
+    lines = ["                build: ModelBuildPlan("]
+    for label in ("source", "recipe", "template", "manifest"):
+        file = swift_file(*plan[label], indent)
+        lines += [f"{indent}{label}: {file[0].strip()}"] + file[1:-1] + [file[-1] + ","]
+        if label == "source":
+            lines.append(f"{indent}sourceAddress: .catalog({swift_string(plan['sourceAddress'])}),")
+    lines.append(f"{indent}notices: [")
+    for notice in plan["notices"]:
+        file = swift_file(*notice, indent + "    ")
+        lines += file[:-1] + [file[-1] + ","]
+    lines[-1] = lines[-1].rstrip(",")
+    lines += [
+        f"{indent}],",
+        f"{indent}noticeName: {swift_string(plan['noticeName'])},",
+        f"{indent}authorsTerms: {swift_string(plan['authorsTerms'])}",
+        "                )",
+    ]
+    return lines
+
+
 def swift(catalog):
     lines = [
         "// Generated by Scripts/translation_catalog.py. Do not edit: run the script again.",
@@ -452,7 +596,11 @@ def swift(catalog):
                 "                    ),",
             ]
         lines[-1] = lines[-1].rstrip(",")
-        lines.append("                ]")
+        if "plan" in artifact:
+            lines.append("                ],")
+            lines += swift_plan(artifact["plan"])
+        else:
+            lines.append("                ]")
         lines.append("            )" + ("," if index + 1 < len(catalog["artifacts"]) else ""))
     lines += ["        ]", "    )", "}", ""]
     return "\n".join(lines)
@@ -465,20 +613,32 @@ def codable(catalog):
             return {"coreML": {"_0": value["coreML"]}}
         return {"languageModel": {"promptFamily": value["languageModel"]}}
 
-    return {
-        "version": catalog["version"],
-        "artifacts": [
-            {
-                "id": artifact["id"], "version": artifact["version"], "role": artifact["role"],
-                "sharing": artifact["sharing"],
-                "credit": {key: value for key, value in artifact["credit"].items() if value is not None},
-                "loading": loading(artifact["loading"]),
-                "publisherAddresses": artifact.get("publisher", []),
-                "files": [{"path": path, "size": size, "sha256": digest} for path, size, digest in artifact["files"]],
-            }
-            for artifact in catalog["artifacts"]
-        ],
-    }
+    def file(entry):
+        return {"path": entry[0], "size": entry[1], "sha256": entry[2]}
+
+    def plan(value):
+        return {
+            **{key: file(value[key]) for key in ("source", "recipe", "template", "manifest")},
+            "sourceAddress": value["sourceAddress"],
+            "notices": [file(notice) for notice in value["notices"]],
+            "noticeName": value["noticeName"],
+            "authorsTerms": value["authorsTerms"],
+        }
+
+    def entry(artifact):
+        coded = {
+            "id": artifact["id"], "version": artifact["version"], "role": artifact["role"],
+            "sharing": artifact["sharing"],
+            "credit": {key: value for key, value in artifact["credit"].items() if value is not None},
+            "loading": loading(artifact["loading"]),
+            "publisherAddresses": artifact.get("publisher", []),
+            "files": [file(item) for item in artifact["files"]],
+        }
+        if "plan" in artifact:
+            coded["build"] = plan(artifact["plan"])
+        return coded
+
+    return {"version": catalog["version"], "artifacts": [entry(artifact) for artifact in catalog["artifacts"]]}
 
 
 def table(catalog):
@@ -489,6 +649,9 @@ def table(catalog):
         total += size
         rows.append(f"{artifact['id']:<22} {len(artifact['files']):>6} {size:>14,}  {artifact['sharing']}")
     rows.append(f"{'total':<22} {sum(len(a['files']) for a in catalog['artifacts']):>6} {total:>14,}")
+    for artifact in catalog["artifacts"]:
+        if "plan" in artifact:
+            rows.append(f"{artifact['id']} built on the device: {built_size(artifact):,} bytes to download")
     return "\n".join(rows)
 
 
@@ -505,11 +668,16 @@ def main():
     parser.add_argument("--credits", type=Path, metavar="DIR",
                         help="a folder laid out like a model store: fail when a credit here is not what "
                              "the CREDITS.md there says")
+    parser.add_argument("--recipe", action="append", default=[], metavar="ARTIFACT=DIR",
+                        help="the recipe's files of an artifact a device builds from its author's file")
     parser.add_argument("--catalog-version", type=int, default=1)
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--write", action="store_true", help=f"replace {SWIFT.relative_to(ROOT)}")
     output.add_argument("--check", action="store_true", help="exit 1 when that file is out of date")
     output.add_argument("--json", action="store_true", help="print the catalog as JSON")
+    output.add_argument("--uploads", type=Path, metavar="DIR",
+                        help="print what the public store must hold for the artifacts a device builds; DIR is "
+                             "a folder laid out like a model store with their LICENSE and CREDITS.md")
     arguments = parser.parse_args()
 
     if not (arguments.folder or arguments.manifest or arguments.files):
@@ -529,12 +697,21 @@ def main():
             fail(f"--files {pair}: expected <artifact>=<folder>")
         sources[artifact] = (None, files_under(Path(folder)))
 
-    catalog = build(sources, set(arguments.include), set(arguments.only), arguments.catalog_version)
+    recipes = {}
+    for pair in arguments.recipe:
+        artifact, _, folder = pair.partition("=")
+        if artifact not in KNOWN or not folder:
+            fail(f"--recipe {pair}: expected <artifact>=<folder>")
+        recipes[artifact] = Path(folder)
+
+    catalog = build(sources, set(arguments.include), set(arguments.only), arguments.catalog_version, recipes)
     print(table(catalog), file=sys.stderr)
     if arguments.credits:
         check_credits(arguments.credits, catalog)
     source = swift(catalog)
-    if arguments.json:
+    if arguments.uploads:
+        print(uploads(catalog, arguments.uploads))
+    elif arguments.json:
         print(json.dumps(codable(catalog), indent=2, ensure_ascii=False))
     elif arguments.write:
         SWIFT.write_text(source, encoding="utf-8")

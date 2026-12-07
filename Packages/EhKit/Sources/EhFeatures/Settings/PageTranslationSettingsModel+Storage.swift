@@ -21,6 +21,11 @@ nonisolated public struct PageTranslationModelCredit: Identifiable, Equatable, S
     public var credit: ArtifactCredit
     /// The licence's full text is in a file beside the installed model.
     public var hasLicenceFile: Bool
+    /// For a model built on this device: whose software its description follows, and under
+    /// which licence, as the catalog names it. `nil` for every other model.
+    public var buildNotice: String?
+    /// That software's notices are in files beside the installed model.
+    public var hasBuildNoticeFiles = false
 }
 
 /// A licence's full text, read from the file that came with its model.
@@ -150,7 +155,9 @@ extension PageTranslationSettingsModel {
         store.catalog.artifacts.map { artifact in
             PageTranslationModelCredit(
                 id: artifact.id, choice: .choice(downloading: artifact.id), credit: artifact.credit,
-                hasLicenceFile: artifact.licenceFile != nil && store.installedFiles(of: artifact.id) != nil
+                hasLicenceFile: artifact.licenceFile != nil && store.installedFiles(of: artifact.id) != nil,
+                buildNotice: isBuiltOnDevice(artifact.id) ? artifact.build?.noticeName : nil,
+                hasBuildNoticeFiles: store.isInstalledBuilt(artifact.id)
             )
         }
     }
