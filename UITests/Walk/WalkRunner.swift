@@ -212,6 +212,8 @@ final class WalkRunner {
             try scrollTo(target, screens: screens)
         case .swipeUntil(let target, let direction, let times):
             try swipe(direction, until: target, times: times)
+        case .staysPut(let target, let distance, let seconds):
+            try staysPut(target, afterDragging: distance, seconds: seconds)
         case .wait(let target, let timeout):
             _ = try find(target, timeout: timeout)
         case .waitGone(let target, let timeout):
@@ -278,7 +280,7 @@ final class WalkRunner {
 
     /// Waits for the target and returns it, or fails the step. `timeout` is for an unloaded
     /// machine; `WALK_PATIENCE` scales it.
-    private func find(_ target: Target, timeout: Double = Step.patience) throws -> XCUIElement {
+    func find(_ target: Target, timeout: Double = Step.patience) throws -> XCUIElement {
         let element = target.element(in: app)
         let wait = scaled(timeout)
         guard target.appears(in: app, within: wait) else {
