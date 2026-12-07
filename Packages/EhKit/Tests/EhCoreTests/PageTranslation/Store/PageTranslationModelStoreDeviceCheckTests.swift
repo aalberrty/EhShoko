@@ -60,7 +60,8 @@ import Testing
     @Test func aFailingCheckSaysWhyAndKeepsTheModels() async throws {
         let stub = DeviceCheckStub()
         let grade = CheckPageGrade(total: 6, found: 4, read: 4, translated: 4, inPlace: 3, strayPatches: 0)
-        stub.runs.set([.measures(.sample(grade: grade, memory: 700 * 1_048_576))])
+        let memory: Int64 = 700 * 1_048_576
+        stub.runs.set([.measures(.sample(grade: grade, memory: memory))])
         let harness = try harness(stub)
         let store = harness.store
 
@@ -69,7 +70,7 @@ import Testing
         let failures: [PageTranslationCheckFailure] = [
             .missedBalloons(found: 4, of: 6), .misread(read: 4, of: 6), .untranslated(translated: 4, of: 6),
             .misplaced(inPlace: 3, of: 6),
-            .tooMuchMemory(bytes: 700 * 1_048_576, limit: PageTranslationDeviceCheckLimits.memory),
+            .tooMuchMemory(bytes: memory, limit: PageTranslationDeviceCheckLimits.memory),
         ]
         #expect(store.requiredModelsState == .notCapable(.check(failures)))
         for id in defaultSet { #expect(store.state(of: id) == .installed) }
