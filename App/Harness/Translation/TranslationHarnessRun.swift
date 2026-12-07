@@ -86,6 +86,9 @@ actor TranslationHarnessRun {
         result.store = record.record
         try await waitForDeviceCheck(record.store)
         result.memory.afterStoreReady = sampler.now()
+        // On disk before anything is measured: a launch its sitting ends at the step's limit
+        // still leaves the store's look and what the app's own check found.
+        await write()
         return record.store
     }
 
