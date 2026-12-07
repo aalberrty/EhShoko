@@ -44,15 +44,22 @@ import Testing
         }
     }
 
-    /// Ink in every character's cell, and none in a balloon outside its text.
+    /// Ink in every character's cell, none between the columns, and none in a balloon outside
+    /// its text. (A small kana has the least ink: some 30 dark pixels.)
     @Test func theTextIsDrawnWhereTheKeySaysAndNowhereElseInTheBalloon() throws {
         let page = try CheckPage.make()
         for item in page.items {
             for (column, text) in item.columns.enumerated() {
                 for index in text.indices.map({ text.distance(from: text.startIndex, to: $0) }) {
                     let cell = CheckPageLayout.cell(column: column, index: index, in: item.textBox)
-                    #expect(Self.darkPixels(in: cell, of: page.bitmap) > 20, "no ink for \(item.text) \(column):\(index)")
+                    #expect(Self.darkPixels(in: cell, of: page.bitmap) > 12, "no ink for \(item.text) \(column):\(index)")
                 }
+            }
+            for column in item.columns.indices.dropLast() {
+                let right = CheckPageLayout.cell(column: column, index: 0, in: item.textBox)
+                let left = CheckPageLayout.cell(column: column + 1, index: 0, in: item.textBox)
+                let gap = CGRect(x: left.maxX, y: item.textBox.minY, width: right.minX - left.maxX, height: item.textBox.height)
+                #expect(Self.darkPixels(in: gap, of: page.bitmap) == 0, "ink between the columns of \(item.text)")
             }
             guard item.kind == .balloon else { continue }
             // Between the text and the balloon's outline: white.

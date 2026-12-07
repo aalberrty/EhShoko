@@ -198,28 +198,39 @@ private struct CheckPageDrawing {
         context.restoreGState()
     }
 
-    /// Each character on its own, centred in its cell, in the font's vertical forms.
+    /// Each character on its own in the font's vertical form, its em square centred in its
+    /// cell: placed by the font's vertical translations, as the typesetter places a column's
+    /// glyphs. Not through `CTLineDraw`, which turns vertical forms a quarter for a frame that
+    /// turns them back.
     private func letter(_ item: CheckPageItem, font: CTFont) {
-        let ascent = CTFontGetAscent(font), descent = CTFontGetDescent(font)
-        // The text matrix undoes the page's flip, so the glyphs stand upright.
-        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        context.setFillColor(gray: 0, alpha: 1)
+        let outlines = CGMutablePath()
+        let attributes: [CFString: Any] = [kCTFontAttributeName: font, kCTVerticalFormsAttributeName: true]
         for (column, text) in item.columns.enumerated() {
             for (index, character) in text.enumerated() {
                 let cell = Layout.cell(column: column, index: index, in: item.textBox)
-                let attributes: [CFString: Any] = [
-                    kCTFontAttributeName: font,
-                    kCTVerticalFormsAttributeName: true,
-                    kCTForegroundColorFromContextAttributeName: true,
-                ]
+                let top = cell.minY + (cell.height - Layout.fontSize) / 2
                 guard let string = CFAttributedStringCreate(nil, String(character) as CFString, attributes as CFDictionary)
                 else { continue }
-                let line = CTLineCreateWithAttributedString(string)
-                let advance = CTLineGetTypographicBounds(line, nil, nil, nil)
-                let baseline = cell.minY + (cell.height - (ascent + descent)) / 2 + ascent
-                context.textPosition = CGPoint(x: cell.midX - advance / 2, y: baseline)
-                CTLineDraw(line, context)
+                for run in Typesetter.runs(of: CTLineCreateWithAttributedString(string)) {
+                    let runFont = Typesetter.font(of: run, default: font)
+                    let count = CTRunGetGlyphCount(run)
+                    var glyphs = [CGGlyph](repeating: 0, count: count)
+                    CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
+                    var translations = [CGSize](repeating: .zero, count: count)
+                    CTFontGetVerticalTranslationsForGlyphs(runFont, glyphs, &translations, count)
+                    for (glyph, translation) in zip(glyphs, translations) {
+                        // Glyph space is y up, the page y down: the vertical origin at the
+                        // top of the cell's em square.
+                        var transform = CGAffineTransform(
+                            a: 1, b: 0, c: 0, d: -1, tx: cell.midX + translation.width, ty: top - translation.height
+                        )
+                        if let outline = CTFontCreatePathForGlyph(runFont, glyph, &transform) { outlines.addPath(outline) }
+                    }
+                }
             }
         }
+        context.setFillColor(gray: 0, alpha: 1)
+        context.addPath(outlines)
+        context.fillPath()
     }
 }

@@ -34,8 +34,7 @@ import Testing
         check.holds()
         let harness = try ReaderTranslationHarness()
         try await harness.storeImageURLs()
-        harness.models.deviceCheck = check.environment()
-        try await harness.models.installDefaultSet()
+        try await harness.models.installCheckableSet(check: check.environment())
         let model = await harness.openedModel()
 
         model.toggleTranslation()
@@ -52,8 +51,7 @@ import Testing
         let check = FeatureDeviceCheck()
         check.fails()
         let harness = try ReaderTranslationHarness()
-        harness.models.deviceCheck = check.environment()
-        try await harness.models.installDefaultSet()
+        try await harness.models.installCheckableSet(check: check.environment())
         let store = harness.models.store
         await waitFor("the check failed") { store.requiredModelsState == .notCapable(.check([.modelsFailed])) }
         let model = await harness.openedModel()
@@ -93,8 +91,7 @@ import Testing
         let check = FeatureDeviceCheck()
         check.fails()
         let harness = TranslationStoreHarness()
-        harness.deviceCheck = check.environment()
-        try await harness.installDefaultSet()
+        try await harness.installCheckableSet(check: check.environment())
         let model = harness.makeModel()
         await model.load()
         await waitFor("the check failed") { model.setState == .notCapable(.check([.modelsFailed])) }
@@ -106,6 +103,21 @@ import Testing
         await waitFor("the check passed") { model.setState == .ready }
         #expect(!model.canCheckAgain)
         #expect(check.calls == 2)
+    }
+
+    /// Installed files that make no pipeline fail the check at once, without a run: the
+    /// models are never left at "checking" with nothing to run.
+    @Test func installedFilesThatMakeNoPipelineFailTheCheck() async throws {
+        let check = FeatureDeviceCheck()
+        let harness = TranslationStoreHarness()
+        harness.deviceCheck = check.environment()
+        try await harness.installDefaultSet()
+        let model = harness.makeModel()
+        await model.load()
+
+        await waitFor("the check failed") { model.setState == .notCapable(.check([.modelsFailed])) }
+        #expect(check.calls == 0)
+        #expect(model.canCheckAgain)
     }
 }
 

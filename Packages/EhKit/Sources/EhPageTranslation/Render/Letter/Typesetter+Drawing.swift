@@ -108,14 +108,14 @@ extension Typesetter {
         }
     }
 
-    private static func runs(of line: CTLine) -> [CTRun] {
+    static func runs(of line: CTLine) -> [CTRun] {
         let runs = CTLineGetGlyphRuns(line)
         // The array holds `CTRun` objects; Core Foundation gives them back untyped.
         return (0..<CFArrayGetCount(runs)).map { unsafeBitCast(CFArrayGetValueAtIndex(runs, $0), to: CTRun.self) }
     }
 
     /// The face a run was set in: `font`, or the system's substitute for a character it lacks.
-    private static func font(of run: CTRun, default font: CTFont) -> CTFont {
+    static func font(of run: CTRun, default font: CTFont) -> CTFont {
         let attributes = CTRunGetAttributes(run) as NSDictionary
         guard let value = attributes[kCTFontAttributeName as String] else { return font }
         let object = value as CFTypeRef

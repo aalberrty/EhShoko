@@ -58,7 +58,8 @@ extension PageTranslationModelStore {
     }
 
     private struct DeviceCheckRun {
-        var input: PageTranslationCheckInput
+        /// `nil` when the installed files make no pipeline: the check fails at once.
+        var input: PageTranslationCheckInput?
         var key: String
         var modelSet: PageTranslationModelSet
         var repaint: RepaintChoice
@@ -67,17 +68,18 @@ extension PageTranslationModelStore {
 
     /// What the check would run with now, or `nil` while it cannot run: the chip is turned
     /// down, the folder has not been read, the app was woken in the background, the harness
-    /// holds the check, or one of the models is not installed or has work under way.
+    /// holds the check, or one of the models is not installed or has work under way. Installed
+    /// files that make no pipeline are a run without input, which fails: the state is never
+    /// left at checking with nothing to run.
     private func deviceCheckRun(_ check: PageTranslationDeviceCheckEnvironment) -> DeviceCheckRun? {
         guard check.turnedDownChip == nil, isLoaded, !defersPreparing, !holdsDeviceCheck, let modelSet = resolvedModelSet
         else { return nil }
         let artifacts = requiredArtifacts
         guard artifacts.allSatisfy({ state(of: $0) == .installed && !isBusy($0) }) else { return nil }
         let setup = PageTranslationSetup.resolve(modelSet: modelSet, repaint: resolvedRepaint) { installedFiles(of: $0) }
-        guard let pipeline = setup.pipeline else { return nil }
-        let input = PageTranslationCheckInput(
-            pipeline: pipeline, repaintModel: setup.repaintModel, repaintUnits: setup.repaintUnits
-        )
+        let input = setup.pipeline.map {
+            PageTranslationCheckInput(pipeline: $0, repaintModel: setup.repaintModel, repaintUnits: setup.repaintUnits)
+        }
         return DeviceCheckRun(
             input: input, key: Self.deviceCheckKey(modelSet), modelSet: modelSet, repaint: setup.repaint, artifacts: artifacts
         )
@@ -113,6 +115,11 @@ extension PageTranslationModelStore {
         let start = PageTranslationCheckStart(
             install: check.install, modelSetKey: run.key, repaint: run.repaint, date: check.now()
         )
+        guard let input = run.input else {
+            environment.log("The device check's models make no pipeline: their installed files are incomplete.")
+            await record(start, measurement: nil, reference: nil, failures: [.modelsFailed])
+            return
+        }
         while !Task.isCancelled {
             if let wait = check.conditions().wait {
                 deviceCheckActivity = .waiting(wait)
@@ -121,7 +128,7 @@ extension PageTranslationModelStore {
             }
             deviceCheckActivity = .running
             await installer.write(start)
-            let outcome = await measure(check, run.input)
+            let outcome = await measure(check, input)
             await installer.removeDeviceCheckStart()
             switch outcome {
             case .measured(let measurement):

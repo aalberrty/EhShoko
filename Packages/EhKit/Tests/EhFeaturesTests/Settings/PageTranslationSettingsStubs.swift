@@ -186,12 +186,15 @@ final class TranslationStoreHarness {
     var builder = ModelBuilder { _ in throw ModelBuildError.invalidRecipe("this test builds nothing") }
     /// The device check; none unless a test gives one, so installed models are ready.
     var deviceCheck: PageTranslationDeviceCheckEnvironment?
+    /// What compiles a copied-in package; set before the store is first used. The samples
+    /// have no package, so by default nothing is compiled.
+    var compiler = ModelCompiler(compile: { $0 }, prepare: { _, _ in })
     private(set) lazy var store = PageTranslationModelStore(
         environment: ModelStoreEnvironment(
             catalog: catalog,
             layout: ModelStoreLayout(root: root),
             transport: transport,
-            compiler: ModelCompiler(compile: { $0 }, prepare: { _, _ in }),
+            compiler: compiler,
             builder: builder,
             tokens: tokens,
             publicStore: publicStore,

@@ -4,9 +4,11 @@ import Foundation
 /// How the pipeline did on the check page, against its answer key: what the device check calls
 /// "right". Counted for each piece of text the page has (`CheckPage.items`).
 ///
-/// - **Found**: a block the detector made covers at least `foundCover` of the piece's text box.
-/// - **Read**: the readings of the blocks that stand in the piece's area, in reading order,
-///   are the piece's text within `maximumEditDistance` (whitespace and width forms aside).
+/// - **Found**: the blocks that stand in the piece's area (their centre inside it) together
+///   cover at least `foundCover` of the piece's text box, whether the detector made one block
+///   of a balloon or one of each column.
+/// - **Read**: the readings of those blocks, in reading order (right to left), are the piece's
+///   text within `maximumEditDistance` (whitespace and width forms aside).
 /// - **Translated**: each of those blocks has a translation.
 /// - **In place**: patches cover at least `patchCover` of the piece's text box, and every patch
 ///   that touches the text box lies at least `patchInside` within the piece's area. A patch
@@ -30,7 +32,7 @@ public struct CheckPageGrade: Sendable, Hashable, Codable {
         self.strayPatches = strayPatches
     }
 
-    /// What a block made by the detector must cover of a piece's text box to have found it.
+    /// What the blocks made by the detector must cover of a piece's text box to have found it.
     public static let foundCover = 0.5
     /// What the patches must cover of a piece's text box.
     public static let patchCover = 0.5
@@ -61,11 +63,10 @@ public struct CheckPageGrade: Sendable, Hashable, Codable {
     ) -> CheckPageGrade {
         var grade = CheckPageGrade(total: items.count, found: 0, read: 0, translated: 0, inPlace: 0, strayPatches: 0)
         for item in items {
-            let isFound = blocks.contains { share(of: item.textBox, coveredBy: $0.box) >= foundCover }
-            guard isFound else { continue }
-            grade.found += 1
             let own = blocks.filter { item.area.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
                 .sorted { $0.box.midX > $1.box.midX }
+            guard coveredShare(of: item.textBox, by: own.map(\.box)) >= foundCover else { continue }
+            grade.found += 1
             let reading = own.map(\.source).joined()
             if editDistance(normalized(reading), normalized(item.text)) <= maximumEditDistance { grade.read += 1 }
             if !own.isEmpty, own.allSatisfy(\.translated) { grade.translated += 1 }
