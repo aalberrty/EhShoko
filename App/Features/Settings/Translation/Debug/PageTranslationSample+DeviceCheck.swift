@@ -73,10 +73,10 @@ extension PageTranslationSample {
     /// What the check found, as made up for each state that has a result.
     private nonisolated var failures: [PageTranslationCheckFailure]? {
         switch self {
-        case .missed: [.missedBalloons(found: 4, of: 6), .misplaced(inPlace: 3, of: 6)]
-        case .misread: [.misread(read: 3, of: 6)]
-        case .untranslated: [.untranslated(translated: 5, of: 6)]
-        case .misplaced: [.misplaced(inPlace: 2, of: 6)]
+        case .missed: [.missedBalloons(found: 4, of: 5), .misplaced(inPlace: 3, of: 5)]
+        case .misread: [.misread(read: 3, of: 5)]
+        case .untranslated: [.untranslated(translated: 4, of: 5)]
+        case .misplaced: [.misplaced(inPlace: 2, of: 5)]
         case .slow: [.tooSlow(seconds: 9.4, reference: 2.1, factor: PageTranslationDeviceCheckLimits.speedFactor)]
         case .memory: [.tooMuchMemory(bytes: 612 * 1_048_576, limit: PageTranslationDeviceCheckLimits.memory)]
         case .modelsFailed: [.modelsFailed]

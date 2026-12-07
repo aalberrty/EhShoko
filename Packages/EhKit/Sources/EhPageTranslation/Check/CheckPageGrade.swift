@@ -2,18 +2,23 @@ import CoreGraphics
 import Foundation
 
 /// How the pipeline did on the check page, against its answer key: what the device check calls
-/// "right". Counted for each piece of text the page has (`CheckPage.items`).
+/// "right". Counted for each balloon of the page (`CheckPage.items`).
 ///
-/// - **Found**: the blocks that stand in the piece's area (their centre inside it) together
-///   cover at least `foundCover` of the piece's text box, whether the detector made one block
-///   of a balloon or one of each column.
-/// - **Read**: the readings of those blocks, in reading order (right to left), are the piece's
-///   text within `maximumEditDistance` (whitespace and width forms aside).
+/// - **Found**: the blocks that stand in the balloon (their centre inside it) together cover at
+///   least `foundCover` of its ink (`CheckPageItem.ink`), whether the detector made one block
+///   of a balloon or one of each column, tight to its ink or round its cells.
+/// - **Read**: the readings of those blocks, in reading order (right to left), are the
+///   balloon's text within `maximumEditDistance` (whitespace and width forms aside).
 /// - **Translated**: each of those blocks has a translation.
-/// - **In place**: patches cover at least `patchCover` of the piece's text box, and every patch
-///   that touches the text box lies at least `patchInside` within the piece's area. A patch
-///   that touches no piece at all was drawn where the page has no text: each such patch takes
-///   one piece off the count, as the repaint then misses its place.
+/// - **In place**: patches cover at least `patchCover` of the balloon's ink, and every patch
+///   that touches its text box lies at least `patchInside` within the balloon. A patch that
+///   touches no piece of text at all was drawn where the page has no text: each such patch
+///   takes one balloon off the count, as the repaint then misses its place.
+///
+/// The note is not counted: notes standing on artwork are where the detectors differ most
+/// (`notesFound` in `PageTranslationMeasurements`; RTMDet scores this one as a sound effect,
+/// under its threshold), and a device is not to be turned down for what its chosen detector
+/// leaves out on every device. A patch on the note is not a stray.
 public struct CheckPageGrade: Sendable, Hashable, Codable {
     public var total: Int
     public var found: Int
@@ -61,17 +66,18 @@ public struct CheckPageGrade: Sendable, Hashable, Codable {
     public static func grade(
         items: [CheckPageItem], blocks: [Block], patches: [CGRect], maximumEditDistance: Int
     ) -> CheckPageGrade {
-        var grade = CheckPageGrade(total: items.count, found: 0, read: 0, translated: 0, inPlace: 0, strayPatches: 0)
-        for item in items {
+        let balloons = items.filter { $0.kind == .balloon }
+        var grade = CheckPageGrade(total: balloons.count, found: 0, read: 0, translated: 0, inPlace: 0, strayPatches: 0)
+        for item in balloons {
             let own = blocks.filter { item.area.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
                 .sorted { $0.box.midX > $1.box.midX }
-            guard coveredShare(of: item.textBox, by: own.map(\.box)) >= foundCover else { continue }
+            guard coveredShare(of: item.ink, by: own.map(\.box)) >= foundCover else { continue }
             grade.found += 1
             let reading = own.map(\.source).joined()
             if editDistance(normalized(reading), normalized(item.text)) <= maximumEditDistance { grade.read += 1 }
             if !own.isEmpty, own.allSatisfy(\.translated) { grade.translated += 1 }
         }
-        for item in items where isInPlace(item, patches: patches) {
+        for item in balloons where isInPlace(item, patches: patches) {
             grade.inPlace += 1
         }
         grade.strayPatches = patches.count { patch in
@@ -84,7 +90,7 @@ public struct CheckPageGrade: Sendable, Hashable, Codable {
     static func isInPlace(_ item: CheckPageItem, patches: [CGRect]) -> Bool {
         let touching = patches.filter { $0.intersects(item.textBox) }
         guard touching.allSatisfy({ share(of: $0, coveredBy: item.area) >= patchInside }) else { return false }
-        return coveredShare(of: item.textBox, by: touching) >= patchCover
+        return coveredShare(of: item.ink, by: touching) >= patchCover
     }
 
     /// The share of `rect`'s area that `cover` overlaps.
@@ -95,22 +101,24 @@ public struct CheckPageGrade: Sendable, Hashable, Codable {
         return overlap.isNull ? 0 : Double(overlap.width * overlap.height / area)
     }
 
-    /// The share of `rect` covered by the union of `covers`, counted on a grid of 2-pixel steps
-    /// (the rectangles may overlap each other).
-    static func coveredShare(of rect: CGRect, by covers: [CGRect]) -> Double {
-        guard !covers.isEmpty, rect.width > 0, rect.height > 0 else { return 0 }
+    /// The share of `rects` (taken together, not overlapping each other) covered by the union
+    /// of `covers`, counted on a grid of 2-pixel steps (the covers may overlap each other).
+    static func coveredShare(of rects: [CGRect], by covers: [CGRect]) -> Double {
+        guard !covers.isEmpty else { return 0 }
         let step: CGFloat = 2
         var inside = 0, all = 0
-        var y = rect.minY + step / 2
-        while y < rect.maxY {
-            var x = rect.minX + step / 2
-            while x < rect.maxX {
-                all += 1
-                let point = CGPoint(x: x, y: y)
-                if covers.contains(where: { $0.contains(point) }) { inside += 1 }
-                x += step
+        for rect in rects where rect.width > 0 && rect.height > 0 {
+            var y = rect.minY + step / 2
+            while y < rect.maxY {
+                var x = rect.minX + step / 2
+                while x < rect.maxX {
+                    all += 1
+                    let point = CGPoint(x: x, y: y)
+                    if covers.contains(where: { $0.contains(point) }) { inside += 1 }
+                    x += step
+                }
+                y += step
             }
-            y += step
         }
         return all == 0 ? 0 : Double(inside) / Double(all)
     }

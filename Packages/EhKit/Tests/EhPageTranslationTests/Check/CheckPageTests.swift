@@ -69,6 +69,23 @@ import Testing
         }
     }
 
+    /// Each column's ink box holds all of its column's ink and lies in its cells. (Balloons
+    /// only: the note's cells are on screentone, whose dots are dark too.)
+    @Test func eachColumnsInkBoxHoldsItsInk() throws {
+        let page = try CheckPage.make()
+        for item in page.items {
+            #expect(item.ink.count == item.columns.count)
+            for (column, text) in item.columns.enumerated() {
+                let cells = CheckPageLayout.cell(column: column, index: 0, in: item.textBox)
+                    .union(CheckPageLayout.cell(column: column, index: text.count - 1, in: item.textBox))
+                let ink = item.ink[column]
+                #expect(cells.contains(ink) && ink.width > CheckPageLayout.fontSize / 2, "\(item.text) \(column)")
+                guard item.kind == .balloon else { continue }
+                #expect(Self.darkPixels(in: cells, of: page.bitmap) == Self.darkPixels(in: ink.integral, of: page.bitmap))
+            }
+        }
+    }
+
     @Test func thePageIsTheSameEachTimeItIsDrawn() throws {
         #expect(try CheckPage.make().bitmap.pixels == CheckPage.make().bitmap.pixels)
     }
@@ -90,8 +107,8 @@ import Testing
 
     // MARK: Grading
 
-    /// What a perfect run gives: a block on each piece's text, read as drawn, translated, and a
-    /// patch on each.
+    /// What a perfect run gives: a block on each piece's text, the note's too, read as drawn,
+    /// translated, and a patch on each.
     static func perfect(_ items: [CheckPageItem]) -> (blocks: [CheckPageGrade.Block], patches: [CGRect]) {
         (items.map { CheckPageGrade.Block(box: $0.textBox, source: $0.text, translated: true) }, items.map(\.textBox))
     }
@@ -100,7 +117,21 @@ import Testing
         let items = try CheckPage.make().items
         let run = Self.perfect(items)
         let grade = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: 0)
-        #expect(grade == CheckPageGrade(total: 6, found: 6, read: 6, translated: 6, inPlace: 6, strayPatches: 0))
+        #expect(grade == CheckPageGrade(total: 5, found: 5, read: 5, translated: 5, inPlace: 5, strayPatches: 0))
+    }
+
+    /// Only the balloons are counted: a run that leaves the note out is perfect, and a patch on
+    /// the note is not a stray.
+    @Test func theNoteIsNotCounted() throws {
+        let items = try CheckPage.make().items
+        let note = try #require(items.firstIndex { $0.kind == .note })
+        var run = Self.perfect(items)
+        run.blocks.remove(at: note)
+        let withPatch = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: 0)
+        run.patches.remove(at: note)
+        let without = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: 0)
+        let perfect = CheckPageGrade(total: 5, found: 5, read: 5, translated: 5, inPlace: 5, strayPatches: 0)
+        #expect(withPatch == perfect && without == perfect)
     }
 
     @Test func aMissedBalloonIsNeitherFoundReadNorTranslated() throws {
@@ -109,7 +140,7 @@ import Testing
         run.blocks.removeFirst()
         run.patches.removeFirst()
         let grade = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: 1)
-        #expect(grade == CheckPageGrade(total: 6, found: 5, read: 5, translated: 5, inPlace: 5, strayPatches: 0))
+        #expect(grade == CheckPageGrade(total: 5, found: 4, read: 4, translated: 4, inPlace: 4, strayPatches: 0))
     }
 
     /// A column found as a block of its own still reads as the balloon when its blocks are put
@@ -127,6 +158,19 @@ import Testing
         #expect(grade.found == 1 && grade.read == 1)
     }
 
+    /// Columns boxed tight to their ink, as RTMDet boxes them, find the balloon and put it in
+    /// place, though they leave half of the cells' box.
+    @Test func columnsBoxedTightToTheirInkFindTheBalloon() throws {
+        let item = try CheckPage.make().items[0]
+        let tight = item.ink.map { $0.insetBy(dx: 1, dy: 1) }
+        #expect(CheckPageGrade.coveredShare(of: [item.textBox], by: tight) < CheckPageGrade.foundCover)
+        let blocks = zip(tight, item.columns).map { CheckPageGrade.Block(box: $0, source: $1, translated: true) }
+        let grade = CheckPageGrade.grade(
+            items: [item], blocks: blocks, patches: tight.map { $0.insetBy(dx: -4, dy: -4) }, maximumEditDistance: 0
+        )
+        #expect(grade == CheckPageGrade(total: 1, found: 1, read: 1, translated: 1, inPlace: 1, strayPatches: 0))
+    }
+
     @Test(arguments: [(0, 0), (1, 1), (1, 2)])
     func aReadingCountsWithinTheEditDistance(allowed: Int, wrong: Int) throws {
         let items = try CheckPage.make().items
@@ -135,7 +179,7 @@ import Testing
         for index in 0..<wrong { characters[index] = "ア" }
         run.blocks[0].source = String(characters)
         let grade = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: allowed)
-        #expect(grade.read == (wrong <= allowed ? 6 : 5))
+        #expect(grade.read == (wrong <= allowed ? 5 : 4))
     }
 
     @Test func aBlockWithoutTranslationIsUntranslated() throws {
@@ -143,7 +187,7 @@ import Testing
         var run = Self.perfect(items)
         run.blocks[2].translated = false
         let grade = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: 0)
-        #expect(grade.translated == 5 && grade.read == 6)
+        #expect(grade.translated == 4 && grade.read == 5)
     }
 
     /// A patch beside the balloon, or over the artwork where no text is, is out of place.
@@ -153,12 +197,12 @@ import Testing
         // Half of the first patch moved off its balloon.
         run.patches[0] = run.patches[0].offsetBy(dx: 0, dy: run.patches[0].height * 0.9)
         var grade = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: 0)
-        #expect(grade.inPlace == 5 && grade.strayPatches == 0)
+        #expect(grade.inPlace == 4 && grade.strayPatches == 0)
 
         run = Self.perfect(items)
         run.patches.append(CGRect(x: 420, y: 1250, width: 40, height: 40))
         grade = CheckPageGrade.grade(items: items, blocks: run.blocks, patches: run.patches, maximumEditDistance: 0)
-        #expect(grade.strayPatches == 1 && grade.inPlace == 5)
+        #expect(grade.strayPatches == 1 && grade.inPlace == 4)
     }
 
     @Test func theEditDistanceIsLevenshteinsOverNormalizedText() {

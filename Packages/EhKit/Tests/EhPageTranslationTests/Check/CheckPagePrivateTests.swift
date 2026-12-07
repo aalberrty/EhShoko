@@ -10,8 +10,10 @@ import Testing
 /// and nothing of the test pages is read.
 ///
 /// What it settles: the default models pass the check page as the app runs it, both halves and
-/// twice; and how far each detector and reader's reading of each piece is from the text drawn,
-/// the figure the check's edit distance is chosen from (`PageTranslationDeviceCheckLimits`).
+/// twice; every detector a user may choose passes it too, since a failure would turn down a
+/// device that is right; and how far each detector and reader's reading of each balloon is
+/// from the text drawn, the figure the check's edit distance is chosen from
+/// (`PageTranslationDeviceCheckLimits`).
 /// Nothing but counts and distances is printed: the page's text is invented, and still not
 /// written out.
 @Suite(.privateFolder, .serialized) struct CheckPagePrivateTests {
@@ -44,13 +46,33 @@ import Testing
             ReferenceSupport.ms(loaded) / 1000, warmUp.times.total, timed.times.total, timed.times.detection,
             timed.times.reading, timed.times.translating, timed.times.drawing, Self.describe(timed.grade)
         ))
-        let all = page.items.count
-        #expect(timed.grade == CheckPageGrade(total: all, found: all, read: all, translated: all, inPlace: all, strayPatches: 0))
+        #expect(timed.grade == Self.perfect(page))
         #expect(warmUp.grade == timed.grade, "the two runs read the same page the same")
     }
 
-    /// Every detector with every reader, the translator left out: how far each piece's reading
-    /// is from its text. The default pair must find and read every piece within the limit.
+    /// Every detector through the whole check, with the default reader, translator and repaint:
+    /// each may be the chosen one.
+    @Test func everyDetectorPassesTheCheckPage() async throws {
+        let folder = try PrivateFolder.required()
+        let page = try await CheckPage.draw()
+        let configuration = try await PipelinePrivateTests.defaultConfiguration(.default, in: folder)
+        let loaded = try await PagePipeline.load(configuration, rules: PipelineRules(kindsRead: PipelineRules.textKinds))
+        try await loaded.translator.finishLoading()
+        let inpainter = try await LamaInpainter(
+            compiledModel: try await RenderPrivateTests.compiledRepaintModel(folder), computeUnits: .cpuAndGPU
+        )
+        for choice in TextDetectorChoice.allCases {
+            var pipeline = loaded
+            pipeline.detector = try await PipelinePrivateTests.detector(choice)
+            let run = try await CheckPageRun.run(page, pipeline: pipeline, inpainter: inpainter, maximumEditDistance: Self.maximumEditDistance)
+            Self.report("\(choice.key) through the check: \(Self.describe(run.grade))")
+            #expect(run.grade == Self.perfect(page), "\(choice.key)")
+        }
+    }
+
+    /// Every detector with every reader, the translator left out: how far each balloon's
+    /// reading is from its text, and whether the note (not graded) was found. Every pair must
+    /// find and read every balloon within the limit.
     @Test func everyDetectorAndReaderReadsThePage() async throws {
         let page = try await CheckPage.draw()
         for detectorChoice in TextDetectorChoice.allCases {
@@ -63,26 +85,42 @@ import Testing
                 let text = try await pipeline.text(of: page.bitmap)
                 let distances = Self.distances(of: text, on: page)
                 Self.report(
-                    "\(detectorChoice.key) + \(readerChoice.key): \(text.blocks.count) blocks; distance of each piece "
+                    "\(detectorChoice.key) + \(readerChoice.key): \(text.blocks.count) blocks; distance of each balloon "
                         + distances.map { $0.map(String.init) ?? "missed" }.joined(separator: " ")
+                        + "; the note \(Self.findsTheNote(text, on: page) ? "found" : "missed")"
                 )
-                if detectorChoice == .k2xl {
-                    #expect(distances.allSatisfy { ($0 ?? .max) <= Self.maximumEditDistance })
-                }
+                #expect(
+                    distances.allSatisfy { ($0 ?? .max) <= Self.maximumEditDistance }, "\(detectorChoice.key) + \(readerChoice.key)"
+                )
             }
         }
     }
 
-    /// Each piece's distance from its reading, as the grade puts the reading together; `nil`
-    /// for a piece no block found.
+    /// Each balloon's distance from its reading, as the grade puts the reading together; `nil`
+    /// for a balloon no block found.
     static func distances(of text: PageText, on page: CheckPage) -> [Int?] {
-        page.items.map { item in
-            let own = text.blocks.filter { item.area.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
-                .sorted { $0.box.midX > $1.box.midX }
-            guard CheckPageGrade.coveredShare(of: item.textBox, by: own.map(\.box)) >= CheckPageGrade.foundCover else { return nil }
+        page.items.filter { $0.kind == .balloon }.map { item in
+            let own = Self.blocks(of: text, in: item)
+            guard CheckPageGrade.coveredShare(of: item.ink, by: own.map(\.box)) >= CheckPageGrade.foundCover else { return nil }
             let reading = own.map(\.source).joined()
             return CheckPageGrade.editDistance(CheckPageGrade.normalized(reading), CheckPageGrade.normalized(item.text))
         }
+    }
+
+    static func findsTheNote(_ text: PageText, on page: CheckPage) -> Bool {
+        page.items.filter { $0.kind == .note }.allSatisfy { item in
+            CheckPageGrade.coveredShare(of: item.ink, by: Self.blocks(of: text, in: item).map(\.box)) >= CheckPageGrade.foundCover
+        }
+    }
+
+    static func blocks(of text: PageText, in item: CheckPageItem) -> [TextBlock] {
+        text.blocks.filter { item.area.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }.sorted { $0.box.midX > $1.box.midX }
+    }
+
+    /// Every balloon found, read, translated and in place, and no patch astray.
+    static func perfect(_ page: CheckPage) -> CheckPageGrade {
+        let all = page.items.count { $0.kind == .balloon }
+        return CheckPageGrade(total: all, found: all, read: all, translated: all, inPlace: all, strayPatches: 0)
     }
 
     static func describe(_ grade: CheckPageGrade) -> String {
