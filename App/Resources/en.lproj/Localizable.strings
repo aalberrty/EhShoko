@@ -1241,7 +1241,7 @@
 "settings.translation.installed" = "Installed";
 "settings.translation.needs" = "Needs %@";
 "settings.translation.built" = "Built on this %@ from its author's file";
-"settings.translation.built.confirm" = "This model is built on this %1$@ from its author's file, a %2$@ download. Its author states:";
+"settings.translation.built.confirm" = "This model is built on this %2$@ from its author's file, a %1$@ download. Its author states:";
 "settings.translation.desc.repaint.off" = "No download; a smooth fill behind text on artwork";
 "settings.translation.desc.repaint.lama_manga" = "Redraws the artwork behind the text";
 "settings.translation.desc.repaint.big_lama" = "The same with a general model, larger";
@@ -1293,8 +1293,5 @@
 "settings.translation.credit.changes" = "Changed by this project";
 "settings.translation.credit.nc" = "Non-commercial use only";
 "settings.translation.not_public" = "Not in the public store";
-"settings.translation.not_public.why" = "Its license does not let this project pass it on. It can be chosen with a private source or your own copy.";
-"settings.translation.own_copy" = "Your own copy, not checked";
-"settings.translation.own_copy.confirm" = "Use this file? This app cannot check a copy you made yourself.";
-"settings.translation.own_copy.how" = "How to add your own copy";
+"settings.translation.not_public.why" = "Its license does not let this project pass it on. It can be chosen with a private source.";
 "settings.translation.footer" = "Pages are translated on this %@. Nothing is uploaded.";

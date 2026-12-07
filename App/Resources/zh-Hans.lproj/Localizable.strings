@@ -1240,8 +1240,8 @@
 "settings.translation.default" = "默认";
 "settings.translation.installed" = "已安装";
 "settings.translation.needs" = "需要 %@";
-"settings.translation.built" = "在此 %@ 上由作者的文件生成";
-"settings.translation.built.confirm" = "此模型由作者的文件在此 %1$@ 上生成，需下载 %2$@。作者声明：";
+"settings.translation.built" = "在本机由作者的文件构建";
+"settings.translation.built.confirm" = "此模型将在本机构建，需下载作者的文件（%1$@）。作者声明：";
 "settings.translation.desc.repaint.off" = "无需下载；在画面上的文字底下平滑填色";
 "settings.translation.desc.repaint.lama_manga" = "重绘文字底下的画面";
 "settings.translation.desc.repaint.big_lama" = "效果相同，使用通用模型，体积更大";
@@ -1293,8 +1293,5 @@
 "settings.translation.credit.changes" = "本项目所做的修改";
 "settings.translation.credit.nc" = "仅限非商业用途";
 "settings.translation.not_public" = "未收录于公开模型库";
-"settings.translation.not_public.why" = "其许可不允许本项目分发。可通过私有来源或你自己的副本选用。";
-"settings.translation.own_copy" = "你自己的副本，未经校验";
-"settings.translation.own_copy.confirm" = "要使用此文件吗？本 App 无法校验你自己制作的副本。";
-"settings.translation.own_copy.how" = "如何添加你自己的副本";
+"settings.translation.not_public.why" = "其许可不允许本项目分发。可通过私有来源选用。";
 "settings.translation.footer" = "页面在此 %@ 上翻译，不会上传任何内容。";

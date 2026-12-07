@@ -256,8 +256,11 @@ extension PageTranslationSettingsModel.TopAction {
 extension BuiltModelOffer {
     /// What is said before the author's file is downloaded. The author's sentence follows
     /// as it was written: it is quoted, not translated.
+    ///
+    /// The size comes first: the Chinese texts say "this device" without its name, and an
+    /// argument a translation does not use must be a last one (see `check_strings.py`).
     var message: String {
-        Strings.Built.confirm(PageTranslationDevice.name, bytes.byteText) + "\n\n“\(authorsTerms)”"
+        Strings.Built.confirm(bytes.byteText, PageTranslationDevice.name) + "\n\n“\(authorsTerms)”"
     }
 }
 
