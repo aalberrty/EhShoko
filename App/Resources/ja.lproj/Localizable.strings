@@ -73,7 +73,7 @@
 "error_view.title.ip_banned" = "短時間に多くのページを読み込んだため、自動ダウンロードとみなされ、この IP アドレスは一時的にブロックされています。ブロックは %@後に解除されます。";
 "error_view.title.copyright_claim" = "%@ による著作権の申し立てを受けて、このギャラリーは削除されました。";
 "error_view.title.gallery_unavailable" = "このギャラリーは削除されたか、表示できません。";
-"error_view.title.exhentai_access_denied" = "ExHentai がログインを受け付けませんでした。ログインの有効期限が切れているか、このアカウントに ExHentai へのアクセス権がない可能性があります。「設定 › アカウント」でもう一度ログインするか、そこで E-Hentai に切り替えてください。";
+"error_view.title.exhentai_access_denied" = "ExHentai がログインを受け付けませんでした。ログインの有効期限が切れているか、このアカウントに ExHentai へのアクセス権がない可能性があります。EhShoko はしばらく E-Hentai を使い、次にアプリを開いたときか「設定 › アカウント」でログインしたときに、もう一度 ExHentai を試します。";
 "error_view.title.login_required" = "このページを表示するにはログインが必要ですが、ログインしていないか、有効期限が切れています。「設定 › アカウント」でもう一度ログインしてください。";
 "error_view.title.server_error" = "サーバがページの代わりにエラー %@ を返しました。一時的に利用できない可能性があります。";
 "error_view.headline.parse_failed" = "ページを読み取れません";
@@ -187,7 +187,7 @@
 "general_setting_view.title.translates_tags" = "タグを翻訳";
 "general_setting_view.title.shows_tags_search_suggestion" = "検索中にタグを候補表示";
 "general_setting_view.title.shows_images_in_tags" = "タグに画像を表示";
-"general_setting_view.title.redirects_links_to_the_selected_host" = "リンクを選択中のサイトで開く";
+"general_setting_view.title.redirects_links_to_the_selected_host" = "リンクを使用中のサイトで開く";
 "general_setting_view.title.detects_links_from_clipboard" = "クリップボードのリンクを確認";
 "general_setting_view.title.background_blur_radius" = "Appスイッチャーでぼかす";
 "general_setting_view.button.logs" = "ログ";
@@ -369,8 +369,8 @@
 
 "eh_setting_view.section.title.image_load_settings" = "画像の読み込み";
 "eh_setting_view.title.load_images_through_the_hath_network" = "H@H 経由で画像を読み込む";
-"eh_setting_view.title.browsing_country" = "国または地域";
-"eh_setting_view.description.browsing_country" = "サイトは、あなたが **%@** から（またはその国の VPN やプロキシ経由で）アクセスしていると判断し、その地域の H@H クライアントから画像を読み込みます。違う場合や、別の地域を使いたい場合（スプリットトンネル VPN を使っている場合など）は、下で国を選んでください。";
+"eh_setting_view.title.hah_region" = "H@H 地域";
+"eh_setting_view.description.hah_region" = "サイトは、あなたが **%1$@** にいる（またはその国の VPN を使っている）と判断し、**%2$@** の H@H 地域から画像を読み込みます。違う場合や、別の地域を使いたい場合（スプリットトンネル VPN を使っている場合など）は、下で地域を選んでください。";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "任意のクライアント";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "デフォルトポートのクライアントのみ";
@@ -623,6 +623,13 @@
 "enum.language.value.zulu" = "ズールー語";
 
 // MARK: BrowsingCountry
+"enum.hah_region.name.auto_detect" = "自動";
+"enum.hah_region.name.europe" = "ヨーロッパ";
+"enum.hah_region.name.north_america" = "北米";
+"enum.hah_region.name.south_america" = "南米";
+"enum.hah_region.name.asia" = "アジア";
+"enum.hah_region.name.oceania" = "オセアニア";
+"enum.hah_region.name.chinese_dominion" = "中国圏";
 "enum.browsing_country.name.auto_detect" = "自動";
 "enum.browsing_country.name.afghanistan" = "アフガニスタン";
 "enum.browsing_country.name.aland_islands" = "オーランド諸島";

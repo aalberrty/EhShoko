@@ -10,8 +10,11 @@ import Foundation
 enum LiveNetwork {
     static let transport = URLSessionTransport(cookieStorage: .shared)
 
-    /// The selected site, read on every call so a host switch applies to the next request.
+    /// The site in use, read on every call so a switch applies to the next request.
     static let hostProvider = GalleryHostProvider(defaults: .standard)
+
+    /// Where the live client reports ExHentai's refusals, so the site can go back to E-Hentai.
+    static let exhentaiRefusals = ExhentaiRefusals()
 }
 
 // MARK: Cookie store
@@ -51,6 +54,7 @@ extension EhClient: DependencyKey {
         host: LiveNetwork.hostProvider.currentHost,
         onFailure: { failure in
             AppLogger.liveValue.warning(failure.description, category: "Network")
+            LiveNetwork.exhentaiRefusals.report(failure)
         }
     )
 

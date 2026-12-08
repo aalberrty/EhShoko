@@ -73,7 +73,7 @@
 "error_view.title.ip_banned" = "The site has blocked your IP address for a while because it loaded too many pages too quickly, which looks like automated downloading. The block lifts in %@.";
 "error_view.title.copyright_claim" = "This gallery was taken down after a copyright claim by %@.";
 "error_view.title.gallery_unavailable" = "This gallery was removed or can't be viewed.";
-"error_view.title.exhentai_access_denied" = "ExHentai didn't accept your sign-in. It may have expired, or this account may not have access to ExHentai. Sign in again in Settings › Account, or switch to E-Hentai there.";
+"error_view.title.exhentai_access_denied" = "ExHentai didn't accept your sign-in. It may have expired, or this account may not have access to ExHentai. EhShoko uses E-Hentai for now, and tries ExHentai again the next time it opens or you sign in in Settings › Account.";
 "error_view.title.login_required" = "This page needs you to be signed in, and your sign-in is missing or has expired. Sign in again in Settings › Account.";
 "error_view.title.server_error" = "The server answered with error %@ instead of a page. It may be temporarily unavailable.";
 "error_view.headline.parse_failed" = "Unreadable page";
@@ -187,7 +187,7 @@
 "general_setting_view.title.translates_tags" = "Translate tags";
 "general_setting_view.title.shows_tags_search_suggestion" = "Suggest tags while searching";
 "general_setting_view.title.shows_images_in_tags" = "Show images in tags";
-"general_setting_view.title.redirects_links_to_the_selected_host" = "Open links on the selected site";
+"general_setting_view.title.redirects_links_to_the_selected_host" = "Open links on the site in use";
 "general_setting_view.title.detects_links_from_clipboard" = "Check the clipboard for links";
 "general_setting_view.title.background_blur_radius" = "Blur in App Switcher";
 "general_setting_view.button.logs" = "Logs";
@@ -369,8 +369,8 @@
 
 "eh_setting_view.section.title.image_load_settings" = "Image loading";
 "eh_setting_view.title.load_images_through_the_hath_network" = "Load images through H@H";
-"eh_setting_view.title.browsing_country" = "Country or region";
-"eh_setting_view.description.browsing_country" = "The site thinks you're browsing from **%@** (or through a VPN or proxy there), so it loads images from H@H clients in that region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose a country below.";
+"eh_setting_view.title.hah_region" = "H@H region";
+"eh_setting_view.description.hah_region" = "The site thinks you're in **%1$@** (or using a VPN there), so it loads images from the **%2$@** H@H region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose one below.";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "Any client";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "Clients on the default port only";
@@ -623,6 +623,13 @@
 "enum.language.value.zulu" = "Zulu";
 
 // MARK: BrowsingCountry
+"enum.hah_region.name.auto_detect" = "Automatic";
+"enum.hah_region.name.europe" = "Europe";
+"enum.hah_region.name.north_america" = "North America";
+"enum.hah_region.name.south_america" = "South America";
+"enum.hah_region.name.asia" = "Asia";
+"enum.hah_region.name.oceania" = "Oceania";
+"enum.hah_region.name.chinese_dominion" = "Chinese Dominion";
 "enum.browsing_country.name.auto_detect" = "Automatic";
 "enum.browsing_country.name.afghanistan" = "Afghanistan";
 "enum.browsing_country.name.aland_islands" = "Åland Islands";

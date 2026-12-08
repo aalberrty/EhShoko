@@ -4,8 +4,10 @@ import WebKit
 
 /// The steps of a web sign-in, the same in both web views (`WebSignIn` decides each one).
 ///
-/// The forum's sign-in comes first. ExHentai then signs the user in through the forum
-/// (`remoteapi.php`), so once the forum has, the web view opens ExHentai and the cookies are
+/// The forum's sign-in comes first. Once the forum has accepted it, the web view reads the
+/// user's name and picture from the forum's profile page (`WebSignInProfile`, a few seconds at
+/// most). ExHentai then signs the user in through the forum (`remoteapi.php`), so the web view
+/// opens ExHentai and the cookies are
 /// handed over as soon as ExHentai's `igneous` is in them, or when a page loads anywhere but
 /// on the forum. A forum page that stops loading on the way is a check the user answers, so
 /// the cover lifts for it. Closing the sheet on the way hands over what is there.
@@ -13,25 +15,30 @@ import WebKit
 @MainActor
 final class WebSignInFlow {
     enum Phase: Equatable {
-        case forum, finishing, done
+        case forum, profile, finishing, done
     }
 
     private(set) var phase = Phase.forum
     @ObservationIgnored private var watch: Task<Void, Never>?
+    @ObservationIgnored var profileStep: Task<Void, Never>?
+    /// The profile step waiting for the page it opened to load.
+    @ObservationIgnored var pendingLoad: CheckedContinuation<URL, any Error>?
 
-    /// A load ended at `url`. `open` loads a page in the web view; `finish` takes the cookies.
-    func loadDidEnd(
-        at url: URL, store: WKHTTPCookieStore, open: (URL) -> Void, finish: @escaping ([WebCookie]) -> Void
-    ) {
+    /// A load ended at `url` in `webView`; `finish` takes the cookies.
+    func loadDidEnd(at url: URL, in webView: WebSignInWebView, finish: @escaping ([WebCookie]) -> Void) {
         switch phase {
         case .forum:
             guard WebSignIn.isForumSignedIn(at: url) else { return }
-            phase = .finishing
-            open(WebSignIn.exhentaiURL)
-            watchForExhentai(in: store, finish: finish)
+            phase = .profile
+            profileStep = Task { [weak self] in
+                await self?.readProfile(in: webView)
+                self?.goOnToExhentai(in: webView, finish: finish)
+            }
+        case .profile:
+            resumePendingLoad(with: .success(url))
         case .finishing:
             if WebSignIn.endsAfterLoad(at: url) {
-                Task { await hand(store: store, to: finish) }
+                Task { await hand(store: webView.cookieStore, to: finish) }
             }
         case .done:
             break
@@ -41,7 +48,9 @@ final class WebSignInFlow {
     /// The sheet is going away: a sign-in the forum accepted is handed over as it is.
     func close(store: WKHTTPCookieStore, finish: @escaping ([WebCookie]) -> Void) {
         watch?.cancel()
-        guard phase == .finishing else { return }
+        profileStep?.cancel()
+        resumePendingLoad(with: .failure(CancellationError()))
+        guard phase == .profile || phase == .finishing else { return }
         Task { await hand(store: store, to: finish) }
     }
 
@@ -50,9 +59,18 @@ final class WebSignInFlow {
     func coversPage(at url: URL?, isLoading: Bool) -> Bool {
         switch phase {
         case .forum: false
+        case .profile: true
         case .finishing: isLoading || !(url.map(WebSignIn.isForum) ?? false)
         case .done: true
         }
+    }
+
+    /// After the profile step: ExHentai, unless the sheet was closed meanwhile.
+    private func goOnToExhentai(in webView: WebSignInWebView, finish: @escaping ([WebCookie]) -> Void) {
+        guard phase == .profile, !(profileStep?.isCancelled ?? true) else { return }
+        phase = .finishing
+        webView.load(WebSignIn.exhentaiURL)
+        watchForExhentai(in: webView.cookieStore, finish: finish)
     }
 
     /// The cookie store tells no one when a cookie arrives (`WKHTTPCookieStoreObserver` was not
@@ -79,6 +97,7 @@ final class WebSignInFlow {
         guard phase != .done else { return }
         phase = .done
         watch?.cancel()
+        profileStep?.cancel()
         finish(cookies)
     }
 }

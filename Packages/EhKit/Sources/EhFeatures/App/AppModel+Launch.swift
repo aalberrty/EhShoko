@@ -42,6 +42,8 @@ extension AppModel {
         }
         launchClient.installDatabase(database)
         guard !Task.isCancelled else { return }
+        // The cookies are tidied by now, and every list reads the site.
+        account.chooseSite()
 
         await sharedStoresCreated
         await passcodeChecked
