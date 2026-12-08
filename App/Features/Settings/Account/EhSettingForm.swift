@@ -164,7 +164,9 @@ struct ValueSlider: View {
                 .monospacedDigit()
                 .foregroundStyle(.tint)
         }
-        Slider(value: value, in: range, step: 1) {
+        // Continuous, rounded in the binding: on iOS 26 a stepped slider draws a tick for every
+        // step, and these ranges have up to 65,536 of them, which never finishes laying out.
+        Slider(value: wholeNumber, in: range) {
             Text(title)
         } minimumValueLabel: {
             Text(verbatim: format(range.lowerBound)).font(.callout.weight(.medium))
@@ -172,6 +174,10 @@ struct ValueSlider: View {
             Text(verbatim: format(range.upperBound)).font(.callout.weight(.medium))
         }
         .accessibilityValue(Text(verbatim: format(value.wrappedValue)))
+    }
+
+    private var wholeNumber: Binding<Float> {
+        Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.rounded() })
     }
 
     private func format(_ number: Float) -> String {
