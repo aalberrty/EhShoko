@@ -37,10 +37,7 @@ struct LegacyAccountWebView: View {
         }
         .onChange(of: session.isLoading) { _, isLoading in
             guard !isLoading, let url = session.url, let onLoginFinished else { return }
-            signIn.loadDidEnd(
-                at: url, store: session.dataStore.httpCookieStore,
-                open: { _ = session.webView?.load(URLRequest(url: $0)) }, finish: onLoginFinished
-            )
+            signIn.loadDidEnd(at: url, in: session.signInWebView, finish: onLoginFinished)
         }
         .onDisappear {
             if let onLoginFinished {
@@ -62,6 +59,20 @@ private final class LegacyWebSession {
     @ObservationIgnored let dataStore = WKWebsiteDataStore.nonPersistent()
     /// The web view the representable made, for the sign-in's next page.
     @ObservationIgnored weak var webView: WKWebView?
+
+    /// The web view as the sign-in's steps use it.
+    var signInWebView: WebSignInWebView {
+        WebSignInWebView(
+            cookieStore: dataStore.httpCookieStore,
+            load: { [weak self] in _ = self?.webView?.load(URLRequest(url: $0)) },
+            callJavaScript: { [weak self] body, arguments in
+                guard let webView = self?.webView else { throw CancellationError() }
+                return try await webView.callAsyncJavaScript(
+                    body, arguments: arguments, in: nil, contentWorld: .defaultClient
+                )
+            }
+        )
+    }
 }
 
 private struct WKWebViewContainer: UIViewRepresentable {

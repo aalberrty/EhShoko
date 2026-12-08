@@ -43,6 +43,7 @@ import Observation
     @ObservationIgnored @Dependency(\.accountSession) private var session
     @ObservationIgnored @Dependency(\.settings) private var settings
     @ObservationIgnored @Dependency(\.clipboardClient) private var clipboard
+    @ObservationIgnored @Dependency(\.accountPictures) private var pictures
 
     public init() {}
 
@@ -115,8 +116,10 @@ import Observation
         destination = .webView(EhRequestBuilder(host: settings.galleryHost).myTagsURL)
     }
 
+    /// Signs out, and removes the forum picture the session forgot with the rest of the user.
     public func logout() async {
         await session.logout()
+        await pictures.removeAll()
         loadCookies()
     }
 

@@ -15,6 +15,8 @@ public final class UserStore {
 
     public private(set) var displayName: String?
     public private(set) var avatarURL: URL?
+    /// The saved picture's file name (`AccountPictureStore`); the only picture Settings draws.
+    public private(set) var pictureFile: String?
     public private(set) var apikey: String?
     public private(set) var credits: String?
     public private(set) var galleryPoints: String?
@@ -36,6 +38,7 @@ public final class UserStore {
         // See `SettingsStore.init(storage:)` for why the backing storage is set directly.
         _displayName = user.displayName
         _avatarURL = user.avatarURL
+        _pictureFile = user.pictureFile
         _apikey = user.apikey
         _credits = user.credits
         _galleryPoints = user.galleryPoints
@@ -48,7 +51,7 @@ public final class UserStore {
     /// The whole profile as one value. Reading it observes every field.
     public var user: User {
         User(
-            displayName: displayName, avatarURL: avatarURL, apikey: apikey,
+            displayName: displayName, avatarURL: avatarURL, pictureFile: pictureFile, apikey: apikey,
             credits: credits, galleryPoints: galleryPoints,
             greeting: greeting, favoriteCategories: favoriteCategories
         )
@@ -109,6 +112,16 @@ public final class UserStore {
         }
     }
 
+    /// Takes in what the forum's profile page said at a web sign-in, with the name of the
+    /// picture's saved file (`nil` when there is none).
+    public func updateForumProfile(_ profile: ForumProfile, pictureFile: String?) {
+        update { user in
+            user.displayName = profile.displayName
+            user.avatarURL = profile.avatarURL
+            user.pictureFile = pictureFile
+        }
+    }
+
     public func updateAPIKey(_ apikey: String) {
         update { $0.apikey = apikey }
     }
@@ -138,6 +151,7 @@ public final class UserStore {
         guard new != old else { return }
         if new.displayName != old.displayName { displayName = new.displayName }
         if new.avatarURL != old.avatarURL { avatarURL = new.avatarURL }
+        if new.pictureFile != old.pictureFile { pictureFile = new.pictureFile }
         if new.apikey != old.apikey { apikey = new.apikey }
         if new.credits != old.credits { credits = new.credits }
         if new.galleryPoints != old.galleryPoints { galleryPoints = new.galleryPoints }

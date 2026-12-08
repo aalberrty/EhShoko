@@ -6,6 +6,7 @@ import EhModels
 import EhNetworking
 import Foundation
 import Synchronization
+import UIKit
 
 /// The account of a part harness launched as the whole app (`-Harness part`): a cookie jar, a
 /// user store and a client of its own, so that signing in, the folders' names and every request
@@ -20,6 +21,7 @@ import Synchronization
 /// | `-HarnessLatency <s>` | How long the client takes to answer, 0.3 s by default. |
 /// | `-HarnessFixturePath <file>`, `-HarnessFixturePath<n> <file>` | A favourites page from a file on the Mac, which a simulator can read, for every folder or for folder n (`all` for All), instead of the generated one. |
 /// | `-HarnessSignInAnswer challenge` or `rejected` | The sign-in form's request is answered with Cloudflare's challenge (403), or accepted without the sign-in cookies, as the forum does for a wrong password. |
+/// | `-HarnessProfile YES` | With `-HarnessSignedIn`: the forum profile a web sign-in would have read, an invented name and a plain generated picture, in a picture folder of the harness's own. |
 /// | `-HarnessSettingsPage <file>` | Signed in, the site's account settings page (`uconfig.php`) is that file on the Mac, for every request to it. |
 /// | `-HarnessGalleryNotice YES` | Every gallery page answers with e-hentai.org's "removed or unavailable" notice (404), as it does for a gallery only ExHentai shows. |
 ///
@@ -34,6 +36,7 @@ nonisolated struct PartHarnessAccount: Sendable {
     var latency = 0.3
     var signInAnswer: SignInAnswer?
     var showsGalleryNotice = false
+    var hasProfile = false
 
     /// How the harness's forum answers the sign-in form.
     enum SignInAnswer: String {
@@ -49,6 +52,7 @@ nonisolated struct PartHarnessAccount: Sendable {
         account.signInAfter = after > 0 ? after : nil
         account.signInAnswer = defaults.string(forKey: "HarnessSignInAnswer").flatMap(SignInAnswer.init)
         account.showsGalleryNotice = defaults.bool(forKey: "HarnessGalleryNotice")
+        account.hasProfile = defaults.bool(forKey: "HarnessProfile")
         if defaults.object(forKey: "HarnessLatency") != nil {
             account.latency = max(defaults.double(forKey: "HarnessLatency"), 0)
         }
@@ -79,6 +83,9 @@ nonisolated struct PartHarnessAccount: Sendable {
         let defaults = UserDefaults(suiteName: Self.userSuite) ?? .standard
         defaults.removePersistentDomain(forName: Self.userSuite)
         values.userStore = UserStore(defaults: defaults)
+        values.accountPictures = AccountPictureStore(
+            directory: URL.temporaryDirectory.appending(path: "PartHarnessAccount", directoryHint: .isDirectory)
+        )
         PartHarnessRequestLog.reset()
         values.ehClient = EhClient(
             transport: PartHarnessTransport(account: self, cookies: Self.cookies, database: values.database),
@@ -95,7 +102,24 @@ nonisolated struct PartHarnessAccount: Sendable {
         if isSignedIn {
             userStore.updateFavoriteFolders(Self.folders)
         }
+        if isSignedIn, hasProfile {
+            Task { await Self.saveProfile() }
+        }
         session.cookiesDidChange()
+    }
+
+    /// `-HarnessProfile`: an invented name and a picture of one flat colour.
+    @MainActor
+    private static func saveProfile() async {
+        @Dependency(\.userStore) var userStore
+        @Dependency(\.accountPictures) var pictures
+        let size = CGSize(width: 160, height: 160)
+        let png = UIGraphicsImageRenderer(size: size).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        let file = try? await pictures.save(png, contentType: "image/png")
+        userStore.updateForumProfile(ForumProfile(displayName: "Sample Reader"), pictureFile: file)
     }
 
     /// `-HarnessSignInAfter`: waits, then signs in, as a login would.

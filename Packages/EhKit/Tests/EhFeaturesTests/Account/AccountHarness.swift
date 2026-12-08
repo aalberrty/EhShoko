@@ -15,6 +15,11 @@ import Synchronization
     let storage = InMemoryCookieStorage()
     let settings = SettingsStore(storage: .ephemeral())
     let user = UserStore(storage: .ephemeral())
+    let pictures = AccountPictureStore(
+        directory: FileManager.default.temporaryDirectory.appending(
+            path: "AccountHarness-\(UUID().uuidString)", directoryHint: .isDirectory
+        )
+    )
     let database: AppDatabase
     let copiedTexts = Recorder<String>()
     let diskCacheClears = Recorder<Void>()
@@ -43,6 +48,7 @@ import Synchronization
             values.exhentaiRefusals = refusals
             values.settings = settings
             values.userStore = user
+            values.accountPictures = pictures
             values.database = database
             values.imageCacheClient = ImageCacheClient(
                 diskCacheSize: { 0 },
