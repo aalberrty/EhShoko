@@ -7,7 +7,8 @@ struct ImageLoadSection: View, Equatable {
     let editor: EhSettingEditor
     let value: EhSetting.LoadThroughHathSetting
     let options: [EhSetting.LoadThroughHathSetting]
-    let country: EhSetting.BrowsingCountry
+    let region: String
+    let regions: [EhSetting.SiteOption]
     let detectedCountry: String
 
     var body: some View {
@@ -21,14 +22,16 @@ struct ImageLoadSection: View, Equatable {
             )
         }
         Section {
-            Picker(L10n.Localizable.EhSettingView.Title.browsingCountry, selection: editor.binding(\.browsingCountry, country)) {
-                ForEach(EhSetting.BrowsingCountry.allCases) { country in
-                    Text(country.localizedName).tag(country)
+            Picker(L10n.Localizable.EhSettingView.Title.browsingCountry, selection: editor.binding(\.hahRegion, region)) {
+                ForEach(regions) { option in
+                    Text(option.localizedPlaceName).tag(option.value)
                 }
             }
             .pickerStyle(.navigationLink)
         } header: {
-            Text(LocalizedStringKey(L10n.Localizable.EhSettingView.Description.browsingCountry(detectedCountry)))
+            if !detectedCountry.isEmpty {
+                Text(LocalizedStringKey(L10n.Localizable.EhSettingView.Description.browsingCountry(detectedCountry)))
+            }
         }
     }
 }

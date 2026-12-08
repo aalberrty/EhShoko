@@ -60,8 +60,9 @@ import Testing
             isCapableOfCreatingNewProfile: false, capableLoadThroughHathSetting: .modernNo,
             capableImageResolution: .x1280, capableSearchResultCount: .fifty,
             capableThumbnailConfigRowCount: .ten, capableThumbnailConfigSizes: [.normal],
-            loadThroughHathSetting: .anyClient, browsingCountry: .japan,
-            literalBrowsingCountry: "Cote D'Ivoire", imageResolution: .auto, imageSizeWidth: 0,
+            loadThroughHathSetting: .anyClient, hahRegion: "JP",
+            hahRegions: [EhSetting.SiteOption(value: "JP", text: "Asia")],
+            detectedCountry: "Cote D'Ivoire", imageResolution: .auto, imageSizeWidth: 0,
             imageSizeHeight: 0, galleryName: .default, archiverBehavior: .manualSelectManualStart,
             displayMode: .compact, showSearchRangeIndicator: true,
             enableGalleryThumbnailSelector: false, disabledCategories: empty.disabledCategories,
@@ -79,7 +80,7 @@ import Testing
         #expect(setting.capableThumbnailConfigRowCounts == [.four, .ten])
         #expect(setting.appProfile?.value == 2)
         #expect(setting.ehProfiles.min()?.isDefault == true)
-        #expect(setting.literalBrowsingCountryValue == .coteDIvoire)
+        #expect(setting.detectedCountryValue == .coteDIvoire)
         #expect(setting.useOriginalImages == nil)
     }
 
@@ -93,6 +94,8 @@ import Testing
         #expect(EhSetting.BrowsingCountry.autoDetect.englishName == "Auto-Detect")
         #expect(EhSetting.BrowsingCountry.allCases.count == 252)
         #expect(EhSetting.BrowsingCountry(rawValue: "-") == .autoDetect)
+        #expect(EhSetting.BrowsingCountry(englishName: "Europe") == .europe)
+        #expect(EhSetting.BrowsingCountry(englishName: "North America") == nil)
         #expect(EhProfileAction.default.rawValue == "default")
     }
 }

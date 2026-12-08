@@ -39,7 +39,7 @@ enum EhSettingForm {
     private static func scalarFields(_ setting: EhSetting) -> [(String, String)] {
         [
             ("uh", String(setting.loadThroughHathSetting.rawValue)),
-            ("co", setting.browsingCountry.rawValue),
+            ("co", setting.hahRegion),
             ("xr", String(setting.imageResolution.rawValue)),
             ("rx", String(Int(setting.imageSizeWidth))),
             ("ry", String(Int(setting.imageSizeHeight))),

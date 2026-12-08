@@ -185,8 +185,16 @@ extension EhSetting.GalleryPageNumbering {
 
 
 extension EhSetting {
-    /// The detected country's localized name, when it matches a known country.
-    var localizedLiteralBrowsingCountry: String? {
-        literalBrowsingCountryValue?.localizedName
+    /// The detected country's localized name, or the site's when it is not a known country.
+    var localizedDetectedCountry: String {
+        detectedCountryValue?.localizedName ?? detectedCountry
+    }
+}
+
+extension EhSetting.SiteOption {
+    /// A place the page offers for loading images: localized when it is a name the app knows
+    /// (Auto-Detect, a country, Europe), otherwise the site's own name.
+    var localizedPlaceName: String {
+        EhSetting.BrowsingCountry(englishName: text)?.localizedName ?? text
     }
 }

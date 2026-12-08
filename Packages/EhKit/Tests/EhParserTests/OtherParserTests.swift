@@ -128,8 +128,11 @@ struct EhSettingParserTests {
 
     private func checkRemainingStuff(_ ehSetting: EhSetting) {
         #expect(ehSetting.loadThroughHathSetting == .anyClient)
-        #expect(ehSetting.browsingCountry == .autoDetect)
-        #expect(ehSetting.literalBrowsingCountry == "Japan")
+        #expect(ehSetting.hahRegion == "")
+        #expect(ehSetting.hahRegions.count == 252)
+        #expect(ehSetting.hahRegions.first == EhSetting.SiteOption(value: "", text: "Auto-Detect"))
+        #expect(ehSetting.detectedCountry == "Japan")
+        #expect(ehSetting.detectedCountryValue == .japan)
         #expect(ehSetting.imageResolution == .auto)
         #expect(ehSetting.imageSizeWidth == 0)
         #expect(ehSetting.imageSizeHeight == 0)
