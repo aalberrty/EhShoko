@@ -1,8 +1,10 @@
 import Foundation
 
 extension EhSetting {
-    /// The country the site uses to pick image servers. Raw values are ISO 3166 codes
-    /// (plus the site's regional codes); `-` lets the site detect it.
+    /// A country the site may name as the one it detected (`EhSetting.detectedCountry`), by its
+    /// English name. Older pages also offered these as the image location to choose; the page
+    /// since mid-2026 offers H@H regions instead (`EhSetting.hahRegions`). Raw values are ISO
+    /// 3166 codes (plus the site's regional codes); `-` lets the site detect it.
     public enum BrowsingCountry: String, Sendable, Hashable, CaseIterable, Identifiable {
         case autoDetect = "-"
         case afghanistan = "AF"

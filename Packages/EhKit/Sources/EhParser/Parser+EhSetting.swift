@@ -38,12 +38,14 @@ struct EhSettingFields {
     var capableThumbnailConfigSizes = [EhSetting.ThumbnailSize]()
     var capableThumbnailConfigRowCount: EhSetting.ThumbnailRowCount?
     var loadThroughHathSetting: EhSetting.LoadThroughHathSetting?
-    var browsingCountry: EhSetting.BrowsingCountry?
+    var hahRegion: String?
+    var hahRegions = [EhSetting.SiteOption]()
     var imageResolution: EhSetting.ImageResolution?
     var imageSizeWidth: Float?
     var imageSizeHeight: Float?
     var galleryName: EhSetting.GalleryName?
-    var literalBrowsingCountry: String?
+    var detectedCountry: String?
+    var detectedRegion: String?
     var archiverBehavior: EhSetting.ArchiverBehavior?
     var displayMode: EhSetting.DisplayMode?
     var showSearchRangeIndicator: Bool?
@@ -95,18 +97,7 @@ struct EhSettingFields {
             capableLoadThroughHathSetting = FormReader.capability(node: optouter, name: "uh")
         }
         if optouter.at_xpath("//select [@name='co']") != nil {
-            var value = FormReader.selections(node: optouter, name: "co").filter(\.2).first?.1
-
-            if value == "" { value = "-" }
-            browsingCountry = EhSetting.BrowsingCountry(rawValue: value ?? "")
-
-            if let pText = optouter.at_xpath("//p")?.text,
-               let rangeA = pText.range(of: "You appear to be browsing the site from "),
-               let rangeB = pText.range(of: " or use a VPN or proxy in this country"),
-               rangeA.upperBound <= rangeB.lowerBound
-            {
-                literalBrowsingCountry = String(pText[rangeA.upperBound..<rangeB.lowerBound])
-            }
+            parseImageLocation(optouter: optouter)
         }
         if FormReader.hasInput(optouter, "xr") {
             imageResolution = FormReader.enumValue(node: optouter, name: "xr")
@@ -121,6 +112,22 @@ struct EhSettingFields {
         if FormReader.hasInput(optouter, "oi") {
             useOriginalImages = FormReader.int(node: optouter, name: "oi") == 1
         }
+    }
+
+    /// Where images load from. The page since mid-2026 says "You appear to be located in
+    /// <strong>country</strong>, … from the <strong>region</strong> H@H Region." over a list
+    /// of regions; older pages said "browsing the site from <strong>country</strong>" over a
+    /// list of countries. Both are read the same way: the list as the page gives it, and the
+    /// detected country and region from the paragraph's bold texts, which are not required.
+    private mutating func parseImageLocation(optouter: Kanna.XMLElement) {
+        let options = FormReader.selections(node: optouter, name: "co")
+        hahRegions = options.map { EhSetting.SiteOption(value: $0.1, text: $0.0) }
+        hahRegion = options.first(where: \.2)?.1 ?? options.first?.1
+        let bold = optouter.xpath(".//p//strong").compactMap {
+            $0.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        detectedCountry = bold.first ?? ""
+        detectedRegion = bold.dropFirst().first ?? ""
     }
 
     mutating func parseGalleryOptions(optouter: Kanna.XMLElement) {
