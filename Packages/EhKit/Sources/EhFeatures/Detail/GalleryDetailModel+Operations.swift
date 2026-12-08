@@ -7,6 +7,8 @@ import Foundation
 // the screen gives a success haptic and fetches the whole page again, on failure an error
 // haptic, and nothing else. Ratings and votes go through the site's API, which takes the
 // member id and gid as numbers; when either is not a number legacy silently did nothing.
+// Each operation goes to the site of the gallery's address, which differs from the selected
+// site once the gallery was found on exhentai.org.
 extension GalleryDetailModel {
     // MARK: Favourites
 
@@ -26,8 +28,9 @@ extension GalleryDetailModel {
         let client = client
         let gid = gallery.gid
         let token = gallery.token
+        let galleryURL = gallery.galleryURL
         perform("favorite") {
-            try await client.addFavorite(gid: gid, token: token, category: folder)
+            try await client.addFavorite(gid: gid, token: token, category: folder, galleryURL: galleryURL)
         } onSuccess: { model in
             if kind == .chosen, model.settings.lastFavoriteFolder != folder {
                 model.settings.lastFavoriteFolder = folder
@@ -40,7 +43,8 @@ extension GalleryDetailModel {
         guard isLoggedIn else { return }
         let client = client
         let gid = gallery.gid
-        perform("favorite") { try await client.removeFavorite(gid: gid) }
+        let galleryURL = gallery.galleryURL
+        perform("favorite") { try await client.removeFavorite(gid: gid, galleryURL: galleryURL) }
     }
 
     // MARK: Rating
@@ -66,7 +70,10 @@ extension GalleryDetailModel {
         let gid = gallery.gid
         let token = gallery.token
         let apiKey = apiKey
-        perform("rate") { try await client.rate(gid: gid, token: token, apiKey: apiKey, rating: halfStars) }
+        let galleryURL = gallery.galleryURL
+        perform("rate") {
+            try await client.rate(gid: gid, token: token, apiKey: apiKey, rating: halfStars, galleryURL: galleryURL)
+        }
     }
 
     // MARK: Comments
@@ -91,8 +98,11 @@ extension GalleryDetailModel {
         let gid = gallery.gid
         let token = gallery.token
         let apiKey = apiKey
+        let galleryURL = gallery.galleryURL
         perform("voteComment") {
-            try await client.voteComment(gid: gid, token: token, commentID: commentID, apiKey: apiKey, vote: vote)
+            try await client.voteComment(
+                gid: gid, token: token, commentID: commentID, apiKey: apiKey, vote: vote, galleryURL: galleryURL
+            )
         }
     }
 
@@ -106,7 +116,12 @@ extension GalleryDetailModel {
         let token = gallery.token
         let apiKey = apiKey
         let tag = chip.voteKeyword
-        perform("voteTag") { try await client.voteTag(gid: gid, token: token, tag: tag, apiKey: apiKey, vote: vote) }
+        let galleryURL = gallery.galleryURL
+        perform("voteTag") {
+            try await client.voteTag(
+                gid: gid, token: token, tag: tag, apiKey: apiKey, vote: vote, galleryURL: galleryURL
+            )
+        }
     }
 
     // MARK: Destinations

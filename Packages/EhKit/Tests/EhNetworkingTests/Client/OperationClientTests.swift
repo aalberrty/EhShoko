@@ -11,7 +11,7 @@ struct OperationClientTests {
         let harness = ClientHarness()
         harness.transport.on(.any, reply: .html("<html>anything</html>"))
 
-        try await harness.client.addFavorite(gid: "1", token: "t", category: 4)
+        try await harness.client.addFavorite(gid: "1", token: "t", category: 4, galleryURL: nil)
 
         let request = try harness.onlyRequest()
         let expected = harness.builder.favorGallery(gid: "1", token: "t", favIndex: 4)
@@ -23,7 +23,7 @@ struct OperationClientTests {
         let harness = ClientHarness(host: .exhentai)
         harness.transport.on(.any, reply: .status(500))
 
-        try await harness.client.removeFavorite(gid: "1")
+        try await harness.client.removeFavorite(gid: "1", galleryURL: nil)
 
         let request = try harness.onlyRequest()
         #expect(line(request) == "POST https://exhentai.org/favorites.php")
@@ -36,7 +36,7 @@ struct OperationClientTests {
         harness.logIn(memberID: "222", host: .exhentai)
         harness.transport.on(.any, reply: .status(200))
 
-        try await harness.client.rate(gid: "3103480", token: "tok", apiKey: "key", rating: 7)
+        try await harness.client.rate(gid: "3103480", token: "tok", apiKey: "key", rating: 7, galleryURL: nil)
 
         let request = try harness.onlyRequest()
         #expect(line(request) == "POST https://exhentai.org/api.php")
@@ -53,7 +53,7 @@ struct OperationClientTests {
         let harness = ClientHarness()
 
         let error = await thrownError {
-            try await harness.client.rate(gid: "1", token: "t", apiKey: "k", rating: 10)
+            try await harness.client.rate(gid: "1", token: "t", apiKey: "k", rating: 10, galleryURL: nil)
         }
 
         #expect(error as? AppError == .unknown)
@@ -83,7 +83,9 @@ struct OperationClientTests {
         harness.logIn(memberID: "111")
         harness.transport.on(.any, reply: .status(200))
 
-        try await harness.client.voteComment(gid: "1", token: "t", commentID: "55", apiKey: "k", vote: -1)
+        try await harness.client.voteComment(
+            gid: "1", token: "t", commentID: "55", apiKey: "k", vote: -1, galleryURL: nil
+        )
 
         let body = try jsonBody(try harness.onlyRequest())
         #expect(body["method"] as? String == "votecomment")
@@ -97,7 +99,9 @@ struct OperationClientTests {
         harness.logIn(memberID: "111")
         harness.transport.on(.any, reply: .status(200))
 
-        try await harness.client.voteTag(gid: "1", token: "t", tag: "female:glasses", apiKey: "k", vote: 1)
+        try await harness.client.voteTag(
+            gid: "1", token: "t", tag: "female:glasses", apiKey: "k", vote: 1, galleryURL: nil
+        )
 
         let request = try harness.onlyRequest()
         #expect(line(request) == "POST https://e-hentai.org/api.php")

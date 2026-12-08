@@ -35,6 +35,11 @@ indirect enum Step: Sendable {
     /// Swipes the window in a direction (up to `times` times) until the target is on screen: the
     /// reader's pages, turned until its closing page shows.
     case swipeUntil(Target, Direction, times: Int)
+    /// Drags the content up by `afterDragging` points from the middle of the window, slowly and
+    /// held before letting go so that nothing flings (0: no drag), then watches the target for
+    /// `seconds` with no touch: fails if it moves by more than 2 pt from where it was once the
+    /// finger had let go. A list that moves by itself at rest fails here.
+    case staysPut(Target, afterDragging: Double, seconds: Double)
     /// Waits until the target exists.
     case wait(Target, timeout: Double)
     /// Waits until the target is gone.
@@ -110,6 +115,8 @@ indirect enum Step: Sendable {
         case .scrollColumn(let direction, let screens): "scroll \(direction) \(screens) screens in the last column"
         case .scrollTo(let target, _): "scroll to \(target)"
         case .swipeUntil(let target, let direction, _): "swipe \(direction.rawValue) until \(target)"
+        case .staysPut(let target, let distance, _):
+            "\(target) stays put" + (distance > 0 ? " after a drag of \(Int(distance)) pt" : " at rest")
         case .wait(let target, _): "wait for \(target)"
         case .waitGone(let target, _): "wait until \(target) is gone"
         case .expect(let target): "expect \(target)"

@@ -2,27 +2,29 @@ import EhModels
 import Foundation
 
 // Operations that change something on the server. The API-based ones need the gallery's
-// `apiKey` (from `galleryDetail`) and read the member id from `cookies`.
+// `apiKey` (from `galleryDetail`) and read the member id from `cookies`. Each goes to the site
+// of `galleryURL`, the gallery's address, which is the selected site's but for a gallery found
+// on exhentai.org while E-Hentai is selected (`perform(siteOf:)`).
 //
 // Legacy ignored every response body here, so only transport failures are reported. The API
 // takes numeric ids; a gid, comment id or member id (no login) that is not a number throws
 // `AppError.unknown` before anything is sent, where legacy silently skipped the request.
 extension EhClient {
-    public func addFavorite(gid: String, token: String, category: Int) async throws {
-        try await perform { builder in
+    public func addFavorite(gid: String, token: String, category: Int, galleryURL: URL?) async throws {
+        try await perform(siteOf: galleryURL) { builder in
             try await fire(builder.favorGallery(gid: gid, token: token, favIndex: category))
         }
     }
 
-    public func removeFavorite(gid: String) async throws {
-        try await perform { builder in
+    public func removeFavorite(gid: String, galleryURL: URL?) async throws {
+        try await perform(siteOf: galleryURL) { builder in
             try await fire(builder.unfavorGallery(gid: gid))
         }
     }
 
     /// `rating` counts half stars, 1...10.
-    public func rate(gid: String, token: String, apiKey: String, rating: Int) async throws {
-        try await perform { builder in
+    public func rate(gid: String, token: String, apiKey: String, rating: Int, galleryURL: URL?) async throws {
+        try await perform(siteOf: galleryURL) { builder in
             try await fire(builder.rateGallery(
                 apiuid: memberID(for: builder.host), apikey: apiKey, gid: number(gid), token: token, rating: rating
             ))
@@ -43,9 +45,9 @@ extension EhClient {
 
     /// `vote` is 1 or -1.
     public func voteComment(
-        gid: String, token: String, commentID: String, apiKey: String, vote: Int
+        gid: String, token: String, commentID: String, apiKey: String, vote: Int, galleryURL: URL?
     ) async throws {
-        try await perform { builder in
+        try await perform(siteOf: galleryURL) { builder in
             try await fire(builder.voteGalleryComment(
                 apiuid: memberID(for: builder.host), apikey: apiKey, gid: number(gid), token: token,
                 commentID: number(commentID), commentVote: vote
@@ -55,9 +57,9 @@ extension EhClient {
 
     /// `vote` is 1 or -1. `tag` is the tag's vote keyword (`GalleryTag.Content.voteKeyword`).
     public func voteTag(
-        gid: String, token: String, tag: String, apiKey: String, vote: Int
+        gid: String, token: String, tag: String, apiKey: String, vote: Int, galleryURL: URL?
     ) async throws {
-        try await perform { builder in
+        try await perform(siteOf: galleryURL) { builder in
             try await fire(builder.voteGalleryTag(
                 apiuid: memberID(for: builder.host), apikey: apiKey, gid: number(gid), token: token,
                 tag: tag, vote: vote

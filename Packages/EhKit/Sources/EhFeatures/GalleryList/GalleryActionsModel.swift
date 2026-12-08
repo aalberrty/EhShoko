@@ -83,8 +83,9 @@ public final class GalleryActionsModel {
         guard isLoggedIn else { return }
         let client = client
         let gid = gallery.gid
+        let galleryURL = gallery.galleryURL
         perform(gid) {
-            try await client.removeFavorite(gid: gid)
+            try await client.removeFavorite(gid: gid, galleryURL: galleryURL)
         } onSuccess: { model in
             model.favoriteChanges[gid] = .removed
         }
@@ -95,8 +96,9 @@ public final class GalleryActionsModel {
         let client = client
         let gid = gallery.gid
         let token = gallery.token
+        let galleryURL = gallery.galleryURL
         perform(gid) {
-            try await client.addFavorite(gid: gid, token: token, category: folder)
+            try await client.addFavorite(gid: gid, token: token, category: folder, galleryURL: galleryURL)
         } onSuccess: { model in
             model.favoriteChanges[gid] = .added(folder: folder)
             if kind == .chosen, model.settings.lastFavoriteFolder != folder {

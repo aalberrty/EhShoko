@@ -16,6 +16,9 @@ import Synchronization
 ///   with the favourite as it now is, so the page and the reader's closing page show the
 ///   change (`PartHarnessGalleryPage`).
 /// - Other gallery pages and everything else: offline, so a gallery shows its stored page.
+/// - With `-HarnessSignInAnswer`, the sign-in form gets the challenge or no cookies; with
+///   `-HarnessGalleryNotice`, every gallery page is e-hentai.org's notice
+///   (`PartHarnessSiteNotices`).
 nonisolated struct PartHarnessTransport: HTTPTransport {
     let account: PartHarnessAccount
     let cookies: CookieStore
@@ -29,15 +32,15 @@ nonisolated struct PartHarnessTransport: HTTPTransport {
         if cookies.didLogin, let change = Self.favoriteChange(in: request, url: url) {
             await Self.site.setFavorite(gid: change.gid, folder: change.folder)
         }
-        let answer = await answer(to: url)
+        let answer = await answer(to: url, method: request.httpMethod ?? "GET")
         PartHarnessRequestLog.append(method: request.httpMethod ?? "GET", url: url, outcome: answer.outcome)
         if account.latency > 0 {
             try await Task.sleep(for: .seconds(account.latency))
         }
         guard let body = answer.body else { throw URLError(.notConnectedToInternet) }
         let response = HTTPURLResponse(
-            url: url, statusCode: 200, httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "text/html; charset=UTF-8"]
+            url: answer.respondingURL ?? url, statusCode: answer.status, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": "text/html; charset=UTF-8"].merging(answer.headers) { $1 }
         ) ?? HTTPURLResponse()
         return HTTPResponse(data: Data(body.utf8), response: response)
     }
@@ -45,9 +48,24 @@ nonisolated struct PartHarnessTransport: HTTPTransport {
     private struct Answer {
         let body: String?
         let outcome: String
+        var status = 200
+        var headers: [String: String] = [:]
+        /// Where the answer came from, when not from the URL asked.
+        var respondingURL: URL?
     }
 
-    private func answer(to url: URL) async -> Answer {
+    private func answer(to url: URL, method: String) async -> Answer {
+        if method == "POST", url.host == PartHarnessSiteNotices.forumHost, let sample = account.signInAnswer {
+            return switch sample {
+            case .challenge:
+                Answer(
+                    body: PartHarnessSiteNotices.challenge, outcome: "challenge", status: 403,
+                    headers: ["cf-mitigated": "challenge"]
+                )
+            case .rejected:
+                Answer(body: "<html><body></body></html>", outcome: "rejected")
+            }
+        }
         // Favourites added, moved or removed while signed in: accepted (the client reads no
         // body), so a one-tap Favourite earns the Favourite tip here as on the site.
         if url.path == "/gallerypopups.php", cookies.didLogin {
@@ -68,6 +86,14 @@ nonisolated struct PartHarnessTransport: HTTPTransport {
         case .list:
             guard account.loadsLists else { return Answer(body: nil, outcome: "offline") }
         case .gallery(let gid):
+            if account.showsGalleryNotice {
+                // The harness's galleries live on a made-up host; the notice is e-hentai.org's.
+                var ehentai = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                ehentai?.host = GalleryHost.ehentai.url.host()
+                return Answer(
+                    body: PartHarnessSiteNotices.removal, outcome: "notice", status: 404, respondingURL: ehentai?.url
+                )
+            }
             guard isSignedIn, let folder = await Self.site.favoriteChange(gid: gid),
                   let stored = await storedPage(gid: gid, folder: folder)
             else { return Answer(body: nil, outcome: "offline") }
@@ -125,6 +151,25 @@ nonisolated struct PartHarnessTransport: HTTPTransport {
         let defaults = UserDefaults.standard
         return defaults.string(forKey: "HarnessFixturePath\(folder)") ?? defaults.string(forKey: "HarnessFixturePath")
     }
+}
+
+/// Invented pages shaped like the site's notices, without script, token or gallery content.
+nonisolated enum PartHarnessSiteNotices {
+    static let forumHost = "forums.e-hentai.org"
+
+    /// Cloudflare's challenge page: its title, the text shown without script and the
+    /// challenge's options object.
+    static let challenge = """
+        <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title></head><body>\
+        <noscript><span id="challenge-error-text">Enable JavaScript and cookies to continue</span>\
+        </noscript><script>window._cf_chl_opt = {};</script></body></html>
+        """
+
+    /// e-hentai.org's notice for a gallery it does not show.
+    static let removal = """
+        <html><head><title>Gallery Not Available</title></head><body>\
+        <div class="d"><p>This gallery has been removed or is unavailable.</p></div></body></html>
+        """
 }
 
 /// `Documents/harness-requests.txt`: one line per request, in the order they were sent.

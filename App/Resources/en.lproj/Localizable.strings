@@ -31,7 +31,6 @@
 // MARK: Common value
 "common.value.stars" = "%@ stars";
 "common.value.pages" = "%@ pages";
-"common.value.times" = "%@ times";
 "common.value.day" = "%@ day";
 "common.value.days" = "%@ days";
 "common.value.hour" = "%@ hour";
@@ -48,7 +47,6 @@
 // MARK: TabItem
 "tab_item.title.home" = "Home";
 "tab_item.title.favorites" = "Favorites";
-"tab_item.title.setting" = "Settings";
 
 // MARK: ToolbarItem
 "toolbar_item.button.filters" = "Filters";
@@ -82,6 +80,10 @@
 "error_view.headline.exhentai_access_denied" = "ExHentai refused the sign-in";
 "error_view.headline.login_required" = "Sign-in required";
 "error_view.headline.server_error" = "Server error";
+"error_view.headline.challenge" = "Browser check needed";
+"error_view.headline.not_on_ehentai" = "Not on E-Hentai";
+"error_view.title.challenge" = "The site asked for a check that only a web page can answer, so this couldn't load. Sign in again on the web page in Settings › Account, then try again.";
+"error_view.title.not_on_ehentai" = "This gallery doesn't exist on E-Hentai. Try opening it with an account that can access ExHentai.";
 
 // MARK: ConfirmationDialog
 "confirmation_dialog.title.drop_database" = "Everything EhShoko has stored will be erased.\nDelete the database?";
@@ -171,6 +173,11 @@
 "login_view.title.login" = "Sign in";
 "login_view.title.username" = "Username";
 "login_view.title.password" = "Password";
+"login_view.button.web_login" = "Sign in on the web page";
+"login_view.challenge.title" = "The forum asks for a browser check";
+"login_view.challenge.body" = "The E-Hentai forum now checks each sign-in in a way only a web page can answer. Sign in on the forum's web page instead; EhShoko keeps that sign-in.";
+"login_view.failed.not_accepted" = "The forum didn't accept your sign-in. Check your username and password and try again, or sign in on the web page.";
+"login_view.web.finishing" = "Finishing sign-in…";
 
 // MARK: GeneralSettingView
 "general_setting_view.title.general" = "General";
@@ -213,11 +220,6 @@
 "enum.preferred_color_scheme.value.dark" = "Dark";
 // AppIconType
 "enum.app_icon_type.value.default" = "Default";
-"enum.app_icon_type.value.ukiyoe" = "Ukiyo-e";
-"enum.app_icon_type.value.developer" = "Developer";
-"enum.app_icon_type.value.stand_with_ukraine_2022" = "Stand with Ukraine (2022)";
-"enum.app_icon_type.value.not_my_president" = "NOT MY PRESIDENT";
-// ListDisplayMode
 
 // MARK: AppIconView
 "app_icon_view.title.app_icon" = "App icon";
@@ -260,7 +262,6 @@
 "archives_view.button.download_to_hath_client" = "Send to H@H client";
 // HathArchive
 "struct.hath_archive.price.free" = "Free";
-"struct.hath_archive.price.not_available" = "Unavailable";
 // ArchiveResolution
 "enum.archive_resolution.value.original" = "Original";
 
@@ -509,10 +510,6 @@
 
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "Thumbnail labels";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "Labels";
-
-"eh_setting_view.section.title.hath_local_network_host" = "H@H client on your network";
-"eh_setting_view.title.ip_address_port" = "IP address and port";
-"eh_setting_view.description.ip_address_port" = "Use this if an H@H client runs on your local network behind the same public IP you browse from, and your router can't route requests back to its own address.\nIf the client runs on the device you browse with, enter the loopback address (127.0.0.1:port). If it runs on another device on your network, enter that device's local IP address. Some browsers block sites from opening local addresses; you may need to allow the site for this to work.";
 
 "eh_setting_view.section.title.original_images" = "Load the original files instead of resampled copies. A resampled copy is still used when you've chosen a width other than Automatic above and the image is wider, or when the original is over 10 MiB (4 MiB in galleries older than a year).";
 "eh_setting_view.title.use_original_images" = "Use original images";

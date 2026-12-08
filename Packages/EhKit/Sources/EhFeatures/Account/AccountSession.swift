@@ -47,17 +47,23 @@ import Observation
         }
     }
 
-    /// Account upkeep after launch or login. Does nothing when not logged in. Never throws:
-    /// failures are logged and left for the next run.
+    /// Account upkeep after launch. Does nothing when not logged in. Never throws: failures
+    /// are logged and left for the next run.
     ///
     /// Fetches `igneous` first when ExHentai has credentials without it, because the
     /// remaining requests go to the selected host, which may be ExHentai. The favourite
     /// category names and the app's settings profile are then fetched concurrently.
     public func refresh() async {
+        await refresh(afterSignIn: false)
+    }
+
+    /// - Parameter afterSignIn: The upkeep a sign-in started; an `igneous` it obtains moves
+    ///   the site to ExHentai, as one the sign-in brought does. Launch never moves it.
+    private func refresh(afterSignIn: Bool) async {
         cookiesDidChange()
         guard isLoggedIn else { return }
-        if cookies.shouldFetchIgneous {
-            await fetchIgneous()
+        if cookies.shouldFetchIgneous, await fetchIgneous(), afterSignIn {
+            selectExhentai()
         }
         async let categories: Void = refreshFavoriteCategories()
         async let profile: Void = pinAppProfile()
@@ -79,13 +85,21 @@ import Observation
 
     /// Call when a login (form or web) has stored its cookies: tidies them like launch does
     /// and starts the account upkeep.
+    ///
+    /// A sign-in that gives ExHentai a usable `igneous`, here or in its upkeep, selects
+    /// ExHentai once: a user who can use it should not have to pick it. The user can switch
+    /// back in Settings › Account, and nothing switches it again until the next sign-in.
     public func loginDidComplete() {
         cookies.removeYay()
         cookies.syncExCookies()
         cookies.fulfillAnotherHostField()
+        cookies.shareForumCookies()
         cookiesDidChange()
+        if cookies.hasExhentaiLogin {
+            selectExhentai()
+        }
         loginUpkeep?.cancel()
-        loginUpkeep = Task { await refresh() }
+        loginUpkeep = Task { await refresh(afterSignIn: true) }
     }
 
     /// Points the selected host's `sp` cookie at the settings profile `value`.
@@ -100,14 +114,25 @@ import Observation
 // MARK: Upkeep steps
 
 private extension AccountSession {
-    func fetchIgneous() async {
+    /// Whether ExHentai now has a usable `igneous`.
+    func fetchIgneous() async -> Bool {
         do {
             try await client.fetchIgneous()
             // The image host needs the new cookie too; launch only copies it on the next run.
             cookies.syncExCookies()
             cookiesDidChange()
+            return true
         } catch {
             report(error, "Fetching igneous")
+            // A refusal removed the `yay` cookie the way back set.
+            cookiesDidChange()
+            return false
+        }
+    }
+
+    func selectExhentai() {
+        if settings.galleryHost != .exhentai {
+            settings.galleryHost = .exhentai
         }
     }
 

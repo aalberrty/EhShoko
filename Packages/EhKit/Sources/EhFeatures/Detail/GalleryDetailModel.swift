@@ -14,7 +14,10 @@ import Observation
 /// of them is not re-rendered by a refresh that left it as it was.
 @Observable
 public final class GalleryDetailModel {
-    public let gallery: Gallery
+    /// The gallery as opened, with the address its page was last loaded from: a gallery
+    /// E-Hentai does not show moves to exhentai.org once the client found it there, and its
+    /// reader, history and Continue follow.
+    public internal(set) var gallery: Gallery
 
     // MARK: Content
 
@@ -75,6 +78,8 @@ public final class GalleryDetailModel {
     /// What the opener asked for; run once, after the first load.
     @ObservationIgnored private var pendingIntent: DetailIntent?
     @ObservationIgnored private var initialLoad: Task<Void, Never>?
+    /// The history's last write for this visit (`GalleryDetailModel+History`).
+    @ObservationIgnored var recording: Task<Void, Never>?
     /// Counts the fetched pages that were applied. What is prepared off the main actor for a
     /// page (or for what is stored, which is older than any page) is dropped when a newer
     /// page has been applied meanwhile.
@@ -168,14 +173,14 @@ public final class GalleryDetailModel {
                 Task { await tagTranslations.load() }
             }
             followReadingProgress()
+            record(gallery)
             initialLoad = tasks.run("load") { [weak self, database, gallery] in
-                async let recorded: Void = GalleryDetailModel.recordOpened(gallery, in: database)
                 let fetch = self?.fetch()
                 let stored = await StoredDetail.read(gid: gallery.gid, from: database)
                 await self?.applyStored(stored)
                 self?.scheduleIntent()
                 await fetch?.value
-                await recorded
+                await self?.recording?.value
             }
         }
         await initialLoad?.value
@@ -228,6 +233,7 @@ public final class GalleryDetailModel {
         case .success(let response):
             appliedFetches += 1
             let fetch = appliedFetches
+            follow(response.galleryURL)
             apiKey = response.apiKey
             userStore.updateAPIKey(response.apiKey)
             setDetail(response.detail, titles: titles ?? self.titles)
@@ -332,10 +338,6 @@ public final class GalleryDetailModel {
                 logger.error("Could not store the detail of a gallery: \(error)", category: "Detail")
             }
         }
-    }
-
-    nonisolated private static func recordOpened(_ gallery: Gallery, in database: AppDatabase) async {
-        try? await database.recordOpened(gallery)
     }
 
     /// Legacy stored every greeting and announced it when it brought something and the New Dawn

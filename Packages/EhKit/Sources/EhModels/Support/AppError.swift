@@ -18,6 +18,16 @@ public enum AppError: Error, Sendable, Identifiable, Hashable {
     case loginRequired
     /// The server failed with this HTTP status and sent no readable page.
     case serverError(Int)
+    /// Cloudflare answered with its challenge page (`cf-mitigated: challenge`), which only a
+    /// browser can pass: the forum's sign-in form, or ExHentai's sign-in passing through it.
+    case challenged
+    /// e-hentai.org showed its notice that a gallery is removed or unavailable. E-Hentai shows
+    /// it for every gallery that is only on ExHentai, so it is not a removal; the client has
+    /// already tried ExHentai when it could.
+    case notOnEhentai
+    /// The forum answered the sign-in form without signing in: wrong credentials, or a form
+    /// it wants answered in a browser.
+    case loginNotAccepted
     case noUpdates
     case notFound
     case unknown
@@ -31,8 +41,8 @@ extension AppError {
     public var isRetryable: Bool {
         switch self {
         case .databaseCorrupted, .ipBanned, .networkingFailed, .parseFailed,
-             .exhentaiAccessDenied, .loginRequired, .serverError,
-             .noUpdates, .notFound, .unknown, .webImageFailed:
+             .exhentaiAccessDenied, .loginRequired, .serverError, .challenged, .notOnEhentai,
+             .loginNotAccepted, .noUpdates, .notFound, .unknown, .webImageFailed:
             true
         case .copyrightClaim, .expunged:
             false
@@ -52,6 +62,9 @@ extension AppError {
         case .exhentaiAccessDenied: "ExHentai Access Denied"
         case .loginRequired: "Login Required"
         case .serverError(let status): "Server Error \(status)"
+        case .challenged: "Cloudflare Challenge"
+        case .notOnEhentai: "Not on E-Hentai"
+        case .loginNotAccepted: "Login Not Accepted"
         case .noUpdates: "No updates available"
         case .notFound: "Not found"
         case .unknown: "Unknown Error"

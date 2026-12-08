@@ -31,7 +31,6 @@
 // MARK: Common value
 "common.value.stars" = "星 %@ つ";
 "common.value.pages" = "%@ ページ";
-"common.value.times" = "%@ 回";
 "common.value.day" = "%@ 日";
 "common.value.days" = "%@ 日";
 "common.value.hour" = "%@ 時間";
@@ -48,7 +47,6 @@
 // MARK: TabItem
 "tab_item.title.home" = "ホーム";
 "tab_item.title.favorites" = "お気に入り";
-"tab_item.title.setting" = "設定";
 
 // MARK: ToolbarItem
 "toolbar_item.button.filters" = "フィルタ";
@@ -82,6 +80,10 @@
 "error_view.headline.exhentai_access_denied" = "ExHentai がログインを拒否しました";
 "error_view.headline.login_required" = "ログインが必要です";
 "error_view.headline.server_error" = "サーバエラー";
+"error_view.headline.challenge" = "ブラウザでの確認が必要です";
+"error_view.headline.not_on_ehentai" = "E-Hentai にはありません";
+"error_view.title.challenge" = "サイトが Web ページでしか応えられない確認を求めたため、読み込めませんでした。「設定 › アカウント」で Web ページからもう一度ログインしてから、再度試してください。";
+"error_view.title.not_on_ehentai" = "このギャラリーは E-Hentai 上に存在しません。ExHentai にアクセスできるアカウントで開いてみてください。";
 
 // MARK: ConfirmationDialog
 "confirmation_dialog.title.drop_database" = "EhShoko に保存されているものがすべて消去されます。\nデータベースを削除しますか？";
@@ -171,6 +173,11 @@
 "login_view.title.login" = "ログイン";
 "login_view.title.username" = "ユーザ名";
 "login_view.title.password" = "パスワード";
+"login_view.button.web_login" = "Web ページでログイン";
+"login_view.challenge.title" = "フォーラムがブラウザでの確認を求めています";
+"login_view.challenge.body" = "E-Hentai のフォーラムは、ログインのたびに Web ページでしか応えられない確認を求めるようになりました。代わりにフォーラムの Web ページでログインしてください。EhShoko はそのログインを引き継ぎます。";
+"login_view.failed.not_accepted" = "フォーラムでログインできませんでした。ユーザ名とパスワードを確認してもう一度試すか、Web ページでログインしてください。";
+"login_view.web.finishing" = "ログインを完了しています…";
 
 // MARK: GeneralSettingView
 "general_setting_view.title.general" = "一般";
@@ -213,11 +220,6 @@
 "enum.preferred_color_scheme.value.dark" = "ダーク";
 // AppIconType
 "enum.app_icon_type.value.default" = "デフォルト";
-"enum.app_icon_type.value.ukiyoe" = "浮世絵";
-"enum.app_icon_type.value.developer" = "開発者";
-"enum.app_icon_type.value.stand_with_ukraine_2022" = "ウクライナと連帯（2022）";
-"enum.app_icon_type.value.not_my_president" = "NOT MY PRESIDENT";
-// ListDisplayMode
 
 // MARK: AppIconView
 "app_icon_view.title.app_icon" = "Appアイコン";
@@ -260,7 +262,6 @@
 "archives_view.button.download_to_hath_client" = "H@H クライアントに送信";
 // HathArchive
 "struct.hath_archive.price.free" = "無料";
-"struct.hath_archive.price.not_available" = "利用不可";
 // ArchiveResolution
 "enum.archive_resolution.value.original" = "オリジナル";
 
@@ -509,10 +510,6 @@
 
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "サムネイルのラベル";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "ラベル";
-
-"eh_setting_view.section.title.hath_local_network_host" = "ネットワーク上の H@H クライアント";
-"eh_setting_view.title.ip_address_port" = "IP アドレスとポート";
-"eh_setting_view.description.ip_address_port" = "閲覧に使うのと同じグローバル IP の背後で、ローカルネットワーク上に H@H クライアントを動かしていて、ルーターが自分のアドレスへの要求を戻せない場合に使います。\nクライアントが閲覧に使う端末で動いている場合は、ループバックアドレス（127.0.0.1:ポート）を入力します。ネットワーク上の別の端末で動いている場合は、その端末のローカル IP アドレスを入力します。ブラウザによってはサイトがローカルアドレスを開けないため、このサイトを許可する必要があります。";
 
 "eh_setting_view.section.title.original_images" = "再サンプリング版ではなくオリジナルのファイルを読み込みます。上で「自動」以外の幅を選んでいて画像がそれより広い場合や、オリジナルが 10 MiB（1 年以上前のギャラリーでは 4 MiB）を超える場合は、再サンプリング版が使われます。";
 "eh_setting_view.title.use_original_images" = "オリジナル画像を使う";

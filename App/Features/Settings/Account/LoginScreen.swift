@@ -3,7 +3,9 @@ import SwiftUI
 
 /// Settings › Sign in: username / password over a wave background, plus the web login, on the
 /// look's colours. The fields are filled cards (content, not glass); the button that signs in
-/// is the one control on glass.
+/// is the one control on glass, and a failure's web sign-in button under it the other. Nothing
+/// scrolls, so neither is glass inside scrolling content: a failure shows once the sign-in has
+/// dropped the keyboard, and hides while a field is edited.
 struct LoginScreen: View {
     @State private var model = LoginModel()
     @State private var loginTask: Task<Void, Never>?
@@ -15,22 +17,7 @@ struct LoginScreen: View {
         ZStack {
             look.surface.ignoresSafeArea()
             LoginBackground()
-            VStack(spacing: Tokens.Spacing.large) {
-                LoginField(
-                    title: L10n.Localizable.LoginView.Title.username, text: $model.username,
-                    field: .username, focusedField: $focusedField
-                )
-                LoginField(
-                    title: L10n.Localizable.LoginView.Title.password, text: $model.password,
-                    field: .password, focusedField: $focusedField
-                )
-                LoginButton(isLoading: model.loginState.isLoading, isDisabled: model.isLoginDisabled) {
-                    run { await model.login() }
-                }
-                .padding(.top, Tokens.Spacing.xxLarge)
-            }
-            .frame(maxWidth: 360)
-            .padding(.horizontal, Tokens.Spacing.xxLarge * 2)
+            form
         }
         .onSubmit { run { await model.submit() } }
         // Two-way sync between the model's focus decisions and the keyboard.
@@ -66,6 +53,30 @@ struct LoginScreen: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: model.webLoginURL) { _, new in new != nil }
         .navigationTitle(L10n.Localizable.LoginView.Title.login)
+    }
+
+    private var form: some View {
+        VStack(spacing: Tokens.Spacing.large) {
+            LoginField(
+                title: L10n.Localizable.LoginView.Title.username, text: $model.username,
+                field: .username, focusedField: $focusedField
+            )
+            LoginField(
+                title: L10n.Localizable.LoginView.Title.password, text: $model.password,
+                field: .password, focusedField: $focusedField
+            )
+            LoginButton(isLoading: model.loginState.isLoading, isDisabled: model.isLoginDisabled) {
+                run { await model.login() }
+            }
+            .padding(.top, Tokens.Spacing.xxLarge)
+            // Hidden while a field is edited, so the keyboard never pushes the fields away.
+            if let error = model.loginState.failed, focusedField == nil {
+                LoginFailureView(error: error, webLogin: model.isWebLoginAvailable ? { model.presentWebLogin() } : nil)
+                    .padding(.top, Tokens.Spacing.large)
+            }
+        }
+        .frame(maxWidth: 360)
+        .padding(.horizontal, Tokens.Spacing.xxLarge * 2)
     }
 
     private var isPresentingWebLogin: Binding<Bool> {
