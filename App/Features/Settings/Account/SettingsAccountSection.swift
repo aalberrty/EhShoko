@@ -68,19 +68,24 @@ private struct SettingsAccountHeader: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The picture the web sign-in saved; never the forum's address (`AccountPicture`).
     @ViewBuilder private var avatar: some View {
-        let size = Self.avatarSize
-        if isSignedIn, let url = user.avatarURL {
-            RemoteImage(url: url, size: CGSize(width: size, height: size), contentMode: .fill, cornerRadius: size / 2)
+        if isSignedIn, let file = user.pictureFile {
+            AccountPicture(fileName: file, size: Self.avatarSize) { defaultAvatar }
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: "person.crop.circle")
-                .font(.system(size: size * 0.5))
-                .foregroundStyle(look.secondaryLabel)
-                .frame(width: size, height: size)
-                .background(look.fill, in: .circle)
-                .accessibilityHidden(true)
+            defaultAvatar
         }
+    }
+
+    private var defaultAvatar: some View {
+        let size = Self.avatarSize
+        return Image(systemName: "person.crop.circle")
+            .font(.system(size: size * 0.5))
+            .foregroundStyle(look.secondaryLabel)
+            .frame(width: size, height: size)
+            .background(look.fill, in: .circle)
+            .accessibilityHidden(true)
     }
 
     private var title: String {

@@ -64,15 +64,23 @@ private struct WebPageAccountView: View {
         .task { await load() }
         .onChange(of: page.isLoading) { _, isLoading in
             guard !isLoading, let url = page.url, let onLoginFinished else { return }
-            signIn.loadDidEnd(
-                at: url, store: cookieStore, open: { _ = page.load(URLRequest(url: $0)) }, finish: onLoginFinished
-            )
+            signIn.loadDidEnd(at: url, in: signInWebView, finish: onLoginFinished)
         }
         .onDisappear {
             if let onLoginFinished {
                 signIn.close(store: cookieStore, finish: onLoginFinished)
             }
         }
+    }
+
+    private var signInWebView: WebSignInWebView {
+        WebSignInWebView(
+            cookieStore: cookieStore,
+            load: { [page] in _ = page.load(URLRequest(url: $0)) },
+            callJavaScript: { [page] body, arguments in
+                try await page.callJavaScript(body, arguments: arguments, contentWorld: .defaultClient)
+            }
+        )
     }
 
     private func load() async {
