@@ -5,7 +5,7 @@ import EhNetworking
 import Foundation
 import Observation
 
-/// The account settings screen: host, login / logout, the login cookies of each host.
+/// The account settings screen: login / logout, the login cookies of each host.
 @Observable public final class AccountSettingModel {
     /// One editable login cookie.
     nonisolated public enum CookieField: Hashable, Sendable, CaseIterable {
@@ -51,12 +51,6 @@ import Observation
 
     /// Changes when the cookies may have changed; the screen then calls `syncCookies()`.
     public var cookieRevision: Int { session.cookieRevision }
-
-    /// Changing it does not reload any list; legacy did not either.
-    public var galleryHost: GalleryHost {
-        get { settings.galleryHost }
-        set { settings.galleryHost = newValue }
-    }
 
     /// The web views open pages directly, which domain fronting cannot route.
     public var isTagsManagementAvailable: Bool {
@@ -119,7 +113,7 @@ import Observation
 
     public func presentTagsManagement() {
         guard isTagsManagementAvailable else { return }
-        destination = .webView(EhRequestBuilder(host: galleryHost).myTagsURL)
+        destination = .webView(EhRequestBuilder(host: settings.galleryHost).myTagsURL)
     }
 
     /// Signs out, and removes the forum picture the session forgot with the rest of the user.

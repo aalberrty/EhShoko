@@ -22,6 +22,7 @@ import UIKit
 /// | `-HarnessFixturePath <file>`, `-HarnessFixturePath<n> <file>` | A favourites page from a file on the Mac, which a simulator can read, for every folder or for folder n (`all` for All), instead of the generated one. |
 /// | `-HarnessSignInAnswer challenge` or `rejected` | The sign-in form's request is answered with Cloudflare's challenge (403), or accepted without the sign-in cookies, as the forum does for a wrong password. |
 /// | `-HarnessProfile YES` | With `-HarnessSignedIn`: the forum profile a web sign-in would have read, an invented name and a plain generated picture, in a picture folder of the harness's own. |
+/// | `-HarnessSettingsPage <file>` | Signed in, the site's account settings page (`uconfig.php`) is that file on the Mac, for every request to it. |
 /// | `-HarnessGalleryNotice YES` | Every gallery page answers with e-hentai.org's "removed or unavailable" notice (404), as it does for a gallery only ExHentai shows. |
 ///
 /// Every request the client is asked for is written to `Documents/harness-requests.txt`, one

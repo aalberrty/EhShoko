@@ -119,16 +119,15 @@ import Testing
         #expect(model.copyCount == 1)
     }
 
-    @Test func switchingHostPersistsAndRetargetsTagsManagement() async throws {
+    @Test func tagsManagementOpensOnTheSiteInUse() async throws {
         let harness = try await AccountHarness()
         let model = harness.make { AccountSettingModel() }
-        #expect(model.galleryHost == .ehentai)
-
-        model.galleryHost = .exhentai
-
-        #expect(harness.settings.galleryHost == .exhentai)
-        #expect(harness.settings.galleryHostProvider.current == .exhentai)
         model.presentTagsManagement()
+        #expect(model.destination == .webView(URL(string: "https://e-hentai.org/mytags")!))
+
+        harness.settings.galleryHost = .exhentai
+        model.presentTagsManagement()
+
         #expect(model.destination == .webView(URL(string: "https://exhentai.org/mytags")!))
     }
 

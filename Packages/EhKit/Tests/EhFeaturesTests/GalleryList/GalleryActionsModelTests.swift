@@ -11,8 +11,9 @@ import Testing
     private let settings = SettingsStore(defaults: UserDefaults(suiteName: "F5Tests-\(UUID().uuidString)")!)
 
     private func makeModel(_ env: ListTestEnvironment) -> GalleryActionsModel {
-        withDependencies { $0.settings = settings } operation: {
-            env.make { GalleryActionsModel() }
+        // Inside `make`, which installs the environment's own settings.
+        env.make {
+            withDependencies { $0.settings = settings } operation: { GalleryActionsModel() }
         }
     }
 

@@ -13,8 +13,9 @@ import Observation
 /// left for good) or when the list is replaced. The view's tasks only start them and wait for
 /// them; a cancelled view task stops waiting at once, so it does not keep the model alive:
 /// - `.task(id: model.loadTrigger) { await model.loadIfNeeded() }` performs the first load, and
-///   loads again after `retry()`, `reload()`, `reset(to:)` or `jumpToPage(_:)`, and when the screen
-///   swaps in another list (a Toplists period, a Favorites folder);
+///   loads again after `retry()`, `reload()`, `reset(to:)` or `jumpToPage(_:)`, when the screen
+///   swaps in another list (a Toplists period, a Favorites folder), and from the start when
+///   the app moves to the other site (`GalleryListModel+Triggers`);
 /// - `.refreshable { await model.refresh() }`;
 /// - the pagination footer runs `.task(id: model.paginationTrigger) { await model.loadMore() }`,
 ///   so the next page loads when the end of the list comes into view, again after each page
@@ -39,21 +40,6 @@ public final class GalleryListModel {
         case failed
         /// No more pages.
         case end
-    }
-
-    /// The id of the view task that runs `loadIfNeeded()`.
-    public struct LoadTrigger: Hashable, Sendable {
-        /// A screen that swaps in another list keeps the same view, and a new list's request
-        /// counter starts at 0 like every other's, so the list's identity must be part of the id.
-        /// The list shown before a swap is still retained by its screen, so its identifier
-        /// cannot be reused by the new list.
-        let list: ObjectIdentifier
-        let request: Int
-    }
-
-    public struct PaginationTrigger: Hashable, Sendable {
-        let pagesLoaded: Int
-        let retries: Int
     }
 
     public private(set) var source: GalleryListSource
@@ -96,12 +82,16 @@ public final class GalleryListModel {
     /// by whatever bumps `generation` and so supersedes it.
     @ObservationIgnored private var firstPageLoad: Task<Void, Never>?
     @ObservationIgnored private var nextPageLoad: Task<Void, Never>?
+    /// The site the shown galleries came from; `nil` before the first load and for lists that
+    /// always come from one site.
+    @ObservationIgnored var loadedSite: GalleryHost?
 
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.filterStore) private var filterStore
     @ObservationIgnored @Dependency(\.cookieStore) private var cookieStore
     @ObservationIgnored @Dependency(\.userStore) private var userStore
     @ObservationIgnored @Dependency(\.database) private var database
+    @ObservationIgnored @Dependency(\.settings) var settings
 
     public init(source: GalleryListSource) {
         self.source = source
@@ -126,7 +116,7 @@ public final class GalleryListModel {
     /// Changes whenever the view should run `loadIfNeeded()` again, including when the view is
     /// handed a different list.
     public var loadTrigger: LoadTrigger {
-        LoadTrigger(list: ObjectIdentifier(self), request: loadRequest)
+        LoadTrigger(list: ObjectIdentifier(self), request: loadRequest, site: siteInUse)
     }
 
     public var hasNextPage: Bool { nextRequest != nil }
@@ -144,6 +134,10 @@ public final class GalleryListModel {
     /// Loads the first page unless it is loaded already. Checks the login first, so a screen that
     /// needed a login loads by itself once the user comes back logged in.
     public func loadIfNeeded() async {
+        if isFromOtherSite {
+            loadedSite = nil
+            startOver(from: .first)
+        }
         guard updateLoginState(), needsLoad else { return }
         await loadFirstPage(firstRequest)
     }
@@ -194,7 +188,7 @@ public final class GalleryListModel {
             return
         }
         guard !Task.isCancelled, !needsLogin, !loadingState.isLoading, !entries.isEmpty,
-              let request = nextRequest
+              !isFromOtherSite, let request = nextRequest
         else { return }
         let token = generation
         let previous = footerState
@@ -247,6 +241,7 @@ public final class GalleryListModel {
         let token = generation
         let previous = loadingState
         firstRequest = request
+        loadedSite = siteInUse
         loadingState = .loading
         // A next page still in flight belongs to the list being replaced.
         cancelNextPage()

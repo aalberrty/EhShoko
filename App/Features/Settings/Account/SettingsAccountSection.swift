@@ -1,20 +1,16 @@
 import EhCore
 import EhFeatures
-import EhModels
 import SwiftUI
 
-/// The account card at the top of the Settings page: who is signed in, the site, and the
-/// account's screens. It shows what is stored and never waits for the network.
+/// The account card at the top of the Settings page: who is signed in and the account's
+/// screens. It shows what is stored and never waits for the network. The app picks the site
+/// by itself (`AccountSession+Site`), so there is no control for it.
 struct SettingsAccountSection: View {
     @State private var model = AccountSettingModel()
 
     var body: some View {
         Section {
-            // The card's head: no rule between the account and its site.
             SettingsAccountHeader(isSignedIn: model.isLoggedIn)
-                .listRowSeparator(.hidden, edges: .bottom)
-            HostPicker(selection: $model.galleryHost)
-                .listRowSeparator(.hidden, edges: .top)
             if model.isLoggedIn {
                 NavigationLink(value: Route.settings(.ehSetting)) {
                     SettingsRowLabel(symbol: "person.crop.circle", title: L10n.Localizable.Settings.Account.site)
@@ -101,22 +97,6 @@ private struct SettingsAccountHeader: View {
             return L10n.Localizable.Settings.Account.SignedIn.credits(credits)
         }
         return user.displayName == nil ? nil : L10n.Localizable.Settings.Account.signedIn
-    }
-}
-
-/// E-Hentai or ExHentai: the site every request goes to.
-private struct HostPicker: View {
-    @Binding var selection: GalleryHost
-
-    var body: some View {
-        Picker(selection: $selection) {
-            ForEach(GalleryHost.allCases) { host in
-                Text(verbatim: host.rawValue).tag(host)
-            }
-        } label: {
-            EmptyView()
-        }
-        .pickerStyle(.segmented)
     }
 }
 
