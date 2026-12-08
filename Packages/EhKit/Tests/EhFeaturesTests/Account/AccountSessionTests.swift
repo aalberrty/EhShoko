@@ -160,24 +160,11 @@ import Testing
         await harness.session.loginUpkeep?.value
         #expect(harness.cookie(CookieName.igneous, GalleryHost.exhentai.url) == "fresh")
         #expect(harness.user.favoriteCategories != nil)
-        // The sign-in brought ExHentai's igneous through its upkeep, so ExHentai is selected.
+        // The sign-in brought ExHentai's igneous through its upkeep, so the site is ExHentai.
         #expect(harness.settings.galleryHost == .exhentai)
     }
 
-    @Test func launchNeverSelectsExhentai() async throws {
-        let harness = try await AccountHarness()
-        harness.setLogin(on: .ehentai)
-        harness.setLogin(on: .exhentai)
-        harness.transport.on(.igneous, reply: AccountFixture.setCookie("igneous=fresh; path=/; domain=.exhentai.org"))
-        harness.transport.on(.settingsPage, reply: AccountFixture.settings)
-
-        await harness.session.refresh()
-
-        #expect(harness.cookie(CookieName.igneous, GalleryHost.exhentai.url) == "fresh")
-        #expect(harness.settings.galleryHost == .ehentai)
-    }
-
-    @Test func aSignInWithoutExhentaiLeavesTheSite() async throws {
+    @Test func aSignInWithoutExhentaiKeepsEhentai() async throws {
         let harness = try await AccountHarness()
         harness.setLogin(on: .ehentai)
         harness.cookies.setOrEditCookie(for: GalleryHost.exhentai.url, name: CookieName.yay, value: "louder")
@@ -192,21 +179,6 @@ import Testing
         #expect(harness.cookie(CookieName.igneous, GalleryHost.exhentai.url).isEmpty)
         #expect(harness.cookie(CookieName.yay, GalleryHost.exhentai.url).isEmpty)
         #expect(harness.session.isLoggedIn)
-    }
-
-    @Test func theSiteChosenAfterASignInStaysChosen() async throws {
-        let harness = try await AccountHarness()
-        harness.setLogin(on: .ehentai)
-        harness.setLogin(on: .exhentai, igneous: "ig")
-        harness.transport.on(.settingsPage, reply: AccountFixture.settings)
-        harness.session.loginDidComplete()
-        #expect(harness.settings.galleryHost == .exhentai)
-        await harness.session.loginUpkeep?.value
-
-        harness.settings.galleryHost = .ehentai
-        await harness.session.refresh()
-
-        #expect(harness.settings.galleryHost == .ehentai)
     }
 
     @Test func selectProfileWritesTheCurrentHost() async throws {

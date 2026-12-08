@@ -140,7 +140,7 @@ import Testing
         // The forum receives the login too, where ExHentai asks whether the user is signed in.
         #expect(harness.cookie(CookieName.ipbMemberId, Self.forum) == "7")
         await harness.session.loginUpkeep?.value
-        // ExHentai refused (an empty page), so the site stays as it was.
+        // ExHentai refused (an empty page), so the site is E-Hentai.
         #expect(harness.settings.galleryHost == .ehentai)
     }
 
