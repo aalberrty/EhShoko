@@ -31,7 +31,6 @@
 // MARK: Common value
 "common.value.stars" = "%@ 颗星";
 "common.value.pages" = "%@ 页";
-"common.value.times" = "%@ 次";
 "common.value.day" = "%@ 天";
 "common.value.days" = "%@ 天";
 "common.value.hour" = "%@ 小时";
@@ -48,7 +47,6 @@
 // MARK: TabItem
 "tab_item.title.home" = "主页";
 "tab_item.title.favorites" = "收藏";
-"tab_item.title.setting" = "设置";
 
 // MARK: ToolbarItem
 "toolbar_item.button.filters" = "筛选";
@@ -75,13 +73,17 @@
 "error_view.title.ip_banned" = "由于短时间内载入了过多页面，看起来像是在自动下载，网站已暂时封锁你的 IP 地址。封锁将在 %@后解除。";
 "error_view.title.copyright_claim" = "因 %@ 提出版权主张，此画廊已被下架。";
 "error_view.title.gallery_unavailable" = "此画廊已被移除或无法查看。";
-"error_view.title.exhentai_access_denied" = "ExHentai 未接受你的登录。登录可能已过期，或该账户没有 ExHentai 的访问权限。请在“设置 › 账户”中重新登录，或在那里切换到 E-Hentai。";
+"error_view.title.exhentai_access_denied" = "ExHentai 未接受你的登录。登录可能已过期，或该账户没有 ExHentai 的访问权限。EhShoko 暂时使用 E-Hentai，下次打开 App 或在“设置 › 账户”中登录时会再次尝试 ExHentai。";
 "error_view.title.login_required" = "此页面需要登录，但你尚未登录或登录已过期。请在“设置 › 账户”中重新登录。";
 "error_view.title.server_error" = "服务器返回了错误 %@，而不是页面。服务器可能暂时无法访问。";
 "error_view.headline.parse_failed" = "无法读取页面";
 "error_view.headline.exhentai_access_denied" = "ExHentai 拒绝了登录";
 "error_view.headline.login_required" = "需要登录";
 "error_view.headline.server_error" = "服务器错误";
+"error_view.headline.challenge" = "需要浏览器验证";
+"error_view.headline.not_on_ehentai" = "E-Hentai 上不存在";
+"error_view.title.challenge" = "网站要求进行只有网页才能完成的验证，因此无法加载。请在“设置 › 账户”中通过网页重新登录，然后再试。";
+"error_view.title.not_on_ehentai" = "E-Hentai 上不存在此画廊，可尝试使用可访问 ExHentai 的账户打开。";
 
 // MARK: ConfirmationDialog
 "confirmation_dialog.title.drop_database" = "EhShoko 存储的所有内容都将被抹掉。\n要删除数据库吗？";
@@ -171,6 +173,11 @@
 "login_view.title.login" = "登录";
 "login_view.title.username" = "用户名";
 "login_view.title.password" = "密码";
+"login_view.button.web_login" = "在网页上登录";
+"login_view.challenge.title" = "论坛要求进行浏览器验证";
+"login_view.challenge.body" = "E-Hentai 论坛现在会对每次登录进行只有网页才能完成的验证。请改为在论坛网页上登录，EhShoko 会沿用该登录。";
+"login_view.failed.not_accepted" = "论坛未接受此次登录。请检查用户名和密码后再试，或在网页上登录。";
+"login_view.web.finishing" = "正在完成登录…";
 
 // MARK: GeneralSettingView
 "general_setting_view.title.general" = "通用";
@@ -180,7 +187,7 @@
 "general_setting_view.title.translates_tags" = "翻译标签";
 "general_setting_view.title.shows_tags_search_suggestion" = "搜索时推荐标签";
 "general_setting_view.title.shows_images_in_tags" = "在标签中显示图像";
-"general_setting_view.title.redirects_links_to_the_selected_host" = "在所选网站打开链接";
+"general_setting_view.title.redirects_links_to_the_selected_host" = "在当前使用的网站打开链接";
 "general_setting_view.title.detects_links_from_clipboard" = "检查剪贴板中的链接";
 "general_setting_view.title.background_blur_radius" = "在 App 切换器中模糊显示";
 "general_setting_view.button.logs" = "日志";
@@ -213,11 +220,6 @@
 "enum.preferred_color_scheme.value.dark" = "深色";
 // AppIconType
 "enum.app_icon_type.value.default" = "默认";
-"enum.app_icon_type.value.ukiyoe" = "浮世绘";
-"enum.app_icon_type.value.developer" = "开发者";
-"enum.app_icon_type.value.stand_with_ukraine_2022" = "声援乌克兰（2022）";
-"enum.app_icon_type.value.not_my_president" = "NOT MY PRESIDENT";
-// ListDisplayMode
 
 // MARK: AppIconView
 "app_icon_view.title.app_icon" = "App 图标";
@@ -260,7 +262,6 @@
 "archives_view.button.download_to_hath_client" = "发送到 H@H 客户端";
 // HathArchive
 "struct.hath_archive.price.free" = "免费";
-"struct.hath_archive.price.not_available" = "不可用";
 // ArchiveResolution
 "enum.archive_resolution.value.original" = "原图";
 
@@ -368,8 +369,8 @@
 
 "eh_setting_view.section.title.image_load_settings" = "图像载入";
 "eh_setting_view.title.load_images_through_the_hath_network" = "通过 H@H 载入图像";
-"eh_setting_view.title.browsing_country" = "国家或地区";
-"eh_setting_view.description.browsing_country" = "网站认为你正从 **%@** 访问（或通过当地的 VPN 或代理），因此会从该地区的 H@H 客户端载入图像。如果判断有误，或你想使用其他地区（例如使用分流 VPN 时），请在下方选择国家或地区。";
+"eh_setting_view.title.hah_region" = "H@H 区域";
+"eh_setting_view.description.hah_region" = "网站认为你位于 **%1$@**（或正在使用当地的 VPN），因此会从 **%2$@** H@H 区域载入图像。如果判断有误，或你想使用其他区域（例如使用分流 VPN 时），请在下方选择区域。";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "任意客户端";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "仅默认端口的客户端";
@@ -510,10 +511,6 @@
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "缩略图标注";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "标注";
 
-"eh_setting_view.section.title.hath_local_network_host" = "局域网中的 H@H 客户端";
-"eh_setting_view.title.ip_address_port" = "IP 地址和端口";
-"eh_setting_view.description.ip_address_port" = "如果你的 H@H 客户端运行在局域网中，与你浏览时使用同一个公网 IP，而路由器无法把请求转回自己的地址，请使用此设置。\n如果客户端运行在你用来浏览的设备上，请输入回环地址（127.0.0.1:端口）。如果运行在局域网中的另一台设备上，请输入该设备的局域网 IP 地址。有些浏览器会阻止网站访问局域网地址，可能需要允许本网站才能生效。";
-
 "eh_setting_view.section.title.original_images" = "载入原始文件而不是重采样版本。如果你在上方选择了“自动”以外的宽度且图像比它更宽，或原图超过 10 MiB（一年以前的画廊为 4 MiB），仍会使用重采样版本。";
 "eh_setting_view.title.use_original_images" = "使用原图";
 
@@ -626,6 +623,13 @@
 "enum.language.value.zulu" = "祖鲁语";
 
 // MARK: BrowsingCountry
+"enum.hah_region.name.auto_detect" = "自动";
+"enum.hah_region.name.europe" = "欧洲";
+"enum.hah_region.name.north_america" = "北美洲";
+"enum.hah_region.name.south_america" = "南美洲";
+"enum.hah_region.name.asia" = "亚洲";
+"enum.hah_region.name.oceania" = "大洋洲";
+"enum.hah_region.name.chinese_dominion" = "中国区";
 "enum.browsing_country.name.auto_detect" = "自动";
 "enum.browsing_country.name.afghanistan" = "阿富汗";
 "enum.browsing_country.name.aland_islands" = "奥兰群岛";

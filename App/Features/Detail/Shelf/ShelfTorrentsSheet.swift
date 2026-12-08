@@ -12,8 +12,10 @@ struct ShelfTorrentsSheet: View {
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
 
-    init(gid: String, token: String) {
-        _model = State(initialValue: TorrentsModel(gid: gid, token: token))
+    init(gallery: Gallery) {
+        _model = State(initialValue: TorrentsModel(
+            gid: gallery.gid, token: gallery.token, galleryURL: gallery.galleryURL
+        ))
     }
 
     var body: some View {

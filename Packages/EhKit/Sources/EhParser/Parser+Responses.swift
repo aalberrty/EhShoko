@@ -12,6 +12,9 @@ public struct GalleryDetailResponse: Sendable {
     public let state: GalleryState
     public let apiKey: String
     public let greeting: Greeting?
+    /// The address the page was loaded from, which the client sets: the one asked for, or
+    /// the same gallery on exhentai.org when E-Hentai did not show it. `nil` from the parser.
+    public var galleryURL: URL?
 
     /// The gallery's first preview page, which the detail page is: the thumbnails and the
     /// viewer links of the pages it lists.

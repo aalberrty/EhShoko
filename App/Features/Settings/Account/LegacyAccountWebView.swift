@@ -1,23 +1,27 @@
 import EhFeatures
-import EhNetworking
 import SwiftUI
 import WebKit
 
 /// `AccountWebView` on iOS 18, which has no SwiftUI `WebView`: a `WKWebView` whose loading
-/// state, title and URL are mirrored into `LegacyWebSession`, so login completion is detected
-/// the same way as on iOS 26 (a load ends on the forum's post-login page).
+/// state, title and URL are mirrored into `LegacyWebSession`, so the web sign-in takes the same
+/// steps as on iOS 26 (`WebSignInFlow`).
 struct LegacyAccountWebView: View {
     let url: URL
     let onLoginFinished: (([WebCookie]) -> Void)?
 
     @State private var session = LegacyWebSession()
-    @State private var didFinishLogin = false
+    @State private var signIn = WebSignInFlow()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             WKWebViewContainer(url: url, session: session)
                 .ignoresSafeArea(edges: .bottom)
+                .overlay {
+                    if signIn.coversPage(at: session.url, isLoading: session.isLoading) {
+                        WebSignInCover()
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         SheetCloseButton { dismiss() }
@@ -32,16 +36,14 @@ struct LegacyAccountWebView: View {
                 .navigationBarTitleDisplayMode(.inline)
         }
         .onChange(of: session.isLoading) { _, isLoading in
-            guard !isLoading, let url = session.url else { return }
-            Task { await finishLoginIfNeeded(at: url) }
+            guard !isLoading, let url = session.url, let onLoginFinished else { return }
+            signIn.loadDidEnd(at: url, in: session.signInWebView, finish: onLoginFinished)
         }
-    }
-
-    private func finishLoginIfNeeded(at url: URL) async {
-        guard let onLoginFinished, !didFinishLogin, EhURL.isLoginCompletionURL(url) else { return }
-        didFinishLogin = true
-        let cookies = await session.dataStore.httpCookieStore.allCookies()
-        onLoginFinished(cookies.map { WebCookie(name: $0.name, value: $0.value, domain: $0.domain) })
+        .onDisappear {
+            if let onLoginFinished {
+                signIn.close(store: session.dataStore.httpCookieStore, finish: onLoginFinished)
+            }
+        }
     }
 }
 
@@ -55,6 +57,22 @@ private final class LegacyWebSession {
     var url: URL?
 
     @ObservationIgnored let dataStore = WKWebsiteDataStore.nonPersistent()
+    /// The web view the representable made, for the sign-in's next page.
+    @ObservationIgnored weak var webView: WKWebView?
+
+    /// The web view as the sign-in's steps use it.
+    var signInWebView: WebSignInWebView {
+        WebSignInWebView(
+            cookieStore: dataStore.httpCookieStore,
+            load: { [weak self] in _ = self?.webView?.load(URLRequest(url: $0)) },
+            callJavaScript: { [weak self] body, arguments in
+                guard let webView = self?.webView else { throw CancellationError() }
+                return try await webView.callAsyncJavaScript(
+                    body, arguments: arguments, in: nil, contentWorld: .defaultClient
+                )
+            }
+        )
+    }
 }
 
 private struct WKWebViewContainer: UIViewRepresentable {
@@ -70,6 +88,7 @@ private struct WKWebViewContainer: UIViewRepresentable {
         configuration.websiteDataStore = session.dataStore
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.allowsBackForwardNavigationGestures = true
+        session.webView = webView
         context.coordinator.start(webView: webView, url: url, session: session)
         return webView
     }

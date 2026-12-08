@@ -66,25 +66,27 @@ private struct ShimmerModifier: ViewModifier {
     }
 }
 
+/// The sweep runs on a keyframe timeline of its own, which animates this view alone. An endless
+/// `withAnimation` from `onAppear` did not: its transaction also took whatever else changed in
+/// the same update, and a scroll view whose first layout held placeholders (Shelf's grid on an
+/// iPad) then slid its top inset, and its content with it, up and down for good.
 private struct ShimmerHighlight: View {
-    @State private var phase: CGFloat = -1
-
     var body: some View {
         LinearGradient(
             colors: [.clear, .white.opacity(0.35), .clear],
             startPoint: .leading, endPoint: .trailing
         )
-        // `visualEffect` reads the size without a GeometryReader and without affecting layout.
-        .visualEffect { [phase] content, proxy in
-            content.offset(x: proxy.size.width * phase)
+        .keyframeAnimator(initialValue: CGFloat(-1), repeating: true) { content, phase in
+            // `visualEffect` reads the size without a GeometryReader and without affecting layout.
+            content.visualEffect { content, proxy in
+                content.offset(x: proxy.size.width * phase)
+            }
+        } keyframes: { _ in
+            MoveKeyframe(-1)
+            LinearKeyframe(1, duration: 1.4)
         }
         .blendMode(.plusLighter)
         .allowsHitTesting(false)
-        .onAppear {
-            withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
-                phase = 1
-            }
-        }
     }
 }
 

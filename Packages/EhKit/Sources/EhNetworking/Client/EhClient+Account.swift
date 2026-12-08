@@ -9,20 +9,39 @@ extension EhClient {
     /// The forum answers with a page either way; legacy decided success by whether the cookie
     /// jar held a complete login afterwards (`didLogin`), and so does this, after storing the
     /// response's credentials (responses served through domain fronting skip the session's
-    /// own cookie handling). A rejected login throws `AppError.unknown`, as legacy reported it.
+    /// own cookie handling). Throws `AppError.challenged` when Cloudflare's challenge answered
+    /// instead of the forum, which no form sent from here can pass, and
+    /// `AppError.loginNotAccepted` when the forum answered without signing in.
     public func login(username: String, password: String) async throws {
         try await perform { builder in
-            let response = try await send(builder.login(username: username, password: password))
+            let request = builder.login(username: username, password: password)
+            let response = try await send(request)
+            if ResponseClassifier.isChallenge(ResponseSnapshot(request: request, response: response)) {
+                throw AppError.challenged
+            }
             cookies.setCredentials(response: response.response)
-            guard cookies.didLogin else { throw AppError.unknown }
+            guard cookies.didLogin else { throw AppError.loginNotAccepted }
         }
     }
 
-    /// Requests exhentai.org once so the server issues the `igneous` cookie, and stores it.
+    /// Requests exhentai.org once so that the server issues the `igneous` cookie, and stores
+    /// it.
+    ///
+    /// ExHentai sends a request without `igneous` through the forum (`remoteapi.php`), which
+    /// sends it back with `igneous` when the forum's cookies sign it in; the session stores the
+    /// cookies set on the way. When no usable `igneous` came back, the `yay` cookie the way
+    /// back set is removed (it blanks ExHentai for half a day) and this throws
+    /// `AppError.challenged` if the forum challenged the request, else
+    /// `AppError.exhentaiAccessDenied` (no forum sign-in, or an account without ExHentai).
     public func fetchIgneous() async throws {
         try await perform { builder in
-            let response = try await send(builder.igneous())
+            let request = builder.igneous()
+            let response = try await send(request)
             cookies.setCredentials(response: response.response)
+            guard !cookies.hasExhentaiLogin else { return }
+            cookies.removeYay()
+            let snapshot = ResponseSnapshot(request: request, response: response)
+            throw ResponseClassifier.isChallenge(snapshot) ? AppError.challenged : AppError.exhentaiAccessDenied
         }
     }
 

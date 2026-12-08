@@ -3,7 +3,11 @@ import Foundation
 /// The signed-in user's profile as scraped from the site.
 public struct User: Codable, Sendable, Equatable {
     public var displayName: String?
+    /// The picture's address on the forum. The app never loads it: the forum challenges
+    /// requests that are not from a browser, so the picture is drawn from `pictureFile`.
     public var avatarURL: URL?
+    /// The name of the picture's file the web sign-in saved (`AccountPictureStore`).
+    public var pictureFile: String?
     public var apikey: String?
 
     public var credits: String?
@@ -17,6 +21,7 @@ public struct User: Codable, Sendable, Equatable {
     public init(
         displayName: String? = nil,
         avatarURL: URL? = nil,
+        pictureFile: String? = nil,
         apikey: String? = nil,
         credits: String? = nil,
         galleryPoints: String? = nil,
@@ -25,6 +30,7 @@ public struct User: Codable, Sendable, Equatable {
     ) {
         self.displayName = displayName
         self.avatarURL = avatarURL
+        self.pictureFile = pictureFile
         self.apikey = apikey
         self.credits = credits
         self.galleryPoints = galleryPoints

@@ -61,9 +61,11 @@ struct ClientResponseErrorTests {
         #expect(harness.failures.all.isEmpty)
     }
 
+    /// It reads only the cookie (`ChallengeClientTests` has the refusals).
     @Test func fetchingIgneousStillIgnoresTheBody() async throws {
         let harness = ClientHarness()
-        harness.transport.on(.any, reply: .status(200))
+        harness.logIn(host: .exhentai)
+        harness.transport.on(.any, reply: .html("not a page", headers: ["Set-Cookie": "igneous=fresh; path=/"]))
 
         try await harness.client.fetchIgneous()
     }
@@ -143,6 +145,8 @@ struct ClientResponseErrorTests {
         #expect(harness.failures.all.isEmpty)
     }
 
+    /// On e-hentai.org the same notice says only that E-Hentai does not show the gallery
+    /// (`ExhentaiRetryTests`).
     @Test func removedGalleryKeepsItsSpecificError() async {
         let harness = ClientHarness()
         let notice = #"<html><body><div class="d"><p>This gallery has been removed or is unavailable.</p>"#
@@ -150,7 +154,7 @@ struct ClientResponseErrorTests {
         harness.transport.on(.any, reply: .html(notice, status: 404))
 
         let error = await thrownError {
-            try await harness.client.galleryDetail(gid: "1", galleryURL: clientURL("https://e-hentai.org/g/1/a/"))
+            try await harness.client.galleryDetail(gid: "1", galleryURL: clientURL("https://exhentai.org/g/1/a/"))
         }
 
         #expect(error as? AppError == .expunged("This gallery has been removed or is unavailable."))

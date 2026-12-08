@@ -13,6 +13,8 @@ public final class SettingsStore {
     @ObservationIgnored let storage: PreferenceStorage
 
     // MARK: Account
+    /// The site in use. Only the app's rule writes it (`AccountSession`): ExHentai whenever the
+    /// account can get in, E-Hentai otherwise.
     public var galleryHost: GalleryHost { didSet { persist(.galleryHost, galleryHost, oldValue) } }
     public var showsNewDawnGreeting: Bool {
         didSet { persist(.showsNewDawnGreeting, showsNewDawnGreeting, oldValue) }
@@ -50,9 +52,6 @@ public final class SettingsStore {
     }
 
     // MARK: Appearance
-    public var listDisplayMode: ListDisplayMode {
-        didSet { persist(.listDisplayMode, listDisplayMode, oldValue) }
-    }
     public var preferredColorScheme: PreferredColorScheme {
         didSet { persist(.preferredColorScheme, preferredColorScheme, oldValue) }
     }
@@ -200,7 +199,6 @@ public final class SettingsStore {
         _detectsLinksFromClipboard = setting.detectsLinksFromClipboard
         _backgroundBlurRadius = setting.backgroundBlurRadius
         _autoLockPolicy = setting.autoLockPolicy
-        _listDisplayMode = setting.listDisplayMode
         _preferredColorScheme = setting.preferredColorScheme
         _accentColor = setting.accentColor
         _appIconType = setting.appIconType
@@ -242,7 +240,7 @@ public final class SettingsStore {
         _pageTranslationPendingRepaint = setting.pageTranslationPendingRepaint
     }
 
-    /// Reads the selected host off the main actor from the same defaults this store writes.
+    /// Reads the site in use off the main actor from the same defaults this store writes.
     public nonisolated var galleryHostProvider: GalleryHostProvider {
         GalleryHostProvider(storage: storage)
     }
@@ -281,7 +279,6 @@ extension Setting {
         )
         backgroundBlurRadius = storage.value(.backgroundBlurRadius, fallback: defaults.backgroundBlurRadius)
         autoLockPolicy = storage.value(.autoLockPolicy, fallback: defaults.autoLockPolicy)
-        listDisplayMode = storage.value(.listDisplayMode, fallback: defaults.listDisplayMode)
         preferredColorScheme = storage.value(.preferredColorScheme, fallback: defaults.preferredColorScheme)
         accentColor = storage.value(.accentColor, fallback: defaults.accentColor)
         appIconType = storage.value(.appIconType, fallback: defaults.appIconType)

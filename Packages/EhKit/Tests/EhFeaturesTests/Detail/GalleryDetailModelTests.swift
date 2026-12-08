@@ -108,7 +108,8 @@ import Testing
             .path(DetailEnvironment.detailPath),
             reply: .html(#"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#)
         )
-        let model = env.makeDetailModel()
+        // ExHentai's notice is a removal; E-Hentai's is not (`GalleryDetailExhentaiTests`).
+        let model = env.makeDetailModel(gallery: DetailEnvironment.exhentaiGallery)
         await model.load()
         #expect(model.loadingState == .failed(.expunged("This gallery has been removed or is unavailable.")))
         #expect(model.loadingState.failed?.isRetryable == false)

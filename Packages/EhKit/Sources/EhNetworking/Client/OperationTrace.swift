@@ -50,6 +50,16 @@ public struct EhClientFailure: Sendable, CustomStringConvertible {
     let request: RequestSummary?
     let response: ResponseSnapshot?
 
+    /// ExHentai would not let the session in: its refusal, or the forum's challenge on the way
+    /// a request to exhentai.org is sent through when it lacks a usable `igneous`.
+    public var isExhentaiRefusal: Bool {
+        switch error {
+        case .exhentaiAccessDenied: true
+        case .challenged: request?.host == ResponseClassifier.exhentaiHost
+        default: false
+        }
+    }
+
     /// One line: operation, error, how it was decided, and the request and response without
     /// cookies, headers or query values.
     public var description: String {

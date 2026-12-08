@@ -29,7 +29,7 @@ struct AccountClientTests {
 
         let error = await thrownError { try await harness.client.login(username: "user", password: "wrong") }
 
-        #expect(error as? AppError == .unknown)
+        #expect(error as? AppError == .loginNotAccepted)
         #expect(!harness.cookies.didLogin)
     }
 

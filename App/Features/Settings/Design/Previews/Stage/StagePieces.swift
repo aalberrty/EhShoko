@@ -58,40 +58,72 @@ nonisolated enum StagePieces {
         canvas.box(86, y + 14, 10, 1.8, SchematicPalette.white)
     }
 
-    /// Ledger's reader sheet pulled up: the page number, the slider, a strip, the translation
-    /// group under its line, two groups and four pills. Its top edge is where the open sheet
-    /// stands with the translation group (`LedgerSheetHeights`), and the page above it is
-    /// `ReaderSchematic.background(shrunk:)`.
+    /// Where Ledger's reader sheet pulled up starts: its height is the real open sheet's with
+    /// the translation group (`LedgerSheetHeights(hasPages: true, showsTranslation: true)`, 504 pt
+    /// at the default text size) and the safe area under it, 538 of an iPhone 17's 874 pt, so
+    /// 98.5 of the stage's 160 units.
+    static let openSheetTop: CGFloat = 61.5
+
+    /// Ledger's reader sheet pulled up: its rows at the real sheet's proportions (one point is
+    /// about 0.18 units): the page number, the slider, a strip, the translation group under its
+    /// line, the reading group and four pills.
     private static func openSheet(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
-        canvas.drop(0, 64, 100, 96, 9, dy: -1.5, strength: 1.2)
-        canvas.box(0, 64, 100, 96, palette.surface, 9)
-        canvas.box(44, 66.5, 12, 1.6, palette.tertiary)
-        canvas.box(8, 72, 26, 5.5, palette.label)
-        canvas.box(70, 73.5, 22, 2.4, palette.tertiary)
-        ReaderSchematic.slider(canvas, x: 12, y: 83, width: 76)
-        ReaderSchematic.strip(canvas, top: 90, count: 9, width: 6)
-        translationGroup(canvas, top: 105)
-        canvas.box(6, 127, 88, 11, palette.raised, 4)
-        canvas.box(8, 128.5, 28, 8, palette.fill, 3)
-        canvas.box(6, 141, 88, 9, palette.raised, 4)
+        let top = openSheetTop
+        canvas.drop(0, top, 100, 160 - top, 9, dy: -1.5, strength: 1.2)
+        canvas.box(0, top, 100, 160 - top, palette.surface, 9)
+        canvas.box(44, top + 2.5, 12, 1.6, palette.tertiary)
+        // The header, 22 to 66 pt from the top.
+        canvas.box(8, top + 5.6, 26, 5, palette.label)
+        canvas.box(70, top + 6.9, 22, 2.4, palette.tertiary)
+        // The slider, to 102 pt; the strip, to 164 pt.
+        ReaderSchematic.slider(canvas, x: 12, y: top + 14.5, width: 76)
+        ReaderSchematic.strip(canvas, top: top + 20.3, count: 9, width: 5.5)
+        // The translation group with its line, 164 to 286 pt.
+        translationGroup(canvas, top: top + 30)
+        // The reading group, 296 to 438 pt.
+        openSheetGroup(canvas, top: top + 54.2)
+        // The pills, 448 to 488 pt.
         for pill in 0..<4 {
-            canvas.box(6 + CGFloat(pill) * 22.7, 153, 20, 7, palette.fill, 3.5)
+            canvas.box(6 + CGFloat(pill) * 22.7, top + 82, 20, 7.3, palette.fill, 3.65)
         }
     }
 
-    /// The open sheet's translation group with Translate on: the group's name as a short line,
-    /// then one group holding the switch row and the segmented control, Translated chosen.
+    /// The open sheet's reading group, 142 pt tall: the reading direction as a segmented
+    /// control, then Auto-play and Live Text, each with a symbol, its name and a switch.
+    private static func openSheetGroup(_ canvas: SchematicCanvas, top: CGFloat) {
+        let palette = canvas.palette
+        canvas.card(6, top, 88, 26, palette.raised, 4)
+        canvas.box(8.5, top + 1.6, 83, 5.9, palette.fill, 2.9)
+        canvas.box(9, top + 2.1, 27.3, 4.9, palette.surface, 2.4)
+        for (row, rowTop) in [top + 9.1, top + 17.5].enumerated() {
+            canvas.rule(16, rowTop, 78)
+            canvas.box(9.5, rowTop + 2.9, 3.4, 2.6, palette.secondary, 0.8)
+            canvas.box(16, rowTop + 3.3, row == 0 ? 18 : 15, 1.8, palette.label)
+            if row == 0 {
+                canvas.box(66, rowTop + 3.3, 9, 1.8, palette.tertiary)
+            }
+            canvas.box(80, rowTop + 2.1, 10, 4.2, palette.fill, 2.1)
+            canvas.circle(80.4, rowTop + 2.5, 3.4, SchematicPalette.white)
+        }
+    }
+
+    /// The open sheet's translation group with Translate on, 122 pt tall: the group's name on
+    /// a line of 26 pt, then one group holding "Translate to" with its symbol and switch (46 pt)
+    /// and Original, Translated and Compare as a segmented control (50 pt), Translated chosen.
     private static func translationGroup(_ canvas: SchematicCanvas, top: CGFloat) {
         let palette = canvas.palette
-        canvas.box(8, top + 0.5, 30, 1.6, palette.tertiary)
-        canvas.box(6, top + 4, 88, 15, palette.raised, 4)
-        canvas.box(9, top + 7.5, 32, 2.4, palette.label)
-        canvas.box(81, top + 5.9, 10, 5.6, palette.accent, 2.8)
-        canvas.circle(85.6, top + 6.3, 4.8, SchematicPalette.white)
-        canvas.box(9, top + 12.6, 82, 0.4, palette.separator, 0)
-        canvas.box(8, top + 13.6, 84, 4.4, palette.fill, 2.2)
-        canvas.box(50.3, top + 14, 41.3, 3.6, palette.surface, 1.8)
+        canvas.box(9, top + 1.6, 30, 1.6, palette.tertiary)
+        let group = top + 4.8
+        canvas.card(6, group, 88, 17.6, palette.raised, 4)
+        canvas.box(9.5, group + 2.9, 3.4, 2.6, palette.secondary, 0.8)
+        canvas.box(16, group + 3.3, 24, 1.8, palette.label)
+        canvas.box(80, group + 2.1, 10, 4.2, palette.accent, 2.1)
+        canvas.circle(86.2, group + 2.5, 3.4, SchematicPalette.white)
+        let display = group + 8.4
+        canvas.rule(16, display, 78)
+        canvas.box(8.5, display + 1.6, 83, 5.9, palette.fill, 2.9)
+        canvas.box(36.9, display + 2.1, 27.3, 4.9, palette.surface, 2.4)
     }
 
     /// The fingertip at its pose: a grey disc with a white edge, at the pose's strength. The

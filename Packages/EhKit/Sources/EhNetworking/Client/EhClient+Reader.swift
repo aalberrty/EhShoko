@@ -20,7 +20,8 @@ extension EhClient {
     /// page when it had none; a page that has an image to replace has its link, and a page
     /// without one is resolved from `previewPage(galleryURL:pageNumber:)` like any other.
     public func refetchPageImage(index: Int, pageLink link: URL, storedImageURL: URL) async throws -> PageImage {
-        try await perform { builder in
+        // The skip-server cookie belongs to the site the viewer page is on.
+        try await perform(siteOf: link) { builder in
             let first = try await viewerPage(builder.galleryNormalImageURL(thumbnailURL: link), index: index)
             let reloadRequest = builder.galleryNormalImageURLRefetch(
                 thumbnailURL: link, skipServerIdentifier: first.skipServerIdentifier
@@ -46,11 +47,12 @@ extension EhClient {
         }
     }
 
+    /// One page of the multi-page viewer at `mpvURL`, through the API of that viewer's site.
     public func mpvPageImage(
-        gid: String, index: Int, mpvKey: String, imageKey: String,
+        gid: String, index: Int, mpvKey: String, imageKey: String, mpvURL: URL?,
         skipServerIdentifier: String? = nil
     ) async throws -> MPVPageImage {
-        try await perform { builder in
+        try await perform(siteOf: mpvURL) { builder in
             let request = builder.galleryMPVImageURL(
                 gid: try number(gid), index: index, mpvKey: mpvKey, mpvImageKey: imageKey,
                 skipServerIdentifier: skipServerIdentifier

@@ -7,9 +7,9 @@
 #                              Allocations. Prints the hitch time ratio, the worst hitch, the long
 #                              hitches, the footprint, and the main thread's busy time and where it
 #                              went. Slots: shelf (default), wall-medium, ledger, …; see ListHarnessSlot.
-#                              Hitches: on a device, Instruments' Animation Hitches as well as the
-#                              harness's own count; on a simulator, where Instruments cannot record
-#                              hitches, the harness's count from its display link only. On a
+#                              Hitches: on a device, Instruments' Animation Hitches; on a
+#                              simulator, where Instruments cannot record hitches, none (the run
+#                              gives the footprint and the main thread's time only). On a
 #                              device the hitches recording has a time profile of its own, so
 #                              --templates hitches,alloc gives every figure in fewer runs.
 #                              With --scrolls n the harness scrolls n times in one launch (new

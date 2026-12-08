@@ -202,7 +202,7 @@ struct GalleryClientTests {
         </table></form>
         """))
 
-        let torrents = try await harness.client.torrents(gid: "1", token: "t")
+        let torrents = try await harness.client.torrents(gid: "1", token: "t", galleryURL: nil)
 
         #expect(line(try harness.onlyRequest()) == "GET https://exhentai.org/gallerytorrents.php?gid=1&t=t")
         #expect(torrents.map(\.hash) == ["abcdef0123456789"])

@@ -117,8 +117,8 @@ extension View {
         #endif
     }
 
-    /// The button the Favourite tip points at (`README.md` section 5.4): the tip's
-    /// `popoverTip` is attached here when `isAnchor` (`FavoriteTip`).
+    /// The button the Favourite tip points at (`README.md` section 5.4): when `isAnchor`, the
+    /// tip's source view (`FavoriteTip`) is behind it, and TipKit's UIKit popover points here.
     fileprivate func favoriteTipAnchor(_ isAnchor: Bool) -> some View {
         accessibilityIdentifier(isAnchor ? "dock.favorite.tip-anchor" : "dock.favorite")
             .favoriteTip(isAnchor: isAnchor)
