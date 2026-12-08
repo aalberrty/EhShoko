@@ -1,5 +1,4 @@
 import EhFeatures
-import EhNetworking
 import SwiftUI
 import WebKit
 
@@ -7,8 +6,9 @@ import WebKit
 /// page.
 ///
 /// The page loads with the app's cookies for its host, so pages that need an account see the
-/// session the app is using. With `onLoginFinished`, reaching the forum's post-login page
-/// hands the web view's site cookies back.
+/// session the app is using. With `onLoginFinished`, the page is a web sign-in
+/// (`WebSignInFlow`): after the forum's sign-in it goes on to ExHentai and then hands the web
+/// view's site cookies back.
 ///
 /// Each web view has its own non-persistent data store, seeded from the app's cookies when it
 /// opens. The app's cookie store stays the only record of the session, so after a logout no web
@@ -33,7 +33,7 @@ private struct WebPageAccountView: View {
     let onLoginFinished: (([WebCookie]) -> Void)?
 
     @State private var session = WebSession()
-    @State private var didFinishLogin = false
+    @State private var signIn = WebSignInFlow()
     @Environment(\.dismiss) private var dismiss
 
     private var page: WebPage { session.page }
@@ -43,6 +43,11 @@ private struct WebPageAccountView: View {
         NavigationStack {
             WebView(page)
                 .ignoresSafeArea(edges: .bottom)
+                .overlay {
+                    if signIn.coversPage(at: page.url, isLoading: page.isLoading) {
+                        WebSignInCover()
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         SheetCloseButton { dismiss() }
@@ -58,8 +63,15 @@ private struct WebPageAccountView: View {
         }
         .task { await load() }
         .onChange(of: page.isLoading) { _, isLoading in
-            guard !isLoading, let url = page.url else { return }
-            Task { await finishLoginIfNeeded(at: url) }
+            guard !isLoading, let url = page.url, let onLoginFinished else { return }
+            signIn.loadDidEnd(
+                at: url, store: cookieStore, open: { _ = page.load(URLRequest(url: $0)) }, finish: onLoginFinished
+            )
+        }
+        .onDisappear {
+            if let onLoginFinished {
+                signIn.close(store: cookieStore, finish: onLoginFinished)
+            }
         }
     }
 
@@ -68,13 +80,6 @@ private struct WebPageAccountView: View {
             await cookieStore.setCookie(cookie)
         }
         page.load(URLRequest(url: url))
-    }
-
-    private func finishLoginIfNeeded(at url: URL) async {
-        guard let onLoginFinished, !didFinishLogin, EhURL.isLoginCompletionURL(url) else { return }
-        didFinishLogin = true
-        let cookies = await cookieStore.allCookies()
-        onLoginFinished(cookies.map { WebCookie(name: $0.name, value: $0.value, domain: $0.domain) })
     }
 }
 

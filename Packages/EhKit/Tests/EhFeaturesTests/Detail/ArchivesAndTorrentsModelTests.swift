@@ -132,7 +132,11 @@ private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
     """
 
     private func makeModel(_ env: DetailEnvironment, directory: URL) -> TorrentsModel {
-        env.with { TorrentsModel(gid: DetailEnvironment.gid, token: DetailEnvironment.token, directory: directory) }
+        env.with {
+            TorrentsModel(
+                gid: DetailEnvironment.gid, token: DetailEnvironment.token, galleryURL: nil, directory: directory
+            )
+        }
     }
 
     @Test func loadsAndCopiesTheMagnetLink() async throws {

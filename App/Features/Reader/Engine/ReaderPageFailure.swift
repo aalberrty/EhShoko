@@ -64,6 +64,9 @@ extension AppError {
         case .notFound: return Strings.Title.notFound
         case .loginRequired: return Strings.Headline.loginRequired
         case .exhentaiAccessDenied: return Strings.Headline.exhentaiAccessDenied
+        case .challenged: return Strings.Headline.challenge
+        case .notOnEhentai: return Strings.Headline.notOnEhentai
+        case .loginNotAccepted: return alertText
         case .unknown: return Strings.Title.unknown
         case .ipBanned, .copyrightClaim, .expunged: return alertText
         case .databaseCorrupted, .noUpdates, .webImageFailed: return nil

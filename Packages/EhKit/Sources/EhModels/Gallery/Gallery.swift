@@ -55,6 +55,15 @@ public struct Gallery: Identifiable, Codable, Sendable, Hashable, CustomStringCo
 }
 
 extension Gallery {
+    /// The same gallery at another address, e.g. on the other site.
+    public func moved(to galleryURL: URL) -> Gallery {
+        Gallery(
+            gid: gid, token: token, title: title, rating: rating, tags: tags, category: category,
+            uploader: uploader, pageCount: pageCount, postedDate: postedDate, coverURL: coverURL,
+            galleryURL: galleryURL, lastOpenDate: lastOpenDate
+        )
+    }
+
     public static var empty: Gallery {
         .init(
             gid: UUID().uuidString, token: "", title: "", rating: 0, tags: [],

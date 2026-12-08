@@ -10,8 +10,10 @@ struct LedgerTorrentsSheet: View {
     @State private var hud: HUDConfiguration?
     @Environment(\.dismiss) private var dismiss
 
-    init(gid: String, token: String) {
-        _model = State(initialValue: TorrentsModel(gid: gid, token: token))
+    init(gallery: Gallery) {
+        _model = State(initialValue: TorrentsModel(
+            gid: gallery.gid, token: gallery.token, galleryURL: gallery.galleryURL
+        ))
     }
 
     var body: some View {

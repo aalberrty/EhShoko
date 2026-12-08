@@ -80,6 +80,10 @@
 "error_view.headline.exhentai_access_denied" = "ExHentai がログインを拒否しました";
 "error_view.headline.login_required" = "ログインが必要です";
 "error_view.headline.server_error" = "サーバエラー";
+"error_view.headline.challenge" = "ブラウザでの確認が必要です";
+"error_view.headline.not_on_ehentai" = "E-Hentai にはありません";
+"error_view.title.challenge" = "サイトが Web ページでしか応えられない確認を求めたため、読み込めませんでした。「設定 › アカウント」で Web ページからもう一度ログインしてから、再度試してください。";
+"error_view.title.not_on_ehentai" = "このギャラリーは E-Hentai 上に存在しません。ExHentai にアクセスできるアカウントで開いてみてください。";
 
 // MARK: ConfirmationDialog
 "confirmation_dialog.title.drop_database" = "EhShoko に保存されているものがすべて消去されます。\nデータベースを削除しますか？";
@@ -169,6 +173,11 @@
 "login_view.title.login" = "ログイン";
 "login_view.title.username" = "ユーザ名";
 "login_view.title.password" = "パスワード";
+"login_view.button.web_login" = "Web ページでログイン";
+"login_view.challenge.title" = "フォーラムがブラウザでの確認を求めています";
+"login_view.challenge.body" = "E-Hentai のフォーラムは、ログインのたびに Web ページでしか応えられない確認を求めるようになりました。代わりにフォーラムの Web ページでログインしてください。EhShoko はそのログインを引き継ぎます。";
+"login_view.failed.not_accepted" = "フォーラムでログインできませんでした。ユーザ名とパスワードを確認してもう一度試すか、Web ページでログインしてください。";
+"login_view.web.finishing" = "ログインを完了しています…";
 
 // MARK: GeneralSettingView
 "general_setting_view.title.general" = "一般";

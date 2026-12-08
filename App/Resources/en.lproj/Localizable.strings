@@ -80,6 +80,10 @@
 "error_view.headline.exhentai_access_denied" = "ExHentai refused the sign-in";
 "error_view.headline.login_required" = "Sign-in required";
 "error_view.headline.server_error" = "Server error";
+"error_view.headline.challenge" = "Browser check needed";
+"error_view.headline.not_on_ehentai" = "Not on E-Hentai";
+"error_view.title.challenge" = "The site asked for a check that only a web page can answer, so this couldn't load. Sign in again on the web page in Settings › Account, then try again.";
+"error_view.title.not_on_ehentai" = "This gallery doesn't exist on E-Hentai. Try opening it with an account that can access ExHentai.";
 
 // MARK: ConfirmationDialog
 "confirmation_dialog.title.drop_database" = "Everything EhShoko has stored will be erased.\nDelete the database?";
@@ -169,6 +173,11 @@
 "login_view.title.login" = "Sign in";
 "login_view.title.username" = "Username";
 "login_view.title.password" = "Password";
+"login_view.button.web_login" = "Sign in on the web page";
+"login_view.challenge.title" = "The forum asks for a browser check";
+"login_view.challenge.body" = "The E-Hentai forum now checks each sign-in in a way only a web page can answer. Sign in on the forum's web page instead; EhShoko keeps that sign-in.";
+"login_view.failed.not_accepted" = "The forum didn't accept your sign-in. Check your username and password and try again, or sign in on the web page.";
+"login_view.web.finishing" = "Finishing sign-in…";
 
 // MARK: GeneralSettingView
 "general_setting_view.title.general" = "General";

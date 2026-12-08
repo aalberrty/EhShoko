@@ -125,7 +125,7 @@ struct ClientHostTests {
             return HTTPResponse(data: body, response: response)
         })
 
-        let image = try await harness.client.mpvPageImage(gid: "1", index: 1, mpvKey: "m", imageKey: "i")
+        let image = try await harness.client.mpvPageImage(gid: "1", index: 1, mpvKey: "m", imageKey: "i", mpvURL: nil)
 
         #expect(harness.requests.first?.url?.host() == "e-hentai.org")
         #expect(image.image.originalImageURL?.host() == "e-hentai.org")

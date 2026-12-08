@@ -80,6 +80,10 @@
 "error_view.headline.exhentai_access_denied" = "ExHentai 拒绝了登录";
 "error_view.headline.login_required" = "需要登录";
 "error_view.headline.server_error" = "服务器错误";
+"error_view.headline.challenge" = "需要浏览器验证";
+"error_view.headline.not_on_ehentai" = "E-Hentai 上不存在";
+"error_view.title.challenge" = "网站要求进行只有网页才能完成的验证，因此无法加载。请在“设置 › 账户”中通过网页重新登录，然后再试。";
+"error_view.title.not_on_ehentai" = "E-Hentai 上不存在此画廊，可尝试使用可访问 ExHentai 的账户打开。";
 
 // MARK: ConfirmationDialog
 "confirmation_dialog.title.drop_database" = "EhShoko 存储的所有内容都将被抹掉。\n要删除数据库吗？";
@@ -169,6 +173,11 @@
 "login_view.title.login" = "登录";
 "login_view.title.username" = "用户名";
 "login_view.title.password" = "密码";
+"login_view.button.web_login" = "在网页上登录";
+"login_view.challenge.title" = "论坛要求进行浏览器验证";
+"login_view.challenge.body" = "E-Hentai 论坛现在会对每次登录进行只有网页才能完成的验证。请改为在论坛网页上登录，EhShoko 会沿用该登录。";
+"login_view.failed.not_accepted" = "论坛未接受此次登录。请检查用户名和密码后再试，或在网页上登录。";
+"login_view.web.finishing" = "正在完成登录…";
 
 // MARK: GeneralSettingView
 "general_setting_view.title.general" = "通用";

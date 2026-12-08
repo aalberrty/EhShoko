@@ -33,11 +33,12 @@ extension ReaderPageResolver {
         if let keys = mpvKeys {
             guard let imageKey = keys.imageKeys[page] else { return { throw AppError.notFound } }
             let gid = gid
+            let mpvURL = mpvURL
             // Legacy sent the identifier of the page's last dispatch only when reloading.
             let identifier = isRefetch ? skipServerIdentifiers[page] : nil
             return {
                 let result = try await client.mpvPageImage(
-                    gid: gid, index: page, mpvKey: keys.mpvKey, imageKey: imageKey,
+                    gid: gid, index: page, mpvKey: keys.mpvKey, imageKey: imageKey, mpvURL: mpvURL,
                     skipServerIdentifier: identifier
                 )
                 return .image(result.image, skipServerIdentifier: result.skipServerIdentifier)

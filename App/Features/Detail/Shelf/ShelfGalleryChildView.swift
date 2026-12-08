@@ -35,7 +35,7 @@ struct ShelfGallerySheet: View {
         case .archives(let archiveURL):
             ShelfArchivesSheet(gallery: model.gallery, archiveURL: archiveURL)
         case .torrents:
-            ShelfTorrentsSheet(gid: model.gallery.gid, token: model.gallery.token)
+            ShelfTorrentsSheet(gallery: model.gallery)
         case .tagDetail(let detail):
             TagDetailSheet(detail: detail)
         case .comments, .previews, .galleryInfos, .reader:

@@ -152,6 +152,20 @@ struct GalleryDetailFailureTests {
         }
     }
 
+    /// A preview page (`?p=`) shows the same notice as the gallery page.
+    @Test func previewPageNotice() throws {
+        let removed = try html(#"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#)
+        #expect(throws: AppError.expunged("This gallery has been removed or is unavailable.")) {
+            try Parser.parsePreviewPage(doc: removed)
+        }
+        let claimed = try html(
+            #"<div class="d"><p>This gallery is unavailable due to a copyright claim by Owner Inc.Sorry about that.</p></div>"#
+        )
+        #expect(throws: AppError.copyrightClaim("Owner Inc")) {
+            try Parser.parsePreviewPage(doc: claimed)
+        }
+    }
+
     @Test func ipBanned() throws {
         #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
             try Parser.parseGalleryDetail(doc: parserFixture("Other/IPBanned.html"), gid: "1")
