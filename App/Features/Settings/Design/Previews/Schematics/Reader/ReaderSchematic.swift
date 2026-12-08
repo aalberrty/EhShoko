@@ -18,7 +18,9 @@ nonisolated enum ReaderSchematic {
         case .shelf: page(canvas, CGRect(x: 8, y: 22, width: 84, height: 112))
         case .wall: page(canvas, CGRect(x: 8, y: 24, width: 84, height: 112))
         case .ledger:
-            page(canvas, shrunk ? CGRect(x: 30, y: 10, width: 40, height: 52) : CGRect(x: 8, y: 18, width: 84, height: 100))
+            // Shrunk, the page fits the room above the open sheet (`StagePieces.openSheetTop`),
+            // at the page's proportion, as the engine lays it out above the real sheet.
+            page(canvas, shrunk ? CGRect(x: 30.3, y: 10, width: 39.4, height: 47.5) : CGRect(x: 8, y: 18, width: 84, height: 100))
         }
     }
 

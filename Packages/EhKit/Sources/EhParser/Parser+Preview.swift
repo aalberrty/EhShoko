@@ -7,8 +7,14 @@ import Kanna
 extension Parser {
     /// Everything a page of a gallery's preview grid lists: each page's thumbnail and the link
     /// to its viewer page. The detail page is the first preview page, so this reads it too.
+    ///
+    /// - Throws: the gallery's notice (`copyrightClaim`, `expunged`) when the page shows one,
+    ///   otherwise `.parseFailed` when the grid is missing.
     public static func parsePreviewPage(doc: HTMLDocument) throws -> PreviewPage {
-        PreviewPage(previewURLs: try parsePreviewURLs(doc: doc), pageURLs: try parsePageURLs(doc: doc))
+        if doc.at_xpath("//div [@id='gdt']") == nil, let notice = parseGalleryNotice(doc: doc) {
+            throw notice
+        }
+        return PreviewPage(previewURLs: try parsePreviewURLs(doc: doc), pageURLs: try parsePageURLs(doc: doc))
     }
 
     /// Preview thumbnails on a detail page, keyed by 1-based page index.

@@ -31,7 +31,6 @@ import Testing
     @Test func defaults() {
         let setting = Setting()
         #expect(setting.galleryHost == .ehentai)
-        #expect(setting.listDisplayMode == .detail)
         #expect(setting.accentColor == .systemBlue)
         #expect(setting.backgroundBlurRadius == 10)
         #expect(setting.prefetchLimit == 10)

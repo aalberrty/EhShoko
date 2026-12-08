@@ -36,7 +36,7 @@ struct WallGallerySheet: View {
         case .archives(let archiveURL):
             WallArchivesSheet(gallery: model.gallery, archiveURL: archiveURL)
         case .torrents:
-            WallTorrentsSheet(gid: model.gallery.gid, token: model.gallery.token)
+            WallTorrentsSheet(gallery: model.gallery)
         case .tagDetail(let detail):
             WallTagDetailSheet(detail: detail, model: model)
         case .comments, .previews, .galleryInfos, .reader:

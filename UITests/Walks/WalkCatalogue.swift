@@ -11,6 +11,7 @@
 /// | `looks` | Shelf's Home and the gallery sheet in each look (`LookWalks`; run with the `offline` fixture); not in `all`. |
 /// | `translation` | Page translation's controls in each reader, its download sheet and its Settings screens, audited, also at the largest text size (`TranslationWalks`); not in `all`. |
 /// | `tabbar` | The shell's bar while the text size changes, under the audit or held at rest (`TabBarWalks`); not in `all`. |
+/// | `still` | Each first screen with each list design under each bar, loaded through the harness's client and watched with no touch (`StillWalks`); not in `all`. |
 /// | `all` | All of them. |
 ///
 /// `WALKS` takes set names and walk ids, comma-separated: `presets,mix-3,device-offer`.
@@ -36,6 +37,7 @@ enum WalkCatalogue {
         case "looks": LookWalks.ids
         case "translation": TranslationWalks.ids
         case "tabbar": TabBarWalks.ids
+        case "still": StillWalks.ids
         case "all": ["presets", "swaps", "mixes", "device"].flatMap { set(named: $0) ?? [] }
         default: nil
         }
@@ -63,6 +65,9 @@ enum WalkCatalogue {
         }
         if id.hasPrefix("tabbar-") {
             return TabBarWalks.walk(id: id, in: environment)
+        }
+        if id.hasPrefix("still-") {
+            return StillWalks.walk(id: id, in: environment)
         }
         return DeviceWalks.walk(id: id, in: environment) ?? AccessibilityWalks.walk(id: id, in: environment)
     }

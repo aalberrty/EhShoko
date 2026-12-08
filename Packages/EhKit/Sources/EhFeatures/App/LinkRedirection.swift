@@ -28,11 +28,6 @@ nonisolated struct LinkRedirection: Sendable {
         guard let galleryURL = gallery.galleryURL else { return gallery }
         let redirected = redirect(galleryURL)
         guard redirected != galleryURL else { return gallery }
-        return Gallery(
-            gid: gallery.gid, token: gallery.token, title: gallery.title, rating: gallery.rating,
-            tags: gallery.tags, category: gallery.category, uploader: gallery.uploader,
-            pageCount: gallery.pageCount, postedDate: gallery.postedDate, coverURL: gallery.coverURL,
-            galleryURL: redirected, lastOpenDate: gallery.lastOpenDate
-        )
+        return gallery.moved(to: redirected)
     }
 }

@@ -12,7 +12,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case enablesTagsExtension, translatesTags, showsTagsSearchSuggestion, showsImagesInTags
     case redirectsLinksToSelectedHost, detectsLinksFromClipboard, backgroundBlurRadius, autoLockPolicy
     // Appearance
-    case listDisplayMode, preferredColorScheme, accentColor, appIconType
+    case preferredColorScheme, accentColor, appIconType
     case showsTagsInList, listTagsNumberMaximum, displaysJapaneseTitle
     // Reading
     case readingDirection, prefetchLimit, enablesLandscape, enablesDualPageMode, exceptCover
@@ -84,7 +84,6 @@ extension PreferenceValue where Self: RawRepresentable, RawValue: PreferenceValu
 
 extension GalleryHost: PreferenceValue {}
 extension AutoLockPolicy: PreferenceValue {}
-extension ListDisplayMode: PreferenceValue {}
 extension PreferredColorScheme: PreferenceValue {}
 extension AppIconType: PreferenceValue {}
 extension ReadingDirection: PreferenceValue {}

@@ -20,7 +20,8 @@ import Observation
     public private(set) var attemptCount = 0
     /// Set once a login succeeded; the screen then closes.
     public private(set) var didLogin = false
-    /// The forum login page shown in a web view, when presented.
+    /// The forum login page shown in a web view, when presented. Presented again from a
+    /// failed sign-in, whose screen offers it.
     public var webLoginURL: URL?
 
     @ObservationIgnored @Dependency(\.ehClient) private var client
@@ -69,16 +70,14 @@ import Observation
         webLoginURL = EhEndpoints.webLogin
     }
 
-    /// The web view reached the forum's post-login page: adopts the login cookies it holds.
+    /// The web sign-in has finished (`WebSignIn`): adopts the sign-in cookies its web view
+    /// holds, each on its site's domain, so that the forum's reach forums.e-hentai.org (where
+    /// ExHentai now asks about the user) and ExHentai's `igneous` reaches its image host.
     public func webLoginDidFinish(cookies webCookies: [WebCookie]) {
         webLoginURL = nil
         for cookie in webCookies {
-            guard CookieName.loginNames.contains(cookie.name), !cookie.value.isEmpty,
-                  let host = cookie.host
-            else { continue }
-            for url in host.cookieURLs {
-                cookies.setOrEditCookie(for: url, name: cookie.name, value: cookie.value)
-            }
+            guard let domain = cookie.adoptedDomain, !cookie.value.isEmpty else { continue }
+            cookies.adoptCookie(name: cookie.name, value: cookie.value, domain: domain)
         }
         if cookies.didLogin {
             succeed()
@@ -93,30 +92,4 @@ import Observation
         session.loginDidComplete()
         didLogin = true
     }
-}
-
-/// A cookie read from the web view's store.
-nonisolated public struct WebCookie: Sendable, Hashable {
-    public var name: String
-    public var value: String
-    public var domain: String
-
-    public init(name: String, value: String, domain: String) {
-        self.name = name
-        self.value = value
-        self.domain = domain
-    }
-
-    /// The site the cookie belongs to; forum cookies (`.e-hentai.org`) count as E-Hentai.
-    var host: GalleryHost? {
-        let domain = domain.lowercased()
-        if domain == "exhentai.org" || domain.hasSuffix(".exhentai.org") { return .exhentai }
-        if domain == "e-hentai.org" || domain.hasSuffix(".e-hentai.org") { return .ehentai }
-        return nil
-    }
-}
-
-extension CookieName {
-    /// The three cookies that make up a login.
-    static var loginNames: Set<String> { [igneous, ipbMemberId, ipbPassHash] }
 }

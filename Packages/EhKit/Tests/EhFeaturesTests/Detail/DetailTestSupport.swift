@@ -41,6 +41,9 @@ struct DetailEnvironment {
         coverURL: nil, galleryURL: galleryURL
     )
 
+    /// The same gallery as listed by exhentai.org.
+    static let exhentaiGallery = gallery.moved(to: URL(string: "https://exhentai.org/g/2725078/abcdef0123/")!)
+
     /// Runs `body` with this environment's dependencies; models created inside keep them.
     func with<R>(_ body: () throws -> R) rethrows -> R {
         try withDependencies {
