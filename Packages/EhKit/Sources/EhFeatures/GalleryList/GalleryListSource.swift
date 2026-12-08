@@ -34,6 +34,11 @@ nonisolated public enum GalleryListSource: Hashable, Sendable {
 
     public var supportsPageJump: Bool { paging == .numbered }
 
+    /// Whether the list comes from the site in use. Toplists are always e-hentai.org's.
+    public var followsSite: Bool {
+        if case .toplists = self { false } else { true }
+    }
+
     /// The filter the list's requests use. Favourites and toplists take none.
     public var filterRange: FilterRange? {
         switch self {

@@ -298,10 +298,6 @@ internal enum L10n {
       internal enum Description {
         /// By default, the Archiver asks you to confirm the cost and choose original or resampled, then gives you a link to download. You can change that here.
         internal static let archiverBehavior = L10n.tr("Localizable", "eh_setting_view.description.archiver_behavior", fallback: "By default, the Archiver asks you to confirm the cost and choose original or resampled, then gives you a link to download. You can change that here.")
-        /// The site thinks you're browsing from **%@** (or through a VPN or proxy there), so it loads images from H@H clients in that region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose a country below.
-        internal static func browsingCountry(_ p1: Any) -> String {
-          return L10n.tr("Localizable", "eh_setting_view.description.browsing_country", String(describing: p1), fallback: "The site thinks you're browsing from **%@** (or through a VPN or proxy there), so it loads images from H@H clients in that region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose a country below.")
-        }
         /// In the Thumbnail and Extended layouts, covers can be shown at 75%% to 150%% of their size.
         internal static let coverScaleFactor = L10n.tr("Localizable", "eh_setting_view.description.cover_scale_factor", fallback: "In the Thumbnail and Extended layouts, covers can be shown at 75%% to 150%% of their size.")
         /// The layout the site uses for the frontpage and search results.
@@ -324,6 +320,10 @@ internal enum L10n {
         internal static let galleryCategory = L10n.tr("Localizable", "eh_setting_view.description.gallery_category", fallback: "Choose the categories the frontpage and searches show by default. Dimmed ones are hidden.")
         /// Many galleries have one title in English or romaji and another in Japanese. Choose which one to show by default.
         internal static let galleryName = L10n.tr("Localizable", "eh_setting_view.description.gallery_name", fallback: "Many galleries have one title in English or romaji and another in Japanese. Choose which one to show by default.")
+        /// The site thinks you're in **%1$@** (or using a VPN there), so it loads images from the **%2$@** H@H region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose one below.
+        internal static func hahRegion(_ p1: Any, _ p2: Any) -> String {
+          return L10n.tr("Localizable", "eh_setting_view.description.hah_region", String(describing: p1), String(describing: p2), fallback: "The site thinks you're in **%1$@** (or using a VPN there), so it loads images from the **%2$@** H@H region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose one below.")
+        }
         /// Images are normally resized to 1280 pixels wide for viewing. You can choose another width here. For now, widths above 1280 are limited to donors, Hath Perk holders and accounts with a user ID below 3,000,000.
         internal static let imageResolution = L10n.tr("Localizable", "eh_setting_view.description.image_resolution", fallback: "Images are normally resized to 1280 pixels wide for viewing. You can choose another width here. For now, widths above 1280 are limited to donors, Hath Perk holders and accounts with a user ID below 3,000,000.")
         /// The site already shrinks images to fit your screen. You can also cap how large an image is shown; the image itself isn't resampled. Use 0 for no limit.
@@ -405,8 +405,6 @@ internal enum L10n {
       internal enum Title {
         /// Behavior
         internal static let archiverBehavior = L10n.tr("Localizable", "eh_setting_view.title.archiver_behavior", fallback: "Behavior")
-        /// Country or region
-        internal static let browsingCountry = L10n.tr("Localizable", "eh_setting_view.title.browsing_country", fallback: "Country or region")
         /// Sort comments
         internal static let commentsSortOrder = L10n.tr("Localizable", "eh_setting_view.title.comments_sort_order", fallback: "Sort comments")
         /// Show votes
@@ -421,6 +419,8 @@ internal enum L10n {
         internal static let favoritesSortOrder = L10n.tr("Localizable", "eh_setting_view.title.favorites_sort_order", fallback: "Sort order")
         /// Title
         internal static let galleryName = L10n.tr("Localizable", "eh_setting_view.title.gallery_name", fallback: "Title")
+        /// H@H region
+        internal static let hahRegion = L10n.tr("Localizable", "eh_setting_view.title.hah_region", fallback: "H@H region")
         /// Width
         internal static let horizontal = L10n.tr("Localizable", "eh_setting_view.title.horizontal", fallback: "Width")
         /// Settings on %@
@@ -1229,6 +1229,24 @@ internal enum L10n {
           }
         }
       }
+      internal enum HahRegion {
+        internal enum Name {
+          /// Asia
+          internal static let asia = L10n.tr("Localizable", "enum.hah_region.name.asia", fallback: "Asia")
+          /// Automatic
+          internal static let autoDetect = L10n.tr("Localizable", "enum.hah_region.name.auto_detect", fallback: "Automatic")
+          /// Chinese Dominion
+          internal static let chineseDominion = L10n.tr("Localizable", "enum.hah_region.name.chinese_dominion", fallback: "Chinese Dominion")
+          /// Europe
+          internal static let europe = L10n.tr("Localizable", "enum.hah_region.name.europe", fallback: "Europe")
+          /// North America
+          internal static let northAmerica = L10n.tr("Localizable", "enum.hah_region.name.north_america", fallback: "North America")
+          /// Oceania
+          internal static let oceania = L10n.tr("Localizable", "enum.hah_region.name.oceania", fallback: "Oceania")
+          /// South America
+          internal static let southAmerica = L10n.tr("Localizable", "enum.hah_region.name.south_america", fallback: "South America")
+        }
+      }
       internal enum Language {
         internal enum Value {
           /// Afrikaans
@@ -1469,8 +1487,8 @@ internal enum L10n {
         /// EhShoko's database is damaged.
         /// Please report this on GitHub.
         internal static let databaseCorrupted = L10n.tr("Localizable", "error_view.title.database_corrupted", fallback: "EhShoko's database is damaged.\nPlease report this on GitHub.")
-        /// ExHentai didn't accept your sign-in. It may have expired, or this account may not have access to ExHentai. Sign in again in Settings › Account, or switch to E-Hentai there.
-        internal static let exhentaiAccessDenied = L10n.tr("Localizable", "error_view.title.exhentai_access_denied", fallback: "ExHentai didn't accept your sign-in. It may have expired, or this account may not have access to ExHentai. Sign in again in Settings › Account, or switch to E-Hentai there.")
+        /// ExHentai didn't accept your sign-in. It may have expired, or this account may not have access to ExHentai. EhShoko uses E-Hentai for now, and tries ExHentai again the next time it opens or you sign in in Settings › Account.
+        internal static let exhentaiAccessDenied = L10n.tr("Localizable", "error_view.title.exhentai_access_denied", fallback: "ExHentai didn't accept your sign-in. It may have expired, or this account may not have access to ExHentai. EhShoko uses E-Hentai for now, and tries ExHentai again the next time it opens or you sign in in Settings › Account.")
         /// This gallery was removed or can't be viewed.
         internal static let galleryUnavailable = L10n.tr("Localizable", "error_view.title.gallery_unavailable", fallback: "This gallery was removed or can't be viewed.")
         /// The site has blocked your IP address for a while because it loaded too many pages too quickly, which looks like automated downloading. The block lifts in %@.
@@ -1765,8 +1783,8 @@ internal enum L10n {
         internal static let general = L10n.tr("Localizable", "general_setting_view.title.general", fallback: "General")
         /// Language
         internal static let language = L10n.tr("Localizable", "general_setting_view.title.language", fallback: "Language")
-        /// Open links on the selected site
-        internal static let redirectsLinksToTheSelectedHost = L10n.tr("Localizable", "general_setting_view.title.redirects_links_to_the_selected_host", fallback: "Open links on the selected site")
+        /// Open links on the site in use
+        internal static let redirectsLinksToTheSelectedHost = L10n.tr("Localizable", "general_setting_view.title.redirects_links_to_the_selected_host", fallback: "Open links on the site in use")
         /// Show images in tags
         internal static let showsImagesInTags = L10n.tr("Localizable", "general_setting_view.title.shows_images_in_tags", fallback: "Show images in tags")
         /// Suggest tags while searching

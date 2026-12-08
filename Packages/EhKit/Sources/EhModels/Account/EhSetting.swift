@@ -14,8 +14,17 @@ public struct EhSetting: Sendable, Equatable {
     public let capableThumbnailConfigSizes: [ThumbnailSize]
 
     public var loadThroughHathSetting: LoadThroughHathSetting
-    public var browsingCountry: BrowsingCountry
-    public let literalBrowsingCountry: String
+    /// Where images load from (the form's `co`): the value of the selected option, sent back
+    /// as the page gave it.
+    public var hahRegion: String
+    /// The options the page offers for `hahRegion`: H@H regions on the page since mid-2026,
+    /// countries on older ones.
+    public let hahRegions: [SiteOption]
+    /// The country the site detected (the paragraph's first bold text), or empty.
+    public let detectedCountry: String
+    /// The H@H region the site loads images from for `detectedCountry` (the paragraph's second
+    /// bold text, since mid-2026), or empty.
+    public let detectedRegion: String
     public var imageResolution: ImageResolution
     public var imageSizeWidth: Float
     public var imageSizeHeight: Float
@@ -57,8 +66,10 @@ public struct EhSetting: Sendable, Equatable {
         capableThumbnailConfigRowCount: ThumbnailRowCount,
         capableThumbnailConfigSizes: [ThumbnailSize],
         loadThroughHathSetting: LoadThroughHathSetting,
-        browsingCountry: BrowsingCountry,
-        literalBrowsingCountry: String,
+        hahRegion: String,
+        hahRegions: [SiteOption],
+        detectedCountry: String,
+        detectedRegion: String,
         imageResolution: ImageResolution,
         imageSizeWidth: Float,
         imageSizeHeight: Float,
@@ -99,8 +110,10 @@ public struct EhSetting: Sendable, Equatable {
         self.capableThumbnailConfigRowCount = capableThumbnailConfigRowCount
         self.capableThumbnailConfigSizes = capableThumbnailConfigSizes
         self.loadThroughHathSetting = loadThroughHathSetting
-        self.browsingCountry = browsingCountry
-        self.literalBrowsingCountry = literalBrowsingCountry
+        self.hahRegion = hahRegion
+        self.hahRegions = hahRegions
+        self.detectedCountry = detectedCountry
+        self.detectedRegion = detectedRegion
         self.imageResolution = imageResolution
         self.imageSizeWidth = imageSizeWidth
         self.imageSizeHeight = imageSizeHeight
@@ -141,7 +154,8 @@ extension EhSetting {
         capableLoadThroughHathSetting: .anyClient, capableImageResolution: .auto,
         capableSearchResultCount: .fifty, capableThumbnailConfigRowCount: .forty,
         capableThumbnailConfigSizes: [], loadThroughHathSetting: .anyClient,
-        browsingCountry: .autoDetect, literalBrowsingCountry: "", imageResolution: .auto,
+        hahRegion: "", hahRegions: [], detectedCountry: "", detectedRegion: "",
+        imageResolution: .auto,
         imageSizeWidth: 0, imageSizeHeight: 0, galleryName: .default,
         archiverBehavior: .autoSelectOriginalAutoStart, displayMode: .compact,
         showSearchRangeIndicator: true, enableGalleryThumbnailSelector: false,
@@ -196,9 +210,26 @@ extension EhSetting {
     }
 
     /// The country the site detected, matched against `BrowsingCountry.englishName`.
-    public var literalBrowsingCountryValue: BrowsingCountry? {
-        BrowsingCountry.allCases.first(where: { $0.englishName == literalBrowsingCountry })
+    public var detectedCountryValue: BrowsingCountry? {
+        BrowsingCountry(englishName: detectedCountry)
     }
 }
 
 public typealias FavoritesSortOrder = EhSetting.FavoritesSortOrder
+
+extension EhSetting {
+    /// One option of a list on the settings page, as the site sends it.
+    public struct SiteOption: Sendable, Hashable, Identifiable {
+        /// What the form sends.
+        public let value: String
+        /// The site's own (English) name for it.
+        public let text: String
+
+        public var id: String { value }
+
+        public init(value: String, text: String) {
+            self.value = value
+            self.text = text
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import Dependencies
-import EhCore
+@testable import EhCore
 import EhDatabase
 import EhFeatures
 import EhModels
@@ -16,6 +16,8 @@ final class ListTestEnvironment {
     let cookies = CookieStore(storage: InMemoryCookieStorage())
     let filterStore = FilterStore(defaults: UserDefaults(suiteName: "ListTests-\(UUID().uuidString)")!)
     let userStore = UserStore(defaults: UserDefaults(suiteName: "ListTestsUser-\(UUID().uuidString)")!)
+    /// The site in use is E-Hentai unless a test moves it.
+    let settings = SettingsStore(storage: .ephemeral())
     let database: AppDatabase
 
     init(loggedIn: Bool = true) throws {
@@ -31,8 +33,11 @@ final class ListTestEnvironment {
     /// Builds a model with these dependencies; its `@Dependency` properties keep them.
     func make<Model>(_ build: () -> Model) -> Model {
         withDependencies {
-            $0.ehClient = EhClient(transport: transport, cookies: cookies, host: { .ehentai })
+            $0.ehClient = EhClient(
+                transport: transport, cookies: cookies, host: settings.galleryHostProvider.currentHost
+            )
             $0.cookieStore = cookies
+            $0.settings = settings
             $0.filterStore = filterStore
             $0.userStore = userStore
             $0.database = database
