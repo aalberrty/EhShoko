@@ -178,7 +178,7 @@ private extension EhSetting {
             capableThumbnailConfigRowCount: base.capableThumbnailConfigRowCount,
             capableThumbnailConfigSizes: base.capableThumbnailConfigSizes,
             loadThroughHathSetting: base.loadThroughHathSetting, hahRegion: base.hahRegion,
-            hahRegions: base.hahRegions, detectedCountry: base.detectedCountry,
+            hahRegions: base.hahRegions, detectedCountry: base.detectedCountry, detectedRegion: base.detectedRegion,
             imageResolution: base.imageResolution,
             imageSizeWidth: base.imageSizeWidth, imageSizeHeight: base.imageSizeHeight,
             galleryName: base.galleryName, archiverBehavior: base.archiverBehavior,

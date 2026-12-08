@@ -10,6 +10,7 @@ struct ImageLoadSection: View, Equatable {
     let region: String
     let regions: [EhSetting.SiteOption]
     let detectedCountry: String
+    let detectedRegion: String
 
     var body: some View {
         EhSettingSection(
@@ -22,15 +23,18 @@ struct ImageLoadSection: View, Equatable {
             )
         }
         Section {
-            Picker(L10n.Localizable.EhSettingView.Title.browsingCountry, selection: editor.binding(\.hahRegion, region)) {
+            Picker(L10n.Localizable.EhSettingView.Title.hahRegion, selection: editor.binding(\.hahRegion, region)) {
                 ForEach(regions) { option in
                     Text(option.localizedPlaceName).tag(option.value)
                 }
             }
             .pickerStyle(.navigationLink)
         } header: {
-            if !detectedCountry.isEmpty {
-                Text(LocalizedStringKey(L10n.Localizable.EhSettingView.Description.browsingCountry(detectedCountry)))
+            // The page before mid-2026 named no region; the sentence needs both.
+            if !detectedCountry.isEmpty, !detectedRegion.isEmpty {
+                Text(LocalizedStringKey(
+                    L10n.Localizable.EhSettingView.Description.hahRegion(detectedCountry, detectedRegion)
+                ))
             }
         }
     }

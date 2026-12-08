@@ -45,6 +45,7 @@ struct EhSettingFields {
     var imageSizeHeight: Float?
     var galleryName: EhSetting.GalleryName?
     var detectedCountry: String?
+    var detectedRegion: String?
     var archiverBehavior: EhSetting.ArchiverBehavior?
     var displayMode: EhSetting.DisplayMode?
     var showSearchRangeIndicator: Bool?
@@ -117,13 +118,16 @@ struct EhSettingFields {
     /// <strong>country</strong>, … from the <strong>region</strong> H@H Region." over a list
     /// of regions; older pages said "browsing the site from <strong>country</strong>" over a
     /// list of countries. Both are read the same way: the list as the page gives it, and the
-    /// detected country from the first bold text, which is not required.
+    /// detected country and region from the paragraph's bold texts, which are not required.
     private mutating func parseImageLocation(optouter: Kanna.XMLElement) {
         let options = FormReader.selections(node: optouter, name: "co")
         hahRegions = options.map { EhSetting.SiteOption(value: $0.1, text: $0.0) }
         hahRegion = options.first(where: \.2)?.1 ?? options.first?.1
-        detectedCountry = optouter.at_xpath("//p//strong")?.text?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let bold = optouter.xpath(".//p//strong").compactMap {
+            $0.text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        detectedCountry = bold.first ?? ""
+        detectedRegion = bold.dropFirst().first ?? ""
     }
 
     mutating func parseGalleryOptions(optouter: Kanna.XMLElement) {

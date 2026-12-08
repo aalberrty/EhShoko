@@ -62,7 +62,7 @@ import Testing
             capableThumbnailConfigRowCount: .ten, capableThumbnailConfigSizes: [.normal],
             loadThroughHathSetting: .anyClient, hahRegion: "JP",
             hahRegions: [EhSetting.SiteOption(value: "JP", text: "Asia")],
-            detectedCountry: "Cote D'Ivoire", imageResolution: .auto, imageSizeWidth: 0,
+            detectedCountry: "Cote D'Ivoire", detectedRegion: "Europe", imageResolution: .auto, imageSizeWidth: 0,
             imageSizeHeight: 0, galleryName: .default, archiverBehavior: .manualSelectManualStart,
             displayMode: .compact, showSearchRangeIndicator: true,
             enableGalleryThumbnailSelector: false, disabledCategories: empty.disabledCategories,
@@ -81,6 +81,8 @@ import Testing
         #expect(setting.appProfile?.value == 2)
         #expect(setting.ehProfiles.min()?.isDefault == true)
         #expect(setting.detectedCountryValue == .coteDIvoire)
+        #expect(setting.detectedRegionValue == .europe)
+        #expect(setting.hahRegions.first?.hahRegion == .asia)
         #expect(setting.useOriginalImages == nil)
     }
 
@@ -96,6 +98,9 @@ import Testing
         #expect(EhSetting.BrowsingCountry(rawValue: "-") == .autoDetect)
         #expect(EhSetting.BrowsingCountry(englishName: "Europe") == .europe)
         #expect(EhSetting.BrowsingCountry(englishName: "North America") == nil)
+        #expect(EhSetting.HahRegion.allCases.map(\.rawValue) == ["", "NL", "US", "BR", "JP", "AU", "CN"])
+        #expect(EhSetting.HahRegion(englishName: "Chinese Dominion") == .chineseDominion)
+        #expect(EhSetting.HahRegion(englishName: "Japan") == nil)
         #expect(EhProfileAction.default.rawValue == "default")
     }
 }

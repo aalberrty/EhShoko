@@ -15,6 +15,8 @@ import Synchronization
 /// - Signed in, the page of a gallery whose favourite was changed, made from its stored page
 ///   with the favourite as it now is, so the page and the reader's closing page show the
 ///   change (`PartHarnessGalleryPage`).
+/// - Signed in, with `-HarnessSettingsPage`, the site's account settings page from that file,
+///   for every request to it (a save shows the page unchanged).
 /// - Other gallery pages and everything else: offline, so a gallery shows its stored page.
 /// - With `-HarnessSignInAnswer`, the sign-in form gets the challenge or no cookies; with
 ///   `-HarnessGalleryNotice`, every gallery page is e-hentai.org's notice
@@ -70,6 +72,11 @@ nonisolated struct PartHarnessTransport: HTTPTransport {
         // body), so a one-tap Favourite earns the Favourite tip here as on the site.
         if url.path == "/gallerypopups.php", cookies.didLogin {
             return Answer(body: "<html></html>", outcome: "accepted")
+        }
+        if url.path == "/uconfig.php", cookies.didLogin,
+           let file = UserDefaults.standard.string(forKey: "HarnessSettingsPage"),
+           let body = try? String(contentsOfFile: file, encoding: .utf8) {
+            return Answer(body: body, outcome: "served settings")
         }
         guard let page = PartHarnessSite.Page(url: url) else { return Answer(body: nil, outcome: "offline") }
         let isSignedIn = cookies.didLogin

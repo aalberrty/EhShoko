@@ -44,7 +44,8 @@ private struct EhSettingSections: View {
             editor: editor, value: setting.loadThroughHathSetting,
             options: setting.capableLoadThroughHathSettings,
             region: setting.hahRegion, regions: setting.hahRegions,
-            detectedCountry: setting.localizedDetectedCountry
+            detectedCountry: setting.localizedDetectedCountry,
+            detectedRegion: setting.localizedDetectedRegion
         )
         ImageSizeSection(
             editor: editor, resolution: setting.imageResolution,

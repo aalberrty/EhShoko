@@ -22,6 +22,9 @@ public struct EhSetting: Sendable, Equatable {
     public let hahRegions: [SiteOption]
     /// The country the site detected (the paragraph's first bold text), or empty.
     public let detectedCountry: String
+    /// The H@H region the site loads images from for `detectedCountry` (the paragraph's second
+    /// bold text, since mid-2026), or empty.
+    public let detectedRegion: String
     public var imageResolution: ImageResolution
     public var imageSizeWidth: Float
     public var imageSizeHeight: Float
@@ -66,6 +69,7 @@ public struct EhSetting: Sendable, Equatable {
         hahRegion: String,
         hahRegions: [SiteOption],
         detectedCountry: String,
+        detectedRegion: String,
         imageResolution: ImageResolution,
         imageSizeWidth: Float,
         imageSizeHeight: Float,
@@ -109,6 +113,7 @@ public struct EhSetting: Sendable, Equatable {
         self.hahRegion = hahRegion
         self.hahRegions = hahRegions
         self.detectedCountry = detectedCountry
+        self.detectedRegion = detectedRegion
         self.imageResolution = imageResolution
         self.imageSizeWidth = imageSizeWidth
         self.imageSizeHeight = imageSizeHeight
@@ -149,7 +154,8 @@ extension EhSetting {
         capableLoadThroughHathSetting: .anyClient, capableImageResolution: .auto,
         capableSearchResultCount: .fifty, capableThumbnailConfigRowCount: .forty,
         capableThumbnailConfigSizes: [], loadThroughHathSetting: .anyClient,
-        hahRegion: "", hahRegions: [], detectedCountry: "", imageResolution: .auto,
+        hahRegion: "", hahRegions: [], detectedCountry: "", detectedRegion: "",
+        imageResolution: .auto,
         imageSizeWidth: 0, imageSizeHeight: 0, galleryName: .default,
         archiverBehavior: .autoSelectOriginalAutoStart, displayMode: .compact,
         showSearchRangeIndicator: true, enableGalleryThumbnailSelector: false,

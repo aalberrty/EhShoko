@@ -73,7 +73,7 @@
 "error_view.title.ip_banned" = "由于短时间内载入了过多页面，看起来像是在自动下载，网站已暂时封锁你的 IP 地址。封锁将在 %@后解除。";
 "error_view.title.copyright_claim" = "因 %@ 提出版权主张，此画廊已被下架。";
 "error_view.title.gallery_unavailable" = "此画廊已被移除或无法查看。";
-"error_view.title.exhentai_access_denied" = "ExHentai 未接受你的登录。登录可能已过期，或该账户没有 ExHentai 的访问权限。请在“设置 › 账户”中重新登录，或在那里切换到 E-Hentai。";
+"error_view.title.exhentai_access_denied" = "ExHentai 未接受你的登录。登录可能已过期，或该账户没有 ExHentai 的访问权限。EhShoko 暂时使用 E-Hentai，下次打开 App 或在“设置 › 账户”中登录时会再次尝试 ExHentai。";
 "error_view.title.login_required" = "此页面需要登录，但你尚未登录或登录已过期。请在“设置 › 账户”中重新登录。";
 "error_view.title.server_error" = "服务器返回了错误 %@，而不是页面。服务器可能暂时无法访问。";
 "error_view.headline.parse_failed" = "无法读取页面";
@@ -187,7 +187,7 @@
 "general_setting_view.title.translates_tags" = "翻译标签";
 "general_setting_view.title.shows_tags_search_suggestion" = "搜索时推荐标签";
 "general_setting_view.title.shows_images_in_tags" = "在标签中显示图像";
-"general_setting_view.title.redirects_links_to_the_selected_host" = "在所选网站打开链接";
+"general_setting_view.title.redirects_links_to_the_selected_host" = "在当前使用的网站打开链接";
 "general_setting_view.title.detects_links_from_clipboard" = "检查剪贴板中的链接";
 "general_setting_view.title.background_blur_radius" = "在 App 切换器中模糊显示";
 "general_setting_view.button.logs" = "日志";
@@ -369,8 +369,8 @@
 
 "eh_setting_view.section.title.image_load_settings" = "图像载入";
 "eh_setting_view.title.load_images_through_the_hath_network" = "通过 H@H 载入图像";
-"eh_setting_view.title.browsing_country" = "国家或地区";
-"eh_setting_view.description.browsing_country" = "网站认为你正从 **%@** 访问（或通过当地的 VPN 或代理），因此会从该地区的 H@H 客户端载入图像。如果判断有误，或你想使用其他地区（例如使用分流 VPN 时），请在下方选择国家或地区。";
+"eh_setting_view.title.hah_region" = "H@H 区域";
+"eh_setting_view.description.hah_region" = "网站认为你位于 **%1$@**（或正在使用当地的 VPN），因此会从 **%2$@** H@H 区域载入图像。如果判断有误，或你想使用其他区域（例如使用分流 VPN 时），请在下方选择区域。";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "任意客户端";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "仅默认端口的客户端";
@@ -623,6 +623,13 @@
 "enum.language.value.zulu" = "祖鲁语";
 
 // MARK: BrowsingCountry
+"enum.hah_region.name.auto_detect" = "自动";
+"enum.hah_region.name.europe" = "欧洲";
+"enum.hah_region.name.north_america" = "北美洲";
+"enum.hah_region.name.south_america" = "南美洲";
+"enum.hah_region.name.asia" = "亚洲";
+"enum.hah_region.name.oceania" = "大洋洲";
+"enum.hah_region.name.chinese_dominion" = "中国区";
 "enum.browsing_country.name.auto_detect" = "自动";
 "enum.browsing_country.name.afghanistan" = "阿富汗";
 "enum.browsing_country.name.aland_islands" = "奥兰群岛";

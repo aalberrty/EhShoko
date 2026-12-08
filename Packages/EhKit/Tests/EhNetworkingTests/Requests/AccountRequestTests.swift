@@ -175,7 +175,7 @@ private typealias T = RequestTesting
             capableLoadThroughHathSetting: .anyClient, capableImageResolution: .auto,
             capableSearchResultCount: .fifty, capableThumbnailConfigRowCount: .four,
             capableThumbnailConfigSizes: [], loadThroughHathSetting: .anyClient,
-            hahRegion: "", hahRegions: [], detectedCountry: "", imageResolution: .auto,
+            hahRegion: "", hahRegions: [], detectedCountry: "", detectedRegion: "", imageResolution: .auto,
             imageSizeWidth: 0, imageSizeHeight: 0, galleryName: .default,
             archiverBehavior: .manualSelectManualStart, displayMode: .compact,
             showSearchRangeIndicator: true, enableGalleryThumbnailSelector: false,

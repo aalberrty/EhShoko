@@ -37,6 +37,9 @@ struct EhSettingImageLocationTests {
         #expect(setting.hahRegions.map(\.text) == ["Auto-Detect", "Europe", "North America", "Asia"])
         #expect(setting.hahRegions.map(\.value) == ["", "NL", "US", "JP"])
         #expect(setting.detectedCountry == "Japan")
+        #expect(setting.detectedRegion == "Asia")
+        #expect(setting.detectedRegionValue == .asia)
+        #expect(setting.hahRegions.map(\.hahRegion) == [.autoDetect, .europe, .northAmerica, .asia])
         // The rest of the page reads as before.
         #expect(setting.galleryName == .japanese)
         #expect(setting.ehProfiles.count == 3)
@@ -52,7 +55,26 @@ struct EhSettingImageLocationTests {
 
         #expect(setting.hahRegion == "")
         #expect(setting.detectedCountry.isEmpty)
+        #expect(setting.detectedRegion.isEmpty)
         #expect(setting.detectedCountryValue == nil)
+        #expect(setting.detectedRegionValue == nil)
+    }
+
+    @Test func regionsTheAppDoesNotKnowKeepTheSiteName() throws {
+        let source = try page(withLocationBlock: """
+        <p>You appear to be located in <strong>Japan</strong>, or use a VPN located there, and \
+        will default to load images from the <strong>Moon</strong> H@H Region.</p>
+        <div>H@H Region: <select name="co"><option value="">Auto-Detect</option>\
+        <option value="MO" selected="selected">Moon</option><option value="NL">Elsewhere</option></select>
+        """)
+
+        let setting = try Parser.parseEhSetting(doc: html(source))
+
+        #expect(setting.hahRegion == "MO")
+        #expect(setting.detectedRegion == "Moon")
+        #expect(setting.detectedRegionValue == nil)
+        // A known value under another name is not taken for that region.
+        #expect(setting.hahRegions.map(\.hahRegion) == [.autoDetect, nil, nil])
     }
 
     @Test func aPageWithoutTheLocationListDoesNotParse() throws {

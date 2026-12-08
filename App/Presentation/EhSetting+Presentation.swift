@@ -189,12 +189,17 @@ extension EhSetting {
     var localizedDetectedCountry: String {
         detectedCountryValue?.localizedName ?? detectedCountry
     }
+
+    /// The detected H@H region's localized name, or the site's when it is not a known region.
+    var localizedDetectedRegion: String {
+        detectedRegionValue?.localizedName ?? detectedRegion
+    }
 }
 
 extension EhSetting.SiteOption {
-    /// A place the page offers for loading images: localized when it is a name the app knows
-    /// (Auto-Detect, a country, Europe), otherwise the site's own name.
+    /// A place the page offers for loading images: localized when it is one the app knows (an
+    /// H@H region, or a country on the page before mid-2026), otherwise the site's own name.
     var localizedPlaceName: String {
-        EhSetting.BrowsingCountry(englishName: text)?.localizedName ?? text
+        hahRegion?.localizedName ?? EhSetting.BrowsingCountry(englishName: text)?.localizedName ?? text
     }
 }
