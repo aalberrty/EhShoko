@@ -147,6 +147,8 @@ final class StoreHarness {
     var chunksInFlight = 96
     /// Which translators leave no room for the repaint model; none unless a test says so.
     var memoryFit = PageTranslationMemoryFit(translatorsWithoutRepaint: [], measuredMemory: 0, deviceMemory: 0)
+    /// The device check; none unless a test gives one, so installed models are ready.
+    var deviceCheck: PageTranslationDeviceCheckEnvironment?
 
     /// A store with a private store address and its token set, unless told otherwise.
     init(
@@ -181,7 +183,8 @@ final class StoreHarness {
             log: { line in logs.update { $0.append(line) } },
             chunkSize: StoreSamples.chunkSize,
             chunksInFlight: chunksInFlight,
-            sleep: { duration in waits.update { $0.append(duration) } }
+            sleep: { duration in waits.update { $0.append(duration) } },
+            deviceCheck: deviceCheck
         )
         return PageTranslationModelStore(environment: environment, choices: settings.choices)
     }

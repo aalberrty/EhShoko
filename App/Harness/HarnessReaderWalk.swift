@@ -51,12 +51,14 @@ private extension UIView {
 /// | `-HarnessReaderWalk plain\|translated` | none | `plain` reads without Translate; `translated` presses Translate on the first page and waits for each page's translation. |
 /// | `-HarnessReaderWalkLink <url>` | none | A link to a page of the gallery, opened once the gallery's sheet (`-HarnessLink`) has lain still: the reader opens at that page. Without it the walk takes the first reader that opens, whoever opens it. |
 /// | `-HarnessReaderWalkSettle <s>` | 15 | How long the gallery's sheet lies still before the reader is opened: the footprint before the reader. |
+/// | `-HarnessReaderWalkSkip <n>` | 0 | Pages jumped over once the linked page showed, before the walk begins (and before Translate is pressed): pages of the same link that an earlier walk did not read. |
 /// | `-HarnessReaderWalkPages <n>` | 6 | How many pages on the walk goes, one by one. |
 /// | `-HarnessReaderWalkWait <s>` | 45 | How long the app stays open after the reader closed, before it quits. |
 nonisolated struct HarnessReaderWalkPlan: Sendable {
     var translates: Bool
     var link: URL?
     var settle: Double
+    var skip: Int
     var pages: Int
     var wait: Double
 
@@ -72,6 +74,7 @@ nonisolated struct HarnessReaderWalkPlan: Sendable {
             translates: kind == "translated",
             link: defaults.string(forKey: "HarnessReaderWalkLink").flatMap(URL.init(string:)),
             settle: number("HarnessReaderWalkSettle", fallback: 15),
+            skip: Int(number("HarnessReaderWalkSkip", fallback: 0)),
             pages: Int(number("HarnessReaderWalkPages", fallback: 6)),
             wait: number("HarnessReaderWalkWait", fallback: 45)
         )
@@ -140,6 +143,12 @@ final class HarnessReaderWalk {
         await log.mark("walk: a reader is there, \(plan.translates ? "translated" : "plain"), \(plan.pages) pages on")
         _ = await until(30) { model.isReady }
         var page = model.currentPage
+        if plan.skip > 0 {
+            await show(page, in: model)
+            page = min(page + plan.skip, model.pageCount)
+            model.setSliderPage(page)
+            await log.mark("walk: \(plan.skip) pages on before the walk")
+        }
         await show(page, in: model)
         let translates = plan.translates ? await pressTranslate(in: model) : false
         if translates {
@@ -194,6 +203,17 @@ final class HarnessReaderWalk {
         model.toggleTranslation()
         await log.mark("walk: Translate pressed")
         if await until(5, { model.translation.isOn }) { return true }
+        // After an update the press meets the models getting ready (the device check): the
+        // sheet says so, and Translate turns on by itself when they are.
+        if model.translation.isWaitingForModels, model.translationAvailability == .installing(nil) {
+            await log.mark("walk: Translate waits for the models to get ready")
+            let isOn = await until(240) { model.translation.isOn }
+            model.destination = nil
+            if isOn {
+                await log.mark("walk: Translate on")
+                return true
+            }
+        }
         await log.mark("walk: Translate did not turn on (\(model.translationAvailability)); going on without")
         // A press without models opens the download sheet.
         model.destination = nil

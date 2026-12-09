@@ -39,6 +39,8 @@ extension ReaderTranslationDownloadContent.Detail {
         case .noSource: Download.noSource
         case .noSpace(let needed, let available): Download.noSpace(needed.byteText, available.byteText)
         case .checksumMismatch: Download.checksum
+        case .checking(let activity): activity.text
+        case .notCapable(let refusal): refusal.noteText
         }
     }
 }

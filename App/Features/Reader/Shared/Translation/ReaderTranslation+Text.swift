@@ -86,6 +86,9 @@ struct ReaderTranslateAccessibility: Equatable {
         var parts = [isOn ? Strings.A11y.on : Strings.A11y.off]
         if let cached = Self.cachedText(pagesTranslatedBefore) { parts.append(cached) }
         if let installing = availability.installingText { parts.append(installing) }
+        if case .notCapable = availability {
+            parts.append(L10n.Localizable.Settings.Translation.Status.unavailable(PageTranslationDevice.name))
+        }
         return parts.joined(separator: ", ")
     }
 

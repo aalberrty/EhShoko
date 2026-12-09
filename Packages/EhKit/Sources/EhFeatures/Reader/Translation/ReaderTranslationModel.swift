@@ -5,19 +5,6 @@ import EhModels
 import Foundation
 import Observation
 
-/// What `ReaderTranslationModel` needs of the reader that owns it.
-@MainActor
-protocol ReaderTranslationHost: AnyObject {
-    var engine: ReaderEngineCommands? { get }
-    var currentPage: Int { get }
-    /// Whether the closing page after the last page is current.
-    var isAtEnd: Bool { get }
-    /// The address the engine shows a page's image from, once the page is resolved.
-    func translationImageURL(of page: Int) -> URL?
-    /// Translate was pressed and the models are not installed: the download sheet opens.
-    func translationNeedsModels()
-}
-
 /// Page translation in one reader (`README` 4.1, 4.2, 7.4, 7.5 and 8).
 ///
 /// - **Off until pressed.** A new reader is off. It creates no service and loads nothing;
@@ -102,13 +89,24 @@ public final class ReaderTranslationModel {
 
     // MARK: What the controls read
 
-    /// The availability for a gallery that is not marked as another language. Until the
-    /// store has read its folder, installed models cannot be told from missing ones; the
-    /// reader then says `.ready`, and a press reads the folder before it decides.
+    /// The availability for a gallery that is not marked as another language. The store is
+    /// first looked at once the first page is shown. A chip that is turned down, and a failed
+    /// check kept from before, are known then without the folder, so Translate is dimmed from
+    /// the first page on. Until the store has read its folder, installed models cannot be told
+    /// from missing ones; the reader then says `.ready`, and a press reads the folder before it
+    /// decides.
     func availability(isOtherLanguage: Bool) -> ReaderTranslationAvailability {
         if isOtherLanguage { return .unavailable }
-        guard hasLookedAtStore, store.isLoaded else { return .ready }
+        guard hasLookedAtStore else { return .ready }
+        if let chip = store.turnedDownChip { return .notCapable(.chip(chip)) }
+        guard store.isLoaded else { return store.keptRefusal.map(ReaderTranslationAvailability.notCapable) ?? .ready }
         return ReaderTranslationAvailability(store.requiredModelsState)
+    }
+
+    /// Whether a press may show the note at once: a kept result is held against the folder
+    /// first, as its models may have been deleted since.
+    var isRefusalSettled: Bool {
+        store.turnedDownChip != nil || store.isLoaded
     }
 
     /// What the engine shows over its pages now.
@@ -251,8 +249,13 @@ public final class ReaderTranslationModel {
         let store = store
         if !store.isLoaded { await store.refresh() }
         guard !isClosed else { return }
-        if store.requiredModelsState == .ready {
+        // Models chosen since the folder was read may be due a check.
+        store.checkDeviceIfDue()
+        let state = store.requiredModelsState
+        if state == .ready {
             turnOn()
+        } else if case .notCapable(let refusal) = state {
+            host?.translationNotCapable(refusal)
         } else {
             isWaitingForModels = true
             watchInstall()
@@ -393,7 +396,8 @@ public final class ReaderTranslationModel {
 
     private func readCount() async {
         // The store is made here, not before: it opens the download session. It reads no
-        // folder; which models the choices resolve to needs none.
+        // folder (which models the choices resolve to needs none), only a kept check result.
+        await store.readKeptDeviceCheck()
         guard let key = store.resolvedModelSet?.key else { return }
         let count = (try? await database.pageTranslationCount(gid: gid, modelSetKey: key)) ?? 0
         guard !isClosed, count != pagesTranslatedBefore else { return }

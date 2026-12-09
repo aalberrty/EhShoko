@@ -31,6 +31,7 @@ extension TranslationHarnessRun {
     @MainActor
     private static func installedArtifacts(among ids: [ModelArtifactID]) async -> Set<ModelArtifactID> {
         let store = PageTranslationModelStore.liveValue
+        store.holdsDeviceCheck = true
         await store.refresh()
         return Set(ids.filter { store.state(of: $0) == .installed })
     }

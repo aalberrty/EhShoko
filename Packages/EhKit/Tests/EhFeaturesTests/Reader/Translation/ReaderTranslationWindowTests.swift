@@ -91,7 +91,13 @@ import Testing
             (.downloading(progress), .installing(progress)),
             (.waitingForConnection(progress), .installing(progress)),
             (.paused(progress), .installing(progress)),
-            (.preparing, .installing(nil))
+            (.preparing, .installing(nil)),
+            // The device check is the last step of preparing; a press opens the sheet.
+            (.checking(.running), .installing(nil)),
+            (.checking(.waiting(.heat)), .installing(nil)),
+            // A device that cannot translate pages keeps Translate, dimmed, with the reason.
+            (.notCapable(.chip("A12X")), .notCapable(.chip("A12X"))),
+            (.notCapable(.check([.interrupted])), .notCapable(.check([.interrupted]))),
         ]
         for (state, availability) in table {
             #expect(ReaderTranslationAvailability(state) == availability, "\(state)")

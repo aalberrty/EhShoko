@@ -33,6 +33,14 @@ public struct JMTTranslator: PageTranslator {
         return JMTTranslator(release: release, networks: networks)
     }
 
+    /// Waits for every input length's encoder, loading those not asked for yet.
+    @concurrent
+    public func finishLoading() async throws {
+        for length in release.inputLengths {
+            _ = try await networks.encoder(length: length)
+        }
+    }
+
     @concurrent
     public func translate(_ lines: [String]) async throws -> [String?] {
         try await translateLines(lines).map { line in

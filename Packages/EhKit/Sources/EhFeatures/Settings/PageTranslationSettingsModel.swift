@@ -96,8 +96,20 @@ public final class PageTranslationSettingsModel {
         case .downloading, .waitingForConnection: .pause
         case .paused: .resume
         case .failed: .retry
-        case .unavailable, .preparing, .ready: nil
+        case .unavailable, .preparing, .checking, .notCapable, .ready: nil
         }
+    }
+
+    /// Whether the top card offers "Check again": the check found this device unable to
+    /// translate pages. A chip that is turned down is not checked.
+    public var canCheckAgain: Bool {
+        if case .notCapable(.check) = setState { return true }
+        return false
+    }
+
+    /// Runs the device check again with the installed models.
+    public func checkAgain() {
+        store.checkDeviceAgain()
     }
 
     public func performTopAction() {
@@ -171,6 +183,10 @@ public final class PageTranslationSettingsModel {
     /// offered by one of the user's sources, or built on this device.
     public func canChoose(_ choice: PageTranslationChoice) -> Bool {
         guard heldOff(choice) == nil else { return false }
+        // A device whose chip is turned down downloads nothing: only what is installed.
+        if store.turnedDownChip != nil {
+            return choice.artifact.map { store.state(of: $0) == .installed } ?? true
+        }
         return choice.artifact.map { store.isAvailable($0) || store.isBuiltOnDevice($0) } ?? true
     }
 
@@ -263,7 +279,7 @@ public final class PageTranslationSettingsModel {
     /// one downloads.
     private var setWorks: Bool {
         switch store.requiredModelsState {
-        case .ready, .preparing: true
+        case .ready, .preparing, .checking: true
         default: false
         }
     }
@@ -282,6 +298,8 @@ public final class PageTranslationSettingsModel {
         case .translator(let translator): settings.pageTranslationTranslator = translator
         case .repaint(let repaint): settings.pageTranslationRepaint = repaint
         }
+        // A set whose models are all installed may be due its check.
+        store.checkDeviceIfDue()
     }
 
     /// Stops the download of a choice nobody waits for any more and removes what it left.

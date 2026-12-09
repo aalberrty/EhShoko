@@ -60,6 +60,11 @@ public enum ModelSetState: Sendable, Hashable {
     case paused(ModelTransferProgress)
     /// Everything has arrived and is being checked, compiled or loaded for the first time.
     case preparing
+    /// Everything is installed, and the app is translating its check page to see that this
+    /// device can translate pages: the last step of preparing, again after each update.
+    case checking(PageTranslationCheckActivity)
+    /// This device cannot translate pages. The models that are installed stay.
+    case notCapable(PageTranslationDeviceRefusal)
     case ready
     case failed(ModelStoreFailure)
 }
@@ -126,6 +131,8 @@ public struct ModelStoreEnvironment: Sendable {
     public var chunksInFlight: Int
     /// How a wait is spent; tests replace it.
     public var sleep: @Sendable (Duration) async throws -> Void
+    /// The check that this device can translate pages; `nil` checks nothing.
+    public var deviceCheck: PageTranslationDeviceCheckEnvironment?
 
     public init(
         catalog: ModelCatalog = .generated,
@@ -141,7 +148,8 @@ public struct ModelStoreEnvironment: Sendable {
         log: @escaping @Sendable (String) -> Void = { _ in },
         chunkSize: Int64 = ModelStoreEnvironment.standardChunkSize,
         chunksInFlight: Int = 96,
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        deviceCheck: PageTranslationDeviceCheckEnvironment? = nil
     ) {
         self.catalog = catalog
         self.layout = layout
@@ -157,6 +165,7 @@ public struct ModelStoreEnvironment: Sendable {
         self.chunkSize = chunkSize
         self.chunksInFlight = chunksInFlight
         self.sleep = sleep
+        self.deviceCheck = deviceCheck
     }
 
     /// A file is fetched in ranges of this size.

@@ -28,6 +28,8 @@ extension PageTranslationModelStore {
     }
 
     func start(_ ids: [ModelArtifactID]) {
+        // A device whose chip is turned down downloads nothing.
+        guard turnedDownChip == nil else { return }
         var seen: Set<ModelArtifactID> = []
         let artifacts = ids.filter { seen.insert($0).inserted }.compactMap(catalog.artifact)
             .filter { records[$0.id] == nil && !isBusy($0.id) }
@@ -224,6 +226,9 @@ extension PageTranslationModelStore {
     /// Deletes models from the device. Whoever has one loaded is told first.
     public func delete(_ artifacts: [ModelArtifactID]) async {
         await unloadBeforeDeleting?(artifacts)
+        // A check that has them loaded lets go of them.
+        if let running = deviceCheckArtifacts, !Set(artifacts).isDisjoint(with: running) { await stopDeviceCheck() }
+        await forgetDeviceCheck(ofAny: artifacts)
         for id in artifacts { stop(id) }
         for id in artifacts {
             while let task = tasks[id] { await task.value }
@@ -239,6 +244,7 @@ extension PageTranslationModelStore {
             forget(id)
         }
         environment.log("Deleted \(artifacts.map(\.rawValue).joined(separator: ", ")).")
+        checkDeviceIfDue()
     }
 
     /// Deletes every model and everything a download left.

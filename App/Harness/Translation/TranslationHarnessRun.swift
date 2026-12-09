@@ -56,6 +56,7 @@ actor TranslationHarnessRun {
             case .download: try await runDownload()
             case .delete: try await runDelete()
             case .store: try await runStoreStart()
+            case .check: try await runChecks()
             case .clean: break
             }
             return await finish(because: result.stoppedBecause ?? "done")
@@ -83,7 +84,11 @@ actor TranslationHarnessRun {
             await self?.say(line)
         }
         result.store = record.record
+        try await waitForDeviceCheck(record.store)
         result.memory.afterStoreReady = sampler.now()
+        // On disk before anything is measured: a launch its sitting ends at the step's limit
+        // still leaves the store's look and what the app's own check found.
+        await write()
         return record.store
     }
 

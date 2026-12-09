@@ -35,6 +35,10 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
     var download: Download?
     var deleted: [Deleted]?
     var storeStart: StoreStart?
+    /// What the app's own device check found (`TranslationHarnessRun+Check`).
+    var deviceCheck: DeviceCheck?
+    /// The rounds of a `check` run.
+    var checks: [Check]?
     var summary: TranslationHarnessSummary?
     var notes: [String] = []
 

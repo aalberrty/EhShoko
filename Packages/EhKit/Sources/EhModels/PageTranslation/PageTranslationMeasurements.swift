@@ -59,6 +59,9 @@ public struct MeasuredFigure: Sendable, Equatable {
         /// The phone named by `PageTranslationMeasurements.phoneName`.
         case phone
         case mac
+        /// The iPad named by `PageTranslationMeasurements.a12xIPadName`, the one A12X device
+        /// that was measured (MT20).
+        case ipadA12X
     }
 
     /// A caveat the figure carries.
@@ -128,13 +131,16 @@ public enum PageTranslationMeasurements {
         table.lazy.filter { $0.subject == subject }.map(\.figure)
     }
 
-    /// What a row describes: one choice, or a detector and a reader together.
+    /// What a row describes: one choice, a detector and a reader together, one stage of the
+    /// device check's page, or a device that was measured.
     enum Subject: Sendable, Hashable {
         case detector(TextDetectorChoice)
         case reader(TextReaderChoice)
         case translator(TranslatorChoice)
         case repaint(RepaintChoice)
         case pair(TextDetectorChoice, TextReaderChoice)
+        case checkPage(CheckPageStage)
+        case device(MeasuredDevice)
     }
 
     struct Row: Sendable, Equatable {

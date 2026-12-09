@@ -120,8 +120,14 @@ private struct ReaderDestinationSheets: ViewModifier {
                 case .translationDownload:
                     ReaderTranslationDownloadSheet(translation: model.translation) { model.destination = nil }
                         .lookEnvironment(look, accent: settings.accentColor)
+                case .translationSettings:
+                    ReaderTranslationDownloadSheet(translation: model.translation, startsInSettings: true) {
+                        model.destination = nil
+                    }
+                    .lookEnvironment(look, accent: settings.accentColor)
                 }
             }
+            .modifier(ReaderTranslationNote(model: model))
             #if DEBUG
             .onAppear(perform: openSampleDownloadSheet)
             #endif

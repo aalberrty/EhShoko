@@ -137,6 +137,7 @@ extension MeasuredFigure.Basis {
         case .pagesPhone: Basis.pages(PageTranslationMeasurements.testPageCount)
         case .pagesMac: Basis.pagesMac(PageTranslationMeasurements.testPageCount)
         case .phone: Basis.phone(PageTranslationMeasurements.phoneName)
+        case .ipadA12X: Basis.phone(PageTranslationMeasurements.a12xIPadName)
         case .mac: Basis.mac
         }
     }
@@ -207,6 +208,8 @@ extension ModelSetState {
         case .downloading(let progress), .waitingForConnection(let progress): progress.downloadingText
         case .paused(let progress): progress.pausedText
         case .preparing: Status.preparing
+        case .checking(let activity): activity.text
+        case .notCapable: Status.unavailable(PageTranslationDevice.name)
         case .ready: Status.ready
         case .failed: Download.failed
         }

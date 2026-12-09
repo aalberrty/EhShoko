@@ -115,6 +115,32 @@ extension PageTranslationMeasurements {
         row(.pair(.v4s, .cpt2), .linesReadExactlyWithSoundEffects, .tally(93, of: 130), .pagesMac),
         row(.pair(.v4s, .narSmall), .linesReadExactly, .tally(86, of: 130), .pagesMac),
         row(.pair(.v4s, .narSmall), .linesReadExactlyWithSoundEffects, .tally(86, of: 130), .pagesMac),
+
+        // The device check's page, each stage with each choice, warm, on the phone: the time
+        // the check holds a device to (three times the set's sum). MT36's phone sitting 1
+        // (2026-12-07), the median of the harness's timed runs: six for v4s, cpt2 and
+        // jmt-fast-1, three each for drawing with lama-manga and with repaint off. k2xl is one
+        // run, the app's own check. A set with a stage not measured is not judged for speed.
+        row(.checkPage(.detector(.k2xl)), .timePerPage, .seconds(0.40), .phone),
+        row(.checkPage(.detector(.yolo26s)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.detector(.v4s)), .timePerPage, .seconds(0.042), .phone),
+        row(.checkPage(.detector(.rtmdet2)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.reader(.cpt2)), .timePerPage, .seconds(0.157), .phone),
+        row(.checkPage(.reader(.narSmall)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.jmtFast1)), .timePerPage, .seconds(0.148), .phone),
+        row(.checkPage(.translator(.galTransl4B)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.sakura1_5B)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.hyMT2)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.translator(.qwen35_4B)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.drawing(.off)), .timePerPage, .seconds(0.051), .phone),
+        row(.checkPage(.drawing(.lamaManga)), .timePerPage, .seconds(0.558), .phone),
+        row(.checkPage(.drawing(.bigLama)), .timePerPage, .notMeasured, .phone),
+
+        // The iPad Pro 12.9-inch of 2018 (A12X), the default set over 14 test pages (MT20): a
+        // page on average, and the memory above reading without translation. Why the A12
+        // generation is turned down before any download.
+        row(.device(.a12x), .timePerPage, .seconds(20.7), .ipadA12X),
+        row(.device(.a12x), .memory, .megabytes(1325), .ipadA12X),
     ]
 
     private static func row(

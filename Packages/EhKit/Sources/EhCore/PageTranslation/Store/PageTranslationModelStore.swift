@@ -51,6 +51,19 @@ public final class PageTranslationModelStore {
     /// Set while the app was woken in the background: first loads wait for the foreground.
     @ObservationIgnored var defersPreparing = false
     @ObservationIgnored var triedPreparing: Set<ModelArtifactID> = []
+    /// The device check's result for this install, as read from the folder or written by
+    /// the check; what it holds for is the record's business.
+    public internal(set) var deviceCheckRecord: PageTranslationDeviceCheckRecord?
+    /// What the device check is doing; `nil` while nothing runs.
+    public internal(set) var deviceCheckActivity: PageTranslationCheckActivity?
+    @ObservationIgnored var deviceCheckTask: Task<Void, Never>?
+    /// The models the running check has loaded or will load.
+    @ObservationIgnored var deviceCheckArtifacts: [ModelArtifactID]?
+    @ObservationIgnored var deviceCheckGeneration = 0
+    /// Keeps the device check from starting: for launches of the translation harness that
+    /// look at the store, measure something else and quit, whose exit would cut a check short
+    /// and whose first loads would warm the models for the launch after.
+    @ObservationIgnored public var holdsDeviceCheck = false
 
     public nonisolated init(environment: ModelStoreEnvironment, choices: ModelStoreChoices) {
         self.environment = environment
@@ -160,12 +173,14 @@ public final class PageTranslationModelStore {
                 if survey.isComplete { complete.append(artifact) }
             }
         }
+        await readDeviceCheck()
         isLoaded = true
         continueDownloads()
         for artifact in complete where !isBusy(artifact.id) && !uncheckedCopies.contains(artifact.id) {
             adopt(artifact)
         }
         prepareInstalledModels()
+        checkDeviceIfDue()
     }
 
     /// Goes on with what was asked for before the app was closed.
@@ -205,7 +220,10 @@ public final class PageTranslationModelStore {
 
     /// The first load of models that were installed while the app was in the background.
     private func prepareInstalledModels() {
-        guard !defersPreparing else { return }
+        // A chip that is turned down loads nothing: on an A12X one load is over a gigabyte.
+        // Nor while the check runs, whose memory would then hold both loads; a later look at
+        // the folder loads them.
+        guard !defersPreparing, turnedDownChip == nil, deviceCheckTask == nil else { return }
         for artifact in catalog.artifacts {
             let id = artifact.id
             guard let record = records[id], !record.isPrepared, !isBusy(id), triedPreparing.insert(id).inserted
@@ -234,6 +252,8 @@ public final class PageTranslationModelStore {
             guard self.generations[id] == generation else { return }
             self.tasks[id] = nil
             self.stopping.remove(id)
+            // The last model of the set installed or prepared: the check is the last step.
+            self.checkDeviceIfDue()
         }
     }
 
@@ -256,7 +276,7 @@ public final class PageTranslationModelStore {
         states[id] = .installing
         var record = try await installer.install(artifact)
         records[id] = record
-        if !record.isPrepared, !defersPreparing {
+        if !record.isPrepared, !defersPreparing, turnedDownChip == nil {
             states[id] = .preparing
             triedPreparing.insert(id)
             record = await prepared(artifact, record)

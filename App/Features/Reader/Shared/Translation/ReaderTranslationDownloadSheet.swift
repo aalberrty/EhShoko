@@ -22,9 +22,20 @@ struct ReaderTranslationDownloadSheet: View {
     let translation: ReaderTranslationModel
     let close: () -> Void
 
-    @State private var router = StackRouter()
+    @State private var router: StackRouter
     @State private var model = ReaderTranslationDownloadModel(store: .forDownloadSheet())
-    @State private var detent = PresentationDetent.medium
+    @State private var detent: PresentationDetent
+
+    /// - Parameter startsInSettings: opens on Settings › Translation, at the full height: the
+    ///   note of a device that cannot translate pages leads there.
+    init(translation: ReaderTranslationModel, startsInSettings: Bool = false, close: @escaping () -> Void) {
+        self.translation = translation
+        self.close = close
+        let router = StackRouter()
+        if startsInSettings { router.push(.settings(.pageTranslation)) }
+        _router = State(initialValue: router)
+        _detent = State(initialValue: startsInSettings ? .large : .medium)
+    }
 
     var body: some View {
         NavigationStack(path: $router.path) {

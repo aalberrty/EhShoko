@@ -51,6 +51,26 @@ import Testing
         #expect(!content.isTransferring)
     }
 
+    @Test func checkingTheDeviceHasAFullBarAndSaysWhatItDoes() {
+        for activity in [PageTranslationCheckActivity.running, .waiting(.heat), .waiting(.lowPower)] {
+            let content = Content(state: .checking(activity), isConnected: true)
+            #expect(content.fraction == 1)
+            #expect(content.detail == .checking(activity))
+            #expect(content.secondary == nil)
+            #expect(content.primary == .keepReading)
+        }
+    }
+
+    /// The reason, and Settings, where its figure and Check again are.
+    @Test func aDeviceThatCannotTranslateSaysWhyAndOffersSettings() {
+        let refusal = PageTranslationDeviceRefusal.check([.missedBalloons(found: 4, of: 6)])
+        let content = Content(state: .notCapable(refusal), isConnected: true)
+        #expect(content.fraction == nil)
+        #expect(content.detail == .notCapable(refusal))
+        #expect(content.secondary == .keepReading)
+        #expect(content.primary == .openSettings)
+    }
+
     @Test func preparingHasAFullBarAndOneButton() {
         let content = Content(state: .preparing, isConnected: true)
         #expect(content.fraction == 1)

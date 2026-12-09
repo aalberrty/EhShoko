@@ -36,6 +36,8 @@ enum MeasurementsDocument {
             case .translator: "translator"
             case .repaint: "repaint"
             case .pair: "pair"
+            case .checkPage: "check"
+            case .device: "device"
             }
         }
 
@@ -46,6 +48,18 @@ enum MeasurementsDocument {
             case let .translator(choice): choice.rawValue
             case let .repaint(choice): choice.rawValue
             case let .pair(detector, reader): "\(detector.rawValue)+\(reader.rawValue)"
+            case let .checkPage(stage): stageName(stage)
+            case let .device(device): device.rawValue
+            }
+        }
+
+        /// A stage of the check page as the document names it: `detector:k2xl`, `drawing:off`.
+        static func stageName(_ stage: CheckPageStage) -> String {
+            switch stage {
+            case let .detector(choice): "detector:\(choice.rawValue)"
+            case let .reader(choice): "reader:\(choice.rawValue)"
+            case let .translator(choice): "translator:\(choice.rawValue)"
+            case let .drawing(choice): "drawing:\(choice.rawValue)"
             }
         }
 
@@ -109,6 +123,17 @@ enum MeasurementsDocument {
             let parts = choice.split(separator: "+")
             guard parts.count == 2 else { throw unreadable(line, "detector+reader") }
             return try .pair(named(parts[0], as: TextDetectorChoice.self), named(parts[1], as: TextReaderChoice.self))
+        case "check":
+            let parts = choice.split(separator: ":")
+            guard parts.count == 2 else { throw unreadable(line, "stage:choice") }
+            switch parts[0] {
+            case "detector": return try .checkPage(.detector(named(parts[1], as: TextDetectorChoice.self)))
+            case "reader": return try .checkPage(.reader(named(parts[1], as: TextReaderChoice.self)))
+            case "translator": return try .checkPage(.translator(named(parts[1], as: TranslatorChoice.self)))
+            case "drawing": return try .checkPage(.drawing(named(parts[1], as: RepaintChoice.self)))
+            default: throw unreadable(line, "the stage")
+            }
+        case "device": return try .device(named(choice, as: MeasuredDevice.self))
         default: throw unreadable(line, "the role")
         }
     }

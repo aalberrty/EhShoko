@@ -34,6 +34,7 @@ extension TranslationHarnessRun {
     @MainActor
     private static func delete(_ asked: [String]) async throws -> [TranslationHarnessResult.Deleted] {
         let store = PageTranslationModelStore.liveValue
+        store.holdsDeviceCheck = true
         await store.refresh()
         let everything = asked == ["all"]
         let ids = everything ? store.catalog.artifacts.map(\.id) : asked.map(ModelArtifactID.init(rawValue:))
@@ -111,6 +112,8 @@ extension TranslationHarnessRun {
     @MainActor
     private static func refresh() async -> (ms: Double, installed: [String]) {
         @Dependency(\.pageTranslationModelStore) var store
+        // The device check is not this launch's to run: it would be cut short by the exit.
+        store.holdsDeviceCheck = true
         let start = ContinuousClock.now
         await store.refresh()
         let ms = TranslationHarnessCalls.milliseconds(.now - start)

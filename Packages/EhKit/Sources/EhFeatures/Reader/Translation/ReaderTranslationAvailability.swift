@@ -16,6 +16,9 @@ nonisolated public enum ReaderTranslationAvailability: Hashable, Sendable {
     case installing(ModelTransferProgress?)
     /// A press turns Translate on.
     case ready
+    /// This device cannot translate pages: Translate is shown dimmed, and a press shows a
+    /// note with the reason.
+    case notCapable(PageTranslationDeviceRefusal)
 
     /// The availability for a gallery in Japanese (or of no known language), from where the
     /// required models stand (`PageTranslationModelStore.requiredModelsState`).
@@ -30,8 +33,10 @@ nonisolated public enum ReaderTranslationAvailability: Hashable, Sendable {
             self = .needsModels
         case .downloading(let progress), .waitingForConnection(let progress), .paused(let progress):
             self = .installing(progress)
-        case .preparing:
+        case .preparing, .checking:
             self = .installing(nil)
+        case .notCapable(let refusal):
+            self = .notCapable(refusal)
         }
     }
 }

@@ -55,6 +55,9 @@ public final class ReaderModel {
         case share(URL)
         /// The page translation models' download, after Translate was pressed without them.
         case translationDownload
+        /// Settings › Translation, from the note that says why this device cannot translate
+        /// pages.
+        case translationSettings
 
         public var id: Self { self }
     }
@@ -84,6 +87,8 @@ public final class ReaderModel {
     public internal(set) var showsSliderPreview = false
     public internal(set) var autoPlay: ReaderAutoPlayPolicy = .off
     public var isLiveTextEnabled = false
+    /// The note a press of Translate shows on a device that cannot translate pages: why not.
+    public var translationNote: PageTranslationDeviceRefusal?
     public var destination: Destination? {
         didSet {
             // Legacy: any sheet turns auto-play off.

@@ -6,6 +6,8 @@ import Foundation
 /// ```
 /// <root>/                               Library/Application Support/PageTranslationModels
 ///   downloads.json                      What was asked for and is not finished
+///   device-check.json                   The device check's result for this install
+///   device-check-started.json           …written when a check starts, removed when it ends
 ///   <artifact>/installed.json           What is installed, written last
 ///   <artifact>/<path>                   A file as the catalog lists it
 ///   <artifact>/<path>.part              …while it is being put together
@@ -74,6 +76,14 @@ public struct ModelStoreLayout: Sendable, Hashable {
 
     var intentURL: URL {
         root.appending(path: "downloads.json", directoryHint: .notDirectory)
+    }
+
+    public var deviceCheckURL: URL {
+        root.appending(path: "device-check.json", directoryHint: .notDirectory)
+    }
+
+    public var deviceCheckStartURL: URL {
+        root.appending(path: "device-check-started.json", directoryHint: .notDirectory)
     }
 
     /// Creates the folder and keeps it out of backups. The flag is the folder's, so it
