@@ -57,6 +57,8 @@ public final class PageTranslationModelStore {
     /// What the device check is doing; `nil` while nothing runs.
     public internal(set) var deviceCheckActivity: PageTranslationCheckActivity?
     @ObservationIgnored var deviceCheckTask: Task<Void, Never>?
+    /// The models the running check has loaded or will load.
+    @ObservationIgnored var deviceCheckArtifacts: [ModelArtifactID]?
     @ObservationIgnored var deviceCheckGeneration = 0
     /// Keeps the device check from starting: for launches of the translation harness that
     /// look at the store, measure something else and quit, whose exit would cut a check short
@@ -219,7 +221,9 @@ public final class PageTranslationModelStore {
     /// The first load of models that were installed while the app was in the background.
     private func prepareInstalledModels() {
         // A chip that is turned down loads nothing: on an A12X one load is over a gigabyte.
-        guard !defersPreparing, turnedDownChip == nil else { return }
+        // Nor while the check runs, whose memory would then hold both loads; a later look at
+        // the folder loads them.
+        guard !defersPreparing, turnedDownChip == nil, deviceCheckTask == nil else { return }
         for artifact in catalog.artifacts {
             let id = artifact.id
             guard let record = records[id], !record.isPrepared, !isBusy(id), triedPreparing.insert(id).inserted
@@ -391,12 +395,5 @@ public final class PageTranslationModelStore {
             await task.value
         }
         await intentWrite?.value
-    }
-
-    /// Ends when the device check is not running. Tests wait on it.
-    func waitUntilDeviceCheckEnds() async {
-        while let task = deviceCheckTask {
-            await task.value
-        }
     }
 }

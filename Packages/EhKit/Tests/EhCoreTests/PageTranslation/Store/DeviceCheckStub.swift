@@ -14,6 +14,9 @@ final class DeviceCheckStub: Sendable {
         case fails
         /// The app was suspended during the run.
         case isSuspended
+        /// Runs until the test lets it go, told to stop or not, as a load goes on to the end
+        /// of the model it is loading; then it was stopped.
+        case unwindsLate
     }
 
     struct ModelsDidNotLoad: Error {}
@@ -22,6 +25,18 @@ final class DeviceCheckStub: Sendable {
     let runs = Shared<[Run]>([])
     let inputs = Shared<[PageTranslationCheckInput]>([])
     private let listeners = Shared<[UUID: AsyncStream<Void>.Continuation]>([:])
+    private let lateRun = Shared<CheckedContinuation<Void, Never>?>(nil)
+
+    /// A run of `unwindsLate` is under way.
+    var isHoldingLateRun: Bool { lateRun.get() != nil }
+
+    /// Lets the run of `unwindsLate` end.
+    func releaseLateRun() {
+        lateRun.update { continuation in
+            continuation?.resume()
+            continuation = nil
+        }
+    }
 
     static let install = PageTranslationInstall(app: "1.0 (10)", folder: "A1B2", system: "Version 26.3 (Build 23D1)")
 
@@ -40,6 +55,7 @@ final class DeviceCheckStub: Sendable {
         let runs = runs
         let inputs = inputs
         let listeners = listeners
+        let lateRun = lateRun
         return PageTranslationDeviceCheckEnvironment(
             modelIdentifier: modelIdentifier,
             install: install,
@@ -65,6 +81,9 @@ final class DeviceCheckStub: Sendable {
                     throw ModelsDidNotLoad()
                 case .isSuspended:
                     throw PageTranslationCheckInterruption.suspended
+                case .unwindsLate:
+                    await withCheckedContinuation { lateRun.set($0) }
+                    throw CancellationError()
                 }
             },
             now: { Date(timeIntervalSinceReferenceDate: 800_000_000) }

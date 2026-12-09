@@ -68,6 +68,27 @@ import Testing
         #expect(PageTranslationDeviceCheckRecord.failures(of: .sample(seconds: 600), reference: nil).isEmpty)
     }
 
+    /// MT36's sittings against the reference the measured rows make: the phone's timed runs
+    /// pass (the app's own check of the default set; the harness's rounds of the public default
+    /// set, with the repaint model and without), and the A12X iPad's run of the public default
+    /// set does not.
+    @Test func theSittingsTimedRunsAgainstTheReference() throws {
+        func failures(_ seconds: Double, _ modelSet: PageTranslationModelSet, _ repaint: RepaintChoice) -> [PageTranslationCheckFailure] {
+            let reference = PageTranslationMeasurements.checkPageReference(for: modelSet, repaint: repaint)
+            return PageTranslationDeviceCheckRecord.failures(of: .sample(seconds: seconds), reference: reference)
+        }
+        let publicSet = PageTranslationModelSet(detector: .v4s)
+        let reference = try #require(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .lamaManga))
+        #expect(abs(reference - 1.263) < 0.000_001)
+        #expect(try #require(PageTranslationMeasurements.checkPageReference(for: publicSet, repaint: .lamaManga)) < 0.906)
+        for seconds in [1.26, 1.22] { #expect(failures(seconds, .default, .lamaManga).isEmpty) }
+        for seconds in [0.917, 0.909, 0.909] { #expect(failures(seconds, publicSet, .lamaManga).isEmpty) }
+        for seconds in [0.386, 0.393, 0.399] { #expect(failures(seconds, publicSet, .off).isEmpty) }
+        #expect(failures(14.42, publicSet, .lamaManga).contains { if case .tooSlow = $0 { true } else { false } })
+        // A stage that was not measured leaves its sets unjudged.
+        #expect(PageTranslationMeasurements.checkPageReference(for: PageTranslationModelSet(detector: .yolo26s), repaint: .lamaManga) == nil)
+    }
+
     // MARK: Fits
 
     @Test func theMemoryLimitIsTheBudgetOfReadingWithTheRepaintModel() {
@@ -98,7 +119,50 @@ import Testing
         #expect(wait(.nominal, foreground: false) == .background)
     }
 
+    // MARK: After a run
+
+    @Test func aRunOverTheMemoryLimitIsRunAgainOnce() {
+        var attempts = DeviceCheckAttempts(reference: nil)
+        let over = PageTranslationCheckMeasurement.sample(memory: Int64(500) * 1_048_576)
+        #expect(attempts.next(after: .measured(over), wait: nil) == .runAgain)
+        let failure = PageTranslationCheckFailure.tooMuchMemory(bytes: Int64(500) * 1_048_576, limit: PageTranslationDeviceCheckLimits.memory)
+        #expect(attempts.next(after: .measured(over), wait: nil) == .record(over, [failure]))
+
+        var passing = DeviceCheckAttempts(reference: nil)
+        #expect(passing.next(after: .measured(over), wait: nil) == .runAgain)
+        #expect(passing.next(after: .measured(.passing), wait: nil) == .record(.passing, []))
+    }
+
+    /// Only heat is counted: the background and Low Power Mode end when the user acts.
+    @Test func theThirdRunCutShortByHeatEndsTheCheck() {
+        var attempts = DeviceCheckAttempts(reference: nil)
+        for _ in 0..<10 {
+            #expect(attempts.next(after: .interrupted, wait: .background) == .runAgain)
+            #expect(attempts.next(after: .interrupted, wait: .lowPower) == .runAgain)
+        }
+        #expect(attempts.next(after: .interrupted, wait: .heat) == .runAgain)
+        // A run that was measured and ended hot counts the same.
+        #expect(attempts.next(after: .measured(.passing), wait: .heat) == .runAgain)
+        #expect(attempts.next(after: .interrupted, wait: .heat) == .record(nil, [.interrupted]))
+        #expect(attempts.hotRuns == DeviceCheckAttempts.hotRunLimit)
+    }
+
+    @Test func modelsThatDidNotRunEndTheCheck() {
+        struct Failed: Error {}
+        var attempts = DeviceCheckAttempts(reference: 1)
+        #expect(attempts.next(after: .failed(Failed()), wait: nil) == .record(nil, [.modelsFailed]))
+    }
+
     // MARK: The record
+
+    /// The system is named by values meant for code: its version's numbers and its build, not
+    /// the localized version string.
+    @Test func theInstallNamesTheSystemsVersionAndBuild() throws {
+        let build = try #require(PageTranslationInstall.systemBuild)
+        #expect(build.wholeMatch(of: /[0-9A-Za-z]+/) != nil)
+        #expect(PageTranslationInstall.systemVersion.wholeMatch(of: /\d+\.\d+\.\d+ \([0-9A-Za-z]+\)/) != nil)
+        #expect(PageTranslationInstall.current.system == PageTranslationInstall.systemVersion)
+    }
 
     @Test func aRecordHoldsForItsInstallModelsAndRepaintOnly() throws {
         let install = PageTranslationInstall(app: "1.0 (1)", folder: "F", system: "S")

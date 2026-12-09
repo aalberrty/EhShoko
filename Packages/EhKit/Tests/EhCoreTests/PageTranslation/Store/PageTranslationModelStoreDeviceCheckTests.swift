@@ -52,7 +52,8 @@ import Testing
         #expect(record.modelSetKey == defaultKey)
         #expect(record.repaint == .lamaManga)
         #expect(record.measurement == .passing)
-        // Not measured on the iPhone yet: the speed was not judged.
+        // The iPhone's time for the page with these models (MT36's phone sitting 1).
+        #expect(record.reference != nil)
         #expect(record.reference == PageTranslationMeasurements.checkPageReference(for: .default, repaint: .lamaManga))
         #expect(!FileManager.default.fileExists(atPath: harness.layout.deviceCheckStartURL.path(percentEncoded: false)))
     }
@@ -61,7 +62,10 @@ import Testing
         let stub = DeviceCheckStub()
         let grade = CheckPageGrade(total: 6, found: 4, read: 4, translated: 4, inPlace: 3, strayPatches: 0)
         let memory: Int64 = 700 * 1_048_576
-        stub.runs.set([.measures(.sample(grade: grade, memory: memory))])
+        // Over the memory limit twice: the second run's figures are kept.
+        stub.runs.set([
+            .measures(.sample(grade: grade, memory: Int64(720) * 1_048_576)), .measures(.sample(grade: grade, memory: memory)),
+        ])
         let harness = try harness(stub)
         let store = harness.store
 
@@ -75,6 +79,7 @@ import Testing
         #expect(store.requiredModelsState == .notCapable(.check(failures)))
         for id in defaultSet { #expect(store.state(of: id) == .installed) }
         #expect(try storedRecord(harness).failures == failures)
+        #expect(stub.calls == 2)
     }
 
     @Test func modelsThatDoNotRunFailTheCheck() async throws {

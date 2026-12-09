@@ -226,8 +226,9 @@ extension PageTranslationModelStore {
     /// Deletes models from the device. Whoever has one loaded is told first.
     public func delete(_ artifacts: [ModelArtifactID]) async {
         await unloadBeforeDeleting?(artifacts)
-        // A check that has them loaded lets go of them; its result stays.
-        if !Set(artifacts).isDisjoint(with: requiredArtifacts) { await stopDeviceCheck() }
+        // A check that has them loaded lets go of them.
+        if let running = deviceCheckArtifacts, !Set(artifacts).isDisjoint(with: running) { await stopDeviceCheck() }
+        await forgetDeviceCheck(ofAny: artifacts)
         for id in artifacts { stop(id) }
         for id in artifacts {
             while let task = tasks[id] { await task.value }

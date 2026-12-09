@@ -14,7 +14,7 @@ public struct PageTranslationInstall: Codable, Sendable, Hashable {
     public var app: String
     /// The name of the folder the system installed the app in.
     public var folder: String
-    /// The system's version and build ("Version 18.5 (Build 22F76)").
+    /// The system's version and build ("18.5.0 (22F76)").
     public var system: String
 
     public init(app: String, folder: String, system: String) {
@@ -30,8 +30,25 @@ public struct PageTranslationInstall: Codable, Sendable, Hashable {
         let build = info["CFBundleVersion"] as? String ?? "?"
         return PageTranslationInstall(
             app: "\(version) (\(build))", folder: Bundle.main.bundleURL.deletingLastPathComponent().lastPathComponent,
-            system: ProcessInfo.processInfo.operatingSystemVersionString
+            system: systemVersion
         )
+    }
+
+    /// The system's version and its build, from values meant to be read by code: the version
+    /// string `ProcessInfo` offers is localized and not for parsing.
+    static var systemVersion: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion) (\(systemBuild ?? "?"))"
+    }
+
+    /// The build of the running system ("23D1"): `kern.osversion`.
+    static var systemBuild: String? {
+        var size = 0
+        guard sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 0 else { return nil }
+        var bytes = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.osversion", &bytes, &size, nil, 0) == 0 else { return nil }
+        let build = String(decoding: bytes.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        return build.isEmpty ? nil : build
     }
 }
 

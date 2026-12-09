@@ -10,10 +10,10 @@ import Foundation
 /// | State | What the store finds |
 /// |---|---|
 /// | `chip` | The device is an iPad Pro 12.9-inch of 2018 (A12X): turned down, nothing installed, no download offered |
-/// | `missed` | A result: 4 of 6 balloons found, and 3 of 6 redrawn in place |
-/// | `misread` | A result: 3 of 6 read as written |
-/// | `untranslated` | A result: 5 of 6 translated |
-/// | `misplaced` | A result: 2 of 6 redrawn in place |
+/// | `missed` | A result: 4 of 5 balloons found, and 3 of 5 redrawn in place |
+/// | `misread` | A result: 3 of 5 read as written |
+/// | `untranslated` | A result: 4 of 5 translated |
+/// | `misplaced` | A result: 2 of 5 redrawn in place |
 /// | `slow` | A result: 9.4 s here against 2.1 s on the iPhone, three times allowed |
 /// | `memory` | A result: 612 MB added, 480 MB allowed |
 /// | `interrupted` | The mark of a check that was running when the app ended |
