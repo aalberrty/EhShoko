@@ -185,7 +185,7 @@ nonisolated public enum GalleryLinkTarget: Hashable, Sendable {
     case comment(String)
 }
 
-private extension Place {
+extension Place {
     /// The place a route at the bottom of the `home` stack stands for, if it is one.
     nonisolated init?(baseRoute: Route) {
         switch baseRoute {

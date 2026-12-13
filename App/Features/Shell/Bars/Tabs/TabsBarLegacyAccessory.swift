@@ -63,6 +63,7 @@ private struct TabsBarLegacyCapsuleHost: ViewModifier {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.tabsBarLegacyEdge) private var edge
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
 
     func body(content: Content) -> some View {
         let isVisible = isVisible
@@ -88,8 +89,8 @@ private struct TabsBarLegacyCapsuleHost: ViewModifier {
         guard continueModel.first != nil, !edge.isKeyboardUp else { return false }
         let stack = appRouter.stack(for: tab)
         let showsSearchSurface = tab == .search && stack.isAtRoot
-        let showsLeadingColumn = tab == .home && sizeClass == .regular && StartStructure.hasLeadingColumn(settings)
-            && !stack.isLeadingColumnHidden
+        let showsLeadingColumn = tab == .home && StartStructure.hasLeadingColumn(settings)
+            && StartStructure.leadingColumnFits(width: sizeClass, height: heightClass) && !stack.isLeadingColumnHidden
         return !stack.hidesBrowseChrome && stack.sideGallery == nil && !showsSearchSurface && !showsLeadingColumn
     }
 }

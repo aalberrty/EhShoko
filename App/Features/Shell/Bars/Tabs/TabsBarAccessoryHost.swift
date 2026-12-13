@@ -12,6 +12,7 @@ struct TabsBarAccessoryHost: ViewModifier {
 
     @Environment(ContinueModel.self) private var continueModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
 
     func body(content: Content) -> some View {
         content.tabAccessory(isEnabled: isEnabled) {
@@ -31,8 +32,8 @@ struct TabsBarAccessoryHost: ViewModifier {
     private var isEnabled: Bool {
         guard TabAccessoryKind.usesSystemAccessory, continueModel.first != nil else { return false }
         let stack = router.selectedStack
-        let showsLeadingColumn = hasLeadingColumn && sizeClass == .regular && router.selectedTab == .home
-            && !stack.isLeadingColumnHidden
+        let showsLeadingColumn = hasLeadingColumn && router.selectedTab == .home
+            && StartStructure.leadingColumnFits(width: sizeClass, height: heightClass) && !stack.isLeadingColumnHidden
         let showsSearchSurface = router.selectedTab == .search && stack.isAtRoot
         return !stack.hidesBrowseChrome && stack.sideGallery == nil && !showsLeadingColumn && !showsSearchSurface
     }
