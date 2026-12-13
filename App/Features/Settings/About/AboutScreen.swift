@@ -33,11 +33,7 @@ struct AboutScreen: View {
         }
         .settingsFormStyle()
         .navigationTitle(L10n.Localizable.AboutView.Title.ehShoko)
-        .largeSubtitle {
-            credits
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, Tokens.Spacing.xSmall)
-        }
+        .largeSubtitle { credits }
     }
 
     private var credits: some View {
