@@ -13,8 +13,8 @@ final class ShelfPopularShelfTests: XCTestCase {
         var titles = "latin"
         var size = "default"
         var delay = 2.0
-        /// The part harness's whole shell with Shelf's Home and its real models (fixtures, or
-        /// the harness's site answering after `delay` seconds) instead of the list harness.
+        /// The part harness's whole shell with Shelf's Home and its real models, the harness's
+        /// site answering after `delay` seconds, instead of the list harness.
         var inShell = false
 
         var name: String {
@@ -29,9 +29,8 @@ final class ShelfPopularShelfTests: XCTestCase {
                     "-Harness", "part", "-HarnessPart", "shell", "-HarnessPanel", "NO", "-HarnessPreset", "shelf",
                     "-HarnessList", list
                 ]
-                if delay > 0 {
-                    arguments += ["-HarnessSignedIn", "YES", "-HarnessNetwork", "YES", "-HarnessLatency", String(delay)]
-                }
+                // Popular comes only through the client: the harness's site, answering after `delay`.
+                arguments += ["-HarnessSignedIn", "YES", "-HarnessNetwork", "YES", "-HarnessLatency", String(delay)]
             } else {
                 arguments += [
                     "-Harness", "list", "-HarnessSlot", "shelf-home", "-HarnessCount", "80",
@@ -65,7 +64,7 @@ final class ShelfPopularShelfTests: XCTestCase {
         }
         cases.append(Case(titles: "mixed", delay: 0))
         for list in ["shelf", "wall", "ledger"] {
-            cases.append(Case(list: list, delay: 0, inShell: true))
+            cases.append(Case(list: list, delay: 0.3, inShell: true))
             cases.append(Case(list: list, delay: 2, inShell: true))
         }
         cases.append(Case(size: "xxxl", delay: 2, inShell: true))
@@ -98,7 +97,7 @@ final class ShelfPopularShelfTests: XCTestCase {
         // The covers and the list settle.
         sleep(2)
         let shelfFrame = shelf.frame
-        let heading = app.descendants(matching: .any)["shelf.home.frontPageHeading"]
+        let heading = app.descendants(matching: .any).matching(identifier: "shelf.home.frontPageHeading").firstMatch
         let cells = shelf.buttons.allElementsBoundByIndex.map(\.frame)
             .filter { $0.width > 0 && $0.minX < app.frame.maxX && $0.maxX > 0 }
         XCTAssertFalse(cells.isEmpty, "\(item.name): no Popular cells")
