@@ -23,6 +23,9 @@ import XCTest
 /// The set `turns` holds the walks under Ledger's first screen, where the list is on the Home
 /// stack whose layout changed, and one under Shelf's, where nothing did. On an iPad the device
 /// turns too, and nothing there changes the width class: the walks pass through the same steps.
+/// The one under Shelf's first screen does not pass on an iPad: its gallery is in the side
+/// pane, which closes at the turn when the tab bar becomes the sidebar, and the reader with it.
+/// That is the side pane's, with or without this layout.
 enum TurnWalks {
     enum Opener: String, CaseIterable {
         case page, row, `continue`, sheet
