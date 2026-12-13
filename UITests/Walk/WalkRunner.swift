@@ -26,6 +26,8 @@ final class WalkRunner {
     private var trees = 0
     private var audits = 0
     private var hasLaunched = false
+    /// What `Step.remember` found of its targets, by name.
+    var remembered: [String: Remembered] = [:]
 
     init(app: XCUIApplication, walk: Walk, environment: WalkEnvironment) {
         self.app = app
@@ -214,6 +216,12 @@ final class WalkRunner {
             try swipe(direction, until: target, times: times)
         case .staysPut(let target, let distance, let seconds):
             try staysPut(target, afterDragging: distance, seconds: seconds)
+        case .remember(let target, let name):
+            remembered[name] = Remembered(try find(target))
+        case .staysWhere(let target, let name):
+            try staysWhere(target, remembered: name)
+        case .saysTheSame(let target, let name):
+            try saysTheSame(target, remembered: name)
         case .wait(let target, let timeout):
             _ = try find(target, timeout: timeout)
         case .waitGone(let target, let timeout):
@@ -228,6 +236,9 @@ final class WalkRunner {
                 // The rotation animates; what follows should see the new layout.
                 Thread.sleep(forTimeInterval: 1.5)
             }
+        case .turn(let orientation):
+            XCUIDevice.shared.orientation = orientation
+            Thread.sleep(forTimeInterval: 1.5)
         case .back:
             try goBack()
         case .backSwipe(let swipe):

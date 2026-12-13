@@ -18,6 +18,10 @@ struct Target: CustomStringConvertible, Sendable {
         case field(String)
         /// The accessibility value is exactly this (a collapsed tab bar's "Collapsed").
         case value(String)
+        /// The label or the accessibility value is like this pattern, `*` standing for any
+        /// text (the reader's page position, "Page * of 48": a label in two designs, the
+        /// slider's value in the third).
+        case says(String)
     }
 
     /// Where to look: the whole app, or only inside one kind of bar.
@@ -94,6 +98,7 @@ struct Target: CustomStringConvertible, Sendable {
             case .labelPrefix(let text): "\(text)…"
             case .field(let text): "field \(text)…"
             case .value(let value): "value “\(value)”"
+            case .says(let pattern): "“\(pattern)”"
             }
         }
         return names.joined(separator: " or ")
@@ -187,6 +192,7 @@ struct Target: CustomStringConvertible, Sendable {
                     XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.searchField.rawValue, text, text
                 )
             case .value(let value): NSPredicate(format: "value == %@", value)
+            case .says(let pattern): NSPredicate(format: "label LIKE %@ OR value LIKE %@", pattern, pattern)
             }
         })
     }
