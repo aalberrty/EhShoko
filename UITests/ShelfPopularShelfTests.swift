@@ -13,15 +13,32 @@ final class ShelfPopularShelfTests: XCTestCase {
         var titles = "latin"
         var size = "default"
         var delay = 2.0
+        /// The part harness's whole shell with Shelf's Home and its real models (fixtures, or
+        /// the harness's site answering after `delay` seconds) instead of the list harness.
+        var inShell = false
 
-        var name: String { "\(list)-\(titles)-\(size)-delay\(delay)" }
+        var name: String {
+            inShell ? "shell-\(list)-\(size)-latency\(delay)" : "\(list)-\(titles)-\(size)-delay\(delay)"
+        }
 
         var arguments: [String] {
-            var arguments = [
-                "-Harness", "list", "-HarnessSlot", "shelf-home", "-HarnessCount", "80",
-                "-HarnessHomeList", list, "-HarnessPopularTitles", titles,
-                "-HarnessPopularDelay", String(delay)
-            ]
+            var arguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-Tips", "hide"]
+            if inShell {
+                arguments += [
+                    "-settings.experienceOfferShown", "<true/>",
+                    "-Harness", "part", "-HarnessPart", "shell", "-HarnessPanel", "NO", "-HarnessPreset", "shelf",
+                    "-HarnessList", list
+                ]
+                if delay > 0 {
+                    arguments += ["-HarnessSignedIn", "YES", "-HarnessNetwork", "YES", "-HarnessLatency", String(delay)]
+                }
+            } else {
+                arguments += [
+                    "-Harness", "list", "-HarnessSlot", "shelf-home", "-HarnessCount", "80",
+                    "-HarnessHomeList", list, "-HarnessPopularTitles", titles,
+                    "-HarnessPopularDelay", String(delay)
+                ]
+            }
             if let category = Self.categories[size] {
                 arguments += ["-UIPreferredContentSizeCategoryName", category]
             }
@@ -47,6 +64,11 @@ final class ShelfPopularShelfTests: XCTestCase {
             }
         }
         cases.append(Case(titles: "mixed", delay: 0))
+        for list in ["shelf", "wall", "ledger"] {
+            cases.append(Case(list: list, delay: 0, inShell: true))
+            cases.append(Case(list: list, delay: 2, inShell: true))
+        }
+        cases.append(Case(size: "xxxl", delay: 2, inShell: true))
         return cases
     }()
 

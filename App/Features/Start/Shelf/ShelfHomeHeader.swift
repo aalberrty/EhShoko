@@ -24,6 +24,8 @@ struct ShelfHomeHeader: View {
             ShelfPopularSection(model: popular, margins: margins, open: actions.openGallery, showAll: actions.showPopular)
             ShelfFrontPageHeading(margins: margins)
                 .padding(.top, ShelfHomeHeading.spaceAbove)
+                // For the check that Popular ends above it (`ShelfPopularShelfTests`).
+                .accessibilityIdentifier("shelf.home.frontPageHeading")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
