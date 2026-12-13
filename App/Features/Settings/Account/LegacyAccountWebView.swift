@@ -67,9 +67,7 @@ private final class LegacyWebSession {
             load: { [weak self] in _ = self?.webView?.load(URLRequest(url: $0)) },
             callJavaScript: { [weak self] body, arguments in
                 guard let webView = self?.webView else { throw CancellationError() }
-                return try await webView.callAsyncJavaScript(
-                    body, arguments: arguments, in: nil, contentWorld: .defaultClient
-                )
+                return try await webView.callClientJavaScript(body, arguments: arguments)
             }
         )
     }
