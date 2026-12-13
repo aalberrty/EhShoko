@@ -57,6 +57,9 @@ struct ShelfContinueShelf: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned)
         .contentMargins(.horizontal, margins.leading, for: .scrollContent)
+        // A horizontal scroll view takes any height it is offered: in a list row the header's
+        // stack shared its height out between the two shelves (I28). The cards' own height.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 1)
     }
 }
