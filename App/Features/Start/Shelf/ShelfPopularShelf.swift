@@ -50,6 +50,12 @@ struct ShelfPopularShelf: View {
     let open: (Gallery) -> Void
 
     var body: some View {
+        ShelfPopularFrame {
+            shelf
+        }
+    }
+
+    private var shelf: some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: ShelfPopularCell.spacing) {
                 ForEach(entries) { entry in
@@ -67,7 +73,25 @@ struct ShelfPopularShelf: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned)
         .contentMargins(.horizontal, margins.leading, for: .scrollContent)
-        .padding(.top, 1)
+        .accessibilityIdentifier("shelf.popular")
+    }
+}
+
+/// The height Popular takes, whatever it shows: one cell's, set by a hidden cell whose title
+/// holds Latin, kana and Han, so that neither the cells a lazy stack has made, nor the script
+/// of their titles, nor the moment they arrive changes it. The shelf and its placeholders are
+/// laid over it at its height, so the header keeps its height when Popular loads, and a
+/// horizontal scroll view never sizes itself from its lazy content (`I28`: on an iPhone the
+/// shelf came out shorter than its cells and cut them).
+private struct ShelfPopularFrame<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ShelfPopularCell.sizer
+            .hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topLeading) { content }
+            .padding(.top, 1)
     }
 }
 
@@ -85,19 +109,45 @@ struct ShelfPopularCell: View {
         VStack(alignment: .leading, spacing: 0) {
             CoverImage(url: gallery.coverURL, size: Self.cover, cornerRadius: 10)
                 .galleryZoomSource(entry.id, from: .coverShelf)
-            Text(entry.title.core)
-                .font(.caption.weight(.semibold))
-                .lookTitleDesign()
+            Self.titleLine(Text(entry.title.core))
                 .foregroundStyle(look.label)
-                .padding(.top, 6)
-            Text("\(Image(systemName: "star.fill")) \(Self.rating(gallery.rating)) · \(L10n.Localizable.List.Pages.short(gallery.pageCount))")
-                .font(.caption2.monospacedDigit())
+            Self.ratingLine(Text(Self.ratingText(rating: gallery.rating, pages: gallery.pageCount)))
                 .foregroundStyle(look.secondaryLabel)
-                .padding(.top, 1)
         }
         .lineLimit(1)
         .frame(width: Self.cover.width, alignment: .leading)
         .contentShape(.rect)
+    }
+
+    private static func titleLine(_ text: Text) -> some View {
+        text
+            .font(.caption.weight(.semibold))
+            .lookTitleDesign()
+            .padding(.top, 6)
+    }
+
+    private static func ratingLine(_ text: Text) -> some View {
+        text
+            .font(.caption2.monospacedDigit())
+            .padding(.top, 1)
+    }
+
+    /// "★ 4.58 · 36 p".
+    private static func ratingText(rating: Float, pages: Int) -> LocalizedStringKey {
+        "\(Image(systemName: "star.fill")) \(Self.rating(rating)) · \(L10n.Localizable.List.Pages.short(pages))"
+    }
+
+    /// A cell laid out as the real ones, for its height (`ShelfPopularFrame`): the cover's
+    /// space, a title in the scripts a title is written in, the rating line. Not drawn.
+    static var sizer: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(width: cover.width, height: cover.height)
+            titleLine(Text(verbatim: "Ag 漢かな"))
+            ratingLine(Text(ratingText(rating: 4.58, pages: 360)))
+        }
+        .lineLimit(1)
+        .frame(width: cover.width, alignment: .leading)
+        .accessibilityHidden(true)
     }
 
     /// "4.5/5, 36 pages".
@@ -141,12 +191,18 @@ private struct ShelfPopularFailed: View {
 
 /// What stands in for the covers during the first load: five cover shapes and their two text
 /// lines, shimmering.
-private struct ShelfPopularPlaceholders: View {
+struct ShelfPopularPlaceholders: View {
     let margins: ShelfHomeMargins
 
     @Environment(\.look) private var look
 
     var body: some View {
+        ShelfPopularFrame {
+            covers
+        }
+    }
+
+    private var covers: some View {
         HStack(alignment: .top, spacing: ShelfPopularCell.spacing) {
             ForEach(0..<5, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 6) {
@@ -159,7 +215,6 @@ private struct ShelfPopularPlaceholders: View {
             }
         }
         .padding(.leading, margins.leading)
-        .padding(.top, 1)
         // As wide as the shelf it stands for, not as its five covers (`ShelfContinuePlaceholders`).
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
