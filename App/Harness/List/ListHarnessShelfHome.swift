@@ -96,8 +96,8 @@ nonisolated struct ShelfHomeHarnessOptions: Sendable {
         case latin, japanese, chinese, mixed
 
         /// Invented titles, never a real gallery's.
-        private static let japanese = ["夏の終わりの小さな旅", "ねこと月夜の約束", "放課後の図書室で", "雨上がりの帰り道"]
-        private static let chinese = ["夏日海边的小旅行", "月光下的猫与约定", "放学后的图书馆里", "雨后回家的路上"]
+        private static let japaneseSamples = ["夏の終わりの小さな旅", "ねこと月夜の約束", "放課後の図書室で", "雨上がりの帰り道"]
+        private static let chineseSamples = ["夏日海边的小旅行", "月光下的猫与约定", "放学后的图书馆里", "雨后回家的路上"]
 
         func retitle(_ entries: [GalleryEntry]) -> [GalleryEntry] {
             guard self != .latin else { return entries }
@@ -109,8 +109,8 @@ nonisolated struct ShelfHomeHarnessOptions: Sendable {
         }
 
         private func title(at index: Int, latin: String) -> String {
-            let japanese = Self.japanese[index % Self.japanese.count]
-            let chinese = Self.chinese[index % Self.chinese.count]
+            let japanese = Self.japaneseSamples[index % Self.japaneseSamples.count]
+            let chinese = Self.chineseSamples[index % Self.chineseSamples.count]
             switch self {
             case .latin: return latin
             case .japanese: return "[サークル (作家)] \(japanese)"
