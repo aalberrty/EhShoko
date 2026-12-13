@@ -67,6 +67,7 @@ struct ShelfPopularShelf: View {
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned)
         .contentMargins(.horizontal, margins.leading, for: .scrollContent)
+        .accessibilityIdentifier("shelf.popular")
         .padding(.top, 1)
     }
 }
@@ -141,7 +142,7 @@ private struct ShelfPopularFailed: View {
 
 /// What stands in for the covers during the first load: five cover shapes and their two text
 /// lines, shimmering.
-private struct ShelfPopularPlaceholders: View {
+struct ShelfPopularPlaceholders: View {
     let margins: ShelfHomeMargins
 
     @Environment(\.look) private var look
