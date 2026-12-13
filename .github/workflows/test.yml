@@ -28,6 +28,8 @@ jobs:
           command: xcodebuild -downloadPlatform iOS
       - name: Show Xcode version
         run: xcodebuild -version
+      - name: Check the build number rule
+        run: Scripts/test_build_number.sh
       - name: Run package tests
         run: swift test --package-path Packages/EhKit
       - name: Build app for simulator
