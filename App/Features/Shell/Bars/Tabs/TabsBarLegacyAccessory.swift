@@ -157,8 +157,8 @@ private struct TabsBarCapsuleRoom: ViewModifier {
             }
     }
 
-    /// A screen of a tab's own stack whose route keeps the tab bar. The side pane's screens
-    /// are inside a tab too, beside the list that has the capsule.
+    /// A screen of a tab's own stack whose route keeps the tab bar. The side pane's screens,
+    /// beside the tab view, are not.
     private var isUnderBar: Bool {
         isAllowed && !chrome.isSidePane
     }

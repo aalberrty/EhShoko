@@ -64,6 +64,9 @@ public final class AppRouter {
     /// already at the root, bumps its reselection counter so the root screen can reload.
     public func select(_ tab: AppTab) {
         guard tab == selectedTab else {
+            // The side pane holds the selected tab's gallery: when the tab comes back its page
+            // is built again, and must not do again what it was opened to do.
+            selectedStack.forgetSideIntent()
             selectedTab = tab
             return
         }

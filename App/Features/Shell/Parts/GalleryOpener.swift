@@ -80,12 +80,20 @@ extension DesignStyle {
 
 extension View {
     /// Around the bottom chrome's host of a browse stack: galleries opened from the stack go
-    /// where the gallery design wants them, and the side pane is attached here.
+    /// where the gallery design wants them. The side pane is attached here, unless one already
+    /// goes around the stack's container (`holdsSidePane(of:)`).
     ///
     /// This is the gallery part's second switch point: `GalleryPage` decides what a gallery
     /// page is, this decides where it opens. Both read `designGallery`, nothing else does.
     func opensGalleries(on router: StackRouter) -> some View {
         modifier(GalleryOpening(router: router))
+    }
+
+    /// Around a container of several stacks (the tab view under `tabs`): the side pane that
+    /// serves them all, holding the gallery of `router`'s stack. The stacks inside attach
+    /// none of their own.
+    func holdsSidePane(of router: StackRouter) -> some View {
+        modifier(SidePaneHolding(router: router))
     }
 
     /// A stack that only pushes: the side pane's own stack, the gallery sheet, Settings.
@@ -97,6 +105,24 @@ extension View {
 private struct GalleryOpening: ViewModifier {
     let router: StackRouter
     @Environment(SettingsStore.self) private var settings
+    /// The pane around the stack's container, where there is one.
+    @Environment(\.sidePane) private var outerPane
+
+    func body(content: Content) -> some View {
+        let stack = content.modifier(UnderSidePane(router: router))
+        // The same for the whole life of the shell: the tabs shell always has its pane.
+        if outerPane != nil {
+            stack
+        } else {
+            let design = settings.designGallery
+            stack.modifier(SidePane(router: router, design: design, placement: GalleryPlacement(design)))
+        }
+    }
+}
+
+private struct SidePaneHolding: ViewModifier {
+    let router: StackRouter
+    @Environment(SettingsStore.self) private var settings
 
     func body(content: Content) -> some View {
         let design = settings.designGallery
@@ -105,7 +131,7 @@ private struct GalleryOpening: ViewModifier {
 }
 
 extension GalleryOpener {
-    /// For `SidePane`, which knows whether its container has room for a pane.
+    /// For a stack under a side pane, which knows whether its container has room for a pane.
     init(router: StackRouter, inSidePane: Bool) {
         self.init(router: router, usesSidePane: inSidePane)
     }

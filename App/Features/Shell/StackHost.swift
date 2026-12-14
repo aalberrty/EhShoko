@@ -5,7 +5,8 @@ import SwiftUI
 
 /// A browse stack with what goes around it, in the order the spikes found: the stack, the
 /// bottom chrome's host around it, the side pane around the host. `TabsShell` puts one in
-/// every tab; `CommandShell` has one, with the command bar.
+/// every tab, and the side pane around the tab view instead; `CommandShell` has one, with the
+/// command bar.
 struct StackHost<Root: View, Bar: View>: View {
     let router: StackRouter
     let hasBar: Bool

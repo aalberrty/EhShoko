@@ -15,7 +15,8 @@ import SwiftUI
 /// re-selections for the list at the root. What the spikes found and must stay
 /// (`spikes/S3.md`, `spikes/S5.md`): one `StackHost` per tab; the bar hidden from the path,
 /// never by the destination; the style chosen from the settings alone; the accessory and the
-/// style never added, removed or changed with an `if`, which rebuilds every tab.
+/// style never added, removed or changed with an `if`, which rebuilds every tab. The side pane
+/// goes around the tab view, never into a tab (`TabsBarSidePane`).
 struct TabsShell: View {
     let model: AppModel
 
@@ -64,6 +65,7 @@ struct TabsShell: View {
         .modifier(TabsBarStyle(hasLeadingColumn: hasLeadingColumn))
         .modifier(TabsBarAccessoryHost(router: router, hasLeadingColumn: hasLeadingColumn))
         .tabBarMinimizesOnScroll()
+        .modifier(TabsBarSidePane(router: router))
         .environment(\.tabsBarKeepsLegacyAccessory, true)
         .environment(\.showLibraryHistory, TabsBarHistoryOpener(router: router, library: library))
         .sensoryFeedback(.impact(flexibility: .soft), trigger: model.tabReselectionFeedback)
@@ -99,6 +101,19 @@ nonisolated struct TabsBarSearchOrigin: Equatable, Sendable {
         case .watched: .watched
         case .home, .top, .search: .everywhere
         }
+    }
+}
+
+/// The side pane of every tab's stack, around the whole tab view and holding the selected
+/// tab's gallery (`SidePane`). Never inside a tab: there the system builds again what a stack's
+/// root screen presents when the width class changes, and closes the pane when the tab bar
+/// becomes the sidebar. Its own modifier, so a change of tab runs this body and not the tab
+/// view's.
+private struct TabsBarSidePane: ViewModifier {
+    let router: AppRouter
+
+    func body(content: Content) -> some View {
+        content.holdsSidePane(of: router.selectedStack)
     }
 }
 

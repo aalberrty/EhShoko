@@ -213,6 +213,19 @@ import Testing
         #expect(stack.sideIntent == nil)
     }
 
+    @Test func forgettingTheSideIntentKeepsThePane() {
+        let stack = StackRouter()
+        let gallery = makeGallery()
+        stack.open(gallery, intent: .read(page: 2), inSidePane: true)
+        stack.side.push(.search(keyword: "a"))
+
+        stack.forgetSideIntent()
+
+        #expect(stack.sideGallery == gallery)
+        #expect(stack.sideIntent == nil)
+        #expect(stack.side.path == [.search(keyword: "a")])
+    }
+
     @Test func closingTheSidePaneEmptiesIt() {
         let stack = StackRouter()
         stack.open(makeGallery(), intent: .read(page: 2), inSidePane: true)

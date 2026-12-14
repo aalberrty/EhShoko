@@ -63,6 +63,12 @@ public final class StackRouter {
         sideGallery = gallery
     }
 
+    /// Forgets what the side pane's gallery was to do once it had opened: its page has done it,
+    /// or is gone. A page built again for the same gallery does not do it again.
+    public func forgetSideIntent() {
+        sideIntent = nil
+    }
+
     public func closeSidePane() {
         sideGallery = nil
         sideIntent = nil
