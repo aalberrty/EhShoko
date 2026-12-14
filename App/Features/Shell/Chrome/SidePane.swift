@@ -24,25 +24,22 @@ struct SidePane: ViewModifier {
     let placement: GalleryPlacement
 
     /// The container's safe area across, in the window, measured on the view that carries the
-    /// inspector: it does not change when the pane opens. `nil` until the first layout, so a
-    /// container that has just been built never presents a pane during its first layout,
-    /// which UIKit asserts on.
+    /// inspector: it does not change when the pane opens.
     @State private var container: ClosedRange<CGFloat>?
-    /// Where the stacks start, which the stack holding the pane tells.
+    /// Where the stack holding the pane lies, which that stack tells.
     @State private var stacks = SidePaneStacks()
-    /// Where the content ends and where the open pane is, in the window: the pane lies over the
-    /// content when the system has not made room for it (iOS 18 in portrait).
+    /// Where the content's safe area ends and where the open pane is, in the window: the pane
+    /// lies over the content when the system has not made room for it (iOS 18 in portrait).
     @State private var contentEnd: CGFloat = 0
     @State private var paneSpan: ClosedRange<CGFloat>?
+    /// The stacks' width with the pane closed, from measurements of one layout
+    /// (`SidePaneRoom`). Zero until the first, so a container that has just been built never
+    /// presents a pane during its first layout, which UIKit asserts on.
+    @State private var room = SidePaneRoom()
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.chrome) private var chrome
 
-    /// The stacks' width with the pane closed: the container's, less what lies before the
-    /// stacks in it (the tab view's sidebar). Zero until both are measured.
-    private var width: CGFloat {
-        guard let container, let start = stacks.start else { return 0 }
-        return max(0, container.upperBound - max(container.lowerBound, start))
-    }
+    private var width: CGFloat { room.width }
 
     private var hasRoom: Bool {
         sizeClass == .regular && width >= GalleryPlacement.minimumContainerWidth
@@ -75,7 +72,9 @@ struct SidePane: ViewModifier {
         content
             .environment(\.sidePane, state)
             .environment(\.sidePaneStacks, stacks)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { contentEnd = $0 }
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.frame(in: .global).maxX - geometry.safeAreaInsets.trailing
+            } action: { contentEnd = $0 }
             // Forgotten when the pane closes, not when its view goes: on iOS 18 the pane's view is
             // laid out before it opens, and one view can go after another has measured.
             .onChange(of: isPresented.wrappedValue) { _, isOpen in
@@ -101,6 +100,12 @@ struct SidePane: ViewModifier {
                 let start = frame.minX + geometry.safeAreaInsets.leading
                 return start...max(start, frame.maxX - geometry.safeAreaInsets.trailing)
             } action: { container = $0 }
+            .onChange(of: measures, initial: true) { _, measures in
+                guard let container = measures.container, let stack = measures.stack, measures.contentEnd > 0 else {
+                    return
+                }
+                room.measured(container: container, contentEnd: measures.contentEnd, stack: stack, column: measures.column)
+            }
             .onChange(of: PaneState(
                 holder: ObjectIdentifier(router), hasGallery: router.sideGallery != nil,
                 allows: opensInPane, isMeasured: width > 0
@@ -113,6 +118,13 @@ struct SidePane: ViewModifier {
             }
     }
 
+    private var measures: Measures {
+        Measures(
+            container: container, contentEnd: contentEnd, stack: stacks.span,
+            column: isPresented.wrappedValue ? paneWidth : 0
+        )
+    }
+
     private var isPresented: Binding<Bool> {
         Binding(
             get: { router.sideGallery != nil && opensInPane },
@@ -120,6 +132,13 @@ struct SidePane: ViewModifier {
             // means anything.
             set: { if !$0 { router.closeSidePane() } }
         )
+    }
+
+    nonisolated private struct Measures: Equatable {
+        let container: ClosedRange<CGFloat>?
+        let contentEnd: CGFloat
+        let stack: ClosedRange<CGFloat>?
+        let column: CGFloat
     }
 
     nonisolated private struct PaneState: Equatable {
@@ -144,12 +163,12 @@ nonisolated struct SidePaneState: Equatable {
     var coversContent = false
 }
 
-/// Where the stacks under a side pane start in the window, as the stack that holds the pane
-/// tells it. Under `tabs` that is past the tab view's sidebar, which is in the pane's container
-/// but leaves the stacks less room; under `command` it is the container's own edge.
+/// Where the stack that holds a side pane lies across the window, as that stack tells it.
+/// Under `tabs` it starts past the tab view's sidebar, which is in the pane's container but
+/// leaves the stacks less room; under `command` it is the content beside the pane.
 @Observable
 final class SidePaneStacks {
-    var start: CGFloat?
+    var span: ClosedRange<CGFloat>?
 }
 
 /// Around a stack's bottom chrome host, inside the side pane that serves it: where the stack's
@@ -168,8 +187,11 @@ struct UnderSidePane: ViewModifier {
             .environment(\.openGallery, GalleryOpener(router: router, inSidePane: pane.opensInPane))
             .environment(\.sidePaneWidth, holdsPane ? pane.width : 0)
             .environment(\.isUnderSidePane, holdsPane && pane.coversContent)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { start in
-                if holdsPane { stacks?.start = start }
+            .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
+                let frame = geometry.frame(in: .global)
+                return frame.minX...max(frame.minX, frame.maxX)
+            } action: { span in
+                if holdsPane { stacks?.span = span }
             }
     }
 }
