@@ -350,13 +350,27 @@ final class WalkRunner {
     private func scrollTo(_ target: Target, screens: Int) throws {
         let element = target.element(in: app)
         for _ in 0...screens {
-            if element.waitForExistence(timeout: 1.5), element.isHittable { return }
+            if element.waitForExistence(timeout: 1.5), element.isHittable {
+                liftClearOfBottomEdge(element)
+                return
+            }
             // From the middle of the window, which is inside a form sheet on an iPad too.
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 900, thenHoldForDuration: 0.15)
         }
         throw WalkFailure(step: currentStep, reason: "\(target) was not found after scrolling \(screens) times")
+    }
+
+    /// A row that came to rest with its middle in the bottom 60 pt is in the home indicator's
+    /// strip, where a tap goes to the system (the iPhone 17 Pro Max's Experience left "First
+    /// screen" there): a short drag lifts it into the list. XCTest still calls it hittable.
+    private func liftClearOfBottomEdge(_ element: XCUIElement) {
+        let window = app.frame
+        guard element.frame.midY > window.maxY - 60 else { return }
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 600, thenHoldForDuration: 0.3)
     }
 
     private func swipe(_ direction: Step.Direction, until target: Target, times: Int) throws {

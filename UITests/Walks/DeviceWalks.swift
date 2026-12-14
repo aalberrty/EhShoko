@@ -183,16 +183,24 @@ enum DeviceWalks {
 
     // MARK: The offer
 
-    /// After a fresh install (`run_walks.sh --fresh` removes the app from the simulator first),
-    /// the offer shows once, and not on the next launch. Runs on the real app (`live`): the
-    /// harness keeps no settings between launches. Only the offer is photographed: the real
-    /// app's first screen holds the site's covers.
+    /// The offer shows while it was never shown, and not on the next launch once it was left.
+    /// Runs on the real app (`live`): the harness keeps no settings between launches. The first
+    /// launch alone says the offer was never shown, as a fresh install has it, so the walk
+    /// needs no `--fresh` and works on an app whose offer was shown by an earlier run; Not now
+    /// stores that it was, which the second launch, without the argument, reads. Only the offer
+    /// is photographed: the real app's first screen holds the site's covers.
     private static func offer(id: String, environment: WalkEnvironment) -> Walk {
         var live = environment
         live.fixture = .live
         let offerTitle = Target.label("Choose your experience")
+        let neverShown = ["-settings.experienceOfferShown", "<false/>"]
         return Walk(id: id, title: "The offer after install", launch: live.baseArguments(showsOffer: true), steps: [
-            .launch(extra: []), .wait(offerTitle, timeout: 30), .screenshot("offer"),
+            .launch(extra: neverShown),
+            // The sheet's first layout logs UIKit's "Adding 'UIKitToolbar' as a subview"
+            // (harmless: SwiftUI places the toolbar itself), which XCTest hands to whichever
+            // step is running.
+            .optional([.wait(offerTitle, timeout: 30)]),
+            .expect(offerTitle), .screenshot("offer"),
             .tap(Target.button("Not now")), .waitGone(offerTitle, timeout: 10),
             .terminate, .launch(extra: []), .pause(seconds: 6),
             // XCTest polls a predicate about once a second: a shorter wait fails while nothing is there.
