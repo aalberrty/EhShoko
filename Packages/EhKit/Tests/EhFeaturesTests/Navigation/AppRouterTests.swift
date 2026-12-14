@@ -23,6 +23,32 @@ import Testing
         #expect(router.rootReselectionCount(for: .search) == 0)
     }
 
+    @Test func leavingATabKeepsItsSidePaneButNotWhatItsGalleryWasOpenedToDo() {
+        let router = AppRouter()
+        let gallery = makeGallery()
+        router.select(.watched)
+        router.watched.open(gallery, intent: .comments(scrollTo: nil), inSidePane: true)
+        router.watched.side.push(.search(keyword: "artist:a"))
+        router.top.open(makeGallery(gid: "2"), intent: .read(page: 4), inSidePane: true)
+
+        router.select(.top)
+
+        #expect(router.watched.sideGallery == gallery)
+        #expect(router.watched.sideIntent == nil)
+        #expect(router.watched.side.path == [.search(keyword: "artist:a")])
+        // Only the tab that was left: the one coming in still has its own.
+        #expect(router.top.sideIntent == .read(page: 4))
+    }
+
+    @Test func reselectingATabKeepsWhatItsSidePaneGalleryWasOpenedToDo() {
+        let router = AppRouter()
+        router.home.open(makeGallery(), intent: .read(page: 2), inSidePane: true)
+
+        router.select(.home)
+
+        #expect(router.home.sideIntent == .read(page: 2))
+    }
+
     @Test func reselectingATabWithPushedScreensPopsToRoot() {
         let router = AppRouter()
         router.home.push(.galleryList(.popular))

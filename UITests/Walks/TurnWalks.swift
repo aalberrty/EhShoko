@@ -21,11 +21,12 @@ import XCTest
 ///
 /// Each runs under the Ledger preset with `<start>` as its first screen and `<bar>` as its bar.
 /// The set `turns` holds the walks under Ledger's first screen, where the list is on the Home
-/// stack whose layout changed, and one under Shelf's, where nothing did. On an iPad the device
-/// turns too, and nothing there changes the width class: the walks pass through the same steps.
-/// The one under Shelf's first screen does not pass on an iPad: its gallery is in the side
-/// pane, which closes at the turn when the tab bar becomes the sidebar, and the reader with it.
-/// That is the side pane's, with or without this layout.
+/// stack whose layout changed, and two under Shelf's, where nothing did: a gallery page, and a
+/// row of the Top tab's root list. Under the tabs bar the side pane once went into each tab,
+/// and what a tab's root screen presented was built again when the width class changed (the
+/// reader opened from a row, when the phone came upright). On an iPad the device turns too, and
+/// nothing there changes the width class: the walks pass through the same steps. Under Shelf's
+/// first screen the gallery is in the side pane there, and the tab bar becomes the sidebar.
 enum TurnWalks {
     enum Opener: String, CaseIterable {
         case page, row, `continue`, sheet
@@ -35,9 +36,7 @@ enum TurnWalks {
         let ledger = Bar.allCases.flatMap { bar in
             [Opener.page, .row, .continue].map { "turn-ledger-\(bar.rawValue)-\($0.rawValue)" }
         }
-        // Under the tabs bar a reader opened from a row's menu is built again when the screen
-        // comes upright, under any first screen: not the shell's layout, and not in the set.
-        return ledger.filter { $0 != "turn-ledger-tabs-row" } + ["turn-ledger-command-sheet", "turn-shelf-tabs-page"]
+        return ledger + ["turn-ledger-command-sheet", "turn-shelf-tabs-page", "turn-shelf-tabs-row"]
     }
 
     static let continueReading = Target.containing("Continue reading")
