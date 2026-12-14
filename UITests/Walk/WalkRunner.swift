@@ -309,7 +309,8 @@ final class WalkRunner {
     /// out an element's hittability (a menu item's twin with no frame) it ends the test on the
     /// spot, which `continueAfterFailure` does not prevent. The tap itself is XCTest's, which
     /// finds the element's hit point and scrolls it into view (a row clipped by an iPad's form
-    /// sheet has an on-screen frame but must not be tapped at its middle).
+    /// sheet has an on-screen frame but must not be tapped at its middle), unless the target
+    /// asks to be tapped at its middle (`Target.tapsAtCentre`).
     private func tap(_ target: Target) throws {
         // A short settle: a control that has just appeared may still be moving.
         Thread.sleep(forTimeInterval: 0.3)
@@ -322,7 +323,11 @@ final class WalkRunner {
         guard let element = candidates.first(where: { window.intersects($0.frame) }) ?? candidates.first else {
             throw WalkFailure(step: currentStep, reason: "\(target) has no element with a frame")
         }
-        element.tap()
+        if target.tapsAtCentre {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            element.tap()
+        }
     }
 
     private func scroll(_ direction: Step.Direction, screens: Double, on element: XCUIElement) throws {

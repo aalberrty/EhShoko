@@ -41,6 +41,11 @@ struct Target: CustomStringConvertible, Sendable {
     /// and XCTest lists them all the same. Only for a control of a screen that stays
     /// (`isReachable`).
     var mustBeReachable = false
+    /// Tapped at the middle of its frame rather than at XCTest's hit point. For a control
+    /// whose element XCTest reaches only at a corner: a dock button with a menu on iOS 18,
+    /// whose own menu control takes the middle, so XCTest taps the element's corner, outside
+    /// the round button, and nothing happens (`Screens.favourite`).
+    var tapsAtCentre = false
 
     static func id(_ identifier: String, _ type: XCUIElement.ElementType = .any) -> Target {
         Target(matches: [.identifier(identifier)], type: type)
@@ -85,6 +90,12 @@ struct Target: CustomStringConvertible, Sendable {
     var reachable: Target {
         var copy = self
         copy.mustBeReachable = true
+        return copy
+    }
+
+    var atCentre: Target {
+        var copy = self
+        copy.tapsAtCentre = true
         return copy
     }
 

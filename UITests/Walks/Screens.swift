@@ -49,8 +49,11 @@ struct Screens {
         matches: [.identifier("dock.pill"), .label("Read"), .labelPrefix("Continue,"), .labelPrefix("Continue ·"), .label("Continue"), .labelPrefix("Read,")],
         type: .button
     )
-    static let favourite = Target.id("dock.favorite") | .id("dock.favorite.tip-anchor")
-    /// The dock's heart once the gallery is a favourite.
+    /// The dock's heart, in either state. Tapped at its middle: on iOS 18 its menu control
+    /// covers the middle of the labelled element, and XCTest's own tap lands on the
+    /// element's corner, outside the round button (`Target.tapsAtCentre`).
+    static let favourite = (Target.id("dock.favorite") | .id("dock.favorite.tip-anchor")).atCentre
+    /// The heart's label once the gallery is a favourite.
     static let unfavourite = Target.button("Remove from favorites")
     /// iOS 26's system close and confirm buttons; on iOS 18 the fallbacks are an "xmark"
     /// and a "checkmark" (`SheetButtons.swift`), found by their symbols.
@@ -210,7 +213,7 @@ struct Screens {
             // turns once the page is back: each screenshot shows the new state.
             return [
                 .tap(Self.favourite), .wait(Self.unfavourite, timeout: 15), .pause(seconds: 0.6), .screenshot("favourited"),
-                .tap(Self.unfavourite), .waitGone(Self.unfavourite, timeout: 15), .pause(seconds: 0.6),
+                .tap(Self.favourite), .waitGone(Self.unfavourite, timeout: 15), .pause(seconds: 0.6),
                 .screenshot("unfavourited"),
             ]
         }
