@@ -22,7 +22,7 @@ extension View {
     ///
     /// On an iPad the tab bar floats in the navigation bar's top row of the screens in its tabs,
     /// and there the bar draws neither an inline nor an inline large title (the tab view does so
-    /// for every tab; under the side pane's inspector, as since I33, like anywhere else):
+    /// for every tab, the side pane around it or not):
     /// - iOS 26 moves a title item (`ToolbarItemPlacement.title`) to a row of its own under the
     ///   tab bar, leading, and puts it where the inline large title is on a bar of its own. So on
     ///   iOS 26 the title is that item, on every device. The system's own large mode would show
