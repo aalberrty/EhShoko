@@ -53,7 +53,10 @@ struct WallListChrome: ViewModifier {
 /// Where an iPad's tab bar floats in the bar's row (`titleSharesRowWithTabBar`), the bar draws
 /// no inline title, but it moves a principal item to a row of its own under the tab bar,
 /// centred, on iOS 26 and 18 alike (as Ledger's title). There the same small title is that
-/// item, with a folder's menu on it.
+/// item; a folder's menu stays the system's title menu, whose button the bar draws beside it.
+/// Only the bar's item follows the tab bar's row, which changes with the size classes (an iPad
+/// window resized in Split View or Stage Manager): the list around it keeps its identity, its
+/// place and its state.
 private struct WallListTitle: ViewModifier {
     let context: ListContext
     let ownFolder: Int?
@@ -63,53 +66,35 @@ private struct WallListTitle: ViewModifier {
     func body(content: Content) -> some View {
         if !context.showsTitle {
             content
-        } else if sharesRow {
-            content
-                // For Back, the app switcher and the bar's identifier; the item draws it.
-                .navigationTitle(context.title)
-                .toolbarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        WallBarTitle(title: context.title, ownFolder: ownFolder)
-                    }
-                }
         } else {
             content
+                // Under the tab bar the item draws it; the title stays for Back, the app
+                // switcher and the bar's identifier.
                 .navigationTitle(context.title)
                 .toolbarTitleDisplayMode(.inline)
                 .listFolderTitleMenu(ownFolder)
+                .toolbar {
+                    if sharesRow {
+                        ToolbarItem(placement: .principal) {
+                            WallBarTitle(title: context.title)
+                        }
+                    }
+                }
         }
     }
 }
 
-/// The small title as an item of the bar: as the bar's inline title, and for a folder of its
-/// own the menu of the folders.
+/// The small title as an item of the bar, as the bar's inline title.
 private struct WallBarTitle: View {
     let title: String
-    let ownFolder: Int?
 
     @Environment(\.look) private var look
 
     var body: some View {
-        Group {
-            if let ownFolder {
-                Menu {
-                    ListFolderMenu(current: ownFolder)
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(title)
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(look.secondaryLabel)
-                    }
-                }
-            } else {
-                Text(title)
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
-        .font(.headline)
-        .foregroundStyle(look.label)
-        .lineLimit(1)
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(look.label)
+            .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
     }
 }
