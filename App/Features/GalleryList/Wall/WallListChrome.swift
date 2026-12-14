@@ -49,18 +49,67 @@ struct WallListChrome: ViewModifier {
 /// tab). Small, in the bar's own row, so the covers start right under the bar. A large title
 /// was tried: when the command bar's place menu swaps the list in place, the bar shows it
 /// collapsed until the list is scrolled, so the same list had two looks.
+///
+/// Where an iPad's tab bar floats in the bar's row (`titleSharesRowWithTabBar`), the bar draws
+/// no inline title, but it moves a principal item to a row of its own under the tab bar,
+/// centred, on iOS 26 and 18 alike (as Ledger's title). There the same small title is that
+/// item, with a folder's menu on it.
 private struct WallListTitle: ViewModifier {
     let context: ListContext
     let ownFolder: Int?
 
+    @Environment(\.titleSharesRowWithTabBar) private var sharesRow
+
     func body(content: Content) -> some View {
         if !context.showsTitle {
             content
+        } else if sharesRow {
+            content
+                // For Back, the app switcher and the bar's identifier; the item draws it.
+                .navigationTitle(context.title)
+                .toolbarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        WallBarTitle(title: context.title, ownFolder: ownFolder)
+                    }
+                }
         } else {
             content
                 .navigationTitle(context.title)
                 .toolbarTitleDisplayMode(.inline)
                 .listFolderTitleMenu(ownFolder)
         }
+    }
+}
+
+/// The small title as an item of the bar: as the bar's inline title, and for a folder of its
+/// own the menu of the folders.
+private struct WallBarTitle: View {
+    let title: String
+    let ownFolder: Int?
+
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Group {
+            if let ownFolder {
+                Menu {
+                    ListFolderMenu(current: ownFolder)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(title)
+                        Image(systemName: "chevron.down")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(look.secondaryLabel)
+                    }
+                }
+            } else {
+                Text(title)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
+        .font(.headline)
+        .foregroundStyle(look.label)
+        .lineLimit(1)
     }
 }
