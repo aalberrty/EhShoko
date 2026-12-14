@@ -16,7 +16,8 @@ import SwiftUI
 ///   changes (a reader opened from a list, when a large phone comes upright), and closes the
 ///   pane when the tab bar becomes the sidebar (an iPad turned to landscape).
 ///
-/// The stacks inside learn from it where their galleries open (`UnderSidePane`).
+/// The stacks inside learn from it where their galleries open (`UnderSidePane`). The inspector
+/// is a modifier of its own (`SidePaneInspector`), which a measurement does not update.
 struct SidePane: ViewModifier {
     /// The stack whose gallery the pane holds.
     let router: StackRouter
@@ -26,12 +27,11 @@ struct SidePane: ViewModifier {
     /// Where the container lies across the window, measured on the view that carries the
     /// inspector: it does not change when the pane opens.
     @State private var container: ClosedRange<CGFloat>?
-    /// Where the stack holding the pane lies, which that stack tells.
-    @State private var stacks = SidePaneStacks()
-    /// Where the content ends and where the open pane is, in the window: the pane lies over the
-    /// content when the system has not made room for it (iOS 18 in portrait).
+    /// Where the stack holding the pane lies, which that stack tells, and where the open pane is.
+    @State private var spans = SidePaneSpans()
+    /// Where the content ends, in the window: the pane lies over the content when the system has
+    /// not made room for it (iOS 18 in portrait).
     @State private var contentEnd: CGFloat = 0
-    @State private var paneSpan: ClosedRange<CGFloat>?
     /// The stacks' width with the pane closed, from measurements of one layout
     /// (`SidePaneRoom`). Zero until the first, so a container that has just been built never
     /// presents a pane during its first layout, which UIKit asserts on.
@@ -55,15 +55,15 @@ struct SidePane: ViewModifier {
     /// Only a pane wholly inside the content's span counts: one that slides in beside the
     /// content passes through positions where it overlaps the content's old edge.
     private var coversContent: Bool {
-        guard isPresented.wrappedValue, let paneSpan else { return false }
-        return paneSpan.lowerBound < contentEnd - 1 && paneSpan.upperBound <= contentEnd + 1
+        guard isOpen, let pane = spans.pane else { return false }
+        return pane.lowerBound < contentEnd - 1 && pane.upperBound <= contentEnd + 1
     }
 
     private var state: SidePaneState {
         SidePaneState(
             holder: ObjectIdentifier(router),
             opensInPane: opensInPane,
-            width: isPresented.wrappedValue ? paneWidth : 0,
+            width: isOpen ? paneWidth : 0,
             coversContent: coversContent
         )
     }
@@ -71,27 +71,17 @@ struct SidePane: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.sidePane, state)
-            .environment(\.sidePaneStacks, stacks)
+            .environment(\.sidePaneSpans, spans)
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { contentEnd = $0 }
             // Forgotten when the pane closes, not when its view goes: on iOS 18 the pane's view is
             // laid out before it opens, and one view can go after another has measured.
-            .onChange(of: isPresented.wrappedValue) { _, isOpen in
-                if !isOpen { paneSpan = nil }
+            .onChange(of: isOpen) { _, isOpen in
+                if !isOpen { spans.pane = nil }
             }
-            .inspector(isPresented: isPresented) {
-                SidePaneStack(router: router)
-                    // Under `tabs` the pane holds the selected tab's gallery: each stack's is a
-                    // pane of its own, which another tab's never takes over.
-                    .id(ObjectIdentifier(router))
-                    .environment(\.chrome, chrome.presented(isSidePane: true))
-                    .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
-                        let frame = geometry.frame(in: .global)
-                        return frame.minX...max(frame.minX, frame.maxX)
-                    } action: { paneSpan = $0 }
-                    // Last, on the pane's root. One modifier with a computed value: switching
-                    // between width modifiers recreates the pane's page.
-                    .inspectorColumnWidth(paneWidth)
-            }
+            .modifier(SidePaneInspector(
+                router: router, isOpen: isOpen, width: paneWidth,
+                chrome: chrome.presented(isSidePane: true), spans: spans
+            ))
             .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
                 let frame = geometry.frame(in: .global)
                 return frame.minX...max(frame.minX, frame.maxX)
@@ -113,17 +103,10 @@ struct SidePane: ViewModifier {
     }
 
     private var measures: Measures {
-        Measures(container: container, stack: stacks.span, column: isPresented.wrappedValue ? paneWidth : 0)
+        Measures(container: container, stack: spans.stack, column: isOpen ? paneWidth : 0)
     }
 
-    private var isPresented: Binding<Bool> {
-        Binding(
-            get: { router.sideGallery != nil && opensInPane },
-            // SwiftUI writes `true` once at launch; only `false` (the system's own dismissal)
-            // means anything.
-            set: { if !$0 { router.closeSidePane() } }
-        )
-    }
+    private var isOpen: Bool { router.sideGallery != nil && opensInPane }
 
     nonisolated private struct Measures: Equatable {
         let container: ClosedRange<CGFloat>?
@@ -153,12 +136,52 @@ nonisolated struct SidePaneState: Equatable {
     var coversContent = false
 }
 
-/// Where the stack that holds a side pane lies across the window, as that stack tells it.
-/// Under `tabs` it starts past the tab view's sidebar, which is in the pane's container but
-/// leaves the stacks less room; under `command` it is the content beside the pane.
+/// The inspector of a side pane. Its inputs stay the same while the container is measured and
+/// turned, so it is not updated then: on iOS 18 an inspector updated while a window takes a
+/// regular width builds again what its content presents (the reader over a list, when a large
+/// phone turns on its side).
+private struct SidePaneInspector: ViewModifier {
+    let router: StackRouter
+    let isOpen: Bool
+    let width: CGFloat
+    let chrome: ChromeContext
+    let spans: SidePaneSpans
+
+    func body(content: Content) -> some View {
+        content.inspector(isPresented: isPresented) {
+            SidePaneStack(router: router)
+                // Under `tabs` the pane holds the selected tab's gallery: each stack's is a pane
+                // of its own, which another tab's never takes over.
+                .id(ObjectIdentifier(router))
+                .environment(\.chrome, chrome)
+                .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
+                    let frame = geometry.frame(in: .global)
+                    return frame.minX...max(frame.minX, frame.maxX)
+                } action: { spans.pane = $0 }
+                // Last, on the pane's root. One modifier with a computed value: switching between
+                // width modifiers recreates the pane's page.
+                .inspectorColumnWidth(width)
+        }
+    }
+
+    private var isPresented: Binding<Bool> {
+        Binding(
+            get: { isOpen },
+            // SwiftUI writes `true` once at launch; only `false` (the system's own dismissal)
+            // means anything.
+            set: { if !$0 { router.closeSidePane() } }
+        )
+    }
+}
+
+/// Where the stack that holds a side pane lies across the window, as that stack tells it, and
+/// where the open pane lies. Under `tabs` the stack starts past the tab view's sidebar, which is
+/// in the pane's container but leaves the stacks less room; under `command` it is the content
+/// beside the pane.
 @Observable
-final class SidePaneStacks {
-    var span: ClosedRange<CGFloat>?
+final class SidePaneSpans {
+    var stack: ClosedRange<CGFloat>?
+    var pane: ClosedRange<CGFloat>?
 }
 
 /// Around a stack's bottom chrome host, inside the side pane that serves it: where the stack's
@@ -168,7 +191,7 @@ struct UnderSidePane: ViewModifier {
     let router: StackRouter
 
     @Environment(\.sidePane) private var pane
-    @Environment(\.sidePaneStacks) private var stacks
+    @Environment(\.sidePaneSpans) private var spans
 
     func body(content: Content) -> some View {
         let pane = pane ?? SidePaneState()
@@ -181,7 +204,7 @@ struct UnderSidePane: ViewModifier {
                 let frame = geometry.frame(in: .global)
                 return frame.minX...max(frame.minX, frame.maxX)
             } action: { span in
-                if holdsPane { stacks?.span = span }
+                if holdsPane { spans?.stack = span }
             }
     }
 }
@@ -215,7 +238,7 @@ extension EnvironmentValues {
     /// The side pane around this content, set by the pane on the stacks it serves; `nil` where
     /// none goes around it.
     @Entry var sidePane: SidePaneState? = nil
-    @Entry var sidePaneStacks: SidePaneStacks? = nil
+    @Entry var sidePaneSpans: SidePaneSpans? = nil
 
     /// How wide the side pane around this content is while it is open, zero while it is
     /// closed. It changes in the update that opens the pane, before the pane has taken its
