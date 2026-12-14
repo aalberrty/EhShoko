@@ -71,9 +71,9 @@ struct ShelfListChrome: ViewModifier {
 }
 
 /// The list's own title, unless the screen around it draws one (a first screen, the Library
-/// tab). Large and leading in the bar's own row, as the Library tab's: a large title below
-/// the bar would sit under the period control's or the find field's scroll edge effect on
-/// iOS 26 and be blurred by it.
+/// tab). Large and leading in the bar's own row, as the Library tab's (`leadingLargeTitle`):
+/// a large title below the bar would sit under the period control's or the find field's
+/// scroll edge effect on iOS 26 and be blurred by it.
 private struct ShelfListTitle: ViewModifier {
     let context: ListContext
 
@@ -81,9 +81,7 @@ private struct ShelfListTitle: ViewModifier {
         if !context.showsTitle {
             content
         } else {
-            content
-                .navigationTitle(context.title)
-                .leadingLargeTitle()
+            content.leadingLargeTitle(context.title)
         }
     }
 }

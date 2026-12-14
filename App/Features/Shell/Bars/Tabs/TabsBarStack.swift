@@ -16,6 +16,7 @@ extension EnvironmentValues {
 /// - On iOS 26.0 it hides the tab bar on gallery routes (`TabsBarHiding`).
 /// - On the systems without the accessory it draws the capsule that stands in for it, and
 ///   tells the tab's screens what they need to know of the bottom edge (`TabsBarLegacyEdge`).
+/// - On iOS 18 it tells them whether the tab bar shares their bar's row (`TabsBarTitleRow`).
 struct TabsBarStack: ViewModifier {
     let tab: AppTab
 
@@ -26,6 +27,26 @@ struct TabsBarStack: ViewModifier {
             .environment(\.tabsBarRootReselections, appRouter.rootReselectionCount(for: tab))
             .modifier(TabsBarHiding(tab: tab))
             .modifier(TabsBarLegacyEdgeReader(tab: tab))
+            .modifier(TabsBarTitleRow())
+    }
+}
+
+/// On iOS 18, whether the tab bar floats in the navigation bar's row of this tab's screens,
+/// where the bar shows no title of that row (`leadingLargeTitle(_:)`). The system floats it
+/// there on an iPad at regular width and height, and keeps it at the bottom everywhere else: a
+/// phone never has both, so on a phone this never changes, also when it turns on its side.
+/// On iOS 26 a title shows either way, and this adds nothing.
+private struct TabsBarTitleRow: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
+
+    func body(content: Content) -> some View {
+        // The system is the process's, so this `if` never rebuilds a tab.
+        if #available(iOS 26, *) {
+            content
+        } else {
+            content.environment(\.titleSharesRowWithTabBar, width == .regular && height == .regular)
+        }
     }
 }
 

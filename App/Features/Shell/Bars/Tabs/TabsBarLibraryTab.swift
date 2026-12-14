@@ -24,10 +24,9 @@ struct TabsBarLibraryTab: View {
             case .history: GalleryListScreen(context: .place(.history, heading: .screen))
             }
         }
-        .navigationTitle(L10n.Localizable.Shell.Tab.library)
         // Large and leading, as part of the bar: a large title that scrolls with the content
         // would start under the switch, which is pinned below the bar.
-        .toolbarTitleDisplayMode(.inlineLarge)
+        .leadingLargeTitle(L10n.Localizable.Shell.Tab.library)
         .topBar {
             TabsBarLibraryPicker(library: library)
         }
