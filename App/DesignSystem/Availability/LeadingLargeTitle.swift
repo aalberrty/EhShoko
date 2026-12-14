@@ -5,9 +5,10 @@ extension EnvironmentValues {
     /// root screen of the list column while Ledger's Index is hidden under the tab bar.
     @Entry var titleIsBesideSidebarButton = false
 
-    /// iOS 18: the tab bar floats in this screen's navigation bar row, as an iPad's does at
-    /// regular width and height, and the bar keeps no place there for a title of the bar's own
-    /// row. Set by the tabs bar on its tabs' stacks (`TabsBarStack`).
+    /// The tab bar floats in this screen's navigation bar row, as an iPad's does at regular
+    /// width and height, and the bar keeps no place there for a title of the bar's own row.
+    /// Set by the tabs bar on its tabs' stacks (`TabsBarStack`). `leadingLargeTitle(_:)` reads
+    /// it on iOS 18 only; Wall's list title on both (`WallListChrome`).
     @Entry var titleSharesRowWithTabBar = false
 }
 
