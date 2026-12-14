@@ -49,6 +49,10 @@ struct SidePane: ViewModifier {
 
     private var paneWidth: CGFloat { design.sidePaneWidth(in: width) }
 
+    /// The inspector's column width. A closed pane's does not follow the room, so a window that
+    /// changes its width class does not update the inspector (`SidePaneInspector`).
+    private var columnWidth: CGFloat { isOpen ? paneWidth : design.sidePaneWidth(in: 0) }
+
     /// The open pane lies over the content: the system dims the content, and its first tap only
     /// closes the pane.
     ///
@@ -79,7 +83,7 @@ struct SidePane: ViewModifier {
                 if !isOpen { spans.pane = nil }
             }
             .modifier(SidePaneInspector(
-                router: router, isOpen: isOpen, width: paneWidth,
+                router: router, isOpen: isOpen, width: columnWidth,
                 chrome: chrome.presented(isSidePane: true), spans: spans
             ))
             .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
@@ -137,9 +141,9 @@ nonisolated struct SidePaneState: Equatable {
 }
 
 /// The inspector of a side pane. Its inputs stay the same while the container is measured and
-/// turned, so it is not updated then: on iOS 18 an inspector updated while a window takes a
-/// regular width builds again what its content presents (the reader over a list, when a large
-/// phone turns on its side).
+/// turned with the pane closed, so it is not updated then: on iOS 18 an inspector updated while
+/// a window takes a regular width builds again what its content presents (the reader over a
+/// list, when a large phone turns on its side).
 private struct SidePaneInspector: ViewModifier {
     let router: StackRouter
     let isOpen: Bool
