@@ -76,7 +76,7 @@ enum PushWalks {
     }
 }
 
-private extension Array where Element == String {
+extension Array where Element == String {
     /// The arguments with the part harness's part replaced.
     func replacingPart(with part: String) -> [String] {
         var copy = self

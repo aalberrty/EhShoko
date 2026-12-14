@@ -35,10 +35,13 @@ extension StackHost where Bar == EmptyView {
 /// `command` the only stack.
 ///
 /// The first screen decides whether there is a leading column (`README.md` section 5.8,
-/// rule 2). Ledger's Index on regular width is the system sidebar of a split view, and then
-/// the chrome's host and the side pane go around the whole split view (`spikes/S5.md`).
-/// Below regular width the Index is the stack's root, as on a phone. The switch follows the
-/// size class, never the width, which changes continuously while a window is dragged.
+/// rule 2). Ledger's Index is the system sidebar of a split view, and then the chrome's host
+/// and the side pane go around the whole split view (`spikes/S5.md`). That host is the same
+/// in every container: where the columns have no room the split view is collapsed, the Index
+/// is the stack's root and the list is pushed over it, as on a phone. Which host it is never
+/// follows the size class: a host that is replaced when the width class changes takes every
+/// screen of the stack with it, and whatever one of them presents (a large phone turned on its
+/// side under the reader lost the reader).
 struct HomeStackHost<Bar: View>: View {
     let router: StackRouter
     let hasBar: Bool
@@ -47,10 +50,9 @@ struct HomeStackHost<Bar: View>: View {
     @ViewBuilder var bar: (BarControl?, @escaping (BarAction) -> Void) -> Bar
 
     @Environment(SettingsStore.self) private var settings
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        if StartStructure.hasLeadingColumn(settings), sizeClass == .regular {
+        if StartStructure.hasLeadingColumn(settings) {
             LeadingColumnHost(router: router, hasBar: hasBar, isCovered: isCovered, bar: bar)
         } else {
             StackHost(
@@ -69,7 +71,13 @@ extension HomeStackHost where Bar == EmptyView {
 }
 
 /// The first screen as the sidebar column of a split view, the list of the current place
-/// beside it, and the gallery's side pane beside that: Ledger's three columns.
+/// beside it, and the gallery's side pane beside that: Ledger's three columns. Where they have
+/// no room (`StartStructure.leadingColumnFits`) the split view is collapsed and shows one
+/// column at a time: the Index, and the list's stack over it.
+///
+/// The split view keeps the screens of both columns, with their state and whatever they
+/// present, when it collapses and when it expands; only what the two forms draw differently
+/// follows `isCollapsed`, and none of it with an `if` around a column's content.
 private struct LeadingColumnHost<Bar: View>: View {
     let router: StackRouter
     let hasBar: Bool
@@ -80,52 +88,98 @@ private struct LeadingColumnHost<Bar: View>: View {
     /// Where the list column starts, and the column's visibility when the list loses the room
     /// beside it (`LeadingColumnLayout`, in the package with its tests).
     @State private var layout = LeadingColumnLayout()
+    /// The split view's width, known while it is collapsed too.
+    @State private var splitWidth: CGFloat = 0
     @Environment(\.chrome) private var chrome
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
+
+    /// The split view shows one column at a time. The size classes say so, never the width
+    /// (which changes continuously while a window is dragged) nor the column's visibility
+    /// (which stays "shown" while collapsed).
+    private var isCollapsed: Bool { !StartStructure.leadingColumnFits(width: sizeClass, height: heightClass) }
 
     var body: some View {
         BottomChrome(
             router: router, hasBar: hasBar,
-            leadingInset: layout.listInset,
+            leadingInset: isCollapsed ? 0 : layout.listInset,
             // The column lies over the list, and the list's chrome would show through its glass.
-            isCovered: isCovered || layout.isColumnOverList,
+            isCovered: isCovered || (!isCollapsed && layout.isColumnOverList),
             content: { columns },
             bar: bar
         )
         .opensGalleries(on: router)
         .environment(\.chrome, columnChrome(isLeadingColumn: false))
-        .onChange(of: visibility == .detailOnly, initial: true) { _, isHidden in
+        .onChange(of: !isCollapsed && visibility == .detailOnly, initial: true) { _, isHidden in
             router.isLeadingColumnHidden = isHidden
+        }
+        // Each time the columns come to stand side by side they start as at launch: the Index
+        // shown, nothing measured but the split view. What was measured before belongs to
+        // another window size.
+        .onChange(of: isCollapsed) { _, isCollapsed in
+            if isCollapsed {
+                layout = LeadingColumnLayout()
+                visibility = .all
+            } else {
+                apply(layout.measured(split: splitWidth))
+            }
         }
         .onDisappear { router.isLeadingColumnHidden = false }
     }
 
     private var columns: some View {
-        NavigationSplitView(columnVisibility: userVisibility) {
+        NavigationSplitView(columnVisibility: userVisibility, preferredCompactColumn: compactColumn) {
             StartScreen()
                 .tabsAccountButton()
                 .environment(\.chrome, columnChrome(isLeadingColumn: true))
-                .environment(router)
-                // The column is not a screen of the stack: the chrome is inset past it, and
-                // what it declares must not be taken for the root's entry.
-                .environment(\.chromeReserve, 0)
-                .transformPreference(ChromeKey.self) { $0 = [] }
+                .leadingColumnScreen(on: router, isStackRoot: isCollapsed)
                 .navigationSplitViewColumnWidth(StartStructure.leadingColumnWidth)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { apply(layout.measured(column: $0)) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    measure(width) { $0.measured(column: $1) }
+                }
         } detail: {
             // Widths, not positions: the system moves a column without a new layout of what is
             // in it, but a column that changes width lays out its top screen again.
             PlaceRootedStack(
                 router: router,
-                rootBesideSidebarButton: chrome.bar == .tabs && visibility == .detailOnly,
-                columnWidth: { apply(layout.measured(list: $0)) }
-            ) {
-                GalleryListScreen(context: .place(.frontpage))
-            }
+                isCollapsed: isCollapsed,
+                rootBesideSidebarButton: !isCollapsed && chrome.bar == .tabs && visibility == .detailOnly,
+                fallback: .galleryList(.frontpage),
+                columnWidth: { width in measure(width) { $0.measured(list: $1) } }
+            )
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { apply(layout.measured(split: $0)) }
+        // The system collapses a split view by the width class alone; a large phone on its
+        // side stays collapsed.
+        .environment(\.horizontalSizeClass, isCollapsed ? .compact : sizeClass)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            splitWidth = width
+            measure(width) { $0.measured(split: $1) }
+        }
         // Before the pane takes its room: hidden in the update that opens the pane, the Index
         // is never laid over the list for a layout.
-        .onSidePaneWidthChange { apply(layout.sidePane(width: $0)) }
+        .onSidePaneWidthChange { width in measure(width) { $0.sidePane(width: $1) } }
+    }
+
+    /// A width handed to the columns' layout rules, which hold only while the columns stand
+    /// side by side: collapsed, the one column is as wide as the split view, which those rules
+    /// would take for the Index laid over the list.
+    private func measure(
+        _ width: CGFloat, _ change: (inout LeadingColumnLayout, CGFloat) -> LeadingColumnVisibility?
+    ) {
+        guard !isCollapsed else { return }
+        apply(change(&layout, width))
+    }
+
+    /// Which column is on top while the split view is collapsed: the Index until something is
+    /// on the path, as the stack's root is on a phone. The system writes it when the user goes
+    /// back from the list to the Index, by the button or the swipe.
+    private var compactColumn: Binding<NavigationSplitViewColumn> {
+        Binding(
+            get: { router.path.isEmpty ? .sidebar : .detail },
+            set: { column in
+                if isCollapsed, column == .sidebar, !router.path.isEmpty { router.popToRoot() }
+            }
+        )
     }
 
     private func apply(_ change: LeadingColumnVisibility?) {
@@ -142,7 +196,8 @@ private struct LeadingColumnHost<Bar: View>: View {
         Binding(
             get: { visibility },
             set: { new in
-                guard new != visibility else { return }
+                // Collapsed, there is no column to show or hide, and no choice of the user's.
+                guard !isCollapsed, new != visibility else { return }
                 visibility = new
                 layout.userChose(isShown: new == .all || new == .doubleColumn)
             }
@@ -150,8 +205,10 @@ private struct LeadingColumnHost<Bar: View>: View {
     }
 
     /// The column keeps Continue while it shows; while it is hidden, the tab bar's Continue is
-    /// on for the list beside it, as for any other first screen.
+    /// on for the list beside it, as for any other first screen. Collapsed, both columns are
+    /// screens of one stack, in the surroundings the shell gave it.
     private func columnChrome(isLeadingColumn: Bool) -> ChromeContext {
+        guard !isCollapsed else { return chrome }
         let continueIsInChrome = !isLeadingColumn && chrome.bar == .tabs && visibility == .detailOnly
         return ChromeContext(bar: chrome.bar, continueIsInChrome: continueIsInChrome, isLeadingColumn: isLeadingColumn)
     }

@@ -26,13 +26,15 @@ struct CommandBar: View {
 
     @Environment(SettingsStore.self) private var settings
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let places = CommandBarPlaces(
             start: StartStructure.style(settings),
-            hasLeadingColumn: StartStructure.hasLeadingColumn(settings) && sizeClass == .regular
+            hasLeadingColumn: StartStructure.hasLeadingColumn(settings)
+                && StartStructure.leadingColumnFits(width: sizeClass, height: heightClass)
         )
         let top = router.home.path.last
         let place = places.shown(router.place)

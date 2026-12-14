@@ -38,6 +38,15 @@ indirect enum Step: Sendable {
     /// `seconds` with no touch: fails if it moves by more than 2 pt from where it was once the
     /// finger had let go. A list that moves by itself at rest fails here.
     case staysPut(Target, afterDragging: Double, seconds: Double)
+    /// Remembers where the target is on screen and what it says (its label and value), under
+    /// a name, for `staysWhere` and `saysTheSame`.
+    case remember(Target, as: String)
+    /// Fails unless the target is within 2 pt of where `remember` found it under that name: a
+    /// screen that was built again is back at its top.
+    case staysWhere(Target, remembered: String)
+    /// Fails unless the target's label and value are what `remember` found under that name:
+    /// the reader's page position after the device turned.
+    case saysTheSame(Target, remembered: String)
     /// Waits until the target exists.
     case wait(Target, timeout: Double)
     /// Waits until the target is gone.
@@ -46,6 +55,9 @@ indirect enum Step: Sendable {
     case expect(Target)
     /// Turns the device; on an iPad only, and skipped elsewhere.
     case rotate(UIDeviceOrientation)
+    /// Turns the device, a phone too: for a walk that turns a phone on purpose. A phone's
+    /// screen follows only while the reader is open with "Allow landscape" on.
+    case turn(UIDeviceOrientation)
     /// Goes back one screen: the navigation bar's first button, or the edge swipe.
     case back
     /// The interactive back swipe: drags slowly from the leading edge of the top screen's
@@ -109,10 +121,14 @@ indirect enum Step: Sendable {
         case .swipeUntil(let target, let direction, _): "swipe \(direction.rawValue) until \(target)"
         case .staysPut(let target, let distance, _):
             "\(target) stays put" + (distance > 0 ? " after a drag of \(Int(distance)) pt" : " at rest")
+        case .remember(let target, let name): "remember where \(target) is (\(name))"
+        case .staysWhere(let target, let name): "\(target) is where it was (\(name))"
+        case .saysTheSame(let target, let name): "\(target) says what it said (\(name))"
         case .wait(let target, _): "wait for \(target)"
         case .waitGone(let target, _): "wait until \(target) is gone"
         case .expect(let target): "expect \(target)"
         case .rotate(let orientation): "rotate to \(orientation.walkName)"
+        case .turn(let orientation): "turn to \(orientation.walkName)"
         case .back: "back"
         case .backSwipe(let swipe): swipe == .whole ? "back swipe" : "back swipe, let go early"
         case .pause(let seconds): "pause \(seconds) s"

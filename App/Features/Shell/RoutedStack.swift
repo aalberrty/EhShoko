@@ -25,35 +25,41 @@ struct RoutedStack<Root: View>: View {
     }
 }
 
-/// The list column beside Ledger's Index on regular width (`spikes/S5.md` section 4): the
-/// same router as on a phone, drawn differently. On a phone the Index is the stack's root and
-/// the place's list is the first route over it; here the Index is the split view's sidebar, so
-/// that first route's screen is the column's root and only the routes after it are pushed.
-/// The router's path is the same in both, so nothing is converted when the width changes.
-struct PlaceRootedStack<Fallback: View>: View {
+/// The list column of Ledger's split view (`spikes/S5.md` section 4): the same router as
+/// under any other first screen, drawn differently. The Index is the split view's sidebar, so
+/// the first route's screen (a place's list) is this stack's root and only the routes after it
+/// are pushed. Collapsed, the system shows this stack over the Index, and the screens are in
+/// the order they are in a plain stack: the Index, the place's list, what was pushed over it.
+/// The router's path is the same in both forms and so is this stack's (`ListColumnRoot`), so
+/// nothing is converted or built again when the split view collapses or expands.
+struct PlaceRootedStack: View {
     let router: StackRouter
+    /// The split view shows one column at a time.
+    let isCollapsed: Bool
     /// The split view's sidebar button is on the root screen's bar, beside its title: the
     /// Index is hidden under the tab bar.
     var rootBesideSidebarButton = false
+    /// The root beside the Index while no place is on the path: the list to open on.
+    let fallback: Route
     /// Told the column's width by each of its screens as it is laid out. The split view hosts
     /// pushed screens outside the stack, so the stack itself is not laid out again when the
     /// column changes width under them.
     let columnWidth: (CGFloat) -> Void
-    /// The root while no place is on the path: the list to open on.
-    @ViewBuilder var fallback: Fallback
+
+    @State private var root = ListColumnRoot()
 
     var body: some View {
-        let base = router.path.first.flatMap { $0.isPlace ? $0 : nil }
+        let base = root.root(of: router.path, isCollapsed: isCollapsed)
+        let shown = base ?? (root.holdsFallback(under: router.path, isCollapsed: isCollapsed) ? fallback : nil)
         NavigationStack(path: pushed(over: base)) {
             Group {
-                if let base {
-                    RouteDestination(route: base)
+                if let shown {
+                    // The fallback list is its place's screen: when its route comes onto the
+                    // path, by the Index's row or as the split view collapses, it stays.
+                    RouteDestination(route: shown)
                         .stackScreen(base, on: router)
                         // Another place is another screen, with its own models.
-                        .id(base)
-                } else {
-                    fallback
-                        .stackScreen(nil, on: router)
+                        .id(shown)
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { columnWidth($0) }
@@ -66,6 +72,14 @@ struct PlaceRootedStack<Fallback: View>: View {
             .hidesTabBarOnGalleries(router)
         }
         .environment(router)
+        .onChange(of: RootForm(first: router.path.first, isCollapsed: isCollapsed), initial: true) {
+            if isCollapsed, let path = root.pathAfterCollapse(router.path, fallback: fallback) {
+                // The list shown beside the Index is on top now: the path says so, as it
+                // does on a phone, and Back leads to the Index.
+                router.path = path
+            }
+            root.settle(path: router.path, isCollapsed: isCollapsed)
+        }
     }
 
     private func pushed(over base: Route?) -> Binding<[Route]> {
@@ -76,13 +90,34 @@ struct PlaceRootedStack<Fallback: View>: View {
     }
 }
 
-extension Route {
-    /// Whether this route, at the bottom of the `home` stack, is a place (`AppRouter.place`).
-    var isPlace: Bool {
-        switch self {
-        case .galleryList, .favoritesFolder: true
-        case .listSearch, .search, .typedSearch, .detail, .detailChild, .settings: false
-        }
+/// What the form of the list column's stack is settled from.
+nonisolated private struct RootForm: Equatable {
+    let first: Route?
+    let isCollapsed: Bool
+}
+
+extension View {
+    /// Around Ledger's Index as the sidebar of the split view. Collapsed, the Index is the root
+    /// of the one stack and is a screen like any other root; beside the list it is no screen of
+    /// the stack: it keeps no room for the chrome, which starts past it, and declares nothing.
+    func leadingColumnScreen(on router: StackRouter, isStackRoot: Bool) -> some View {
+        modifier(LeadingColumnScreen(router: router, isStackRoot: isStackRoot))
+    }
+}
+
+private struct LeadingColumnScreen: ViewModifier {
+    let router: StackRouter
+    let isStackRoot: Bool
+
+    func body(content: Content) -> some View {
+        // One form of view for both, so the Index is not built again when the split view
+        // collapses or expands.
+        content
+            .chromeScreen(nil)
+            .transformEnvironment(\.chromeReserve) { if !isStackRoot { $0 = 0 } }
+            .transformPreference(ChromeKey.self) { if !isStackRoot { $0 = [] } }
+            .modifier(TabsBarLegacyAccessory(isAllowed: isStackRoot))
+            .environment(router)
     }
 }
 

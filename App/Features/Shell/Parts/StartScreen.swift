@@ -38,6 +38,14 @@ enum StartStructure {
         settings.designStart == .ledger
     }
 
+    /// Whether a container has the room for the leading column beside the list: regular width
+    /// and regular height. A large phone on its side has the width class without the height;
+    /// its screen turns only under the reader, so the columns would never be seen there, and
+    /// laying them out would be work for nothing at every turn.
+    static func leadingColumnFits(width: UserInterfaceSizeClass?, height: UserInterfaceSizeClass?) -> Bool {
+        width == .regular && height == .regular
+    }
+
     /// The Index column's width.
     static let leadingColumnWidth: CGFloat = 280
 }

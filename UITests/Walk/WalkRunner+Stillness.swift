@@ -35,4 +35,44 @@ extension WalkRunner {
                 + " and went between \(Int(lowest)) and \(Int(highest)) in \(looks) looks over \(Int(seconds)) s")
         }
     }
+
+    /// `Step.staysWhere`: the target's frame against the one `Step.remember` kept.
+    func staysWhere(_ target: Target, remembered name: String) throws {
+        let before = try remembered(as: name).frame
+        let now = try find(target).frame
+        let moved = max(abs(now.minX - before.minX), abs(now.minY - before.minY))
+        if moved > Self.stillness {
+            throw WalkFailure(step: currentStep, reason: "\(target) was at \(Int(before.minX)), \(Int(before.minY))"
+                + " and is at \(Int(now.minX)), \(Int(now.minY))")
+        }
+    }
+
+    /// `Step.saysTheSame`: the target's label and value against those `Step.remember` kept.
+    func saysTheSame(_ target: Target, remembered name: String) throws {
+        let before = try remembered(as: name).text
+        let now = Remembered(try find(target)).text
+        if now != before {
+            throw WalkFailure(step: currentStep, reason: "\(target) said “\(before)” and says “\(now)”")
+        }
+    }
+
+    private func remembered(as name: String) throws -> Remembered {
+        guard let before = remembered[name] else {
+            throw WalkFailure(step: currentStep, reason: "nothing was remembered as \(name)")
+        }
+        return before
+    }
+}
+
+/// What `Step.remember` keeps of an element.
+struct Remembered {
+    let frame: CGRect
+    /// The label and the value, as VoiceOver would read them.
+    let text: String
+
+    @MainActor
+    init(_ element: XCUIElement) {
+        frame = element.frame
+        text = [element.label, element.value as? String ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
 }
