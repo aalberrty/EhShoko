@@ -23,13 +23,13 @@ struct SidePane: ViewModifier {
     let design: DesignStyle
     let placement: GalleryPlacement
 
-    /// The container's safe area across, in the window, measured on the view that carries the
+    /// Where the container lies across the window, measured on the view that carries the
     /// inspector: it does not change when the pane opens.
     @State private var container: ClosedRange<CGFloat>?
     /// Where the stack holding the pane lies, which that stack tells.
     @State private var stacks = SidePaneStacks()
-    /// Where the content's safe area ends and where the open pane is, in the window: the pane
-    /// lies over the content when the system has not made room for it (iOS 18 in portrait).
+    /// Where the content ends and where the open pane is, in the window: the pane lies over the
+    /// content when the system has not made room for it (iOS 18 in portrait).
     @State private var contentEnd: CGFloat = 0
     @State private var paneSpan: ClosedRange<CGFloat>?
     /// The stacks' width with the pane closed, from measurements of one layout
@@ -72,9 +72,7 @@ struct SidePane: ViewModifier {
         content
             .environment(\.sidePane, state)
             .environment(\.sidePaneStacks, stacks)
-            .onGeometryChange(for: CGFloat.self) { geometry in
-                geometry.frame(in: .global).maxX - geometry.safeAreaInsets.trailing
-            } action: { contentEnd = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { contentEnd = $0 }
             // Forgotten when the pane closes, not when its view goes: on iOS 18 the pane's view is
             // laid out before it opens, and one view can go after another has measured.
             .onChange(of: isPresented.wrappedValue) { _, isOpen in
@@ -95,16 +93,12 @@ struct SidePane: ViewModifier {
                     .inspectorColumnWidth(paneWidth)
             }
             .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
-                // A tab view spans the safe area's insets, which a stack inside it does not.
                 let frame = geometry.frame(in: .global)
-                let start = frame.minX + geometry.safeAreaInsets.leading
-                return start...max(start, frame.maxX - geometry.safeAreaInsets.trailing)
+                return frame.minX...max(frame.minX, frame.maxX)
             } action: { container = $0 }
             .onChange(of: measures, initial: true) { _, measures in
-                guard let container = measures.container, let stack = measures.stack, measures.contentEnd > 0 else {
-                    return
-                }
-                room.measured(container: container, contentEnd: measures.contentEnd, stack: stack, column: measures.column)
+                guard let container = measures.container, let stack = measures.stack else { return }
+                room.measured(container: container, stack: stack, column: measures.column)
             }
             .onChange(of: PaneState(
                 holder: ObjectIdentifier(router), hasGallery: router.sideGallery != nil,
@@ -119,10 +113,7 @@ struct SidePane: ViewModifier {
     }
 
     private var measures: Measures {
-        Measures(
-            container: container, contentEnd: contentEnd, stack: stacks.span,
-            column: isPresented.wrappedValue ? paneWidth : 0
-        )
+        Measures(container: container, stack: stacks.span, column: isPresented.wrappedValue ? paneWidth : 0)
     }
 
     private var isPresented: Binding<Bool> {
@@ -136,7 +127,6 @@ struct SidePane: ViewModifier {
 
     nonisolated private struct Measures: Equatable {
         let container: ClosedRange<CGFloat>?
-        let contentEnd: CGFloat
         let stack: ClosedRange<CGFloat>?
         let column: CGFloat
     }
