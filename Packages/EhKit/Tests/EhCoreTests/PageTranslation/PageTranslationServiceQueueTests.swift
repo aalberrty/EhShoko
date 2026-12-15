@@ -60,15 +60,16 @@ import Testing
         let service = world.service()
         let session = await service.open()
         world.drawGates.hold(1)
+        // Without its gate page 2 can be through before page 1's drawing has begun.
+        world.textGates.hold(2)
 
         await service.show(session, onScreen: [1], ahead: [2, 3])
-        // Page 1 is being drawn while page 2 is found, read and translated.
-        try await eventually("page 2's first half to end") {
-            guard world.log.contains("draw 1"), world.log.contains("text 2") else { return false }
-            return await service.textSlot == nil
+        try await eventually("page 1 to be drawn while page 2 is found, read and translated") {
+            world.value(\.bothHalvesWereBusy)
         }
+        world.textGates.release(2)
+        try await eventually("page 2's first half to end") { await service.textSlot == nil }
         #expect(await service.drawSlot?.key.index == 1)
-        #expect(world.value(\.bothHalvesWereBusy))
         // Page 2 waits for the second half; page 3 is not started behind it.
         try await Task.sleep(for: .milliseconds(50))
         #expect(!world.log.contains("text 3") && !world.log.contains("draw 2"))
