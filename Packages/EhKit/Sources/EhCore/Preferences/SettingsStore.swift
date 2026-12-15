@@ -130,6 +130,52 @@ public final class SettingsStore {
         didSet { persist(.experienceOfferShown, experienceOfferShown, oldValue) }
     }
 
+    // MARK: Page translation
+    // Read by the reader's translation model and the Translation settings screen only; no
+    // cell and no engine view reads them. There is no switch: Translate is pressed in each
+    // reader and lasts until it closes.
+    public var pageTranslationDetector: TextDetectorChoice {
+        didSet { persist(.pageTranslationDetector, pageTranslationDetector, oldValue) }
+    }
+    public var pageTranslationReader: TextReaderChoice {
+        didSet { persist(.pageTranslationReader, pageTranslationReader, oldValue) }
+    }
+    public var pageTranslationTranslator: TranslatorChoice {
+        didSet { persist(.pageTranslationTranslator, pageTranslationTranslator, oldValue) }
+    }
+    public var pageTranslationRepaint: RepaintChoice {
+        didSet { persist(.pageTranslationRepaint, pageTranslationRepaint, oldValue) }
+    }
+    public var pageTranslationTranslatesSoundEffects: Bool {
+        didSet {
+            persist(.pageTranslationTranslatesSoundEffects, pageTranslationTranslatesSoundEffects, oldValue)
+        }
+    }
+    public var pageTranslationSourceAddress: String {
+        didSet { persist(.pageTranslationSourceAddress, pageTranslationSourceAddress, oldValue) }
+    }
+    /// A choice of each kind that waits for its model's install (Settings › Translation).
+    public var pageTranslationPendingDetector: TextDetectorChoice? {
+        didSet { persistOptional(.pageTranslationPendingDetector, pageTranslationPendingDetector, oldValue) }
+    }
+    public var pageTranslationPendingReader: TextReaderChoice? {
+        didSet { persistOptional(.pageTranslationPendingReader, pageTranslationPendingReader, oldValue) }
+    }
+    public var pageTranslationPendingTranslator: TranslatorChoice? {
+        didSet { persistOptional(.pageTranslationPendingTranslator, pageTranslationPendingTranslator, oldValue) }
+    }
+    public var pageTranslationPendingRepaint: RepaintChoice? {
+        didSet { persistOptional(.pageTranslationPendingRepaint, pageTranslationPendingRepaint, oldValue) }
+    }
+    /// The detector, reader and translator the settings choose, and the switch for sound
+    /// effects. Reading it observes those four.
+    public var pageTranslationModelSet: PageTranslationModelSet {
+        PageTranslationModelSet(
+            detector: pageTranslationDetector, reader: pageTranslationReader, translator: pageTranslationTranslator,
+            translatesSoundEffects: pageTranslationTranslatesSoundEffects
+        )
+    }
+
     /// Loads every setting from `defaults`; a missing or invalid key falls back to `Setting()`.
     ///
     /// `nonisolated` so a `DependencyKey` can create the store from any context.
@@ -182,6 +228,16 @@ public final class SettingsStore {
         _lastFavoriteFolder = setting.lastFavoriteFolder
         _lastPlace = setting.lastPlace
         _experienceOfferShown = setting.experienceOfferShown
+        _pageTranslationDetector = setting.pageTranslationDetector
+        _pageTranslationReader = setting.pageTranslationReader
+        _pageTranslationTranslator = setting.pageTranslationTranslator
+        _pageTranslationRepaint = setting.pageTranslationRepaint
+        _pageTranslationTranslatesSoundEffects = setting.pageTranslationTranslatesSoundEffects
+        _pageTranslationSourceAddress = setting.pageTranslationSourceAddress
+        _pageTranslationPendingDetector = setting.pageTranslationPendingDetector
+        _pageTranslationPendingReader = setting.pageTranslationPendingReader
+        _pageTranslationPendingTranslator = setting.pageTranslationPendingTranslator
+        _pageTranslationPendingRepaint = setting.pageTranslationPendingRepaint
     }
 
     /// Reads the site in use off the main actor from the same defaults this store writes.
@@ -191,6 +247,12 @@ public final class SettingsStore {
 
     /// Writes `key` only when the value really changed; `didSet` also runs for equal values.
     private func persist<Value: PreferenceValue>(_ key: SettingKey, _ value: Value, _ oldValue: Value) {
+        guard value != oldValue else { return }
+        storage.set(value, for: key)
+    }
+
+    /// Writes or removes an optional setting's key when its value really changed.
+    private func persistOptional<Value: PreferenceValue>(_ key: SettingKey, _ value: Value?, _ oldValue: Value?) {
         guard value != oldValue else { return }
         storage.set(value, for: key)
     }
@@ -246,5 +308,23 @@ extension Setting {
         lastFavoriteFolder = storage.value(.lastFavoriteFolder, fallback: defaults.lastFavoriteFolder)
         lastPlace = storage.optionalValue(.lastPlace, as: GalleryListKind.self)
         experienceOfferShown = storage.value(.experienceOfferShown, fallback: defaults.experienceOfferShown)
+        pageTranslationDetector = storage.value(.pageTranslationDetector, fallback: defaults.pageTranslationDetector)
+        pageTranslationReader = storage.value(.pageTranslationReader, fallback: defaults.pageTranslationReader)
+        pageTranslationTranslator = storage.value(
+            .pageTranslationTranslator, fallback: defaults.pageTranslationTranslator
+        )
+        pageTranslationRepaint = storage.value(.pageTranslationRepaint, fallback: defaults.pageTranslationRepaint)
+        pageTranslationTranslatesSoundEffects = storage.value(
+            .pageTranslationTranslatesSoundEffects, fallback: defaults.pageTranslationTranslatesSoundEffects
+        )
+        pageTranslationSourceAddress = storage.value(
+            .pageTranslationSourceAddress, fallback: defaults.pageTranslationSourceAddress
+        )
+        pageTranslationPendingDetector = storage.optionalValue(.pageTranslationPendingDetector, as: TextDetectorChoice.self)
+        pageTranslationPendingReader = storage.optionalValue(.pageTranslationPendingReader, as: TextReaderChoice.self)
+        pageTranslationPendingTranslator = storage.optionalValue(
+            .pageTranslationPendingTranslator, as: TranslatorChoice.self
+        )
+        pageTranslationPendingRepaint = storage.optionalValue(.pageTranslationPendingRepaint, as: RepaintChoice.self)
     }
 }

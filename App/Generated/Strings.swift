@@ -2194,6 +2194,8 @@ internal enum L10n {
       internal static let liveText = L10n.tr("Localizable", "reader.live_text", fallback: "Live Text")
       /// Settings
       internal static let settings = L10n.tr("Localizable", "reader.settings", fallback: "Settings")
+      /// Translate
+      internal static let translate = L10n.tr("Localizable", "reader.translate", fallback: "Translate")
       internal enum Action {
         /// Save
         internal static let save = L10n.tr("Localizable", "reader.action.save", fallback: "Save")
@@ -2270,6 +2272,72 @@ internal enum L10n {
         /// Pages %1$d–%2$d of %3$d
         internal static func of(_ p1: Int, _ p2: Int, _ p3: Int) -> String {
           return L10n.tr("Localizable", "reader.pages.of", p1, p2, p3, fallback: "Pages %1$d–%2$d of %3$d")
+        }
+      }
+      internal enum Translate {
+        /// Compare
+        internal static let compare = L10n.tr("Localizable", "reader.translate.compare", fallback: "Compare")
+        /// Translation · on this %@
+        internal static func group(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "reader.translate.group", String(describing: p1), fallback: "Translation · on this %@")
+        }
+        /// Original
+        internal static let original = L10n.tr("Localizable", "reader.translate.original", fallback: "Original")
+        /// Translate to %@
+        internal static func `switch`(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "reader.translate.switch", String(describing: p1), fallback: "Translate to %@")
+        }
+        /// 简体中文
+        internal static let target = L10n.tr("Localizable", "reader.translate.target", fallback: "简体中文")
+        /// Translated
+        internal static let translated = L10n.tr("Localizable", "reader.translate.translated", fallback: "Translated")
+        /// Can't translate on this %@
+        internal static func unavailable(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "reader.translate.unavailable", String(describing: p1), fallback: "Can't translate on this %@")
+        }
+        internal enum A11y {
+          /// %d pages already translated
+          internal static func cached(_ p1: Int) -> String {
+            return L10n.tr("Localizable", "reader.translate.a11y.cached", p1, fallback: "%d pages already translated")
+          }
+          /// Translation off
+          internal static let off = L10n.tr("Localizable", "reader.translate.a11y.off", fallback: "Translation off")
+          /// Translation on
+          internal static let on = L10n.tr("Localizable", "reader.translate.a11y.on", fallback: "Translation on")
+          /// Compare original and translation
+          internal static let wipe = L10n.tr("Localizable", "reader.translate.a11y.wipe", fallback: "Compare original and translation")
+          internal enum Cached {
+            /// 1 page already translated
+            internal static let one = L10n.tr("Localizable", "reader.translate.a11y.cached.one", fallback: "1 page already translated")
+          }
+        }
+        internal enum Status {
+          /// Downloading translation · %1$@ of %2$@
+          internal static func downloading(_ p1: Any, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "reader.translate.status.downloading", String(describing: p1), String(describing: p2), fallback: "Downloading translation · %1$@ of %2$@")
+          }
+          /// Couldn't translate page %d
+          internal static func failed(_ p1: Int) -> String {
+            return L10n.tr("Localizable", "reader.translate.status.failed", p1, fallback: "Couldn't translate page %d")
+          }
+          /// Hold Translate to see the original
+          internal static let hold = L10n.tr("Localizable", "reader.translate.status.hold", fallback: "Hold Translate to see the original")
+          /// Getting translation ready…
+          internal static let preparing = L10n.tr("Localizable", "reader.translate.status.preparing", fallback: "Getting translation ready…")
+          /// Translating page %d…
+          internal static func translating(_ p1: Int) -> String {
+            return L10n.tr("Localizable", "reader.translate.status.translating", p1, fallback: "Translating page %d…")
+          }
+          internal enum Preparing {
+            /// The first time after an update takes up to a minute.
+            internal static let longWait = L10n.tr("Localizable", "reader.translate.status.preparing.long_wait", fallback: "The first time after an update takes up to a minute.")
+          }
+        }
+        internal enum Wipe {
+          /// 原文
+          internal static let original = L10n.tr("Localizable", "reader.translate.wipe.original", fallback: "原文")
+          /// 译文
+          internal static let translated = L10n.tr("Localizable", "reader.translate.wipe.translated", fallback: "译文")
         }
       }
     }
@@ -2412,6 +2480,8 @@ internal enum L10n {
     internal enum Settings {
       /// Experience
       internal static let design = L10n.tr("Localizable", "settings.design", fallback: "Experience")
+      /// Translation
+      internal static let translation = L10n.tr("Localizable", "settings.translation", fallback: "Translation")
       internal enum Account {
         /// Cookies
         internal static let cookies = L10n.tr("Localizable", "settings.account.cookies", fallback: "Cookies")
@@ -2736,6 +2806,250 @@ internal enum L10n {
           internal static let desc = L10n.tr("Localizable", "settings.row.reading.desc", fallback: "Direction, preload, two pages, gaps, zoom")
         }
       }
+      internal enum Translation {
+        /// Built on this %@ from its author's file
+        internal static func built(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "settings.translation.built", String(describing: p1), fallback: "Built on this %@ from its author's file")
+        }
+        /// Default
+        internal static let `default` = L10n.tr("Localizable", "settings.translation.default", fallback: "Default")
+        /// Japanese to Chinese on this device, models, storage
+        internal static let desc = L10n.tr("Localizable", "settings.translation.desc", fallback: "Japanese to Chinese on this device, models, storage")
+        /// Find text
+        internal static let detector = L10n.tr("Localizable", "settings.translation.detector", fallback: "Find text")
+        /// Pages are translated on this %@. Nothing is uploaded.
+        internal static func footer(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "settings.translation.footer", String(describing: p1), fallback: "Pages are translated on this %@. Nothing is uploaded.")
+        }
+        /// Japanese → %1$@, on this %2$@
+        internal static func headline(_ p1: Any, _ p2: Any) -> String {
+          return L10n.tr("Localizable", "settings.translation.headline", String(describing: p1), String(describing: p2), fallback: "Japanese → %1$@, on this %2$@")
+        }
+        /// Installed
+        internal static let installed = L10n.tr("Localizable", "settings.translation.installed", fallback: "Installed")
+        /// Models and licenses
+        internal static let licences = L10n.tr("Localizable", "settings.translation.licences", fallback: "Models and licenses")
+        /// Models
+        internal static let models = L10n.tr("Localizable", "settings.translation.models", fallback: "Models")
+        /// Needs %@
+        internal static func needs(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "settings.translation.needs", String(describing: p1), fallback: "Needs %@")
+        }
+        /// Not in the public store
+        internal static let notPublic = L10n.tr("Localizable", "settings.translation.not_public", fallback: "Not in the public store")
+        /// This pair read %1$d of %2$d lines exactly on our %3$d test pages
+        internal static func pair(_ p1: Int, _ p2: Int, _ p3: Int) -> String {
+          return L10n.tr("Localizable", "settings.translation.pair", p1, p2, p3, fallback: "This pair read %1$d of %2$d lines exactly on our %3$d test pages")
+        }
+        /// Read text
+        internal static let reader = L10n.tr("Localizable", "settings.translation.reader", fallback: "Read text")
+        /// Repaint artwork
+        internal static let repaint = L10n.tr("Localizable", "settings.translation.repaint", fallback: "Repaint artwork")
+        /// Translate drawn sound effects
+        internal static let soundEffects = L10n.tr("Localizable", "settings.translation.sound_effects", fallback: "Translate drawn sound effects")
+        /// Private model source
+        internal static let source = L10n.tr("Localizable", "settings.translation.source", fallback: "Private model source")
+        /// Storage
+        internal static let storage = L10n.tr("Localizable", "settings.translation.storage", fallback: "Storage")
+        /// Translate
+        internal static let translator = L10n.tr("Localizable", "settings.translation.translator", fallback: "Translate")
+        internal enum Basis {
+          /// On a Mac
+          internal static let mac = L10n.tr("Localizable", "settings.translation.basis.mac", fallback: "On a Mac")
+          /// On our %d test pages
+          internal static func pages(_ p1: Int) -> String {
+            return L10n.tr("Localizable", "settings.translation.basis.pages", p1, fallback: "On our %d test pages")
+          }
+          /// On our %d test pages, run on a Mac
+          internal static func pagesMac(_ p1: Int) -> String {
+            return L10n.tr("Localizable", "settings.translation.basis.pages_mac", p1, fallback: "On our %d test pages, run on a Mac")
+          }
+          /// On %@
+          internal static func phone(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.basis.phone", String(describing: p1), fallback: "On %@")
+          }
+        }
+        internal enum Built {
+          /// This model is built on this %2$@ from its author's file, a %1$@ download. Its author states:
+          internal static func confirm(_ p1: Any, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.built.confirm", String(describing: p1), String(describing: p2), fallback: "This model is built on this %2$@ from its author's file, a %1$@ download. Its author states:")
+          }
+        }
+        internal enum Check {
+          /// Check again
+          internal static let again = L10n.tr("Localizable", "settings.translation.check.again", fallback: "Check again")
+        }
+        internal enum Credit {
+          /// Author
+          internal static let author = L10n.tr("Localizable", "settings.translation.credit.author", fallback: "Author")
+          /// Changed by this project
+          internal static let changes = L10n.tr("Localizable", "settings.translation.credit.changes", fallback: "Changed by this project")
+          /// License
+          internal static let licence = L10n.tr("Localizable", "settings.translation.credit.licence", fallback: "License")
+          /// Non-commercial use only
+          internal static let nc = L10n.tr("Localizable", "settings.translation.credit.nc", fallback: "Non-commercial use only")
+          /// Source
+          internal static let source = L10n.tr("Localizable", "settings.translation.credit.source", fallback: "Source")
+        }
+        internal enum Desc {
+          internal enum Repaint {
+            /// The same with a general model, larger
+            internal static let bigLama = L10n.tr("Localizable", "settings.translation.desc.repaint.big_lama", fallback: "The same with a general model, larger")
+            /// Redraws the artwork behind the text
+            internal static let lamaManga = L10n.tr("Localizable", "settings.translation.desc.repaint.lama_manga", fallback: "Redraws the artwork behind the text")
+            /// No download; a smooth fill behind text on artwork
+            internal static let off = L10n.tr("Localizable", "settings.translation.desc.repaint.off", fallback: "No download; a smooth fill behind text on artwork")
+          }
+        }
+        internal enum Figure {
+          /// First load
+          internal static let firstLoad = L10n.tr("Localizable", "settings.translation.figure.first_load", fallback: "First load")
+          /// Balloon text found
+          internal static let foundBalloon = L10n.tr("Localizable", "settings.translation.figure.found_balloon", fallback: "Balloon text found")
+          /// Handwritten notes found
+          internal static let foundNotes = L10n.tr("Localizable", "settings.translation.figure.found_notes", fallback: "Handwritten notes found")
+          /// Heat
+          internal static let heat = L10n.tr("Localizable", "settings.translation.figure.heat", fallback: "Heat")
+          /// Memory
+          internal static let memory = L10n.tr("Localizable", "settings.translation.figure.memory", fallback: "Memory")
+          /// Graphics memory
+          internal static let memoryGpu = L10n.tr("Localizable", "settings.translation.figure.memory_gpu", fallback: "Graphics memory")
+          /// Picture matches the reference
+          internal static let picture = L10n.tr("Localizable", "settings.translation.figure.picture", fallback: "Picture matches the reference")
+          /// Lines read exactly
+          internal static let readExact = L10n.tr("Localizable", "settings.translation.figure.read_exact", fallback: "Lines read exactly")
+          /// Lines translated fully right
+          internal static let `right` = L10n.tr("Localizable", "settings.translation.figure.right", fallback: "Lines translated fully right")
+          /// Lines with a serious error
+          internal static let serious = L10n.tr("Localizable", "settings.translation.figure.serious", fallback: "Lines with a serious error")
+          /// Time for a block of text
+          internal static let timeBlock = L10n.tr("Localizable", "settings.translation.figure.time_block", fallback: "Time for a block of text")
+          /// Time for a page
+          internal static let timePage = L10n.tr("Localizable", "settings.translation.figure.time_page", fallback: "Time for a page")
+          /// Time for a tile of artwork
+          internal static let timeTile = L10n.tr("Localizable", "settings.translation.figure.time_tile", fallback: "Time for a tile of artwork")
+        }
+        internal enum Measured {
+          /// Accuracy is from our own test of %1$d pages. Speed and memory were measured on %2$@. Your pages and your device will differ.
+          internal static func footer(_ p1: Int, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.measured.footer", p1, String(describing: p2), fallback: "Accuracy is from our own test of %1$d pages. Speed and memory were measured on %2$@. Your pages and your device will differ.")
+          }
+        }
+        internal enum NotPublic {
+          /// Its license does not let this project pass it on. It can be chosen with a private source.
+          internal static let why = L10n.tr("Localizable", "settings.translation.not_public.why", fallback: "Its license does not let this project pass it on. It can be chosen with a private source.")
+        }
+        internal enum Note {
+          /// Judged on a larger file of the same model
+          internal static let largerFile = L10n.tr("Localizable", "settings.translation.note.larger_file", fallback: "Judged on a larger file of the same model")
+        }
+        internal enum Pair {
+          /// This pair was not tested together
+          internal static let notMeasured = L10n.tr("Localizable", "settings.translation.pair.not_measured", fallback: "This pair was not tested together")
+        }
+        internal enum Repaint {
+          /// Off while %@ is the translator: both do not fit in memory
+          internal static func offForTranslator(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.repaint.off_for_translator", String(describing: p1), fallback: "Off while %@ is the translator: both do not fit in memory")
+          }
+        }
+        internal enum SoundEffects {
+          /// When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.
+          internal static let footer = L10n.tr("Localizable", "settings.translation.sound_effects.footer", fallback: "When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.")
+          /// %@ does not tell sound effects from other text, so this changes nothing.
+          internal static func unavailable(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.sound_effects.unavailable", String(describing: p1), fallback: "%@ does not tell sound effects from other text, so this changes nothing.")
+          }
+        }
+        internal enum Source {
+          /// Address
+          internal static let address = L10n.tr("Localizable", "settings.translation.source.address", fallback: "Address")
+          /// Optional. For models this project may not pass on, and for your own copies. Everything else comes from public sources.
+          internal static let footer = L10n.tr("Localizable", "settings.translation.source.footer", fallback: "Optional. For models this project may not pass on, and for your own copies. Everything else comes from public sources.")
+          /// Access token
+          internal static let token = L10n.tr("Localizable", "settings.translation.source.token", fallback: "Access token")
+          internal enum Address {
+            /// Not valid
+            internal static let invalid = L10n.tr("Localizable", "settings.translation.source.address.invalid", fallback: "Not valid")
+          }
+          internal enum Token {
+            /// Saved
+            internal static let kept = L10n.tr("Localizable", "settings.translation.source.token.kept", fallback: "Saved")
+          }
+        }
+        internal enum Status {
+          /// Checking that this %@ can translate
+          internal static func checking(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.status.checking", String(describing: p1), fallback: "Checking that this %@ can translate")
+          }
+          /// Downloading · %1$@ of %2$@
+          internal static func downloading(_ p1: Any, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.status.downloading", String(describing: p1), String(describing: p2), fallback: "Downloading · %1$@ of %2$@")
+          }
+          /// Enter a private model source below first
+          internal static let noSource = L10n.tr("Localizable", "settings.translation.status.no_source", fallback: "Enter a private model source below first")
+          /// Not downloaded
+          internal static let `none` = L10n.tr("Localizable", "settings.translation.status.none", fallback: "Not downloaded")
+          /// Paused · %1$@ of %2$@
+          internal static func paused(_ p1: Any, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.status.paused", String(describing: p1), String(describing: p2), fallback: "Paused · %1$@ of %2$@")
+          }
+          /// Preparing
+          internal static let preparing = L10n.tr("Localizable", "settings.translation.status.preparing", fallback: "Preparing")
+          /// Ready · works offline
+          internal static let ready = L10n.tr("Localizable", "settings.translation.status.ready", fallback: "Ready · works offline")
+          /// Not available on this %@
+          internal static func unavailable(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.status.unavailable", String(describing: p1), fallback: "Not available on this %@")
+          }
+          /// Waiting for this %@ to cool down
+          internal static func waitingHeat(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.status.waiting_heat", String(describing: p1), fallback: "Waiting for this %@ to cool down")
+          }
+          /// Waiting for Low Power Mode to turn off
+          internal static let waitingLowPower = L10n.tr("Localizable", "settings.translation.status.waiting_low_power", fallback: "Waiting for Low Power Mode to turn off")
+        }
+        internal enum Storage {
+          /// Clear Translated Pages
+          internal static let clearPages = L10n.tr("Localizable", "settings.translation.storage.clear_pages", fallback: "Clear Translated Pages")
+          /// Delete All Models
+          internal static let deleteAll = L10n.tr("Localizable", "settings.translation.storage.delete_all", fallback: "Delete All Models")
+          /// Models on this %@
+          internal static func models(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.storage.models", String(describing: p1), fallback: "Models on this %@")
+          }
+          /// Translated pages
+          internal static let pages = L10n.tr("Localizable", "settings.translation.storage.pages", fallback: "Translated pages")
+          internal enum DeleteAll {
+            /// Translation stops working until the models are downloaded again.
+            internal static let message = L10n.tr("Localizable", "settings.translation.storage.delete_all.message", fallback: "Translation stops working until the models are downloaded again.")
+          }
+        }
+        internal enum Value {
+          /// Stays cool for %d pages in a row
+          internal static func heatCool(_ p1: Int) -> String {
+            return L10n.tr("Localizable", "settings.translation.value.heat_cool", p1, fallback: "Stays cool for %d pages in a row")
+          }
+          /// Gets hot within %d pages in a row
+          internal static func heatHot(_ p1: Int) -> String {
+            return L10n.tr("Localizable", "settings.translation.value.heat_hot", p1, fallback: "Gets hot within %d pages in a row")
+          }
+          /// %@ ms
+          internal static func milliseconds(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.value.milliseconds", String(describing: p1), fallback: "%@ ms")
+          }
+          /// Not measured
+          internal static let notMeasured = L10n.tr("Localizable", "settings.translation.value.not_measured", fallback: "Not measured")
+          /// %@ s
+          internal static func seconds(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "settings.translation.value.seconds", String(describing: p1), fallback: "%@ s")
+          }
+          /// %1$d of %2$d
+          internal static func tally(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Localizable", "settings.translation.value.tally", p1, p2, fallback: "%1$d of %2$d")
+          }
+        }
+      }
     }
     internal enum Shell {
       internal enum Account {
@@ -2907,6 +3221,108 @@ internal enum L10n {
       internal enum Title {
         /// Torrents
         internal static let torrents = L10n.tr("Localizable", "torrents_view.title.torrents", fallback: "Torrents")
+      }
+    }
+    internal enum Translation {
+      internal enum Check {
+        internal enum Figure {
+          /// Measured on an iPad with the A12X: %1$@ a page on average, and %2$@ of extra memory.
+          internal static func chip(_ p1: Any, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "translation.check.figure.chip", String(describing: p1), String(describing: p2), fallback: "Measured on an iPad with the A12X: %1$@ a page on average, and %2$@ of extra memory.")
+          }
+          /// The check added %1$@ of memory. The limit is %2$@.
+          internal static func memory(_ p1: Any, _ p2: Any) -> String {
+            return L10n.tr("Localizable", "translation.check.figure.memory", String(describing: p1), String(describing: p2), fallback: "The check added %1$@ of memory. The limit is %2$@.")
+          }
+          /// Redrew %1$d of %2$d balloons in place.
+          internal static func misplaced(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Localizable", "translation.check.figure.misplaced", p1, p2, fallback: "Redrew %1$d of %2$d balloons in place.")
+          }
+          /// Read %1$d of %2$d balloons as written.
+          internal static func misread(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Localizable", "translation.check.figure.misread", p1, p2, fallback: "Read %1$d of %2$d balloons as written.")
+          }
+          /// Found %1$d of %2$d balloons.
+          internal static func missed(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Localizable", "translation.check.figure.missed", p1, p2, fallback: "Found %1$d of %2$d balloons.")
+          }
+          /// The test page took %1$@ here and %2$@ on %3$@. The limit is %4$d times that.
+          internal static func slow(_ p1: Any, _ p2: Any, _ p3: Any, _ p4: Int) -> String {
+            return L10n.tr("Localizable", "translation.check.figure.slow", String(describing: p1), String(describing: p2), String(describing: p3), p4, fallback: "The test page took %1$@ here and %2$@ on %3$@. The limit is %4$d times that.")
+          }
+          /// Translated %1$d of %2$d balloons.
+          internal static func untranslated(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Localizable", "translation.check.figure.untranslated", p1, p2, fallback: "Translated %1$d of %2$d balloons.")
+          }
+        }
+        internal enum Reason {
+          /// Its %@ chip is too slow for page translation.
+          internal static func chip(_ p1: Any) -> String {
+            return L10n.tr("Localizable", "translation.check.reason.chip", String(describing: p1), fallback: "Its %@ chip is too slow for page translation.")
+          }
+          /// The check stopped before it finished, perhaps for lack of memory.
+          internal static let interrupted = L10n.tr("Localizable", "translation.check.reason.interrupted", fallback: "The check stopped before it finished, perhaps for lack of memory.")
+          /// It needed too much memory to translate a test page.
+          internal static let memory = L10n.tr("Localizable", "translation.check.reason.memory", fallback: "It needed too much memory to translate a test page.")
+          /// On a test page, the translation was drawn in the wrong place.
+          internal static let misplaced = L10n.tr("Localizable", "translation.check.reason.misplaced", fallback: "On a test page, the translation was drawn in the wrong place.")
+          /// On a test page, it misread the text.
+          internal static let misread = L10n.tr("Localizable", "translation.check.reason.misread", fallback: "On a test page, it misread the text.")
+          /// On a test page, it missed balloons.
+          internal static let missed = L10n.tr("Localizable", "translation.check.reason.missed", fallback: "On a test page, it missed balloons.")
+          /// The models did not load for the check.
+          internal static let models = L10n.tr("Localizable", "translation.check.reason.models", fallback: "The models did not load for the check.")
+          /// It took too long to translate a test page.
+          internal static let slow = L10n.tr("Localizable", "translation.check.reason.slow", fallback: "It took too long to translate a test page.")
+          /// On a test page, text was left untranslated.
+          internal static let untranslated = L10n.tr("Localizable", "translation.check.reason.untranslated", fallback: "On a test page, text was left untranslated.")
+        }
+      }
+      internal enum Download {
+        /// Japanese is redrawn as 简体中文 right on the page. It needs one download; after that it works offline and nothing leaves your device.
+        internal static let body = L10n.tr("Localizable", "translation.download.body", fallback: "Japanese is redrawn as 简体中文 right on the page. It needs one download; after that it works offline and nothing leaves your device.")
+        /// A file did not match its checksum and was removed
+        internal static let checksum = L10n.tr("Localizable", "translation.download.checksum", fallback: "A file did not match its checksum and was removed")
+        /// The download stopped
+        internal static let failed = L10n.tr("Localizable", "translation.download.failed", fallback: "The download stopped")
+        /// Translation starts in this gallery when the download finishes.
+        internal static let footer = L10n.tr("Localizable", "translation.download.footer", fallback: "Translation starts in this gallery when the download finishes.")
+        /// Keep Reading
+        internal static let keepReading = L10n.tr("Localizable", "translation.download.keep_reading", fallback: "Keep Reading")
+        /// Some of these models are free for non-commercial use only. Credits are under Models and licenses.
+        internal static let nc = L10n.tr("Localizable", "translation.download.nc", fallback: "Some of these models are free for non-commercial use only. Credits are under Models and licenses.")
+        /// Set the model source in Settings first
+        internal static let noSource = L10n.tr("Localizable", "translation.download.no_source", fallback: "Set the model source in Settings first")
+        /// Not enough space: %1$@ needed, %2$@ free
+        internal static func noSpace(_ p1: Any, _ p2: Any) -> String {
+          return L10n.tr("Localizable", "translation.download.no_space", String(describing: p1), String(describing: p2), fallback: "Not enough space: %1$@ needed, %2$@ free")
+        }
+        /// No connection. The download continues when you are back online.
+        internal static let offline = L10n.tr("Localizable", "translation.download.offline", fallback: "No connection. The download continues when you are back online.")
+        /// Open Settings
+        internal static let openSettings = L10n.tr("Localizable", "translation.download.open_settings", fallback: "Open Settings")
+        /// Pause
+        internal static let pause = L10n.tr("Localizable", "translation.download.pause", fallback: "Pause")
+        /// Preparing the models. This happens again only after an update.
+        internal static let preparing = L10n.tr("Localizable", "translation.download.preparing", fallback: "Preparing the models. This happens again only after an update.")
+        /// %1$@ of %2$@
+        internal static func progress(_ p1: Any, _ p2: Any) -> String {
+          return L10n.tr("Localizable", "translation.download.progress", String(describing: p1), String(describing: p2), fallback: "%1$@ of %2$@")
+        }
+        /// about %@ left
+        internal static func remaining(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "translation.download.remaining", String(describing: p1), fallback: "about %@ left")
+        }
+        /// Resume
+        internal static let resume = L10n.tr("Localizable", "translation.download.resume", fallback: "Resume")
+        /// Download %@
+        internal static func start(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "translation.download.start", String(describing: p1), fallback: "Download %@")
+        }
+        /// Translate pages on this %@
+        internal static func title(_ p1: Any) -> String {
+          return L10n.tr("Localizable", "translation.download.title", String(describing: p1), fallback: "Translate pages on this %@")
+        }
       }
     }
     internal enum WatchedView {

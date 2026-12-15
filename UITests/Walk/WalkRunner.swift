@@ -65,6 +65,16 @@ final class WalkRunner {
         record.passed = true
     }
 
+    /// Why the current step failed, for a walk's own check to throw.
+    func failure(_ reason: String) -> WalkFailure {
+        WalkFailure(step: currentStep, reason: reason)
+    }
+
+    /// A line for the walk's record: what a check measured.
+    func note(_ text: String) {
+        record.notes.append("\(currentStep): \(text)")
+    }
+
     /// A screenshot attached under the walk's name: `<walk>__<nn>-<name>`.
     func screenshot(named name: String) {
         screenshots += 1
@@ -187,6 +197,9 @@ final class WalkRunner {
             app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
         case .longPress(let target, let seconds):
             try find(target).press(forDuration: seconds)
+        case .drag(let target, let dx, let dy):
+            let start = try find(target).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: 600, thenHoldForDuration: 0.2)
         case .swipe(let direction, let target):
             let element = try target.map { try find($0) } ?? app
             switch direction {
@@ -255,6 +268,8 @@ final class WalkRunner {
         case .ifPresent(let target, let within, let then, let otherwise):
             let present = target.appears(in: app, within: within)
             for step in present ? then : otherwise { try perform(step) }
+        case .check(_, let check):
+            try check(self)
         case .group(_, let steps):
             for step in steps { try perform(step) }
         case .optional(let steps):

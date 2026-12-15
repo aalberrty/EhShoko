@@ -44,6 +44,16 @@ extension SettingsStore {
         setting.lastFavoriteFolder = lastFavoriteFolder
         setting.lastPlace = lastPlace
         setting.experienceOfferShown = experienceOfferShown
+        setting.pageTranslationDetector = pageTranslationDetector
+        setting.pageTranslationReader = pageTranslationReader
+        setting.pageTranslationTranslator = pageTranslationTranslator
+        setting.pageTranslationRepaint = pageTranslationRepaint
+        setting.pageTranslationTranslatesSoundEffects = pageTranslationTranslatesSoundEffects
+        setting.pageTranslationSourceAddress = pageTranslationSourceAddress
+        setting.pageTranslationPendingDetector = pageTranslationPendingDetector
+        setting.pageTranslationPendingReader = pageTranslationPendingReader
+        setting.pageTranslationPendingTranslator = pageTranslationPendingTranslator
+        setting.pageTranslationPendingRepaint = pageTranslationPendingRepaint
         return setting
     }
 
@@ -93,5 +103,15 @@ extension SettingsStore {
         lastFavoriteFolder = setting.lastFavoriteFolder
         lastPlace = setting.lastPlace
         experienceOfferShown = setting.experienceOfferShown
+        pageTranslationDetector = setting.pageTranslationDetector
+        pageTranslationReader = setting.pageTranslationReader
+        pageTranslationTranslator = setting.pageTranslationTranslator
+        pageTranslationRepaint = setting.pageTranslationRepaint
+        pageTranslationTranslatesSoundEffects = setting.pageTranslationTranslatesSoundEffects
+        pageTranslationSourceAddress = setting.pageTranslationSourceAddress
+        pageTranslationPendingDetector = setting.pageTranslationPendingDetector
+        pageTranslationPendingReader = setting.pageTranslationPendingReader
+        pageTranslationPendingTranslator = setting.pageTranslationPendingTranslator
+        pageTranslationPendingRepaint = setting.pageTranslationPendingRepaint
     }
 }

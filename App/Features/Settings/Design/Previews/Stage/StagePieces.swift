@@ -58,13 +58,15 @@ nonisolated enum StagePieces {
         canvas.box(86, y + 14, 10, 1.8, SchematicPalette.white)
     }
 
-    /// Where Ledger's reader sheet pulled up starts: its height is the real open sheet's
-    /// (`LedgerSheetHeights`, 382 pt at the default text size) and the safe area under it, 416
-    /// of an iPhone 17's 874 pt, so 76 of the stage's 160 units.
-    static let openSheetTop: CGFloat = 84
+    /// Where Ledger's reader sheet pulled up starts: its height is the real open sheet's with
+    /// the translation group (`LedgerSheetHeights(hasPages: true, showsTranslation: true)`, 504 pt
+    /// at the default text size) and the safe area under it, 538 of an iPhone 17's 874 pt, so
+    /// 98.5 of the stage's 160 units.
+    static let openSheetTop: CGFloat = 61.5
 
     /// Ledger's reader sheet pulled up: its rows at the real sheet's proportions (one point is
-    /// about 0.18 units): the page number, the slider, a strip, the reading group and four pills.
+    /// about 0.18 units): the page number, the slider, a strip, the translation group under its
+    /// line, the reading group and four pills.
     private static func openSheet(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         let top = openSheetTop
@@ -77,10 +79,13 @@ nonisolated enum StagePieces {
         // The slider, to 102 pt; the strip, to 164 pt.
         ReaderSchematic.slider(canvas, x: 12, y: top + 14.5, width: 76)
         ReaderSchematic.strip(canvas, top: top + 20.3, count: 9, width: 5.5)
-        openSheetGroup(canvas, top: top + 31.8)
-        // The pills, 326 to 366 pt.
+        // The translation group with its line, 164 to 286 pt.
+        translationGroup(canvas, top: top + 30)
+        // The reading group, 296 to 438 pt.
+        openSheetGroup(canvas, top: top + 54.2)
+        // The pills, 448 to 488 pt.
         for pill in 0..<4 {
-            canvas.box(6 + CGFloat(pill) * 22.7, top + 59.6, 20, 7.3, palette.fill, 3.65)
+            canvas.box(6 + CGFloat(pill) * 22.7, top + 82, 20, 7.3, palette.fill, 3.65)
         }
     }
 
@@ -101,6 +106,24 @@ nonisolated enum StagePieces {
             canvas.box(80, rowTop + 2.1, 10, 4.2, palette.fill, 2.1)
             canvas.circle(80.4, rowTop + 2.5, 3.4, SchematicPalette.white)
         }
+    }
+
+    /// The open sheet's translation group with Translate on, 122 pt tall: the group's name on
+    /// a line of 26 pt, then one group holding "Translate to" with its symbol and switch (46 pt)
+    /// and Original, Translated and Compare as a segmented control (50 pt), Translated chosen.
+    private static func translationGroup(_ canvas: SchematicCanvas, top: CGFloat) {
+        let palette = canvas.palette
+        canvas.box(9, top + 1.6, 30, 1.6, palette.tertiary)
+        let group = top + 4.8
+        canvas.card(6, group, 88, 17.6, palette.raised, 4)
+        canvas.box(9.5, group + 2.9, 3.4, 2.6, palette.secondary, 0.8)
+        canvas.box(16, group + 3.3, 24, 1.8, palette.label)
+        canvas.box(80, group + 2.1, 10, 4.2, palette.accent, 2.1)
+        canvas.circle(86.2, group + 2.5, 3.4, SchematicPalette.white)
+        let display = group + 8.4
+        canvas.rule(16, display, 78)
+        canvas.box(8.5, display + 1.6, 83, 5.9, palette.fill, 2.9)
+        canvas.box(36.9, display + 2.1, 27.3, 4.9, palette.surface, 2.4)
     }
 
     /// The fingertip at its pose: a grey disc with a white edge, at the pose's strength. The

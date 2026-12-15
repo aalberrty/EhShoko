@@ -9,6 +9,7 @@
 /// | `a11y` | The accessibility audit of each screen group under each preset: `a11y-shelf`, `a11y-wall`, `a11y-ledger` (`AccessibilityWalks`). Not part of `all`. |
 /// | `pushes` | Shelf's list pushed over each gallery design under each bar and in a link's gallery sheet (`PushWalks`); not in `all`. |
 /// | `looks` | Shelf's Home and the gallery sheet in each look (`LookWalks`; run with the `offline` fixture); not in `all`. |
+/// | `translation` | Page translation's controls in each reader, its download sheet and its Settings screens, audited, also at the largest text size (`TranslationWalks`); not in `all`. |
 /// | `tabbar` | The shell's bar while the text size changes, under the audit or held at rest (`TabBarWalks`); not in `all`. |
 /// | `still` | Each first screen with each list design under each bar, loaded through the harness's client and watched with no touch (`StillWalks`); not in `all`. |
 /// | `turns` | The device turned with the reader open, from a gallery page, a list's row, Continue and a link's gallery sheet (`TurnWalks`); not in `all`. |
@@ -35,6 +36,7 @@ enum WalkCatalogue {
         case "a11y": AccessibilityWalks.ids
         case "pushes": PushWalks.ids
         case "looks": LookWalks.ids
+        case "translation": TranslationWalks.ids
         case "tabbar": TabBarWalks.ids
         case "still": StillWalks.ids
         case "turns": TurnWalks.ids
@@ -59,6 +61,9 @@ enum WalkCatalogue {
         }
         if id.hasPrefix("home-") || id.hasPrefix("sheet-") {
             return LookWalks.walk(id: id, in: environment)
+        }
+        if id.hasPrefix("translation-") {
+            return TranslationWalks.walk(id: id, in: environment)
         }
         if id.hasPrefix("tabbar-") {
             return TabBarWalks.walk(id: id, in: environment)

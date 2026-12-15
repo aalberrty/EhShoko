@@ -7,7 +7,8 @@ import SwiftUI
 /// `initialPage` is 1-based; nil opens at the stored reading progress. `detail` is the
 /// gallery's detail page when the presenter has it, for the title.
 ///
-/// Three layers: the background, the UIKit reading engine, and the controls on top. The
+/// Three layers: the background, the UIKit reading engine, and the controls on top; while the
+/// reader compares a page with its translation, the wipe lies between the last two. The
 /// controls are the reader part's switch point (`Design/designs/README.md` section 4): the
 /// one place that reads `designReader`. Every controls design drives the same `ReaderModel`
 /// and is given the same two things, the model and the `ReaderViewport`; none knows who
@@ -36,14 +37,23 @@ struct ReaderScreen: View {
             ReaderEngineFrame(viewport: session.viewport) {
                 ReaderEngineHost(model: model, bridge: session.bridge)
             }
+            // Between the engine and the controls, so it stays while they hide. Only in the
+            // hierarchy while the reader compares. VoiceOver reaches its handle after the
+            // controls, next to the Compare that put it there, not before Close.
+            ReaderTranslationWipe(model: model, viewport: session.viewport)
+                .accessibilityElement(children: .contain)
+                .accessibilitySortPriority(-1)
             ReaderControls(model: model, viewport: session.viewport)
         }
+        .accessibilityElement(children: .contain)
         .modifier(ReaderChrome(model: model))
+        .background { ReaderTranslationAnnouncements(translation: model.translation) }
         // VoiceOver's escape gesture leaves as Close does, also while the controls are hidden
         // (and with them Close). A full-screen cover has no escape of its own.
         .accessibilityAction(.escape) { dismiss() }
         .task { await model.start() }
         .onDisappear { model.close() }
+        .harnessReaderWalk(model)
     }
 }
 

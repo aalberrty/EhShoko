@@ -12,11 +12,17 @@ extension ReaderHarnessSession {
         case "firstpage": await checkFirstPage()
         case "rotation": await checkRotation()
         case "walk": await checkWalk()
+        case "translation": await checkTranslation()
         default: ReaderHarnessFiles.log("! unknown check \(check)")
         }
         // The harness's pages are of no use to the next launch.
         await ImagePipeline.cache.clearCache()
         status = "\(check): done"
+        // A script that waits for the app's end goes on at once, with the report written.
+        if UserDefaults.standard.bool(forKey: "ReaderHarnessExitWhenDone") {
+            ReaderHarnessFiles.flush()
+            exit(0)
+        }
     }
 
     private func begin(_ report: String, _ title: String) {
@@ -299,6 +305,11 @@ final class ReaderHarnessExpectations {
 
     func section(_ title: String) {
         ReaderHarnessFiles.append(["", "##### \(title)"], to: name)
+    }
+
+    /// A line that is no expectation: a measurement.
+    func note(_ line: String) {
+        ReaderHarnessFiles.append([line], to: name)
     }
 
     func expect(_ what: String, _ isMet: Bool, _ detail: String) {

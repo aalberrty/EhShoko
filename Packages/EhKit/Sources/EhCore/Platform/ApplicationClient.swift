@@ -24,6 +24,11 @@ public struct ApplicationClient: Sendable {
     /// Changes the allowed interface orientations. Deciding when (reader, iPhone only,
     /// landscape setting) is up to the models.
     public var setOrientationLock: @MainActor @Sendable (OrientationLock) -> Void
+    /// Whether the app is active in the foreground, where it may use the GPU and the Neural
+    /// Engine.
+    public var isInForeground: @MainActor @Sendable () -> Bool
+    /// Yields each time the app becomes active or stops being active.
+    public var foregroundChanges: @MainActor @Sendable () -> AsyncStream<Void>
 
     public init(
         isPad: @escaping @MainActor @Sendable () -> Bool,
@@ -31,7 +36,9 @@ public struct ApplicationClient: Sendable {
         openSettings: @escaping @MainActor @Sendable () async -> Void,
         alternateIconName: @escaping @MainActor @Sendable () -> String?,
         setAlternateIconName: @escaping @MainActor @Sendable (String?) async -> Bool,
-        setOrientationLock: @escaping @MainActor @Sendable (OrientationLock) -> Void
+        setOrientationLock: @escaping @MainActor @Sendable (OrientationLock) -> Void,
+        isInForeground: @escaping @MainActor @Sendable () -> Bool = { true },
+        foregroundChanges: @escaping @MainActor @Sendable () -> AsyncStream<Void> = { AsyncStream { $0.finish() } }
     ) {
         self.isPad = isPad
         self.openURL = openURL
@@ -39,6 +46,8 @@ public struct ApplicationClient: Sendable {
         self.alternateIconName = alternateIconName
         self.setAlternateIconName = setAlternateIconName
         self.setOrientationLock = setOrientationLock
+        self.isInForeground = isInForeground
+        self.foregroundChanges = foregroundChanges
     }
 }
 
