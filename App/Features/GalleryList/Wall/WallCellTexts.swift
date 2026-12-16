@@ -4,22 +4,20 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// The words, colours and fonts Wall's cells look up, so that a cell's body formats nothing
-/// (`spikes/S1.md`, rule 3): the words every list makes from numbers (`ListRowWords`: one
-/// string per page count, per age and per tag, made the first time a cell asks); the category
-/// colours and tiles and the caption's fonts, made once.
+/// The words, colours and fonts Wall's cells look up, so that a cell's body formats nothing:
+/// the words every list makes from numbers (`ListRowWords`: one string per page count, per age
+/// and per tag, made the first time a cell asks); the category colours and tiles and the
+/// caption's fonts, made once.
 ///
 /// Owned by `WallListView` as `@State` and handed to cells in their style, so it goes away
 /// with the list. Nothing observes it: when what it was made from changes, the list view calls
 /// `prepare`, which clears what depended on it and moves `revision`, and the cells' style
 /// changes with it.
 final class WallCellTexts {
-    /// What the strings and colours depend on besides the entries.
     struct Inputs: Equatable {
         var look: Look
         var tint: Color
         var typeSize: DynamicTypeSize
-        /// The translations table when tags are translated, else `nil`.
         var translations: TagTranslationService?
         /// Changes when the table does.
         var translationCount: Int
@@ -104,8 +102,8 @@ final class WallCellTexts {
     }
 }
 
-/// The type of a cell's caption (`wall.md` section 3). Fixed text styles, so a cell creates no
-/// font; the titles' face is the look's (`WallCellTexts`).
+/// The type of a cell's caption. Fixed text styles, so a cell creates no font; the titles'
+/// face is the look's (`WallCellTexts`).
 nonisolated enum WallCellFonts {
     static func largeTitle(_ design: Font.Design) -> Font {
         .system(.subheadline, design: design, weight: .semibold)
@@ -122,7 +120,6 @@ nonisolated enum WallCellFonts {
 /// The caption's fixed spacing, and its heights at one text size: every cell of a density has
 /// one height, so the grid measures no text and a row's place is arithmetic.
 struct WallCellMetrics: Equatable {
-    /// Between the cover and the caption.
     static let mediumTop: CGFloat = 5
     static let largeTop: CGFloat = 7
     static let mediumLineSpacing: CGFloat = 1
@@ -139,7 +136,6 @@ struct WallCellMetrics: Equatable {
     let chipHeight: CGFloat
     /// About what one tag chip takes on the line, with the space after it: for how many fit.
     let chipWidth: CGFloat
-    /// "Page 2" between the pages of a numbered list.
     let dividerHeight: CGFloat
 
     init(typeSize: DynamicTypeSize) {

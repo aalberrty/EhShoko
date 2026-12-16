@@ -58,7 +58,6 @@ struct ShelfGalleryTags: View {
     }
 }
 
-/// One namespace: its name and its chips.
 private struct ShelfTagGroup: View, Equatable {
     let name: String
     let tags: [GalleryTagChip]

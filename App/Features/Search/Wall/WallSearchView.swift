@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Wall's search surface (`wall.md` section 6): everything anchored to the bottom, over one
+/// Wall's search surface: everything anchored to the bottom, over one
 /// standard material that covers the screen the search was opened from.
 ///
 /// From the keyboard up: the field, with the scope menu on its magnifier, and a Close circle;
@@ -35,8 +35,7 @@ struct WallSearchView: View {
                 SearchFieldCapsule {
                     SearchScopeMenu(model: model)
                 } field: {
-                    // White token text does not read on Wall's drawn fill: a solid grey
-                    // (`spikes/S6.md` section 10).
+                    // White token text does not read on Wall's drawn fill: a solid grey.
                     TagSearchField(model: model, prompt: model.scope.localizedPrompt, tokenStyle: .grey)
                 }
                 // Under `tabs` the surface is the tab's root and there is nothing to close.
@@ -56,8 +55,8 @@ struct WallSearchView: View {
     }
 
     /// Over the screen it was opened from, one standard material, which is a background and not
-    /// glass (`README.md` section 13); the look's surface when transparency is reduced. The
-    /// Search tab's root covers nothing, so it stands on the look's ground.
+    /// glass; the look's surface when transparency is reduced. The Search tab's root covers
+    /// nothing, so it stands on the look's ground.
     private var backdrop: AnyShapeStyle {
         guard presentation.canClose else { return AnyShapeStyle(look.background) }
         return reducesTransparency ? AnyShapeStyle(look.surface) : AnyShapeStyle(.ultraThinMaterial)

@@ -2,9 +2,9 @@ import EhCore
 import EhFeatures
 import EhModels
 
-/// What every gallery design's dock has in common (`Design/designs/README.md` section 5.4):
-/// Favourite with its folder menu, the Read pill, and what those do. Each design arranges
-/// them in its own `DockContent` and adds its own trailing actions.
+/// What every gallery design's dock has in common: Favourite with its folder menu, the Read
+/// pill, and what those do. Each design arranges them in its own `DockContent` and adds its
+/// own trailing actions.
 @MainActor
 enum GalleryDockItems {
     /// Favourite: a tap saves to the folder used last, or removes a favourite; a long press

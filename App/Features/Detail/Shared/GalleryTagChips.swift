@@ -30,7 +30,6 @@ extension GalleryDetailModel {
     }
 }
 
-/// What a chip's tap and its menu do.
 struct GalleryTagActions {
     let search: (String) -> Void
     let vote: (DetailTagChip, Int) -> Void

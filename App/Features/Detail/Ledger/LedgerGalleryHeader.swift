@@ -1,7 +1,7 @@
 import EhModels
 import SwiftUI
 
-/// The top of Ledger's gallery page (`ledger.md` section 4, header): text on the left, the
+/// The top of Ledger's gallery page: text on the left, the
 /// cover on the right. A line in small capitals with the category in its hue, the event and
 /// the release notes; the title; the credit in the tint, which searches; the other title. A
 /// long press on either title copies it.

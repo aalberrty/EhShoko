@@ -2,8 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// What Wall's list draws besides its covers (`wall.md` section 3, "States" and "List
-// controls"). Everything here scrolls with the covers, so nothing in it is glass.
+// What Wall's list draws besides its covers. Everything here scrolls with the covers, so
+// nothing in it is glass.
 
 /// Signed out, empty or failed: the shared state views, in place of the covers. A failed
 /// first page also offers History when the site could not be reached, since what was read

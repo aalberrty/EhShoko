@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// "PREVIEWS" with "All 48" (`ledger.md` section 4): a strip of the thumbnails the page
+/// "PREVIEWS" with "All 48": a strip of the thumbnails the page
 /// carried, 70 wide, opened at the page last read. A tap opens the reader at that page, which
 /// zooms out of the tapped preview.
 struct LedgerGalleryPreviews: View {
@@ -83,11 +83,8 @@ private struct LedgerPreviewStrip: View, Equatable {
 /// drawn at; a placeholder until then.
 struct LedgerPreviewThumbnail: View, Equatable {
     let thumbnail: PreviewThumbnail?
-    /// The width it is drawn at, unless `fillsWidth`.
     let width: CGFloat
-    /// Takes the proposed width (a grid's column) instead of `width`.
     var fillsWidth = false
-    /// The preview could not be had; a tap asks for it again.
     var failed = false
 
     @Environment(\.look) private var look

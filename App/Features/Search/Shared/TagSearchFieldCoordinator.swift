@@ -3,8 +3,7 @@ import EhModels
 import UIKit
 
 /// The field's delegate: it keeps the site's syntax as the user types, turns complete terms
-/// and chosen suggestions into tokens, and reports every edit to the model
-/// (`spikes/S6.md` sections 1 to 3).
+/// and chosen suggestions into tokens, and reports every edit to the model.
 @MainActor
 final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
     weak var field: TagSearchTextField?
@@ -12,7 +11,6 @@ final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
     weak var controller: TagSearchFieldController?
     /// What the field held when it last reported, so an unchanged field reports nothing.
     private var lastReported: TagSearchFieldEdit?
-    /// The model's `revision` the field last showed the content of.
     private(set) var appliedRevision: Int?
 
     init(model: SearchSurfaceModel) {
@@ -42,8 +40,8 @@ final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
     func textField(
         _ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String
     ) -> Bool {
-        // Legacy's normalisation, done at the caret instead of rewriting the whole text: a
-        // full-width colon goes in as `:`, and a second space in a row is not typed.
+        // Normalisation done at the caret instead of rewriting the whole text: a full-width colon
+        // goes in as `:`, and a second space in a row is not typed.
         if string.contains("：") {
             textField.insertText(string.replacingOccurrences(of: "：", with: ":"))
             return false

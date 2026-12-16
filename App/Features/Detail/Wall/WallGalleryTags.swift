@@ -41,7 +41,6 @@ struct WallGalleryTags: View {
         withAnimation(.snappy) { isExpanded = true }
     }
 
-    /// The first `count` tags in the site's order, namespace by namespace.
     private func tags(in rows: [DetailTagRow], count: Int) -> [GalleryTagChip] {
         rows.reduce(into: []) { tags, row in
             tags += model.chips(of: row, limit: count - tags.count, settings: settings)
@@ -51,7 +50,6 @@ struct WallGalleryTags: View {
 
 private struct WallTagCloud: View, Equatable {
     let tags: [GalleryTagChip]
-    /// How many more there are: the "+47" chip.
     let hidden: Int
     /// On the pane's surface the chips take the look's faintest fill.
     let fillsFaintly: Bool

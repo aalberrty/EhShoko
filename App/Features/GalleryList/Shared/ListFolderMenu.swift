@@ -5,12 +5,9 @@ import SwiftUI
 /// The favourites folders as the menu of a folder's title, when the folder is a screen of its
 /// own (`Route.favoritesFolder`): All and the ten folders, in the site's order, under the names
 /// their screens have, each with its count when a favourites page has told it, the current one
-/// checked (v3's folder menu).
-/// Choosing another replaces the screen with that folder's, so folders change without going
-/// back. Wall and Ledger put it on their title (`ListDesignInput.ownFolder(hasHeader:)`); Shelf,
-/// whose large title takes no menu, puts it in More.
-///
-/// Its entries are built when the menu opens.
+/// checked. Choosing another replaces the screen with that folder's, so folders change without
+/// going back. Wall and Ledger put it on their title (`ListDesignInput.ownFolder(hasHeader:)`);
+/// Shelf, whose large title takes no menu, puts it in More.
 struct ListFolderMenu: View {
     let current: Int
 
@@ -52,8 +49,6 @@ extension ListDesignInput {
 }
 
 extension View {
-    /// The folder menu on the screen's system title, for the folder `folder`; nothing when it is
-    /// `nil`.
     @ViewBuilder
     func listFolderTitleMenu(_ folder: Int?) -> some View {
         if let folder {

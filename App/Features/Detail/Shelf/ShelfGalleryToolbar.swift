@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The page's top bar (`shelf.md` section 4, item 1): the system's Back, then Share and More,
+/// The page's top bar: the system's Back, then Share and More,
 /// which the system draws as one glass group. More holds Gallery infos, Similar galleries,
 /// Archive and Torrents; it opens once the page has loaded.
 struct ShelfGalleryToolbar: ToolbarContent {

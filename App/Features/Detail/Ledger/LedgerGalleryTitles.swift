@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import Foundation
 
-/// What the header writes about a gallery's titles (`ledger.md` section 4, header), from the
-/// model's parsed titles (`GalleryDetailModel.titles`), so the page's first frame shows the
-/// title parsed.
+/// What the header writes about a gallery's titles, from the model's parsed titles
+/// (`GalleryDetailModel.titles`), so the page's first frame shows the title parsed.
 ///
 /// The title shown large is the parsed core of the preferred title; the line above it names
 /// the event and the release notes the title carries; the credit (`ParsedTitle.credit`) is its
@@ -12,7 +11,6 @@ import Foundation
 /// title in full when there is no other and parsing shortened it.
 nonisolated struct LedgerGalleryTitles: Equatable, Sendable {
     let shown: ShownGalleryTitle
-    /// "C103 · Digital": the event and the flags, in title order.
     let notes: [String]
     /// What a tap on the credit searches: the circle and up to three artists. Empty until they
     /// have been matched against the tags (`creditSearches(for:gallery:)`).
@@ -41,7 +39,6 @@ nonisolated struct LedgerGalleryTitles: Equatable, Sendable {
     }
 }
 
-/// The credit's searches, with the title they were made for.
 nonisolated struct LedgerCreditSearches: Equatable, Sendable {
     let title: String
     let searches: [GalleryCreditSearch]

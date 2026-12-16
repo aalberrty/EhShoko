@@ -4,10 +4,10 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// The top of Shelf's gallery page (`shelf.md` section 4, items 2 and 3): the cover beside the
-/// category and event, the title, the credit and who uploaded it when; beneath, the other title
-/// in full. Everything here can be drawn from the list's data, so it is in the page's first
-/// frame and stays when the page fails to load.
+/// The top of Shelf's gallery page: the cover beside the category and event, the title, the
+/// credit and who uploaded it when; beneath, the other title in full. Everything here can be
+/// drawn from the list's data, so it is in the page's first frame and stays when the page
+/// fails to load.
 struct ShelfGalleryHeader: View {
     let model: GalleryDetailModel
     /// After the other title was copied, for the page's HUD (a HUD inside the scrolling page

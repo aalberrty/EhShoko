@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// What the surface shows above the field (`ledger.md` section 6): the title, the copied-link
+/// What the surface shows above the field: the title, the copied-link
 /// card, the tag suggestions, and the groups that follow what is typed.
 ///
 /// A plain list, so a recent search can be swiped away. Each group is a view of its own that

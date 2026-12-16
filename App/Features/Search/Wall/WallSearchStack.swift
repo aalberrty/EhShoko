@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// What Wall's surface shows above the field, anchored to the bottom (`wall.md` section 6):
+/// What Wall's surface shows above the field, anchored to the bottom:
 /// short content sits on the field, long content starts scrolled to it, and a change of
 /// height keeps the rows nearest the field in place.
 ///

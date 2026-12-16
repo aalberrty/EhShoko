@@ -5,9 +5,9 @@ import EhModels
 import Foundation
 import UIKit
 
-/// What one keystroke costs on the main thread, measured as spike S6 did (section 9): from
-/// the moment the key is sent, through the field, the model and the views that read it, to
-/// the end of that run-loop turn, after SwiftUI's update and Core Animation's commit.
+/// What one keystroke costs on the main thread: from the moment the key is sent, through the
+/// field, the model and the views that read it, to the end of that run-loop turn, after
+/// SwiftUI's update and Core Animation's commit.
 ///
 /// `-HarnessSearchType "<text>"` types `text` into whatever has focus, one character every
 /// `-HarnessSearchTypeGap` ms (120), after `-HarnessSearchTypeDelay` s (4); the field is

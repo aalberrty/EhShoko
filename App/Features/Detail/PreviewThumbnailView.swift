@@ -7,7 +7,7 @@ import SwiftUI
 /// every screen that shows a page draws the same bitmap.
 struct PreviewThumbnailView: View, Equatable {
     let thumbnail: PreviewThumbnail?
-    /// The preview could not be had; tapping the cell asks for it again (the reader's retry symbol).
+    /// The preview could not be had; tapping the cell asks for it again.
     var failed = false
 
     var body: some View {

@@ -1,11 +1,11 @@
 import EhFeatures
 import SwiftUI
 
-/// Wall's Comments (`wall.md` section 4, "Child screens"): no title in the top bar, only the
-/// system's Back floating over the blocks. The uploader's comment comes first; each comment is
-/// a block with its author and date above the text and its score trailing. Voting, Edit for
-/// one's own and Copy are in the long-press menu; the dock is one pill, "Write a comment". A
-/// comment a link pointed at is scrolled to and highlighted, as in v3.
+/// Wall's Comments: no title in the top bar, only the system's Back floating over the blocks.
+/// The uploader's comment comes first; each comment is a block with its author and date above
+/// the text and its score trailing. Voting, Edit for one's own and Copy are in the long-press
+/// menu; the dock is one pill, "Write a comment". A comment a link pointed at is scrolled to
+/// and highlighted.
 struct WallCommentsView: View {
     @State private var model: CommentsModel
     @State private var copyHUD: HUDConfiguration?

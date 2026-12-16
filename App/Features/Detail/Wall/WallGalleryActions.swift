@@ -5,10 +5,10 @@ import SwiftUI
 
 private typealias Action = L10n.Localizable.Gallery.Action
 
-/// The five round actions (`wall.md` section 4, item 4): Rate, Archive, Torrents, the comments
-/// under their count, and Info, each a 50 pt circle on a fill with its label beneath. Signed
-/// out, Rate and Archive are dimmed and a tap asks the user to sign in; Torrents is dimmed
-/// when there are none. They scroll with the panel, so none is glass.
+/// The five round actions: Rate, Archive, Torrents, the comments under their count, and Info,
+/// each a 50 pt circle on a fill with its label beneath. Signed out, Rate and Archive are
+/// dimmed and a tap asks the user to sign in; Torrents is dimmed when there are none. They
+/// scroll with the panel, so none is glass.
 struct WallGalleryActions: View {
     let model: GalleryDetailModel
     let metrics: WallGalleryMetrics
@@ -59,7 +59,6 @@ struct WallGalleryActions: View {
     }
 }
 
-/// A symbol in a circle with its label under it.
 private struct WallRoundAction: View {
     let title: String
     let systemImage: String

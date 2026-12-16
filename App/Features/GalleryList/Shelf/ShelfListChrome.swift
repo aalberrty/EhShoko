@@ -1,16 +1,12 @@
 import EhFeatures
 import SwiftUI
 
-/// What Shelf's list puts around its rows (`shelf.md` section 3, `Design/designs/README.md`
-/// section 5.3): the title, unless a first screen draws it; the More menu with every list
-/// control, always, in the top bar; Toplists' "Page 1" menu beside it and its period control
-/// pinned under the title; and the find field when "Find in this list" is on.
-///
-/// The bars and their controls are the system's (`README.md` section 13): toolbar items, a
-/// segmented control in a top bar. The list draws no bottom bar.
+/// What Shelf's list puts around its rows: the title, unless a first screen draws it; the More
+/// menu with every list control, always, in the top bar; Toplists' "Page 1" menu beside it and
+/// its period control pinned under the title; and the find field when "Find in this list" is
+/// on. The bars and their controls are the system's; the list draws no bottom bar.
 struct ShelfListChrome: ViewModifier {
     let input: ListDesignInput
-    /// The list's width, for the period control's form.
     let width: CGFloat
     /// A favourites folder on a screen of its own: More holds a menu of the folders.
     let ownFolder: Int?
@@ -139,8 +135,8 @@ struct ShelfListPeriodBar: View {
     }
 }
 
-/// "Page 1 ⌄": where a paged list is, with Next, Previous and Jump to page (`shelf.md`
-/// section 3). The same entries are in the More menu.
+/// "Page 1 ⌄": where a paged list is, with Next, Previous and Jump to page. The same entries
+/// are in the More menu.
 struct ShelfListPageMenu: View {
     let page: ListMenuPage
     let perform: (ListMenuAction) -> Void

@@ -2,9 +2,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// "Comments" with "All 37 ›" over the first two comments (`shelf.md` section 4, item 8). A tap
-/// on one opens the comments at it. Absent when the gallery has none: the dock's Comments
-/// button still opens the list to write the first.
+/// "Comments" with "All 37 ›" over the first two comments. A tap on one opens the comments at
+/// it. Absent when the gallery has none: the dock's Comments button still opens the list to
+/// write the first.
 struct ShelfGalleryComments: View {
     let model: GalleryDetailModel
 

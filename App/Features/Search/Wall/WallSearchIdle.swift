@@ -1,9 +1,8 @@
 import EhFeatures
 import SwiftUI
 
-// The groups of Wall's surface that do not depend on the typed text (`wall.md` section 6).
-// Each is absent when it has nothing to show. Tapping a quick search or a recent search
-// searches it at once, as the old app did.
+// The groups of Wall's surface that do not depend on the typed text. Each is absent when it
+// has nothing to show. Tapping a quick search or a recent search searches it at once.
 
 /// "Quick searches" with Edit, over the chips. Shown before and while typing.
 struct WallQuickSearches: View {
@@ -27,8 +26,8 @@ struct WallQuickSearches: View {
 }
 
 /// "Recent" with Clear, over the searches made from the search field: ten, or twenty on
-/// regular width, as the old app showed, the newest nearest the field. A row searches its
-/// words; its trailing cross removes it, as the old app's did.
+/// regular width, the newest nearest the field. A row searches its words; its trailing cross
+/// removes it.
 struct WallRecentSearches: View {
     let model: SearchSurfaceModel
 

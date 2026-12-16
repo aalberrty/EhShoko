@@ -3,7 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The card's panel (`wall.md` section 4): rounded at its top, on the ground, scrolling up
+/// The card's panel: rounded at its top, on the ground, scrolling up
 /// over the cover. A grabber, the title, the credit, a line of facts, then the page: five
 /// round actions, the tags, the previews and the other title.
 ///
@@ -206,7 +206,6 @@ private struct WallGalleryFacts: View, Equatable {
         return value + ", " + Self.votes(count)
     }
 
-    /// "1 vote", "318 votes".
     private static func votes(_ count: Int) -> String {
         count == 1 ? L10n.Localizable.Gallery.Figure.vote(count) : L10n.Localizable.Gallery.Figure.votes(count)
     }

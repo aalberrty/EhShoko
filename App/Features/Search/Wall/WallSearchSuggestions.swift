@@ -4,11 +4,11 @@ import EhModels
 import SwiftUI
 
 /// While typing: the tags for the word at the caret, in reverse, so the best match is the row
-/// nearest the field, on a fill (`wall.md` section 6). Choosing a tag turns the word into its
-/// token. Return submits the text as typed.
+/// nearest the field, on a fill. Choosing a tag turns the word into its token. Return submits
+/// the text as typed.
 ///
-/// Tag rows come only with the tags extension, its suggestion setting and a dictionary, as
-/// before; without them only the quick searches and the Filters row stand above the field.
+/// Tag rows come only with the tags extension, its suggestion setting and a dictionary;
+/// without them only the quick searches and the Filters row stand above the field.
 struct WallSearchSuggestions: View {
     let model: SearchSurfaceModel
 

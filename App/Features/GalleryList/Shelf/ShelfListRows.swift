@@ -5,10 +5,10 @@ import SwiftUI
 /// One column: a plain `List`, the header as its first row, then the filter or sort line, the
 /// offline banner, the rows and the footer row.
 ///
-/// Inside each `ForEach` the row and its modifiers are written out without a condition
-/// (`spikes/S1.md`, rule 1): with one, the list would walk its rows from the start of the
-/// section for every row it sets up. What differs between lists is decided around the
-/// `ForEach`es: Toplists' pages each get one, after their divider.
+/// Inside each `ForEach` the row and its modifiers are written out without a condition: with
+/// one, the list would walk its rows from the start of the section for every row it sets up.
+/// What differs between lists is decided around the `ForEach`es: Toplists' pages each get one,
+/// after their divider.
 struct ShelfListRows<Header: View>: View {
     let input: ListDesignInput
     let header: Header
@@ -58,8 +58,7 @@ struct ShelfListRows<Header: View>: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             case .signedOut, .empty, .failed:
-                // Under a header: the state below it, as `shelf.md` asks for Home. In the
-                // list, so its buttons are filled, not glass.
+                // Under a header: the state below it. In the list, so its buttons are filled, not glass.
                 ListPhaseState(input: input)
                     .statusActionForm(.filled)
                     .frame(minHeight: ShelfListLayout.stateHeight)

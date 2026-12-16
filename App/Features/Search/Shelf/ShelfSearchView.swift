@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Shelf's search surface (`shelf.md` section 6): the scopes as a segmented control in the
+/// Shelf's search surface: the scopes as a segmented control in the
 /// top bar, quick searches, recent searches and recently seen galleries before anything is
 /// typed, suggestions while typing, and the field above the keyboard between the Filters
 /// circle and a clear circle.

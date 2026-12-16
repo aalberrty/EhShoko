@@ -1,8 +1,8 @@
 import EhFeatures
 import SwiftUI
 
-/// The handle a search design uses to act on the field and the surface (`spikes/S6.md`
-/// section 11): focus, edits at the caret, new content, submitting and closing.
+/// The handle a search design uses to act on the field and the surface: focus, edits at the
+/// caret, new content, submitting and closing.
 ///
 /// `SearchSurface` owns one for as long as the surface is shown, puts it in the environment
 /// (`\.searchFieldController`) and attaches the model, the stack and the presentation to it.

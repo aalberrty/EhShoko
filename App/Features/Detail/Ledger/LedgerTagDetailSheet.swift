@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Tag detail (`ledger.md` section 4, child screens): a sheet at the medium detent with the
+/// Tag detail: a sheet at the medium detent with the
 /// namespace in small capitals, the translated name in the title face, the description and
 /// images, then the actions as rows: search the tag, vote (signed in), and the translation's
 /// links.

@@ -2,9 +2,8 @@ import EhFeatures
 import SwiftUI
 import UIKit
 
-/// The search field every search design places in its field bar (`Design/designs/README.md`
-/// section 5.6): a `UISearchTextField`, so accepted tags are tokens before the text
-/// (`spikes/S6.md`).
+/// The search field every search design places in its field bar: a `UISearchTextField`, so
+/// accepted tags are tokens before the text.
 ///
 /// It leads and the model follows: each edit the user makes is reported to `model`
 /// (`fieldDidEdit`), and the field is never written back on a keystroke. It shows the model's
@@ -142,8 +141,7 @@ struct TagSearchAccessoryRoot<Content: View>: View {
 }
 
 /// The one colour `UISearchTextField` draws behind every token. It draws the token's text and
-/// icon white whatever the colour (`spikes/S6.md` section 10), so each style keeps to colours
-/// white reads on.
+/// icon white whatever the colour, so each style keeps to colours white reads on.
 nonisolated enum SearchTokenStyle: Equatable, Sendable {
     /// The tint (Shelf, Ledger). Where white text cannot read on the tint at all (under 2:1:
     /// Wall's label-coloured tint in dark mode, a pale chosen accent), the grey instead.

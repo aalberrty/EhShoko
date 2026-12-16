@@ -3,12 +3,11 @@ import SwiftUI
 
 private typealias Figure = L10n.Localizable.Gallery.Figure
 
-/// The facts under the header (`ledger.md` section 4): a ruled table of two columns and four
+/// The facts under the header: a ruled table of two columns and four
 /// rows, labels in small capitals over values set 15 pt semibold, with a second part regular
 /// and secondary. Before the page has loaded the same table holds ruled blanks; at
 /// accessibility sizes it is one column.
 struct LedgerGalleryFacts: View, Equatable {
-    /// What the table shows, taken from the page once it has loaded.
     struct Values: Equatable {
         let detail: GalleryDetail
         /// The page last read, 0 for none.
@@ -18,7 +17,7 @@ struct LedgerGalleryFacts: View, Equatable {
         let parodies: [String]
     }
 
-    /// The rating popover a tap on Rating opens (`ledger.md` section 4): five stars, half
+    /// The rating popover a tap on Rating opens: five stars, half
     /// steps by dragging, committed on release.
     struct Rating {
         var isPresented: Bool
@@ -159,7 +158,6 @@ struct LedgerGalleryFacts: View, Equatable {
             .accessibilityLabel(average + votesText)
     }
 
-    /// A value in 15 pt semibold, with its second part regular and secondary.
     private func value(_ main: String, detail: String? = nil) -> some View {
         let second = Text(detail.map { " " + $0 } ?? "")
             .fontWeight(.regular)
@@ -205,7 +203,6 @@ extension LedgerGalleryFacts {
 }
 
 extension LedgerGalleryFacts.Values {
-    /// The facts of `model`'s page; `nil` until it has loaded.
     @MainActor
     init?(detail: GalleryDetail?, readingProgress: Int?, tags: [GalleryTag]) {
         guard let detail else { return nil }

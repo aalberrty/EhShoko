@@ -2,37 +2,36 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The wall (`wall.md` section 3): a lazy grid of `WallCoverCell` in a scroll view. The header
-/// a first screen passes comes first, across the width, then what stands between it and the
-/// covers, the covers, Toplists' later pages each under their divider, and the footer.
+/// The wall: a lazy grid of `WallCoverCell` in a scroll view. The header a first screen passes
+/// comes first, across the width, then what stands between it and the covers, the covers,
+/// Toplists' later pages each under their divider, and the footer.
 ///
-/// The grid holds the covers, and they are its own items, not a section's content. The
-/// header and the top line stand before it and the footer after it, in the stack around it.
-/// A lazy grid whose cells are a `Section`'s content builds rows at twice the scroll offset
-/// while a finger scrolls it, cells nobody sees that are built once more when their turn
-/// comes; and with a heading or a footer among its items it does not place a far row
-/// exactly, so a density change that keeps a row in place landed rows from it.
+/// The covers are the grid's own items, not a section's content. The header and the top line
+/// stand before it and the footer after it, in the stack around it. A lazy grid whose cells
+/// are a `Section`'s content builds rows at twice the scroll offset while a finger scrolls it,
+/// cells nobody sees that are built once more when their turn comes; and with a heading or a
+/// footer among its items it does not place a far row exactly, so a density change that keeps
+/// a row in place landed rows from it.
 ///
-/// The grid is a new one whenever its columns or its density change (`WallArrangement`). A
-/// lazy grid keeps the heights of the rows it has measured, and kept them through a change
-/// of its columns: after a density change it then placed its rows by the old heights, and
-/// the row to keep was rows away (17 of them, 90 rows down a wall of three columns). A new
-/// grid has measured nothing and places its rows where they are. Its cells on screen are
-/// made again, once for each change.
+/// The grid is a new one whenever its columns or its density change (`WallArrangement`): a
+/// lazy grid keeps the heights of the rows it has measured, also through a change of its
+/// columns, and then placed its rows by the old heights, so the row to keep was rows away (17
+/// of them, 90 rows down a wall of three columns). A new grid has measured nothing and places
+/// its rows where they are. Its cells on screen are made again, once for each change.
 ///
 /// A numbered list's pages each have a grid of their own, under the page's divider, in the
 /// stack (`numbered`, `WallListPage`). The dividers cannot be among one grid's items without
 /// the faults above, and as headers of sections that hold nothing the grid on iOS 18 ends
-/// before its last row. One grid whose sections were the pages, as it was before, also lost
-/// its place about every second time the list came back from under a gallery. A grid that
-/// has left the screen keeps every cell it built, so only the pages near the screen are
-/// grids, and the others blank space of their height: every height is given, and where a
-/// page stands is arithmetic (`ListPageSpans`).
+/// before its last row. One grid whose sections were the pages also lost its place about
+/// every second time the list came back from under a gallery. A grid that has left the screen
+/// keeps every cell it built, so only the pages near the screen are grids, and the others
+/// blank space of their height: every height is given, and where a page stands is arithmetic
+/// (`ListPageSpans`).
 ///
-/// Inside each `ForEach` the cell and its modifiers are written out without a condition
-/// (`spikes/S1.md`, rule 1). The grid adds no spacing of its own: the space under a row is
-/// part of the cell, and every other item has a given height or none, so that where a row is
-/// follows from the layout alone (`WallGridMap`).
+/// Inside each `ForEach` the cell and its modifiers are written out without a condition. The
+/// grid adds no spacing of its own: the space under a row is part of the cell, and every
+/// other item has a given height or none, so that where a row is follows from the layout
+/// alone (`WallGridMap`).
 struct WallListGrid<Header: View>: View {
     let input: ListDesignInput
     let header: Header
@@ -46,7 +45,6 @@ struct WallListGrid<Header: View>: View {
     let prefetcher: ListCoverPrefetcher
     let tracker: WallListTracker
     @Binding var position: ScrollPosition
-    /// A pinch: `+1` for larger covers, `-1` for smaller.
     let step: (Int) -> Void
 
     /// What a numbered list drew when a scroll last changed it: which pages, and whether it
@@ -123,7 +121,6 @@ struct WallListGrid<Header: View>: View {
             }
     }
 
-    /// Every list but a numbered one with its pages: the covers alone in the grid.
     private func plain(_ entries: [GalleryEntry], phase: ListFeed.Phase) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // A child of the scroll view's content itself, so a first screen's scroll to its
@@ -160,8 +157,6 @@ struct WallListGrid<Header: View>: View {
         .coordinateSpace(.named(WallListSpace.name))
     }
 
-    /// A numbered list's pages: the first page's covers, then each later page under its
-    /// divider, and the tiles of a page on its way.
     private func numbered(_ pages: RankedPages, spans: ListPageSpans) -> some View {
         // Worked out here, from where the wall is now: a page that arrived, or a density
         // change, is drawn with the pages that are near it at once. `lastDrawn` is read so
@@ -184,9 +179,8 @@ struct WallListGrid<Header: View>: View {
                     }
                 }
                 if drawn.asksForMore {
-                    // The next page is asked for before the footer is reached (the footer
-                    // asks too, should this not have): a scroll that goes on finds it there,
-                    // as it did when one grid built its footer ahead.
+                    // The next page is asked for before the footer is reached (the footer asks too, should this
+                    // not have): a scroll that goes on finds it there.
                     Color.clear
                         .frame(height: 0)
                         .loadsNextPage(of: input.feed)
@@ -256,7 +250,6 @@ struct WallListGrid<Header: View>: View {
         }
     }
 
-    /// The least the footer of a phase is high.
     private static func footerMinimum(_ phase: ListFeed.Phase) -> CGFloat {
         switch phase {
         case .content: ListFooter.minimumHeight

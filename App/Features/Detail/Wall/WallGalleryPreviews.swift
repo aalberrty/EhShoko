@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// "PREVIEWS" with "All 48 ›" over a strip of the pages the detail page carried, 74 pt wide
-/// (`wall.md` section 4, item 6). It opens scrolled to the page last read; a tap opens the
-/// reader at that page.
+/// "PREVIEWS" with "All 48 ›" over a strip of the pages the detail page carried, 74 pt wide.
+/// It opens scrolled to the page last read; a tap opens the reader at that page.
 struct WallGalleryPreviews: View {
     let model: GalleryDetailModel
     let metrics: WallGalleryMetrics

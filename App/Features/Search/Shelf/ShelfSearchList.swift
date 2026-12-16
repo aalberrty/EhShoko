@@ -1,9 +1,9 @@
 import EhFeatures
 import SwiftUI
 
-/// What the surface shows above the field (`shelf.md` section 6): the quick searches; before
-/// anything is typed, the recent searches and the recently seen galleries, or one line when
-/// there is none of the three; while typing, the suggestions.
+/// What the surface shows above the field: the quick searches; before anything is typed, the
+/// recent searches and the recently seen galleries, or one line when there is none of the
+/// three; while typing, the suggestions.
 ///
 /// A plain list, so a recent search can be swiped away. Each group is a view of its own that
 /// reads only its own list, so a page of suggestions redraws the suggestions and nothing

@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Ledger's search surface (`ledger.md` section 6): "Search" as the screen's own title, the
+/// Ledger's search surface: "Search" as the screen's own title, the
 /// copied-link card, then the groups (Tags while typing, Saved, Recent, and before typing
 /// Recently viewed), and the field above the keyboard with the scope on its magnifier, the
 /// Filters circle trailing and a row of namespace keys on top of the keyboard.

@@ -3,7 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// All previews (`ledger.md` section 4, child screens): a grid of thumbnails 70 to 80 wide
+/// All previews: a grid of thumbnails 70 to 80 wide
 /// with the page number under each in small capitals, opened at the page last read. A tap
 /// opens the reader there, zooming out of the thumbnail; a thumbnail whose preview failed asks
 /// for it again.
@@ -42,7 +42,6 @@ struct LedgerPreviewsGrid: View {
                 .padding(.vertical, 12)
             }
             .onAppear {
-                // Opened at the page last read.
                 if let page = detail.readingProgress, page > 1, page <= model.pageCount {
                     proxy.scrollTo(page, anchor: .center)
                 }

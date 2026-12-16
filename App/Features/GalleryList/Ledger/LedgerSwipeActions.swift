@@ -3,8 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The trailing swipe actions of a Ledger row (`ledger.md` section 3). A full swipe performs
-/// the first, the one at the edge:
+/// The trailing swipe actions of a Ledger row. A full swipe performs the first, the one at the
+/// edge:
 /// - in an ordinary list, Favourite (Remove from favourites when it is one) and More, which
 ///   offers the shared long-press menu's entries;
 /// - in a favourites folder, Remove and Move.

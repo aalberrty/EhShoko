@@ -35,7 +35,7 @@ struct ShelfGallerySectionHeading: View {
     }
 }
 
-/// The page's measures (`shelf.md` section 4).
+/// The page's measures.
 enum ShelfGalleryLayout {
     /// The side margins of the page's text: 20 pt leading, 16 trailing, as drawn.
     static let leading: CGFloat = 20

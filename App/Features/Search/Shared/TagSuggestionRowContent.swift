@@ -2,15 +2,12 @@ import EhFeatures
 import EhModels
 import Foundation
 
-/// What a tag suggestion row shows, worked out once per page of suggestions (`shelf.md`,
-/// `wall.md`, `ledger.md` section 6): the namespace in its colour, the tag with the typed
-/// part bold, and the translated name. Each design lays the row out its own way; a row view
-/// takes this value and reads nothing else.
+/// What a tag suggestion row shows, worked out once per page of suggestions: the namespace in
+/// its colour, the tag with the typed part bold, and the translated name. Each design lays the
+/// row out its own way; a row view takes this value and reads nothing else.
 nonisolated struct TagSuggestionRowContent: Identifiable, Equatable, Sendable {
-    /// The suggestion, which `TagSearchFieldController.accept(_:)` turns into a token.
     let item: SearchTagSuggestion
     let namespace: TagNamespace
-    /// The tag, with the part the text matched bold.
     let tag: AttributedString
     /// The translated name, with the part the text matched bold; the plain tag again when the
     /// dictionary has no name for it.
@@ -35,7 +32,6 @@ nonisolated struct TagSuggestionRowContent: Identifiable, Equatable, Sendable {
             .joined(separator: ", ")
     }
 
-    /// The rows for a page of suggestions, in the order the model ranked them.
     @MainActor
     static func rows(for suggestions: [SearchTagSuggestion]) -> [TagSuggestionRowContent] {
         suggestions.map(TagSuggestionRowContent.init)

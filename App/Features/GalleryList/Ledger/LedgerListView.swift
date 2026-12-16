@@ -3,18 +3,16 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Ledger's list of galleries (`ledger.md` section 3): a plain `List` of dense rows, with a
-/// cover or titles only (`ledgerShowsCovers`), headings for each day or page, and swipe
-/// actions. It draws every list: Front Page, Popular, Watched, Toplists, History, a
-/// favourites folder, search results.
+/// Ledger's list of galleries: a plain `List` of dense rows with headings for each day or
+/// page, and swipe actions. It draws every list: Front Page, Popular, Watched, Toplists,
+/// History, a favourites folder, search results.
 ///
-/// `GalleryListScreen` calls it with `input` (`ListDesignInput`: the list's context, its
-/// feed, its controls and the actions model) and the `header`, which is the first item of the
+/// `GalleryListScreen` calls it with `input` and the `header`, which is the first item of the
 /// list and scrolls with the rows. The wrapper loads the list and presents what the controls
 /// open; this view draws the rows, the states and the controls' places.
 ///
-/// What only Ledger needs lives here as `@State` and goes with the view: the words of the
-/// rows and the headings' layout, with the list's own cover prefetcher.
+/// What only Ledger needs (the rows' words, the headings' layout, the cover prefetcher) is
+/// `@State` here and goes with the view.
 struct LedgerListView<Header: View>: View {
     let input: ListDesignInput
     @ViewBuilder var header: Header
@@ -104,7 +102,6 @@ fileprivate extension ListDesignInput {
     }
 }
 
-/// The list itself, under the header: placeholders, rows and the row after them.
 private struct LedgerListContent<Header: View>: View {
     let input: ListDesignInput
     let header: Header
@@ -113,7 +110,6 @@ private struct LedgerListContent<Header: View>: View {
     let layout: LedgerListLayout
     let prefetcher: ListCoverPrefetcher
 
-    /// What a row's More or Move swipe action opened.
     @State private var dialog: LedgerRowDialog?
     @Environment(\.openGallery) private var openGallery
     @Environment(StackRouter.self) private var stack
@@ -193,9 +189,9 @@ private struct LedgerListContent<Header: View>: View {
         .onDisappear { prefetcher.stop() }
     }
 
-    /// One gallery's row, with what the list puts around it, in the order spike S1 measured:
-    /// the tap, the insets and the separator, the swipe actions, the menu, the prefetch hook.
-    /// Nothing around it depends on a condition.
+    /// One gallery's row, with what the list puts around it in a measured order: the tap, the
+    /// insets and the separator, the swipe actions, the menu, the prefetch hook. Nothing around it
+    /// depends on a condition.
     private func row(_ entry: GalleryEntry, rank: Int?, rows: LedgerRows) -> some View {
         let actions = input.actions
         let folder = rows.kind.marksFolders && !style.showsCover ? actions.favoriteFolder(of: entry) : nil
@@ -225,7 +221,6 @@ private struct LedgerListContent<Header: View>: View {
     }
 }
 
-/// What every row of one screen shares, made once per update of the list.
 private struct LedgerRows {
     let kind: LedgerListKind
     let textInset: CGFloat
@@ -235,10 +230,8 @@ private struct LedgerRows {
     let isSpoken: Bool
 }
 
-/// What a kind of list changes in Ledger's rows.
 nonisolated struct LedgerListKind: Equatable {
     var grouping: LedgerGrouping
-    /// Which age ends the line of facts.
     var age: LedgerListWords.AgeKind
     var swipe: LedgerSwipeActions.Form
     /// Favourites: titles-only rows take the folder's colour, and the menu offers Move.

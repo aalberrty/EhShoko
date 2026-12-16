@@ -1,8 +1,8 @@
 import EhModels
 import SwiftUI
 
-/// What a list's More menu offers: every list control of `Design/designs/README.md`
-/// section 5.3 but the design's own `form`, which the design passes to the menu as a view.
+/// What a list's More menu offers: every list control but the design's own `form`, which the
+/// design passes to the menu as a view.
 ///
 /// A value, like the dock's content: the list computes it once per change of its model, and
 /// the menu reports the chosen entry as a `ListMenuAction` for the list to perform. `nil` or
@@ -10,11 +10,9 @@ import SwiftUI
 nonisolated struct ListMenuControls: Equatable, Sendable {
     /// The list's filter, when its source has one: "Filters" with the summary beneath.
     var filterSummary: FilterSummary?
-    /// The order of a favourites list.
     var sort: ListMenuPicker?
     /// Toplists' period: Popular and the four periods, as the list offers them.
     var period: ListMenuPicker?
-    /// Toplists' page.
     var page: ListMenuPage?
     /// Quick searches (Watched, favourites, search results).
     var quickSearch = false
@@ -59,7 +57,6 @@ nonisolated struct ListMenuPicker: Equatable, Sendable {
 
 /// Where a paged list (Toplists) is: "Yesterday · page 1 of 200", Next, Previous, Jump.
 nonisolated struct ListMenuPage: Equatable, Sendable {
-    /// What is paged ("Yesterday"), named in the heading.
     var title: String
     var current: Int
     var maximum: Int
@@ -79,11 +76,8 @@ nonisolated enum ListMenuAction: Hashable, Sendable {
 }
 
 /// The trailing "More" menu in a list screen's top bar, the one place that always holds all of
-/// its list controls (`README.md` section 5.3). The design puts it in a toolbar item and passes
-/// its own form choices (Wall's densities, Ledger's covers) as `form`, which come after the
-/// list's controls.
-///
-/// The menu's entries are built when it opens.
+/// its list controls. The design puts it in a toolbar item and passes its own form choices
+/// (Wall's densities, Ledger's covers) as `form`, which come after the list's controls.
 struct ListMoreMenu<Form: View>: View {
     let controls: ListMenuControls
     let perform: (ListMenuAction) -> Void

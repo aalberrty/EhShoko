@@ -3,9 +3,9 @@ import SwiftUI
 
 /// "Search titles for “gla”" (Shelf's first suggestion row): submits the field as typed.
 ///
-/// The one view that reads what is typed (`spikes/S6.md` section 9): nothing else in a
-/// design's bar, list or body reads `model.text`, so a keystroke redraws this row alone. It
-/// shows nothing while the text is empty.
+/// The one view that reads what is typed: nothing else in a design's bar, list or body reads
+/// `model.text`, so a keystroke redraws this row alone. It shows nothing while the text is
+/// empty.
 struct SearchTitlesButton: View {
     let model: SearchSurfaceModel
 

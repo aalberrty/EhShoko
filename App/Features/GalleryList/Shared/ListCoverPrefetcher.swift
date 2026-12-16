@@ -2,20 +2,18 @@ import EhFeatures
 import Kingfisher
 import SwiftUI
 
-/// Fetches the covers ahead of the scroll, for every list design (`Design/designs/README.md`
-/// section 9.3, `spikes/S1.md`): when a row within `lead` of the last cover asked for appears,
-/// the next `batch` covers are asked for, with `CoverImage`'s options so they land decoded where
-/// its cells look, and the batch before, if it is still running, is stopped. One batch at a
-/// time, so the fan-out is bounded to `batch` URLs and Kingfisher's own downloads at once.
-/// Without it every cover arrives after its cell, which then renders twice (S1: about 15% more
-/// main-thread time a row).
+/// Fetches the covers ahead of the scroll, for every list design: when a row within `lead` of
+/// the last cover asked for appears, the next `batch` covers are asked for, with `CoverImage`'s
+/// options so they land decoded where its cells look, and the batch before, if it is still
+/// running, is stopped. One batch at a time bounds the fan-out. Without it every cover arrives
+/// after its cell, which then renders twice (about 15% more main-thread time a row).
 ///
 /// At Wall's Small density a screenful is more covers than a batch and a fast scroll passes
 /// them quicker than five downloads at once deliver: a larger batch would not change that.
 ///
 /// A list view owns one as `@State` (a plain class: nothing observes it), gives it the rows
-/// whenever they may have changed (`update(_:)` is cheap when they have not), reports rows from
-/// their `onAppear` and stops it when the list goes away.
+/// whenever they may have changed, reports rows from their `onAppear` and stops it when the
+/// list goes away.
 final class ListCoverPrefetcher {
     static let batch = 24
     static let lead = 12
@@ -62,7 +60,6 @@ final class ListCoverPrefetcher {
         lastID = entries.last?.id
     }
 
-    /// Called from a row's `onAppear`.
     func appeared(_ id: String) {
         guard isEnabled, let index = indexByID[id], index + Self.lead >= watermark, watermark < urls.count else { return }
         // After a jump the covers in between are their cells' own business.
@@ -79,7 +76,6 @@ final class ListCoverPrefetcher {
         prefetcher.start()
     }
 
-    /// The list went away.
     func stop() {
         current?.stop()
         current = nil

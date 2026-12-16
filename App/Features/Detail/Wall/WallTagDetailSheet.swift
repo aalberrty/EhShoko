@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Tag detail (`wall.md` section 4, "Child screens"): a sheet at the medium height with the
+/// Tag detail: a sheet at the medium height with the
 /// tag's namespace beside its dot, its translated name, the description and images, then what
 /// can be done with it as pills: search the tag and, signed in, vote on it. The translation's
 /// links follow. The sheet is the system's; what is on it is fills, never glass.

@@ -22,12 +22,10 @@ struct WallListPage: View, Equatable {
     /// The number on the page's divider; `nil` for the first page, which has none.
     let number: Int?
     let isNear: Bool
-    /// How high the page's rows are together.
     let height: CGFloat
     let dividerHeight: CGFloat
     let layout: WallGridLayout
     let style: WallCellStyle
-    /// The gallery open in the side pane, whose cover is outlined.
     let selectedID: String?
     let actions: GalleryActionsModel
     let prefetcher: ListCoverPrefetcher
@@ -77,7 +75,7 @@ struct WallListPage: View, Equatable {
         )
     }
 
-    /// The cell and its modifiers, written out without a condition (`spikes/S1.md`, rule 1).
+    /// The cell and its modifiers, written out without a condition.
     private var cells: some View {
         ForEach(rows) { row in
             WallCoverCell(entry: row.entry, rank: row.rank, isSelected: row.id == selectedID, style: style).equatable()

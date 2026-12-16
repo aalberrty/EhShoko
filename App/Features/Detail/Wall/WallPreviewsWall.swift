@@ -3,11 +3,10 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// All previews (`wall.md` section 4, "Child screens"): a wall of page thumbnails with the
-/// page number under each, opened at the page last read. Pinching apart shows three across,
-/// together five (more on a wider screen), as on Wall's lists; the top bar's menu has the same
-/// two for people who cannot pinch. A tap opens the reader at that page, zooming out of its
-/// thumbnail.
+/// All previews: a wall of page thumbnails with the page number under each, opened at the page
+/// last read. Pinching apart shows three across, together five (more on a wider screen), as on
+/// Wall's lists; the top bar's menu has the same two for people who cannot pinch. A tap opens
+/// the reader at that page, zooming out of its thumbnail.
 ///
 /// The pinch is a UIKit recognizer on the scroll view and the thumbnails take a tap gesture,
 /// not a `Button`: a button under a pinching finger fires when the finger lifts. The change is
@@ -15,7 +14,6 @@ import SwiftUI
 /// the grid out again inside an animation showed the old layout at the new offset.
 struct WallPreviewsWall: View {
     let detail: GalleryDetailModel
-    /// The page the wall opens at: the page last read when it was opened.
     private let opensAt: Int?
 
     @State private var model: PreviewsModel
@@ -120,7 +118,6 @@ struct WallPreviewsWall: View {
 
     // MARK: Density
 
-    /// The two widths by their column counts, for people who cannot pinch.
     private var densityMenu: some View {
         let columns = WallPreviewsLayout(isDense: isDense, width: width, numberHeight: numberHeight).columns
         return Menu {

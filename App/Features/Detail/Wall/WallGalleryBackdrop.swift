@@ -1,12 +1,11 @@
 import EhCore
 import SwiftUI
 
-/// What the card stands on (`wall.md` section 4): the ground, and over its top a still mesh of
+/// What the card stands on: the ground, and over its top a still mesh of
 /// the cover's colours that fades into it. Until the colours are known it is the ground alone.
 /// Content, not glass, and it never moves: the panel scrolls over it.
 struct WallGalleryBackdrop: View, Equatable {
     let palette: CoverPalette?
-    /// How far down the colours reach.
     let height: CGFloat
     let ground: Color
 

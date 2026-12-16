@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Every page's preview in a grid of 100–120 pt columns, 180–220 pt on regular width
-/// (`shelf.md` section 4, "All previews"), opened scrolled to the page last read. A tap opens
-/// the reader there, zooming out of the preview.
+/// Every page's preview in a grid of 100–120 pt columns, 180–220 pt on regular width, opened
+/// scrolled to the page last read. A tap opens the reader there, zooming out of the preview.
 struct ShelfPreviewsScreen: View {
     let detail: GalleryDetailModel
 
@@ -67,7 +66,6 @@ struct ShelfPreviewsScreen: View {
         .previewsScreen(model, detail: detail)
     }
 
-    /// The page last read when the grid opened.
     private var lastRead: Int {
         detail.readingProgress ?? 0
     }

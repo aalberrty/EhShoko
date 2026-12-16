@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Gallery infos (`ledger.md` section 4, child screens): the facts table continued, every
-/// field v3 lists as a label over its value in two ruled columns (one at accessibility sizes).
-/// A tap copies a value.
+/// Gallery infos: the facts table continued, every field listed as a label over its value in
+/// two ruled columns (one at accessibility sizes). A tap copies a value.
 struct LedgerGalleryInfosView: View {
     @State private var model: GalleryInfosModel
 

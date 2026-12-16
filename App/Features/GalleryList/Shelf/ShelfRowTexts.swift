@@ -4,21 +4,19 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// The words, colours and images Shelf's rows look up, so that a row's body formats nothing
-/// (`spikes/S1.md`, rule 3): the words every list makes from numbers (`ListRowWords`: one
-/// string per age, per page count and per tag, made the first time a row asks); the category
-/// colours, the folder names and the star strips, made once.
+/// The words, colours and images Shelf's rows look up, so that a row's body formats nothing:
+/// the words every list makes from numbers (`ListRowWords`: one string per age, per page count
+/// and per tag, made the first time a row asks); the category colours, the folder names and the
+/// star strips, made once.
 ///
 /// Owned by `ShelfListView` as `@State` and handed to rows in their style, so it goes away
 /// with the list. Nothing observes it: when what it was made from changes, the list view calls
 /// `prepare`, which clears it and moves `revision`, and the rows' style changes with it.
 final class ShelfRowTexts {
-    /// What the strings depend on besides the entries.
     struct Inputs: Equatable {
         var look: Look
         var tint: Color
         var typeSize: DynamicTypeSize
-        /// The translations table when tags are translated, else `nil`.
         var translations: TagTranslationService?
         /// Changes when the table does.
         var translationCount: Int
@@ -161,7 +159,6 @@ struct ShelfRowMetrics: Equatable {
     static let tagSpacing: CGFloat = 6
     static let footerSpacing: CGFloat = 7
 
-    /// Without and with the tag line.
     let standard: (plain: CGFloat, tags: CGFloat)
     let ranked: CGFloat
     let starPointSize: CGFloat

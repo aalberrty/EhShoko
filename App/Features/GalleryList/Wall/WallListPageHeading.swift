@@ -8,8 +8,7 @@ extension View {
     /// cells end, and VoiceOver scrolls on from there. A divider further down that is there
     /// all the same would be the next element after the last built cell: a swipe would jump
     /// to "Page 3" over the rows of page 2 that are not built yet, and back over the rows
-    /// above the screen. In the one grid a numbered list was before, a divider off screen
-    /// was not built either.
+        /// above the screen.
     func spokenOnlyOnScreen() -> some View {
         modifier(SpokenOnlyOnScreen())
     }

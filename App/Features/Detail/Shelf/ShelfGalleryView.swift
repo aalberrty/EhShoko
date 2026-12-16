@@ -3,7 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// Shelf's gallery page and the screens opened from it (`Design/designs/shelf.md` section 4).
+// Shelf's gallery page and the screens opened from it.
 //
 // `GalleryPage` and `GalleryChildScreen` (Shell/Parts) call the three entry types:
 // `ShelfGalleryView`, `ShelfGalleryChildView` and `ShelfGallerySheet`. The load, the pushed

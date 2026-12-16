@@ -2,8 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A pushed child screen of Shelf's gallery page (`shelf.md` section 4, "Child screens"):
-/// the comments, every page's preview, the gallery's details.
+/// A pushed child screen of Shelf's gallery page: the comments, every page's preview, the
+/// gallery's details.
 struct ShelfGalleryChildView: View {
     let route: DetailChildRoute
 

@@ -23,7 +23,6 @@ struct ListPhaseState: View {
         }
     }
 
-    /// "Filters" when the list's filter narrows something.
     private var filters: (() -> Void)? {
         guard let summary = input.controls.menu.filterSummary, !summary.isDefault else { return nil }
         let perform = input.perform
@@ -42,7 +41,6 @@ extension ListFeed.Phase {
     }
 }
 
-/// A menu's choices, the current one checked.
 struct ListPickerToggles: View {
     let picker: ListMenuPicker
     let choose: (Int) -> Void
@@ -56,7 +54,6 @@ struct ListPickerToggles: View {
     }
 }
 
-/// "Page 2" between the pages of a numbered list.
 struct ListPageDivider: View {
     let page: Int
 

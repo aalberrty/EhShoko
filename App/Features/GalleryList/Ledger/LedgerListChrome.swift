@@ -3,17 +3,13 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// What a Ledger list puts in its screen's top bar (`ledger.md` section 3): a centred inline
-/// title in the look's title face with a subtitle under it, and, trailing, the covers toggle
-/// and More. Under a first screen's header the screen draws the title, and the list keeps only
-/// its trailing items.
+/// What a Ledger list puts in its screen's top bar: a centred inline title with a subtitle
+/// under it and, trailing, the covers toggle and More. Under a first screen's header the
+/// screen draws the title and the list keeps only its trailing items.
 ///
-/// The subtitle says what the list is narrowed to: the filter in words ("8 of 10 categories ·
-/// ★ 3+"), for favourites the count and the order, or "0 galleries" for a search that found
-/// nothing. Where the bar does not hold the list's primary control (under `tabs`), the
-/// subtitle is that control: it opens Filters, or is the order's menu. Toplists' period is a
-/// menu on the title, its page a menu in the subtitle's place. "Find in this list" shows the
-/// find field under the bar.
+/// The subtitle says what the list is narrowed to: the filter in words, for favourites the
+/// count and the order, or "0 galleries" for a search that found nothing. Where the bar does
+/// not hold the list's primary control (under `tabs`), the subtitle is that control.
 struct LedgerListChrome: ViewModifier {
     let input: ListDesignInput
     /// A favourites folder on a screen of its own: its title is a menu of the folders.
@@ -113,12 +109,10 @@ private struct LedgerListTitleItems: ViewModifier {
         return Self.galleries(input.feed.entries.count)
     }
 
-    /// "1 gallery", "0 galleries", "12 galleries".
     private static func galleries(_ count: Int) -> String {
         count == 1 ? L10n.Localizable.List.gallery(count) : L10n.Localizable.List.galleries(count)
     }
 
-    /// How many galleries the folder holds, as the last favourites page said.
     private var folderCount: Int? {
         guard case .folder(let folder) = input.context.kind else { return nil }
         return folder == -1 ? userStore.favoriteTotalCount : userStore.favoriteFolderCounts[folder]

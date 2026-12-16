@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A screen pushed from Wall's gallery page (`wall.md` section 4, "Child screens"): the
-/// comments, the wall of every page's preview, the gallery's details. Each shares the page's
-/// model through the route.
+/// A screen pushed from Wall's gallery page: the comments, the wall of every page's preview,
+/// the gallery's details. Each shares the page's model through the route.
 struct WallGalleryChildView: View {
     let route: DetailChildRoute
 

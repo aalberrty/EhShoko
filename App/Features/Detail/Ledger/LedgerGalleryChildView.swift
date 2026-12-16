@@ -1,8 +1,8 @@
 import EhFeatures
 import SwiftUI
 
-/// A screen pushed from Ledger's gallery page (`ledger.md` section 4, child screens):
-/// Comments, All previews, Gallery infos. Each shares the page's model through the route.
+/// A screen pushed from Ledger's gallery page: Comments, All previews, Gallery infos. Each
+/// shares the page's model through the route.
 struct LedgerGalleryChildView: View {
     let route: DetailChildRoute
 

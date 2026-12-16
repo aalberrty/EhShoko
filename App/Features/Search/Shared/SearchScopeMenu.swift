@@ -2,7 +2,7 @@ import EhFeatures
 import SwiftUI
 
 /// Wall's and Ledger's scope: a menu on the field's magnifier, beside the field in its
-/// capsule (`spikes/S6.md` section 5). A SwiftUI menu rather than the field's left view: it
+/// capsule. A SwiftUI menu rather than the field's left view: it
 /// is the system's menu on both systems, opens upward from the bar on iOS 26, and choosing a
 /// scope leaves the keyboard up and the field focused.
 ///

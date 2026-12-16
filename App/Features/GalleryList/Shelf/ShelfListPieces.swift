@@ -2,8 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// What Shelf's list draws besides its rows (`shelf.md` section 3, "States" and "List
-// controls"). Everything here scrolls with the rows, so nothing in it is glass.
+// What Shelf's list draws besides its rows. Everything here scrolls with the rows, so nothing
+// in it is glass.
 
 /// A row while the first page loads: a cover block and three bars that shimmer.
 struct ShelfListPlaceholderRow: View {

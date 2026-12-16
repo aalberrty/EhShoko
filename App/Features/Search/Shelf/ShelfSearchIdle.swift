@@ -1,9 +1,8 @@
 import EhFeatures
 import SwiftUI
 
-// The groups shown before anything is typed (`shelf.md` section 6). Each is absent when it
-// has nothing to show. Tapping a quick search or a recent search searches it at once, as the
-// old app did.
+// The groups shown before anything is typed. Each is absent when it has nothing to show.
+// Tapping a quick search or a recent search searches it at once.
 
 /// "Quick searches" with Edit, over the chips. Shown while typing too.
 struct ShelfQuickSearches: View {
@@ -24,7 +23,7 @@ struct ShelfQuickSearches: View {
 }
 
 /// "Recent" with Clear, over the searches made from the search field, newest first: ten, or
-/// twenty on regular width, as the old app showed. A row can be swiped away.
+/// twenty on regular width. A row can be swiped away.
 struct ShelfRecentSearches: View {
     let model: SearchSurfaceModel
 

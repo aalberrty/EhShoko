@@ -2,11 +2,11 @@ import EhFeatures
 import SwiftUI
 
 /// While typing: "Suggestions", then "Search titles for “gla”", which submits the text as
-/// typed, then the tags for the word at the caret (`shelf.md` section 6). Choosing a tag turns
-/// the word into its token.
+/// typed, then the tags for the word at the caret. Choosing a tag turns the word into its
+/// token.
 ///
-/// Tag rows come only with the tags extension, its suggestion setting and a dictionary, as
-/// before; without them the titles row stands alone.
+/// Tag rows come only with the tags extension, its suggestion setting and a dictionary;
+/// without them the titles row stands alone.
 struct ShelfSearchSuggestions: View {
     let model: SearchSurfaceModel
 

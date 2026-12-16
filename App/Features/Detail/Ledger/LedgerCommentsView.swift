@@ -1,11 +1,11 @@
 import EhFeatures
 import SwiftUI
 
-/// Ledger's Comments (`ledger.md` section 4, child screens): a plain list with hairlines, the
-/// uploader's comment first under its heading. Each comment has its author and date in small
-/// capitals with the score trailing, then its text. Swipe right to vote up, left to vote down;
-/// the long-press menu has the same, Edit for one's own and Copy. The dock is one pill, "Write
-/// a comment". A comment linked from outside is scrolled to and highlighted, as in v3.
+/// Ledger's Comments: a plain list with hairlines, the uploader's comment first under its
+/// heading. Each comment has its author and date in small capitals with the score trailing,
+/// then its text. Swipe right to vote up, left to vote down; the long-press menu has the same,
+/// Edit for one's own and Copy. The dock is one pill, "Write a comment". A comment linked from
+/// outside is scrolled to and highlighted.
 struct LedgerCommentsView: View {
     @State private var model: CommentsModel
     @State private var copyHUD: HUDConfiguration?

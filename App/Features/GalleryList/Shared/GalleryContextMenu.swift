@@ -4,20 +4,14 @@ import EhModels
 import SwiftUI
 
 extension View {
-    /// The long-press menu every list design puts on a gallery (`Design/designs/README.md`
-    /// section 5.3): Read, Favourite into the folder used last or Remove from favourites, Move
-    /// to folder (in favourites), Search the circle or an artist the title names, Share. Its
-    /// preview shows the cover with the full title, the credit and the tags.
+    /// The long-press menu every list design puts on a gallery: Read, Favourite into the folder
+    /// used last or Remove from favourites, Move to folder (in favourites), Search the circle or
+    /// an artist the title names, Share. Its preview shows the cover with the full title, the
+    /// credit and the tags.
     ///
-    /// Apply it where the list builds the row, around the cell, never inside it: the cell
-    /// stays an `Equatable` value. Only two small structs are created per row; the menu's
-    /// entries and the preview are built when the menu opens, so it costs nothing while the
-    /// list scrolls.
-    ///
-    /// - Parameters:
-    ///   - entry: the row's gallery.
-    ///   - actions: the list's actions model; it performs Read and the favourite actions.
-    ///   - offersMove: whether the list shows favourites, where Move to folder is offered.
+    /// Apply it where the list builds the row, around the cell, never inside it: the cell stays an
+    /// `Equatable` value. The menu's entries and the preview are built when the menu opens, so it
+    /// costs nothing while the list scrolls. `offersMove` is for favourites lists.
     func galleryContextMenu(_ entry: GalleryEntry, actions: GalleryActionsModel, offersMove: Bool = false) -> some View {
         modifier(GalleryContextMenuModifier(entry: entry, actions: actions, offersMove: offersMove))
     }

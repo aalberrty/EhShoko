@@ -121,7 +121,6 @@ struct CommentMenu: View {
     }
 }
 
-/// The user's own vote beside a comment's score.
 struct CommentVoteMark: View {
     let comment: GalleryComment
 
