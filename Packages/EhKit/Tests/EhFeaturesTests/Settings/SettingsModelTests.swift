@@ -28,7 +28,6 @@ import Testing
     }
 
     @Test func withOneIconSettingsOffersNoChoice() {
-        #expect(AppIconType.allCases.count == 1)
         #expect(!AppIconModel.offersChoice)
     }
 

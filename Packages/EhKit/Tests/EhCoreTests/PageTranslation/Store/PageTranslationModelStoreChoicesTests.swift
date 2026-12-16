@@ -183,7 +183,7 @@ import Testing
 
     @Test func theSetIsPreparingWhileModelsAreCheckedAndCompiled() async throws {
         let harness = StoreHarness()
-        for id in [ModelArtifactID.k2xl, .cpt2, .jmtFast1, .lamaManga] { try harness.copyIn(id) }
+        for id in StoreSamples.defaultSet { try harness.copyIn(id) }
         let compiling = harness.compiler.holdCompiling()
         let store = harness.store
 

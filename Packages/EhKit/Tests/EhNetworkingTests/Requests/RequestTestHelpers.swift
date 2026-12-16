@@ -57,7 +57,7 @@ enum RequestTesting {
         #expect(Self.body(request) == body, sourceLocation: sourceLocation)
     }
 
-    /// API calls: POST to `api.php` with a JSON body and, as in legacy, no headers.
+    /// API calls: POST to `api.php` with a JSON body and no headers.
     static func expectJSONPOST(
         _ request: URLRequest, _ url: String, body: String, sourceLocation: SourceLocation = #_sourceLocation
     ) {

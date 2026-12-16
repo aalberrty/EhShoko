@@ -21,7 +21,6 @@ import Testing
         #expect(ReaderTapZone.action(atX: 200, width: 400, direction: .rightToLeft) == .togglePanel)
     }
 
-    /// Legacy compared with `<` and `>`, so a tap exactly on a boundary belongs to the centre.
     @Test func boundariesBelongToTheCentre() {
         #expect(ReaderTapZone.action(atX: 80, width: 400, direction: .leftToRight) == .togglePanel)
         #expect(ReaderTapZone.action(atX: 320, width: 400, direction: .leftToRight) == .togglePanel)

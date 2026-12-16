@@ -32,7 +32,6 @@ import Testing
 
         model.sliderEditingChanged(true)
         #expect(model.showsSliderPreview)
-        // Legacy: the strip turns auto-play off.
         #expect(model.autoPlay == .off)
         model.setSliderPage(30)
         model.setSliderPage(31)
@@ -163,7 +162,7 @@ import Testing
         await harness.clock.advance(by: .seconds(4))
         #expect(harness.engineCount("advance") == 3)
 
-        // The engine has nowhere to go: legacy kept its timer firing.
+        // The engine has nowhere to go, but the timer keeps firing.
         harness.canAdvance = false
         await harness.clock.advance(by: .seconds(2))
         #expect(harness.engineCount("advance") == 4)
@@ -290,7 +289,7 @@ import Testing
 
         model.retryAllFailedImages()
 
-        // Page 2 resolves again; page 3 loads the URL it has (legacy: back to idle).
+        // Page 2 resolves again; page 3 loads the URL it has.
         #expect(model.pageState(at: 2) == .pending)
         await readerEventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
         #expect(model.pageState(at: 3) == .image(harness.site.image(3)))

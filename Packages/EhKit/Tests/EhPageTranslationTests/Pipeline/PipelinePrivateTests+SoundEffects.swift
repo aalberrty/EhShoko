@@ -17,7 +17,7 @@ extension PipelinePrivateTests {
     ///
     /// ogkalu v4-s has no sound-effect class, so the switch changes nothing with it. It runs on
     /// this Mac's GPU, whose half-precision results can differ a little from one loading to the
-    /// next (MT5), so its figures may be off by up to three lines; the other three detectors run
+    /// next, so its figures may be off by up to three lines; the other three detectors run
     /// on the CPU and must give their figures exactly.
     @Test func everyPairWithTheSwitchOffAndOn() async throws {
         for detector in [TextDetectorChoice.k2xl, .yolo26s, .rtmdet2, .v4s] {

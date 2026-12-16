@@ -27,7 +27,6 @@ struct ClientResponseErrorTests {
     }
 
     @Test func favoriteCategoriesOnExhentaiWithAnEmptyBody() async {
-        // The owner's report: this logged only `parseFailed`.
         let harness = ClientHarness(host: .exhentai)
         harness.transport.on(.any, reply: .status(200, headers: ["Content-Type": "text/html; charset=UTF-8"]))
 

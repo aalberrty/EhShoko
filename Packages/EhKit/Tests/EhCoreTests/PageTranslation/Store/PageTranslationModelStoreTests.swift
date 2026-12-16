@@ -7,7 +7,7 @@ import Testing
 /// installed, paused, cancelled and deleted. Transport and compiler are stubs.
 @MainActor
 @Suite struct PageTranslationModelStoreTests {
-    private let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
+    private let defaultSet = StoreSamples.defaultSet
 
     private var defaultSetBytes: Int64 {
         defaultSet.reduce(0) { $0 + StoreSamples.artifact($1).downloadSize }

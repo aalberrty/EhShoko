@@ -68,7 +68,7 @@ import Testing
         #expect(PageTranslationDeviceCheckRecord.failures(of: .sample(seconds: 600), reference: nil).isEmpty)
     }
 
-    /// MT36's sittings against the reference the measured rows make: the phone's timed runs
+    /// The sittings against the reference the measured rows make: the phone's timed runs
     /// pass (the app's own check of the default set; the harness's rounds of the public default
     /// set, with the repaint model and without), and the A12X iPad's run of the public default
     /// set does not.
@@ -99,7 +99,7 @@ import Testing
         #expect(failures == [.tooMuchMemory(bytes: atLimit + 1, limit: atLimit)])
     }
 
-    /// No budget covers a language model's memory (README section 12 measures it, nothing more).
+    /// No budget covers a language model's memory.
     @Test func aLanguageModelsMemoryIsNotJudged() {
         let measurement = PageTranslationCheckMeasurement.sample(memory: 2_000 * 1_048_576, languageModel: true)
         #expect(PageTranslationDeviceCheckRecord.failures(of: measurement, reference: nil).isEmpty)

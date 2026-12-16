@@ -125,10 +125,10 @@ import Testing
         #expect(AtlasLayout(sizes: []).origins.isEmpty)
     }
 
-    /// A patch file of about 300 KB, the large end of a page, written and read back. The plan
-    /// estimated 20 ms for both. On the development Mac (debug build, load 20 to 60) writing
-    /// took 40 to 65 ms, nearly all of it the system's PNG encoder, and reading 2 to 6 ms. The
-    /// bounds only catch work that grows out of proportion.
+    /// A patch file of about 300 KB, the large end of a page, written and read back. On the
+    /// development Mac (debug build, load 20 to 60) writing took 40 to 65 ms, nearly all of it
+    /// the system's PNG encoder, and reading 2 to 6 ms. The bounds only catch work that grows
+    /// out of proportion.
     @Test func aLargePatchFileIsQuickToWriteAndRead() async throws {
         let directory = try Self.makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import EhCore
 
-/// Expected orders follow legacy's weight, `namespace.weight * (keyword.count + 1) / text.count`,
+/// Expected orders follow the weight `namespace.weight * (keyword.count + 1) / text.count`,
 /// doubled for a prefix match, summed over the key and the raw value.
 @MainActor
 @Suite struct TagSuggestionTests {
@@ -47,7 +47,7 @@ import Testing
             #expect(keys(suggestions) == ["female:big ass", "female:big breasts"], "\(text)")
             #expect(suggestions.allSatisfy { $0.matchesNamespace })
         }
-        // `temp` has no abbreviation, so legacy treated `temp:` as part of the keyword.
+        // `temp` has no abbreviation, so `temp:` is part of the keyword.
         #expect(await service.suggestions(for: "temp:big").isEmpty)
     }
 

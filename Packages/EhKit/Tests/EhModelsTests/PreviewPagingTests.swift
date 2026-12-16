@@ -16,7 +16,6 @@ import Testing
         (0, 0), (1, 0), (39, 0), (40, 0), (41, 1), (80, 1), (81, 2), (120, 2), (121, 3)
     ])
     func normalLayoutPages(index: Int, page: Int) {
-        // Legacy answered 1 for index 40, the next preview page.
         #expect(PreviewPaging(config: .normal(rows: 4)).previewPage(for: index) == page)
     }
 

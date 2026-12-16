@@ -23,7 +23,7 @@ import Testing
         await readerEventually { resolver.state(of: 3) != .pending }
 
         // The preview page, the keys, the pages that were asked for (nearest first), and then
-        // pages 1 to 3, which legacy fetched as soon as it had the keys.
+        // pages 1 to 3, which are fetched as soon as the keys are known.
         #expect(site.started == [
             "links:1", "mpv", "dispatch:50", "dispatch:51", "dispatch:49",
             "dispatch:1", "dispatch:2", "dispatch:3"
@@ -131,7 +131,7 @@ import Testing
         resolver.setFocus(40)
         resolver.need([40])
         await readerEventually { resolver.state(of: 40) == .image(site.image(40)) }
-        // Legacy asked for preview page 1 here, which lists pages 41 to 80.
+        // Preview page 1 would list pages 41 to 80, so it is not asked for.
         #expect(site.started == ["links:0", "page:40"])
 
         resolver.setFocus(80)

@@ -48,8 +48,6 @@ import Testing
         #expect(entries[1].favorite == nil)
     }
 
-    // MARK: The fixtures' real titles
-
     /// Every title of every list fixture either parses into parts that all come from the raw
     /// title, or shows as it is.
     @Test func everyFixtureTitleParsesOrShowsAsItIs() throws {
@@ -74,10 +72,8 @@ import Testing
         #expect(parsed * 10 >= titles.count * 6, "\(parsed) of \(titles.count) parsed")
     }
 
-    // MARK: Cost
-
     /// A page of entries and 1,000 titles cost little enough to build when a page arrives.
-    /// Both run off the main actor in the app. The budgets are the plan's, set on the
+    /// Both run off the main actor in the app. The budgets were set on the
     /// development Mac in a debug build: 20 ms for 100 entries, 200 ms for 1,000 titles.
     ///
     /// Timed as the best of ten runs after one that warms the caches, so a moment of load does
@@ -111,8 +107,6 @@ import Testing
         }
         return (pageTime, titlesTime)
     }
-
-    // MARK: Helpers
 
     nonisolated static let listFixtures = [
         "Favorites", "FrontPage", "Popular", "Watched"

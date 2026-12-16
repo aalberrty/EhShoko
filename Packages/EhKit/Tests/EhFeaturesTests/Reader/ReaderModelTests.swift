@@ -193,7 +193,7 @@ import Testing
         await harness.flushWrites(of: model)
         let stored = try await harness.storedPages()
         // Everything the preview page listed is kept, and the images of the pages asked for
-        // and of the three legacy fetched eagerly.
+        // and of the three fetched eagerly.
         #expect(Set(stored.keys) == Set(1...40))
         #expect(Set(stored.values.filter { $0.imageURL != nil }.map(\.index)) == [1, 2, 3, 20, 21])
         #expect(stored[20]?.imageURL == harness.site.mpvImage(20))

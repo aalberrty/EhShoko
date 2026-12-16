@@ -46,7 +46,6 @@ struct ForumProfileParserTests {
     }
 
     @Test func lastUploadedPictureWins() throws {
-        // Legacy kept the last matching image.
         let doc = try html(Self.page(images: [
             "https://forums.e-hentai.org/uploads/av-4.png", "https://forums.e-hentai.org/uploads/av-5.png"
         ]))

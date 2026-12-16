@@ -57,8 +57,6 @@ import Testing
         #expect(sections == DaySections.group([date(9, 20), date(9, 10), date(9, 2), date(8, 22)], calendar: utc))
     }
 
-    // MARK: Following a list
-
     private func entries(_ days: [(String, Date)]) -> [GalleryEntry] {
         days.map { gid, date in
             GalleryEntry(gallery: Gallery(

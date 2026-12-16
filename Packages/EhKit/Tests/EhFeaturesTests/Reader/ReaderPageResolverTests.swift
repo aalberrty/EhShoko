@@ -394,7 +394,7 @@ private final class ResolverHarness {
 
         harness.resolver.retryAllFailed()
 
-        // The page with an image shows it again, as in legacy; nothing is refetched for it.
+        // The page with an image shows it again; nothing is refetched for it.
         #expect(harness.resolver.state(of: 1) == .image(harness.site.image(1)))
         #expect(harness.resolver.state(of: 30) == .pending)
         await readerEventually { harness.isResolved(2) }

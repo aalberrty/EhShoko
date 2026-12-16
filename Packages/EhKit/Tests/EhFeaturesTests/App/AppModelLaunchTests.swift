@@ -108,8 +108,6 @@ final class LaunchHarness {
         #expect(harness.model.launchState == .ready)
     }
 
-    /// The cache used to get its memory budget from the reader's image pipeline, that is only
-    /// once the reader had been opened, and had no disk limit at all.
     @Test func theImageCacheGetsItsLimitsBeforeTheFirstScreen() async throws {
         let harness = LaunchHarness()
 

@@ -8,7 +8,7 @@ import Testing
 ///
 /// The blocks a file handle gives stay alive until a pool is emptied. Without a pool for
 /// each block they add up to everything that was read: 386 MB for a part file of 384 MB,
-/// measured here before the pools were added, and 6 MB with them. The memory is the whole
+/// against 6 MB with the pools. The memory is the whole
 /// process's, and other tests run beside these, so the limit is half of what is read: far
 /// above what the other tests take in a second or two, far below what the blocks would.
 @Suite(.serialized) struct ModelPartFileMemoryTests {

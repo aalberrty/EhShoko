@@ -4,8 +4,6 @@ import Foundation
 import Testing
 @testable import EhCore
 
-/// Expectations were produced by running legacy's `MarkdownUtil` (SwiftCommonMark 0.30.2) on
-/// these inputs.
 @Suite struct TagMarkdownTests {
     struct ValueCase: Sendable, CustomTestStringConvertible {
         let value: String
@@ -106,7 +104,7 @@ import Testing
         )
         #expect(TagTranslationPreparation.descriptionPlainText(of: translation)
             == "打扮为一般普通护士或女佣等，而不是特定角色的算。第二行 lolicon")
-        // The image after the quote is a lazy continuation of it, so legacy skipped it.
+        // The image after the quote is a lazy continuation of it, so it is skipped.
         #expect(TagTranslationPreparation.descriptionImageURLs(of: translation).map(\.absoluteString)
             == ["https://ehgt.org/b5/24/b524.jpg", "https://ehgt.org/12/6e/126e.jpg"])
         #expect(TagTranslationPreparation.links(of: translation).map(\.absoluteString)

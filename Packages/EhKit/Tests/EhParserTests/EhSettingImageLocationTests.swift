@@ -4,8 +4,8 @@ import EhTestSupport
 import Foundation
 import Testing
 
-/// The settings page's image location. Since mid-2026 the site offers H@H regions instead of
-/// countries, under a reworded paragraph; the page failed to parse as a whole before.
+/// The settings page's image location: since mid-2026 the site offers H@H regions instead of
+/// countries, under a reworded paragraph.
 struct EhSettingImageLocationTests {
     private static let fixture = "Parser/Other/EhSetting.html"
     private static let oldBlockStart = "<p>You appear to be browsing the site from"
@@ -40,7 +40,6 @@ struct EhSettingImageLocationTests {
         #expect(setting.detectedRegion == "Asia")
         #expect(setting.detectedRegionValue == .asia)
         #expect(setting.hahRegions.map(\.hahRegion) == [.autoDetect, .europe, .northAmerica, .asia])
-        // The rest of the page reads as before.
         #expect(setting.galleryName == .japanese)
         #expect(setting.ehProfiles.count == 3)
     }

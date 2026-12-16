@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import EhParser
 
-/// Port of legacy `ListParserTestType`.
 enum ListFixture: String, CaseIterable, CustomTestStringConvertible {
     case frontPageMinimalList = "FrontPageMinimalList"
     case frontPageMinimalPlusList = "FrontPageMinimalPlusList"
@@ -49,7 +48,6 @@ enum ListFixture: String, CaseIterable, CustomTestStringConvertible {
 }
 
 struct ListParserTests {
-    // Legacy `ListParserTests.testExample`.
     @Test(arguments: ListFixture.allCases)
     func galleryAndUploaderCounts(fixture: ListFixture) throws {
         let galleries = try Parser.parseGalleries(doc: parserFixture(fixture.path))

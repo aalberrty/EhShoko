@@ -144,7 +144,7 @@ import Testing
     }
 }
 
-/// From `ui-overhaul` `c00e3dc2`: what the figures bar and the More menu ask of the model.
+/// What the figures bar and the More menu ask of the model.
 @MainActor
 @Suite struct GalleryDetailDerivedTests {
     @Test func favoritedFollowsTheLoadedPage() async throws {

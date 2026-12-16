@@ -52,7 +52,7 @@ import Testing
         #expect(room(after: Layout(container: 62...894, stack: 62...894)) == 832)
     }
 
-    /// I33 on an iPad: the container comes upright at once, the stack without its sidebar
+    /// On an iPad the container comes upright at once, the stack without its sidebar
     /// later. Nothing in between is taken for the room.
     @Test func aTurnKeepsTheRoomUntilTheStackIsLaidOut() {
         let containerFirst = Layout(container: 0...1032, stack: 280...894, column: 482)

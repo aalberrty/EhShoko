@@ -121,11 +121,10 @@ import Testing
         #expect(isUnreadable(Data()))
     }
 
-    @Test func aTableThatIsNotOneIsRefused() {
+    @Test(arguments: ["not a table", "[1, 2]", ""])
+    func aTableThatIsNotOneIsRefused(table: String) {
         defer { scratch.remove() }
-        #expect(isUnreadable(SafetensorsSample.file(table: Data("not a table".utf8), body: Data(count: 64))))
-        #expect(isUnreadable(SafetensorsSample.file(table: Data("[1, 2]".utf8), body: Data(count: 64))))
-        #expect(isUnreadable(SafetensorsSample.file(table: Data(), body: Data(count: 64))))
+        #expect(isUnreadable(SafetensorsSample.file(table: Data(table.utf8), body: Data(count: 64))))
     }
 
     /// The first eight bytes may say anything: a length beyond the file, or beyond any table.

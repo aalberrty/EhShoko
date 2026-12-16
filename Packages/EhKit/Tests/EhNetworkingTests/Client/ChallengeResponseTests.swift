@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 /// Cloudflare's challenge in front of the forum, and ExHentai's sign-in passing through the
-/// forum (`remoteapi.php`, `poni`), as the site answered on 2026-12-07.
+/// forum (`remoteapi.php`, `poni`).
 struct ChallengeClassifierTests {
     @Test func challengeHeaderIsAChallenge() {
         let response = snapshot(

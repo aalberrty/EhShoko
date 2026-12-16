@@ -42,7 +42,6 @@ import Testing
         #expect(GreetingModel.isDue(lastUpdate: Greeting(updateTime: startOfDay - 1), now: now))
         #expect(!GreetingModel.isDue(lastUpdate: Greeting(updateTime: startOfDay), now: now))
         #expect(!GreetingModel.isDue(lastUpdate: Greeting(updateTime: now - 60), now: now))
-        // Legacy also required "now" to be past the day's first instant.
         #expect(!GreetingModel.isDue(lastUpdate: Greeting(updateTime: startOfDay - 1), now: startOfDay))
     }
 

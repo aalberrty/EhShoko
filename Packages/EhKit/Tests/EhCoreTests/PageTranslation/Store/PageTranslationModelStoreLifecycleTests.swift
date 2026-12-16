@@ -7,21 +7,34 @@ import Testing
 /// files that are already in place, deleting, and being woken in the background.
 @MainActor
 @Suite struct PageTranslationModelStoreLifecycleTests {
-    private let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
+    private let defaultSet = StoreSamples.defaultSet
+
+    /// Starts the language model's download, held up after `ranges` of its ranges are on disk,
+    /// and waits until they are. `model` is the held file's address.
+    private func heldDownload(
+        _ harness: StoreHarness, after ranges: Int64
+    ) async -> (store: PageTranslationModelStore, model: URL) {
+        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
+        let model = harness.address(of: "model.gguf", in: .galTransl4B)
+        harness.transport.hang(model, from: ranges * 1024)
+        let store = harness.store
+        await store.refresh()
+        store.download([.galTransl4B])
+        await waitUntil("\(ranges) ranges are on disk") {
+            if case .downloading(let progress) = store.state(of: .galTransl4B) {
+                progress.completedBytes >= ranges * 1024 + 520
+            } else {
+                false
+            }
+        }
+        return (store, model)
+    }
 
     // MARK: Pausing, going on, cancelling
 
     @Test func aPausedDownloadKeepsWhatArrivedAndGoesOn() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        let model = harness.address(of: "model.gguf", in: .galTransl4B)
-        harness.transport.hang(model, from: 5 * 1024)
-        let store = harness.store
-        await store.refresh()
-        store.download([.galTransl4B])
-        await waitUntil("five ranges are on disk") {
-            if case .downloading(let progress) = store.state(of: .galTransl4B) { progress.completedBytes >= 5 * 1024 + 520 } else { false }
-        }
+        let (store, model) = await heldDownload(harness, after: 5)
 
         store.pause()
         await store.waitUntilIdle()
@@ -51,15 +64,7 @@ import Testing
     /// Going on does not have to wait until the paused work has wound down.
     @Test func pausingAndGoingOnAtOnceStillFinishes() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        let model = harness.address(of: "model.gguf", in: .galTransl4B)
-        harness.transport.hang(model, from: 4 * 1024)
-        let store = harness.store
-        await store.refresh()
-        store.download([.galTransl4B])
-        await waitUntil("four ranges are on disk") {
-            if case .downloading(let progress) = store.state(of: .galTransl4B) { progress.completedBytes >= 4 * 1024 + 520 } else { false }
-        }
+        let (store, model) = await heldDownload(harness, after: 4)
 
         store.pause()
         harness.transport.release(model)
@@ -74,14 +79,7 @@ import Testing
 
     @Test func cancellingDeletesWhatADownloadLeft() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        harness.transport.hang(harness.address(of: "model.gguf", in: .galTransl4B), from: 3 * 1024)
-        let store = harness.store
-        await store.refresh()
-        store.download([.galTransl4B])
-        await waitUntil("three ranges are on disk") {
-            if case .downloading(let progress) = store.state(of: .galTransl4B) { progress.completedBytes >= 3 * 1024 + 520 } else { false }
-        }
+        let store = await heldDownload(harness, after: 3).store
 
         store.cancelDownloads()
         await store.waitUntilIdle()
@@ -98,15 +96,7 @@ import Testing
     /// goes on by itself and fetches no range a second time.
     @Test func aDownloadGoesOnAfterTheAppWasClosed() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        let model = harness.address(of: "model.gguf", in: .galTransl4B)
-        harness.transport.hang(model, from: 6 * 1024)
-        let first = harness.store
-        await first.refresh()
-        first.download([.galTransl4B])
-        await waitUntil("six ranges are on disk") {
-            if case .downloading(let progress) = first.state(of: .galTransl4B) { progress.completedBytes >= 6 * 1024 + 520 } else { false }
-        }
+        let (first, model) = await heldDownload(harness, after: 6)
         await first.intentWrite?.value
         // The first store's process is gone; its requests die with it.
         for task in first.tasks.values { task.cancel() }
@@ -128,14 +118,7 @@ import Testing
 
     @Test func aPausedDownloadStaysPausedAfterTheAppWasClosed() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        harness.transport.hang(harness.address(of: "model.gguf", in: .galTransl4B), from: 2 * 1024)
-        let first = harness.store
-        await first.refresh()
-        first.download([.galTransl4B])
-        await waitUntil("two ranges are on disk") {
-            if case .downloading(let progress) = first.state(of: .galTransl4B) { progress.completedBytes >= 2 * 1024 + 520 } else { false }
-        }
+        let first = await heldDownload(harness, after: 2).store
         first.pause()
         await first.waitUntilIdle()
         harness.transport.clearRequests()

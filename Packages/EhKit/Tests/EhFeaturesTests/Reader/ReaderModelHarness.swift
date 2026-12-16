@@ -108,8 +108,6 @@ final class ReaderModelHarness {
         engineLog = []
     }
 
-    // MARK: Database
-
     func storedPages() async throws -> [Int: GalleryPage] {
         let pages = try await database.pages(gid: gid)
         return Dictionary(uniqueKeysWithValues: pages.map { ($0.index, $0) })

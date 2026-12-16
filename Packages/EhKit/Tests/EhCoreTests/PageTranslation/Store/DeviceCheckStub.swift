@@ -91,6 +91,36 @@ final class DeviceCheckStub: Sendable {
     }
 }
 
+extension DeviceCheckStub {
+    /// A store over the default set's files, copied in, with this stub as its device check.
+    @MainActor
+    func harness(modelIdentifier: String = "iPhone15,3") throws -> StoreHarness {
+        let harness = StoreHarness()
+        for id in StoreSamples.defaultSet { try harness.copyIn(id) }
+        harness.deviceCheck = environment(modelIdentifier: modelIdentifier)
+        return harness
+    }
+}
+
+extension StoreHarness {
+    var hasCheckStart: Bool {
+        FileManager.default.fileExists(atPath: layout.deviceCheckStartURL.path(percentEncoded: false))
+    }
+
+    var hasCheckRecord: Bool {
+        FileManager.default.fileExists(atPath: layout.deviceCheckURL.path(percentEncoded: false))
+    }
+}
+
+extension PageTranslationModelStore {
+    /// Reads the folder, installs what is in it and waits until the device check has ended.
+    func installAndCheck() async {
+        await refresh()
+        await waitUntilIdle()
+        await waitUntilDeviceCheckEnds()
+    }
+}
+
 extension CheckPageGrade {
     static let perfect = CheckPageGrade(total: 6, found: 6, read: 6, translated: 6, inPlace: 6, strayPatches: 0)
 }

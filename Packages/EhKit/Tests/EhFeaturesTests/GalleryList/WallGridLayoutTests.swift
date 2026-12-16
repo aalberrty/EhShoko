@@ -59,7 +59,6 @@ import Testing
     }
 
     @Test func accessibilitySizesGiveCaptionsWiderCells() {
-        // `wall.md`: Medium becomes two columns and Small three.
         for width in [375, 393, 402, 430, 440] as [CGFloat] {
             #expect(columns(width, usesLargeText: true) == [2, 2, 3])
         }
@@ -215,8 +214,7 @@ import Testing
         }
         #expect(kept == 66)
         #expect(offset == 4_440)
-        // Taking the top row's first entry again at each step lets the place slip back
-        // (`spikes/S1.md`): 66, 64, 63, 62.
+        // Taking the top row's first entry again at each step lets the place slip back: 66, 64, 63, 62.
         var drifting: CGFloat = 4_440
         var last: Int?
         for (old, new) in zip(maps, maps.dropFirst()) {

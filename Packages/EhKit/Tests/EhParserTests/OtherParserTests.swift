@@ -4,8 +4,6 @@ import Testing
 @testable import EhParser
 
 struct GreetingParserTests {
-    // Legacy `GreetingParserTests.testExample`. Legacy also asserted the localized
-    // `gainContent`, which is app-side now.
     @Test func greeting() throws {
         let now = utcDate(2024, 1, 2, 3, 4)
         let greeting = try Parser.parseGreeting(doc: parserFixture("Other/GalleryDetailWithGreeting.html"), now: now)
@@ -38,7 +36,6 @@ struct GreetingParserTests {
 }
 
 struct BanIntervalParserTests {
-    // Legacy `BanIntervalParserTests.testExample`.
     @Test func ipBannedFixture() throws {
         #expect(Parser.parseBanInterval(doc: try parserFixture("Other/IPBanned.html")) == .minutes(59, seconds: 48))
     }
@@ -81,19 +78,16 @@ struct AccountParserTests {
 }
 
 struct EhSettingParserTests {
-    // Legacy `EhSettingParserTests.testExample`.
     @Test func ehSetting() throws {
         let ehSetting = try Parser.parseEhSetting(doc: parserFixture("Other/EhSetting.html"))
         checkProfiles(ehSetting.ehProfiles)
         checkCapability(ehSetting)
         checkRemainingStuff(ehSetting)
-        // Not asserted by legacy.
         #expect(ehSetting.isCapableOfCreatingNewProfile)
         #expect(ehSetting.enableGalleryThumbnailSelector)
     }
 
     private func checkProfiles(_ profiles: [EhProfile]) {
-        // Legacy asserted 3 but checked only the first two; the third is "FEhViewer".
         #expect(profiles.count == 3)
 
         let ehProfile1 = profiles[0]

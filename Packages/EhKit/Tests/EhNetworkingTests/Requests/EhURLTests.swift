@@ -55,7 +55,7 @@ private typealias T = RequestTesting
         "https://example.com/g/2345678/0a1b2c3d4e/",
         "http://e-hentai.org/g/2345678/0a1b2c3d4e/",
         "ehshoko://e-hentai.org/g/2345678/0a1b2c3d4e/",
-        // Legacy matched the string, so a query mentioning the site passed; not any more.
+        // A query that mentions the site does not make another host handleable.
         "https://example.com/g/2345678/0a1b2c3d4e/?from=https://e-hentai.org/"
     ])
     func unhandleableLinks(string: String) {

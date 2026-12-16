@@ -5,7 +5,6 @@ import Testing
 @testable import EhParser
 
 struct GalleryDetailParserTests {
-    // Legacy `GalleryDetailParserTests.testExample`.
     @Test func detailAndState() throws {
         let (detail, state) = try Parser.parseGalleryDetail(doc: parserFixture("Gallery/GalleryDetail.html"), gid: "2725078")
         #expect(detail.gid == "2725078")
@@ -66,7 +65,7 @@ struct GalleryDetailParserTests {
 
         let uploaderComment = try #require(comments.first)
         #expect(uploaderComment.commentID == "0")
-        // Legacy keeps the "&nbsp; &nbsp;" that follows the author link.
+        // The "&nbsp; &nbsp;" that follows the author link stays in the name.
         let authorSuffix = "\u{00A0} \u{00A0} "
         #expect(uploaderComment.author == "Pokom" + authorSuffix)
         #expect(uploaderComment.score == nil)

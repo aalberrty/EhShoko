@@ -4,7 +4,6 @@ import Testing
 @testable import EhParser
 
 struct GalleryImageURLParserTests {
-    // Legacy `GalleryImageURLParserTests.testGalleryNormalImageURLParser`.
     @Test func normalImageURL() throws {
         let inputIndex = 1
         let (index, imageURL, originalImageURL) = try Parser.parseGalleryNormalImageURL(
@@ -15,7 +14,6 @@ struct GalleryImageURLParserTests {
         #expect(originalImageURL?.absoluteString == "https://e-hentai.org/fullimg.php?gid=0000000&page=1&key=000000000")
     }
 
-    // Legacy `GalleryImageURLParserTests.testSkipServerIdentifierParser`.
     @Test func skipServerIdentifier() throws {
         let identifier = try Parser.parseSkipServerIdentifier(doc: parserFixture("Gallery/GalleryNormalImageURL.html"))
         #expect(identifier == "00000-000000")
@@ -128,7 +126,6 @@ struct GalleryPreviewParserTests {
 }
 
 struct GalleryMPVParserTests {
-    // Legacy `GalleryMPVKeysParserTests.testExample`.
     @Test func mpvKeys() throws {
         let (mpvKey, mpvImageKeys) = try Parser.parseMPVKeys(doc: parserFixture("Gallery/GalleryMPVKeys.html"))
         #expect(mpvKey == "00000000000")

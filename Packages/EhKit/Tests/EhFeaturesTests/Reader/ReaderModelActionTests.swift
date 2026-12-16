@@ -116,7 +116,7 @@ import Testing
         #expect(harness.engineLog == ["reload:2", "reload:2"])
         #expect(harness.site.started.last == "reload:2")
 
-        // On a page that has no image yet, "Reload" resolves it (legacy did nothing).
+        // On a page that has no image yet, "Reload" resolves it.
         harness.site.hold("page:8")
         model.pagesNeeded([8])
         await readerEventually { harness.site.inFlight.contains("page:8") }

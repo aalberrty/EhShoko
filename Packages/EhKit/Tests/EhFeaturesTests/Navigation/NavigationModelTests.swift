@@ -3,7 +3,6 @@ import EhModels
 import Foundation
 import Testing
 
-/// The navigation model of `Design/designs/README.md` section 6 (tests named in 10.8).
 @MainActor
 @Suite struct NavigationModelTests {
     private func makeGallery(gid: String = "1") -> Gallery {

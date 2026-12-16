@@ -15,6 +15,7 @@ enum StoreSamples {
     static let publisher = URL(string: "https://author.example/model/resolve/abc123")!
     static let mirror = URL(string: "https://mirror.example/model/resolve/master")!
     static let token = "made-up-token"
+    static let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
 
     /// Bytes that differ from file to file and from range to range.
     static func bytes(_ count: Int, seed: UInt8) -> Data {

@@ -28,7 +28,7 @@ import Testing
     }
 
     /// ModelScope answers a range of a small file with status 200, the range's bytes and a
-    /// `Content-Range` (seen 2026-11-19). Where the bytes start decides, not the status.
+    /// `Content-Range`. Where the bytes start decides, not the status.
     @Test func aRangeLabelled200IsTakenWhenItSaysWhereItStarts() {
         #expect(judge(200, range: "bytes 1024-2047/48538") == .finished)
         #expect(judge(200, range: "bytes 0-1023/48538") == .refused(status: 200, retryAfter: nil))
