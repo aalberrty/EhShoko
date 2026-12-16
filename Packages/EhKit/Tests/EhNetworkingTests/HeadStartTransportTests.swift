@@ -64,25 +64,30 @@ import Testing
         #expect(try await text(makeRequest(method: "HEAD")) == "ahead")
     }
 
+    @Test func anOldAnswerIsNotHandedOut() async throws {
+        stub.on(.any, replies: .html("ahead"), .html("itself"))
+        let transport = HeadStartTransport(stub, lifetime: .zero)
+        transport.sendAhead([makeRequest()])
+        while stub.requests.isEmpty { await Task.yield() }
+
+        #expect(String(decoding: try await transport.send(makeRequest()).data, as: UTF8.self) == "itself")
+    }
+
     // MARK: The client
 
     /// What is asked for ahead is what the operation itself asks for, or it would be asked twice.
     @Test func theClientsOwnRequestsFindTheirHeadStart() async throws {
-        stub.on(.any, reply: .fixture("Parser/List/FrontPageCompactList.html"))
+        stub.on(.any, reply: .fixture("Parser/List/PopularCompactList.html"))
         stub.on(.path("/g/3103480/0000000000/"), reply: .fixture("Parser/Gallery/GalleryDetail.html"))
         let client = EhClient(transport: transport, cookies: CookieStore(storage: InMemoryCookieStorage()), host: { .ehentai })
         var filter = Filter()
         filter.doujinshi = true
 
-        client.requestListsAhead(frontpage: true, popular: true, filter: filter)
-        _ = try await client.frontpage(filter: filter)
+        let galleryURL = try #require(URL(string: "https://e-hentai.org/g/3103480/0000000000/"))
+        client.sendAhead { [$0.galleryDetail(galleryURL: galleryURL), $0.popularGalleries(filter: filter)] }
+        _ = try await client.galleryDetail(gid: "3103480", galleryURL: galleryURL)
         _ = try await client.popularPage(filter: filter)
         #expect(stub.requests.count == 2)
-
-        let galleryURL = try #require(URL(string: "https://e-hentai.org/g/3103480/0000000000/"))
-        client.requestGalleryDetailAhead(galleryURL: galleryURL)
-        _ = try await client.galleryDetail(gid: "3103480", galleryURL: galleryURL)
-        #expect(stub.requests.count == 3)
     }
 
     private func text(_ request: URLRequest) async throws -> String {

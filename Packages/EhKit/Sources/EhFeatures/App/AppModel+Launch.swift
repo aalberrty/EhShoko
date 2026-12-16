@@ -16,8 +16,8 @@ extension AppModel {
 
     /// Runs the launch sequence. Call from the root view's `.task(id: launchAttempt)`.
     ///
-    /// `firstLists` are the lists the first screen loads as it appears. Those of them that need
-    /// nothing but the filter are asked for while that screen is still being built.
+    /// `firstLists` are the lists the first screen loads as it appears: they are asked for while
+    /// that screen is still being built.
     public func launch(firstLists: [GalleryListKind] = []) async {
         guard launchState != .ready else { return }
         launchState = .launching
@@ -46,10 +46,7 @@ extension AppModel {
         account.chooseSite()
 
         await sharedStoresCreated
-        client.requestListsAhead(
-            frontpage: firstLists.contains(.frontpage), popular: firstLists.contains(.popular),
-            filter: filterStore.globalFilter
-        )
+        router.home.requestAhead(firstLists.map(\.source))
         await passcodeChecked
         lock.lockAtLaunch()
         links.isAcceptingLinks = true

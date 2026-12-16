@@ -36,13 +36,12 @@ struct PlainListHost<Header: View>: View {
 
     private static func source(for kind: ListKind) -> GalleryListSource {
         switch kind {
-        case .place(.popular): .popular
-        case .place(.watched): .watched(keyword: "")
+        case .place(let place): place.source ?? .frontpage
         case .scopedSearch(.watched, let keyword): .watched(keyword: keyword)
         case .scopedSearch(.favorites, let keyword): .favorites(category: -1, keyword: keyword, sortOrder: nil)
         case .scopedSearch(.everywhere, let keyword): .search(keyword: keyword)
         // The other kinds have hosts of their own; Front Page is the list of last resort.
-        case .place, .search, .folder: .frontpage
+        case .search, .folder: .frontpage
         }
     }
 }

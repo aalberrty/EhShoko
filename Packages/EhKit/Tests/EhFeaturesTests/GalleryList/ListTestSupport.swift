@@ -13,6 +13,8 @@ import Synchronization
 @MainActor
 final class ListTestEnvironment {
     let transport = StubTransport()
+    /// One for every model of a test, as in the app.
+    private lazy var headStart = HeadStartTransport(transport)
     let cookies = CookieStore(storage: InMemoryCookieStorage())
     let filterStore = FilterStore(defaults: UserDefaults(suiteName: "ListTests-\(UUID().uuidString)")!)
     let userStore = UserStore(defaults: UserDefaults(suiteName: "ListTestsUser-\(UUID().uuidString)")!)
@@ -34,7 +36,7 @@ final class ListTestEnvironment {
     func make<Model>(_ build: () -> Model) -> Model {
         withDependencies {
             $0.ehClient = EhClient(
-                transport: transport, cookies: cookies, host: settings.galleryHostProvider.currentHost
+                transport: headStart, cookies: cookies, host: settings.galleryHostProvider.currentHost
             )
             $0.cookieStore = cookies
             $0.settings = settings

@@ -42,6 +42,9 @@ public final class AppRouter {
     /// is itself a list, the list the place menu chose. See `place`.
     public private(set) var rootPlace: Place = .start
 
+    /// The tabs shown since the bar was built. Not observed: no view reads it.
+    @ObservationIgnored private var shownTabs: Set<AppTab> = []
+
     public init() {}
 
     // MARK: Tabs
@@ -67,6 +70,8 @@ public final class AppRouter {
             // is built again, and must not do again what it was opened to do.
             selectedStack.forgetSideIntent()
             selectedTab = tab
+            // A tab's list is built when the tab is first shown, and kept.
+            if shownTabs.insert(tab).inserted { selectedStack.requestAhead([tab.source]) }
             return
         }
         let stack = stack(for: tab)
@@ -97,13 +102,16 @@ public final class AppRouter {
         home.closeSidePane()
         switch start {
         case .wall:
-            rootPlace = place == .list(.frontpage) ? .start : place
+            let kind = if case .list(let kind) = place { kind } else { GalleryListKind.frontpage }
+            let root = kind == .frontpage ? Place.start : .list(kind)
+            if root != rootPlace { home.requestAhead([kind.source]) }
+            rootPlace = root
             home.popToRoot()
         case .shelf, .ledger:
             rootPlace = .start
             switch place {
             case .start: home.popToRoot()
-            case .list(let kind): home.path = [.galleryList(kind)]
+            case .list(let kind): home.show(.galleryList(kind))
             }
         }
     }
@@ -117,6 +125,7 @@ public final class AppRouter {
             stack.closeSidePane()
         }
         selectedTab = .home
+        shownTabs = []
         rootPlace = .start
     }
 

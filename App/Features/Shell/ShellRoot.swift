@@ -81,11 +81,12 @@ private struct ShellPlaceMemory: ViewModifier {
 enum ShellLaunch {
     /// Before the first screen exists: under Ledger's first screen, the list the user was on
     /// is put over the Index, so the Index is one Back away. Nothing is read from disk: the
-    /// settings are already loaded for the first frame's colours.
+    /// settings are already loaded for the first frame's colours. The list is asked for by the
+    /// launch, once it has chosen the site (`StartStructure.firstLists`).
     static func restorePlace(in router: AppRouter) {
         @Dependency(\.settings) var settings
         guard StartStructure.style(settings) == .ledger, let place = settings.lastPlace else { return }
-        router.go(to: .list(place), start: .ledger)
+        router.home.path = [.galleryList(place)]
     }
 
     static func remember(_ place: Place, in settings: SettingsStore) {

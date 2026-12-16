@@ -1,4 +1,5 @@
 import Dependencies
+import EhCore
 import EhModels
 import EhNetworking
 import Observation
@@ -24,6 +25,7 @@ public final class StackRouter {
 
     @ObservationIgnored private var sideStorage: StackRouter?
     @ObservationIgnored @Dependency(\.ehClient) private var client
+    @ObservationIgnored @Dependency(\.filterStore) private var filterStore
 
     public init() {}
 
@@ -42,7 +44,27 @@ public final class StackRouter {
     }
 
     public func push(_ route: Route) {
+        requestAhead([route.source])
         path.append(route)
+    }
+
+    /// Leaves `route` alone over the root. A screen that is there already stays as it is.
+    func show(_ route: Route) {
+        if path.first != route { requestAhead([route.source]) }
+        path = [route]
+    }
+
+    /// Asks for the first page of lists whose screens are about to be built. Call it only then:
+    /// what no screen asks for would be a request too many. A list that needs the login asks
+    /// for nothing without it.
+    func requestAhead(_ sources: [GalleryListSource?]) {
+        let wanted = sources.compactMap(\.self).filter { !$0.requiresLogin || client.cookies.didLogin }
+        guard !wanted.isEmpty else { return }
+        client.sendAhead { builder in
+            wanted.compactMap { source in
+                source.firstPage(builder, filter: source.filterRange.map { filterStore[$0] } ?? Filter())
+            }
+        }
     }
 
     public func pop() {
@@ -59,7 +81,7 @@ public final class StackRouter {
     /// Its page is asked for at once, not when the screen has been built.
     public func open(_ gallery: Gallery, intent: DetailIntent? = nil, origin: GalleryOrigin = .list, inSidePane: Bool) {
         if let galleryURL = gallery.galleryURL, !inSidePane || sideGallery?.gid != gallery.gid {
-            client.requestGalleryDetailAhead(galleryURL: galleryURL)
+            client.sendAhead { [$0.galleryDetail(galleryURL: galleryURL)] }
         }
         guard inSidePane else {
             push(.detail(gallery, intent: intent, origin: origin))
