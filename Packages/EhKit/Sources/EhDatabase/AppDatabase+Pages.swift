@@ -51,10 +51,12 @@ extension AppDatabase {
         }
     }
 
-    /// Deletes every stored page of every gallery (logout, clearing the image caches).
+    /// Deletes every stored page of every gallery and every list's stored page (logout, clearing
+    /// the image caches).
     public func deleteAllPages() async throws {
         try await writer.write { db in
             try db.execute(sql: "DELETE FROM \(Schema.galleryPage)")
+            try db.execute(sql: "DELETE FROM \(Schema.listPage)")
         }
     }
 

@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Older list pages are numbered (`current` / `maximum`); newer ones page by the last
 /// item's timestamp and only say whether a next page exists.
-public struct PageNumber: Sendable, Hashable {
+public struct PageNumber: Sendable, Hashable, Codable {
     public var current: Int
     public var maximum: Int
     public var lastItemTimestamp: String?

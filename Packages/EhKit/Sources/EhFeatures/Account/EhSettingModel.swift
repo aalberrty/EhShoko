@@ -1,5 +1,6 @@
 import Dependencies
 import EhCore
+import EhDatabase
 import EhModels
 import EhNetworking
 import Foundation
@@ -27,6 +28,7 @@ import Observation
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.settings) private var settings
     @ObservationIgnored @Dependency(\.accountSession) private var session
+    @ObservationIgnored @Dependency(\.database) private var database
 
     public init() {}
 
@@ -114,6 +116,8 @@ import Observation
         submittingState = .loading
         do {
             apply(try await operation(client))
+            // The front page kept for the next launch may show what these settings now hide.
+            try? await database.deleteListPages()
             submittingState = .idle
         } catch is CancellationError {
             submittingState = .idle

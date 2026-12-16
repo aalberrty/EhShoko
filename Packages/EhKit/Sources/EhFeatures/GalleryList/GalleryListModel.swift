@@ -72,10 +72,10 @@ public final class GalleryListModel {
     @ObservationIgnored var loadedSite: GalleryHost?
 
     @ObservationIgnored @Dependency(\.ehClient) private var client
-    @ObservationIgnored @Dependency(\.filterStore) private var filterStore
-    @ObservationIgnored @Dependency(\.cookieStore) private var cookieStore
+    @ObservationIgnored @Dependency(\.filterStore) var filterStore
+    @ObservationIgnored @Dependency(\.cookieStore) var cookieStore
     @ObservationIgnored @Dependency(\.userStore) private var userStore
-    @ObservationIgnored @Dependency(\.database) private var database
+    @ObservationIgnored @Dependency(\.database) var database
     @ObservationIgnored @Dependency(\.settings) var settings
 
     public init(source: GalleryListSource) {
@@ -218,14 +218,35 @@ public final class GalleryListModel {
         // A next page still in flight belongs to the list being replaced.
         cancelNextPage()
         let fetch = pageFetch(from: request)
+        let stored = request == .first ? storedPage() : nil
         let signpost = PerformanceSignposts.begin(.listPage, "\(source.signpostName) first")
         let load = tasks.run(TaskKey.firstPage) { [weak self] in
             let outcome = await Outcome.of { try await signpost.markingResponses(fetch) }
             self?.finishFirstPage(outcome, token: token, previous: previous)
             signpost.end(outcome.signpostOutcome { "\($0.page.galleries.count) galleries" })
+            if case .success(let result) = outcome { await stored?.keep(result.page) }
         }
         firstPageLoad = load
+        // Only the list's very first load shows what it kept from the last launch.
+        if let stored, token == 1 {
+            tasks.run(TaskKey.storedPage) { [weak self, source] in
+                async let result = stored.read(of: source)
+                try? await Task.sleep(for: StoredListPage.patience)
+                guard let result = await result else { return }
+                self?.showStored(result, token: token, signpost: signpost)
+            }
+        }
         await load.waitUnlessCancelled()
+    }
+
+    /// Too late once the site's page is in, or the list was loaded again. A load that failed
+    /// meanwhile stays failed, and the rows show as a failed refresh's do.
+    private func showStored(_ result: PageResult, token: Int, signpost: PerformanceInterval) {
+        guard token == generation, entries.isEmpty, needsLoad else { return }
+        let state = loadingState
+        replace(with: result)
+        loadingState = state
+        signpost.event("Stored")
     }
 
     private func finishFirstPage(_ outcome: Outcome<PageResult>, token: Int, previous: LoadingState) {
@@ -366,6 +387,7 @@ public final class GalleryListModel {
     private enum TaskKey {
         static let firstPage = "firstPage"
         static let nextPage = "nextPage"
+        static let storedPage = "storedPage"
     }
 }
 

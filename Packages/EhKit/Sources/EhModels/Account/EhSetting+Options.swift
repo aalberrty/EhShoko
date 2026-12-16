@@ -46,7 +46,7 @@ extension EhSetting {
         case minimalPlus
     }
 
-    public enum FavoritesSortOrder: Int, Sendable, CaseIterable, Identifiable {
+    public enum FavoritesSortOrder: Int, Sendable, Codable, CaseIterable, Identifiable {
         case lastUpdateTime
         case favoritedTime
     }

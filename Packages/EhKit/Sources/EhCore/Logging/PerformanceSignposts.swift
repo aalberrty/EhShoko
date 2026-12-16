@@ -15,7 +15,7 @@ import os
 /// | `FirstContent` | `MainApp.init` | the first screen's rows are in its model (event `LaunchReady` in between) |
 /// | `GalleryOpen` | the gallery page's first load | its fetched page is applied (event `Stored` when the database's copy is) |
 /// | `ReaderOpen` | the reader starts | its first page is shown |
-/// | `ListPage` | a list page is requested | its galleries are applied |
+/// | `ListPage` | a list page is requested | its galleries are applied (event `Stored` when the front page's kept rows are) |
 /// | `PageTranslate` | a page's translation is begun | its patch file is written, or found (events `Found`, `Read`, `Translated`, `Text`, `Drawn`) |
 /// | `PageTranslateLoad` | the translation models start loading | they are loaded |
 /// | `CompareDrag` | a finger comes down on the Compare line's handle | it lifts |

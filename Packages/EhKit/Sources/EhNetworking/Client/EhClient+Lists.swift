@@ -25,7 +25,7 @@ extension EhClient {
 }
 
 /// One page of a gallery list and the paging information to request the next one.
-public struct GalleryListPage: Sendable {
+public struct GalleryListPage: Sendable, Codable {
     public var galleries: [Gallery]
     public var pageNumber: PageNumber
     /// The favourited galleries among `galleries`, with their folder and, on a favourites page,

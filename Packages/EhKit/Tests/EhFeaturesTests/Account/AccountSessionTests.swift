@@ -131,6 +131,7 @@ import Testing
         harness.session.cookiesDidChange()
         harness.user.apply(User(displayName: "me", favoriteCategories: [0: "Mine"]))
         try await harness.database.upsertPages([GalleryPage(gid: "1", index: 1, imageURL: URL(string: "https://a/1.jpg"))])
+        try await harness.database.saveListPage(["kept"], list: "frontpage", request: "r")
         #expect(harness.session.isLoggedIn)
 
         await harness.session.logout()
@@ -139,6 +140,7 @@ import Testing
         #expect(harness.storage.cookies?.isEmpty == true)
         #expect(harness.user.user == User())
         #expect(try await harness.database.pages(gid: "1").isEmpty)
+        #expect(try await harness.database.listPage([String].self, list: "frontpage", request: "r") == nil)
         #expect(harness.diskCacheClears.count == 1)
     }
 

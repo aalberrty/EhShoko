@@ -13,6 +13,7 @@ enum Schema {
     static let searchHistory = "searchHistory"
     static let quickSearchWord = "quickSearchWord"
     static let pageTranslation = "pageTranslation"
+    static let listPage = "listPage"
 
     static func registerMigrations(in migrator: inout DatabaseMigrator) {
         migrator.registerMigration("v1") { db in
@@ -22,6 +23,15 @@ enum Schema {
         }
         migrator.registerMigration("pageTranslation-1") { db in
             try createPageTranslationTable(db)
+        }
+        migrator.registerMigration("listPage-1") { db in
+            // The first page a list last showed, one row per list: `request` says what it answered
+            // (`GalleryListModel+StoredPage`), `page` is a JSON `GalleryListPage`.
+            try db.create(table: listPage) { table in
+                table.primaryKey("list", .text)
+                table.column("request", .text).notNull()
+                table.column("page", .jsonText).notNull()
+            }
         }
     }
 
