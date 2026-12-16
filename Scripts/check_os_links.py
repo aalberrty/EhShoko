@@ -20,6 +20,7 @@ Exit status 1 names each offending link; 0 when there is none. Needs Xcode (`xcr
 import argparse
 import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -57,13 +58,10 @@ def strong_system_links(binary):
     return links
 
 
-def minimum_version(binary):
-    """The `minos` of the binary's LC_BUILD_VERSION, e.g. "18.0"."""
-    for line in run("xcrun", "otool", "-l", str(binary)).splitlines():
-        match = re.match(r"\s+minos (\d+\.\d+)", line)
-        if match:
-            return match.group(1)
-    return None
+def minimum_version(app):
+    """The oldest iOS the app installs on, e.g. "18.0". An embedded framework may allow an older one."""
+    with (Path(app) / "Info.plist").open("rb") as handle:
+        return plistlib.load(handle).get("MinimumOSVersion")
 
 
 def tbd_path(sdk, library):
@@ -121,8 +119,7 @@ def main():
         print(f"check_os_links: no Mach-O files in {options.app}", file=sys.stderr)
         return 1
     links = {binary: strong_system_links(binary) for binary in binaries}
-    minimum = min((v for v in map(minimum_version, binaries) if v),
-                  key=lambda v: [int(p) for p in v.split(".")], default=None)
+    minimum = minimum_version(options.app)
     if options.runtime_root:
         roots = [(Path(root).name, root) for root in options.runtime_root]
     else:
