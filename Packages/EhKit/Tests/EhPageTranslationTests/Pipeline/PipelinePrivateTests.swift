@@ -388,7 +388,7 @@ import Testing
     // MARK: What was measured
 
     /// The lines read exactly on the 17 pages on disk (130 of the 149 lines), measured on
-    /// this Mac on 2026-11-20. The tests fail when a change reads fewer.
+    /// this Mac. The tests fail when a change reads fewer.
     ///
     /// - KoharuLayout 2XL with CPT v2: 98 with every box read, where the research's run
     ///   (PyTorch, every box) read 102 of the same lines; 79 with text boxes only and 83 with

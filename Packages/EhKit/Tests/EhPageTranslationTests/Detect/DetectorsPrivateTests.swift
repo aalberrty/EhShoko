@@ -192,10 +192,9 @@ extension RTMDetDetector: RunnableDetector {}
         #expect(pages.share >= pageRate, "\(test.name) pages: \(pages)")
     }
 
-    // The floors are what this code measured on 2026-11-15 and again on 2026-11-19 (the runs are
-    // deterministic on this Mac). The fp32 rates equal the research's Swift code on its own inputs;
-    // the fp16 rates are above the phone's (2XL 90.4% and 77.3%, YOLO26s 98%, v4-s 98.9% and 95.3%,
-    // RTMDet2 91.2%).
+    // The floors are what this code measured (the runs are deterministic on this Mac). The fp32
+    // rates equal the research's Swift code on its own inputs; the fp16 rates are above the phone's
+    // (2XL 90.4% and 77.3%, YOLO26s 98%, v4-s 98.9% and 95.3%, RTMDet2 91.2%).
 
     @Test func koharuLayout2XL() async throws {
         try await Self.check(Self.k2xl, macRate: 1, fp16InputRate: 0.954, pageRate: 0.81) // 605/634, 469/579

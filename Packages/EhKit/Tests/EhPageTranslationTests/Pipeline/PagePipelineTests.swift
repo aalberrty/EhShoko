@@ -133,7 +133,7 @@ import Testing
         let stored = text.translation(gid: "1", pageIndex: 1, modelSetKey: on.key, createdAt: .now)
         #expect(stored.regions.map(\.isTranslated) == [true, true, true])
 
-        // Off, today's rule: the same page keeps its sound effect unread.
+        // Off: the same page keeps its sound effect unread.
         let off = try await Self.pipeline(texts: texts, translations: translations, rules: PipelineRules(.default))
             .text(of: page)
         #expect(off.blocks.map(\.translation) == ["你好", "诶", ""])

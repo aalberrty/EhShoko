@@ -1,7 +1,7 @@
 #if DEBUG || HARNESS
 import Foundation
 
-/// A run's figures against the budgets of the translation README's section 12. Each check
+/// A run's figures against the translation budgets. Each check
 /// says whether it is a budget figure at all: a debug build or a simulator never is.
 nonisolated struct TranslationHarnessSummary: Codable, Sendable {
     struct Statistic: Codable, Sendable {
@@ -129,7 +129,7 @@ nonisolated struct TranslationHarnessSummary: Codable, Sendable {
         var checks: [Check] = []
         func seconds(_ ms: Double) -> String { String(format: "%.2f s", ms / 1_000) }
         // A language model's time for a page and its memory are measured and shown, not
-        // budgeted (README section 12), so the default translator's limits are not put to it.
+        // budgeted, so the default translator's limits are not put to it.
         let isLanguageModel = result.setup?.translatorUnits == "llama.cpp"
         if let neural = summary.neural, !isLanguageModel {
             checks.append(Check(

@@ -1,4 +1,4 @@
-/// Shelf's first screen and the gallery sheet in each look, for what the plan's walk does not
+/// Shelf's first screen and the gallery sheet in each look, for what `PlanWalk` does not
 /// pass through: History from Home, the Front Page's filter pill, pull to refresh, re-selecting
 /// a tab, Continue's card, and Sign in over a link's gallery sheet closed with one Close.
 /// Run them with the `offline` fixture: signed out, Rate asks to sign in.

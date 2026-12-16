@@ -2,8 +2,7 @@
 import Darwin
 import Foundation
 
-/// CPU time and process age for the probes that measure a screen from inside the app (the
-/// offer after install, the setup wizard).
+/// CPU time and process age for the probes that measure a screen from inside the app.
 nonisolated enum HarnessCPU {
     /// The process's and the calling thread's CPU time over `seconds`, in ms per second:
     /// "over 3.0 s: CPU 12.3 ms/s (main thread 4.5 ms/s)". Call it on the main actor for the

@@ -1,10 +1,10 @@
-/// Every walk, by set (`PLAN.md`, the walk under I5):
+/// Every walk, by set:
 ///
 /// | Set | Walks |
 /// |---|---|
 /// | `presets` | The plan's walk under each preset: `preset-shelf`, `preset-wall`, `preset-ledger`. |
 /// | `swaps` | From each preset, each other part set to each of its other values (15 per preset, 45): `swap-<preset>-<part>-<value>`, e.g. `swap-shelf-list-wall`. |
-/// | `mixes` | The six heaviest mixes of the plan's table: `mix-1` … `mix-6`. |
+/// /// | `mixes` | The six heaviest mixes: `mix-1` … `mix-6`. |
 /// | `device` | The steps done once per device, not per walk: `device-options`, `device-wizard-apply`, `device-wizard-close`, `device-storyboards`, `device-offer`, `device-closing`. |
 /// | `a11y` | The accessibility audit of each screen group under each preset: `a11y-shelf`, `a11y-wall`, `a11y-ledger` (`AccessibilityWalks`). Not part of `all`. |
 /// | `pushes` | Shelf's list pushed over each gallery design under each bar and in a link's gallery sheet (`PushWalks`); not in `all`. |
@@ -109,7 +109,7 @@ enum WalkCatalogue {
 
     // MARK: The six heaviest mixes
 
-    /// The plan's table; search and library follow the list's design.
+    /// Search and library follow the list's design.
     static let mixes: [Choices] = [
         mix(.command, start: .shelf, list: .wall, gallery: .wall, reader: .ledger, look: .wall, density: .large),
         mix(.tabs, start: .wall, list: .wall, gallery: .shelf, reader: .wall, look: .shelf, density: .small),

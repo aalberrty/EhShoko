@@ -9,8 +9,7 @@ import Testing
 /// Nothing here prints or stores a page's text, and the pictures it makes go to the private
 /// reports folder only.
 @Suite(.privateFolder, .serialized) struct RenderPrivateTests {
-    /// Where this task's private results go: beside the translation folder, never inside
-    /// the repository.
+    /// Where private results go: beside the translation folder, never inside the repository.
     static func reports(_ folder: PrivateFolder) throws -> URL {
         let url = folder.root.deletingLastPathComponent().appending(path: "reports/MT5")
         try FileManager.default.createDirectory(at: url.appending(path: "pages"), withIntermediateDirectories: true)
@@ -180,7 +179,7 @@ import Testing
         }
     }
 
-    /// Measured on the development Mac: see the task's report.
+    /// Measured on the development Mac.
     static let minimumPSNROnCPU = 50.0
     static let largestDifferenceOnCPU = 2
     static let minimumPSNROnGPU = 32.0

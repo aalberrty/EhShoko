@@ -4,7 +4,6 @@ import Foundation
 import Testing
 
 @Suite struct MorphologyTests {
-    /// A plane with the given pixels set.
     private func plane(width: Int, height: Int, set: [(Int, Int)]) -> [UInt8] {
         var plane = [UInt8](repeating: 0, count: width * height)
         for (x, y) in set { plane[y * width + x] = 1 }

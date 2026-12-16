@@ -34,7 +34,6 @@ import Testing
         #expect(undated.firstDate == nil)
     }
 
-    /// The summary agrees with the lines the log viewer shows.
     @Test func theCountMatchesTheViewersLines() async throws {
         let directory = TemporaryLogDirectory()
         defer { directory.cleanUp() }

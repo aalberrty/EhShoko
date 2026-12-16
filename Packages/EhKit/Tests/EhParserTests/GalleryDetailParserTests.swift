@@ -192,8 +192,8 @@ struct GalleryDetailFailureTests {
     }
 }
 
-/// Ledger draws weak tags with a dashed underline: the site marks them with the `gtl` (dashed)
-/// and `gtw` (dotted) border classes; `gt` is a strong tag.
+/// The site marks weak tags with the `gtl` (dashed) and `gtw` (dotted) border classes; `gt` is a
+/// strong tag.
 struct TagWeaknessParserTests {
     @Test func theDetailFixtureHasOnlyStrongTags() throws {
         let (_, state) = try Parser.parseGalleryDetail(doc: parserFixture("Gallery/GalleryDetail.html"), gid: "2725078")

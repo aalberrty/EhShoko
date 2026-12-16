@@ -82,7 +82,7 @@ import Testing
             after: page(["5", "4"], PageNumber(lastItemTimestamp: "1700", isNextButtonEnabled: true)),
             of: source, requested: .first
         ) == .after(lastID: "4", timestamp: "1700"))
-        // Legacy: no "load more" when the timestamp could not be parsed.
+        // No "load more" when the timestamp could not be parsed.
         #expect(GalleryListPaging.nextRequest(
             after: page(["5", "4"], PageNumber(isNextButtonEnabled: true)), of: source, requested: .first
         ) == nil)

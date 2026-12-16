@@ -7,7 +7,7 @@ import Testing
 
 /// The opt-in tier for the language models: the real files through llama.cpp, against the run
 /// whose outputs were compared blind (`PrivateTranslationFolder`). Serialized, because each
-/// model maps gigabytes and uses every core it is given.
+/// model maps gigabytes and uses every core.
 @Suite(.privateTranslationFolder, .serialized) struct LlamaGenerationEnginePrivateTests {
     init() {
         LlamaTestEnvironment.keepMetalOff()
@@ -100,17 +100,15 @@ import Testing
 
     // MARK: The compared pages, translated
 
-    /// Each named model translates the 139 lines of the compared pages, a page a request as
-    /// then. Every line comes back; how many equal the compared run's is counted and written
-    /// down, not required. That run reproduces line for line with llama.cpp's own builds for
-    /// Intel Macs, which compute with AVX2; another instruction set or a GPU gives other last
-    /// digits, the likeliest token changes somewhere on most pages, and the page goes on
-    /// differently from there.
+    /// Each named model translates the 139 lines of the compared pages, a page a request as then.
+    /// Every line comes back; how many equal the compared run's is counted and written down, not
+    /// required: that run was computed with AVX2 on Intel Macs, and another instruction set or a
+    /// GPU gives other last digits and so, somewhere on most pages, another token.
     ///
-    /// The results are written after every page, and a run that was stopped goes on from the
-    /// pages it has. A greedy run (`PrivateTranslationFolder.isGreedy`) is kept apart and is
-    /// for comparing with a greedy run of another build; against the compared outputs, which
-    /// were drawn, its count of equal lines says nothing.
+    /// The results are written after every page, and a stopped run goes on from the pages it has.
+    /// A greedy run (`PrivateTranslationFolder.isGreedy`) is kept apart: it is for comparing with a
+    /// greedy run of another build, and its count of equal lines says nothing against the compared
+    /// outputs, which were drawn.
     @Test(.languageModelComparison, .timeLimit(.minutes(480)), arguments: LanguageModelCandidate.asked)
     func translatesTheComparedPages(candidate: LanguageModelCandidate) async throws {
         let name = candidate.name + (PrivateTranslationFolder.isGreedy ? "-greedy" : "")

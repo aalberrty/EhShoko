@@ -9,8 +9,7 @@ import UIKit
 /// delay and sometimes fail, so every state of the engine can be reached by hand.
 ///
 /// Page states live outside observation on purpose. The engine asks for them when it needs
-/// them and is told about changes page by page through the proxy, which is exactly how the real
-/// reader model is meant to drive it.
+/// them and is told about changes page by page through the proxy.
 ///
 /// With a recorder attached, every call the engine makes is written down
 /// (`ReaderHarnessRecorder`). That is why what the engine asks (`pageCount`, `hasTrailer`) is
@@ -114,7 +113,7 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         resetPages()
     }
 
-    /// Forgets every resolved URL, like the legacy "reload all images".
+    /// Forgets every resolved URL.
     func resetPages() {
         resolving.values.forEach { $0.cancel() }
         resolving = [:]
@@ -186,8 +185,7 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         return showsClosingSlot
     }
 
-    // The two members for the page status views are not recorded: they are not page calls,
-    // and a record must stay comparable with one made before they existed.
+    // The two members for the page status views are not recorded: they are not page calls.
 
     /// The harness's pages fail as if the site could not be reached.
     func failureReason(at page: Int) -> AppError? {

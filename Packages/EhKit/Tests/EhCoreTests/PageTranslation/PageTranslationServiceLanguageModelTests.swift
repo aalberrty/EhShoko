@@ -123,7 +123,6 @@ import Testing
 
     // MARK: How far ahead
 
-    /// On screen, one page ahead, then the page before; nothing further ahead.
     @Test func onePageAheadThenThePageBefore() async throws {
         let (world, ledger) = try await Self.world()
         let service = world.service()

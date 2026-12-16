@@ -45,7 +45,7 @@ import Testing
         try await eventually("the repaint model to be loaded") { await isReady(service) }
 
         #expect(world.value(\.inpainterLoads) == 1)
-        // No detector, reader or translator for a stored page, as before.
+        // No detector, reader or translator for a stored page.
         #expect(world.pipelineLoads.isEmpty)
     }
 

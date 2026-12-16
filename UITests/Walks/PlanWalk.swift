@@ -1,4 +1,4 @@
-/// The plan's walk (`PLAN.md`, the paragraph after I5), for one set of design choices:
+/// The plan's walk, for one set of design choices:
 /// launch; scroll the first screen two screens down and back; open a second list; open a
 /// gallery; open the reader, turn three pages, show and hide the controls, close; favourite
 /// and unfavourite from the gallery page; open comments and return; search for a tag from

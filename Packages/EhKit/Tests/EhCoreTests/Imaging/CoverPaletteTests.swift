@@ -25,7 +25,7 @@ import Testing
 
         let palette = try #require(CoverPaletteExtractor.palette(fromRGBA: rgba(pixels)))
 
-        // The mockup's "darker orange and teal".
+        // A darker orange and a teal.
         #expect(palette.colors[3].isClose(to: orange.rgb(scaledBy: 0.72)))
         #expect(palette.colors[4].isClose(to: teal.rgb(scaledBy: 0.72)))
     }

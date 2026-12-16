@@ -6,11 +6,10 @@ import Testing
 /// What putting a large file together holds in memory: a part file is hashed again from
 /// its start when a download goes on, and each range is read into it block by block.
 ///
-/// The blocks a file handle gives stay alive until a pool is emptied. Without a pool for
-/// each block they add up to everything that was read: 386 MB for a part file of 384 MB,
-/// against 6 MB with the pools. The memory is the whole
-/// process's, and other tests run beside these, so the limit is half of what is read: far
-/// above what the other tests take in a second or two, far below what the blocks would.
+/// The blocks a file handle gives stay alive until a pool is emptied. Without a pool for each
+/// block they add up to everything that was read: 386 MB for a part file of 384 MB, against 6 MB
+/// with the pools. Other tests run beside these in the same process, so the limit is half of
+/// what is read: far above what they take in a second or two, far below what the blocks would.
 @Suite(.serialized) struct ModelPartFileMemoryTests {
     private static let megabyte: Int64 = 1 << 20
     private static let read: Int64 = 512

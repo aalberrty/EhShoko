@@ -5,9 +5,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The part harness (`Design/designs/README.md` section 11.3): one part, in the design under
-/// test, inside each variant of its surroundings that the contract distinguishes, so that a
-/// part proves it meets the contract without running every combination of designs.
+/// The part harness: one part, in the design under test, inside each variant of its
+/// surroundings, so that a part proves it works in all of them without running every
+/// combination of designs.
 ///
 /// It is the real shell around the part: the same stack, bottom chrome host, side pane, bars
 /// and presentations, on routers and settings of its own, so nothing the user chose changes.
@@ -99,7 +99,7 @@ struct PartHarnessView: View {
     }
 }
 
-/// The contract's size class follows the container, which the harness narrows.
+/// The size class follows the container, which the harness narrows.
 private struct PartHarnessWidthClass: ViewModifier {
     let width: Int
 

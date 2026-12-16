@@ -22,10 +22,8 @@ final class LanguageModelLedger: Sendable {
     /// How many models were made, and how many of them still exist.
     var loaded: Int { state.withLock(\.loaded) }
     var alive: Int { state.withLock(\.alive) }
-    /// Every prompt a model was given, in order.
     var prompts: [String] { state.withLock(\.prompts) }
     var maxTokens: [Int] { state.withLock(\.maxTokens) }
-    /// The answers being generated now.
     var generating: Int { state.withLock(\.generating) }
     /// The answers that ended because they were stopped or their task was cancelled.
     var stoppedAnswers: Int { state.withLock(\.stoppedAnswers) }

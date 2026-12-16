@@ -4,7 +4,7 @@
 /// The lists load through the harness's client (`-HarnessNetwork YES`, with its latency), so the
 /// placeholders shimmer while the first page loads, as on the site. The first gallery's row is
 /// watched with no touch at rest, after a slow drag, and on an iPad turned on its side. An
-/// endless animation started in a placeholder's `onAppear` once took the scroll view's top
+/// endless animation started in a placeholder's `onAppear` took the scroll view's top
 /// inset with it, and the list then slid up and down by about a title's height for good: on an
 /// iPad, where Shelf's list is a grid, under Shelf's Home and wherever Shelf's grid is the list.
 ///

@@ -5,9 +5,9 @@ import XCTest
 ///
 /// A phone's screen turns only while the reader is open with "Allow landscape" on, and the
 /// large phones (Pro Max, Plus) get regular width on their side. Under Ledger's first screen
-/// the shell then had another layout, the Index as a column beside the list, and building it
-/// threw the stack's screens away: a reader opened from one of them closed, and a screen under
-/// any reader was built and loaded again.
+/// the shell then has another layout, the Index as a column beside the list, and building it
+/// must not throw the stack's screens away: a reader opened from one of them would close, and a
+/// screen under any reader would be built and loaded again.
 ///
 /// | Walk | What |
 /// |---|---|
@@ -22,11 +22,8 @@ import XCTest
 /// Each runs under the Ledger preset with `<start>` as its first screen and `<bar>` as its bar.
 /// The set `turns` holds the walks under Ledger's first screen, where the list is on the Home
 /// stack whose layout changed, and two under Shelf's, where nothing did: a gallery page, and a
-/// row of the Top tab's root list. Under the tabs bar the side pane once went into each tab,
-/// and what a tab's root screen presented was built again when the width class changed (the
-/// reader opened from a row, when the phone came upright). On an iPad the device turns too, and
-/// nothing there changes the width class: the walks pass through the same steps. Under Shelf's
-/// first screen the gallery is in the side pane there, and the tab bar becomes the sidebar.
+/// row of the Top tab's root list. On an iPad the device turns too, and nothing there changes
+/// the width class: the walks pass through the same steps.
 enum TurnWalks {
     enum Opener: String, CaseIterable {
         case page, row, `continue`, sheet

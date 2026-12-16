@@ -5,11 +5,11 @@ import SwiftUI
 /// black screen with one dim line that keeps moving.
 ///
 /// A session records on a phone nobody touches, and between recordings the Mac saves a trace
-/// for a while. Left alone the phone would sit on its home screen at full brightness, which
-/// is what burnt an OLED display once; locked, it would need its owner for the next
-/// recording. So `Scripts/measure.sh rest` launches this instead: nearly every pixel is off,
-/// the line is dim and never rests on the same pixels, and the screen stays awake (the gate
-/// switches the idle timer off for every harness), so the next recording starts by itself.
+/// for a while. Left alone the phone would sit on its home screen at full brightness; locked, it
+/// would need its owner for the next recording. So `Scripts/measure.sh rest` launches this
+/// instead: nearly every pixel is off, the line is dim and never rests on the same pixels, and
+/// the screen stays awake (the gate switches the idle timer off for every harness), so the next
+/// recording starts by itself.
 ///
 /// `-HarnessRestLabel <text>` is the line's second half: what the session is doing.
 struct HarnessRestView: View {

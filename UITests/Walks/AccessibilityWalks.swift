@@ -1,5 +1,5 @@
 /// The accessibility pass's audit: under each preset, XCUITest's `performAccessibilityAudit()`
-/// (the `audit` step) on the screens of each part, the way the plan's walk reaches them: the
+/// (the `audit` step) on the screens of each part, the way `PlanWalk` reaches them: the
 /// first screen, a second list, a gallery page, the reader with its controls, search, the
 /// library, Settings and Experience. The audits report and never fail the walk; their
 /// attachments (`<walk>__audit-<nn>-<screen>`) list the issues.

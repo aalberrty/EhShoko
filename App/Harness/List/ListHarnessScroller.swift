@@ -14,11 +14,10 @@ import UIKit
 /// It marks the run as the `HarnessScroll` signpost interval (category `Harness`), which
 /// `measure.sh` uses to bound the hitches it counts.
 ///
-/// It also counts late display-link frames, for the probes that have nothing better
-/// (`SettingsProbe`). That count is no measure of a list: it misses
-/// every update that overruns its frame by less than half a frame, which is most of what a
-/// list does (it read 0 to 2 ms/s where Instruments counted 113), so the list harness's
-/// result and `measure.sh` no longer carry it.
+/// It also counts late display-link frames, for the probes that have nothing better. That count
+/// is no measure of a list: it misses every update that overruns its frame by less than half a
+/// frame, which is most of what a list does (it read 0 to 2 ms/s where Instruments counted
+/// 113).
 @MainActor
 final class ListHarnessScroller: NSObject {
     nonisolated struct Result: Sendable {

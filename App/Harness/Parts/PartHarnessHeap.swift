@@ -3,8 +3,8 @@ import Darwin
 import Foundation
 import ObjectiveC
 
-/// The memory check of `Design/designs/README.md` section 9.2, from inside the app: which
-/// objects of a per-design type are alive, by class, with their counts. It is what
+/// The memory check from inside the app: which objects of a per-design type are alive, by
+/// class, with their counts. It is what
 /// `heap <pid> | grep -E '(Shelf|Wall|Ledger|TabsBar|CommandBar)[A-Z]'` lists, for where
 /// `heap` cannot be used: it needs the developer tools' access to another process, which a
 /// Mac may not grant for a simulator's processes and a device never does.
@@ -14,7 +14,7 @@ import ObjectiveC
 /// with a design's prefix: the type itself, or a generic class around it, such as the box
 /// SwiftUI keeps a view's `@State` in. Structs that are not boxed do not show, as with `heap`.
 enum PartHarnessHeap {
-    /// The prefixes per-design types carry (`CLAUDE.md`, "Names").
+    /// The prefixes per-design types carry.
     private static let prefixes = ["Shelf", "Wall", "Ledger", "TabsBar", "CommandBar"]
 
     /// One line per class with live instances, most first; a line saying so when none.

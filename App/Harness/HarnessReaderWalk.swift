@@ -82,10 +82,10 @@ nonisolated struct HarnessReaderWalkPlan: Sendable {
 }
 
 /// Reads a gallery in the real reader with nobody at the device, for the memory the reader
-/// holds while it is open and gives back after it closed: the real `ReaderScreen` and
-/// `ReaderModel`, the real translation service, pages from the site. Two launches, the same
-/// link: `-HarnessReaderWalk plain`, then `translated`, so that what translation adds is read
-/// like for like.
+/// holds while it is open and gives back after it closed: the real `ReaderScreen`,
+/// `ReaderModel` and translation service, with pages from the site. Two launches of the same
+/// link, `-HarnessReaderWalk plain` and then `translated`, so that what translation adds is
+/// read like for like.
 ///
 /// A walk: the gallery's sheet lies still, the reader opens at the linked page, the first
 /// page shows (and, translated, Translate is pressed and the page's translation waited for),

@@ -4,7 +4,7 @@ import EhModels
 import Foundation
 
 /// How the part harness is set up: the part under test, the design of every part, and the
-/// surroundings the contract distinguishes (`Design/designs/README.md` section 11.3). From
+/// surroundings it is tried in. From
 /// Laboratory every field starts at its default and is changed on the harness's panel; a
 /// launch with `-Harness part` reads them from the launch arguments, so a walk can be
 /// scripted:

@@ -6,9 +6,8 @@ import Foundation
 import Testing
 @testable import EhCore
 
-/// The stages an environment has when none is given: the real ones, which the service's
-/// other tests replace. They are run here because they were once wrong without anyone
-/// calling them: written as default arguments, their closures were miscompiled.
+/// The stages an environment has when none is given: the real ones. They are run here because,
+/// written as default arguments, their closures were miscompiled.
 @Suite struct PageTranslationEnvironmentTests {
     static func environment() async throws -> PageTranslationEnvironment {
         let database = try await TestDatabase.inMemory()

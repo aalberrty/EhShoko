@@ -60,11 +60,10 @@ import Testing
 }
 
 enum LlamaTestEnvironment {
-    /// llama.cpp starts its Metal backend with the first model of a process, even for a file
-    /// that is not there, and on a machine that has not run it before that means compiling
-    /// its shader libraries: long enough on GitHub's Macs to fail other suites' timed tests.
-    /// With no Metal device it does not start. The opt-in tests may use the GPU, so with
-    /// their folder given Metal stays as it is.
+    /// Keeps llama.cpp's Metal backend from starting, as `TinyModel.keepMetalOff()` does in the
+    /// EhLlama tests: its first start compiles shader libraries, long enough on GitHub's Macs to
+    /// fail other suites' timed tests. The opt-in tests may use the GPU, so with their folder given
+    /// Metal stays as it is.
     static func keepMetalOff() {
         _ = metalIsOff
     }

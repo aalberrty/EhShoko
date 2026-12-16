@@ -81,7 +81,7 @@ import Testing
         #expect(detail.description == "西方的这类是 misc 类别。")
         #expect(detail.imageURLs.map(\.absoluteString)
             == ["https://ehwiki.org/images/b/be/flowchartChinese.png"])
-        // Legacy's `URL(string:)` percent-encodes the existing escapes again; kept as is.
+        // `URL(string:)` percent-encodes the existing escapes again; kept as is.
         #expect(detail.links.map(\.absoluteString) == [
             "https://zh.wikipedia.org/wiki/%E4%B8%89%E5%9B%BD%E6%BC%94%E4%B9%89_%2528%E5%8A%A8%E7%94%BB%2529"
         ])

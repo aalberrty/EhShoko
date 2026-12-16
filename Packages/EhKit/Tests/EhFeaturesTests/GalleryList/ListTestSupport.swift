@@ -46,7 +46,6 @@ final class ListTestEnvironment {
         }
     }
 
-    /// Query value `name` of request `index`.
     func query(_ name: String, ofRequest index: Int) -> String? {
         let requests = transport.requests
         guard requests.indices.contains(index), let url = requests[index].url else { return nil }
@@ -86,7 +85,6 @@ nonisolated enum ListFixture {
         return .html(html)
     }
 
-    /// A page without galleries and without a next page.
     static let lastEmptyPage = StubTransport.Reply.html("<html><body></body></html>")
 }
 
@@ -150,7 +148,6 @@ extension Fixture {
 }
 
 extension GalleryListModel {
-    /// What the list area shows.
     enum Phase: Equatable {
         case notLoggedIn
         case loading
@@ -167,6 +164,5 @@ extension GalleryListModel {
 }
 
 extension Array where Element == GalleryEntry {
-    /// The entries' galleries, for tests about which galleries a list holds.
     var galleries: [Gallery] { map(\.gallery) }
 }

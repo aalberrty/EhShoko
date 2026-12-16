@@ -41,7 +41,6 @@ struct DetailEnvironment {
         coverURL: nil, galleryURL: galleryURL
     )
 
-    /// The same gallery as listed by exhentai.org.
     static let exhentaiGallery = gallery.moved(to: URL(string: "https://exhentai.org/g/2725078/abcdef0123/")!)
 
     /// Runs `body` with this environment's dependencies; models created inside keep them.
@@ -79,7 +78,6 @@ struct DetailEnvironment {
         with { GalleryDetailModel(gallery: gallery, intent: intent) }
     }
 
-    /// A model that has loaded the detail fixture.
     func loadedDetailModel(
         fixture: String = "Parser/Gallery/GalleryDetail.html", intent: DetailIntent? = nil
     ) async -> GalleryDetailModel {
@@ -99,7 +97,6 @@ struct DetailEnvironment {
         cookies.setOrEditCookie(for: GalleryHost.ehentai.url, name: "ipb_pass_hash", value: "hash")
     }
 
-    /// Requests whose path is `path` and method `method`.
     func requests(_ method: String, path: String) -> [URLRequest] {
         transport.requests.filter {
             ($0.httpMethod ?? "GET") == method && $0.url?.path(percentEncoded: false) == path
@@ -161,7 +158,6 @@ struct InstantClock: Clock {
     }
 }
 
-/// The JSON body of a request, for API calls.
 func jsonBody(_ request: URLRequest) -> [String: Any] {
     guard let body = request.httpBody,
           let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
@@ -169,7 +165,6 @@ func jsonBody(_ request: URLRequest) -> [String: Any] {
     return object
 }
 
-/// The form body of a request as a string.
 func formBody(_ request: URLRequest) -> String {
     request.httpBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
 }
