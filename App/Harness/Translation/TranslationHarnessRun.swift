@@ -183,11 +183,12 @@ actor TranslationHarnessRun {
 
     /// Deletes what the harnesses of a sitting made: this one's folder (pages, results, the
     /// model files an earlier build received) and cache, and the reader harness's reports and
-    /// made-up patch files, and the footprint log. All of it is in folders the app made.
+    /// made-up patch files, and the footprint log of an earlier build's reader walk. All of it
+    /// is in folders the app made.
     private func clean() async -> String {
         try? FileManager.default.removeItem(at: TranslationHarnessOptions.folder)
         try? FileManager.default.removeItem(at: ReaderHarnessFiles.directory)
-        try? FileManager.default.removeItem(at: HarnessFootprintLog.fileURL)
+        try? FileManager.default.removeItem(at: URL.cachesDirectory.appending(path: "ListHarness/footprint-log.txt"))
         await TranslationHarnessCache.remove()
         return "\(options.label) · the harness's pages, model files, results and cache are deleted"
     }
