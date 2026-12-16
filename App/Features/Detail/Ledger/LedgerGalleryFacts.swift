@@ -211,9 +211,7 @@ extension LedgerGalleryFacts.Values {
         guard let detail else { return nil }
         self.detail = detail
         pagesRead = readingProgress ?? 0
-        isTranslated = tags.contains { tag in
-            tag.namespace == .language && tag.contents.contains { $0.text == "translated" }
-        }
+        isTranslated = tags.sayTranslated
         parodies = tags.first { $0.namespace == .parody }?.contents.map(\.firstLetterCapitalizedText) ?? []
     }
 }

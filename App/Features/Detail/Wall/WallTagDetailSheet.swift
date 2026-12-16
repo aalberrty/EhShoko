@@ -2,8 +2,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-private typealias MenuTitles = L10n.Localizable.DetailView.ContextMenu.Button
-
 /// Tag detail (`wall.md` section 4, "Child screens"): a sheet at the medium height with the
 /// tag's namespace beside its dot, its translated name, the description and images, then what
 /// can be done with it as pills: search the tag and, signed in, vote on it. The translation's
@@ -85,7 +83,7 @@ struct WallTagDetailSheet: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: Tokens.Spacing.small) {
                 ForEach(detail.imageURLs, id: \.self) { url in
-                    RemoteImage(url: url, size: CGSize(width: 110, height: 110 / Tokens.Aspect.preview), cornerRadius: 6)
+                    RemoteImage(url: url, width: 110, height: 110 / Tokens.Aspect.preview, cornerRadius: 6)
                 }
             }
         }
@@ -102,16 +100,8 @@ struct WallTagDetailSheet: View {
                 stack?.push(.search(keyword: chip.searchKeyword))
             }
             if model.isLoggedIn {
-                if chip.hasVote {
-                    pill(
-                        MenuTitles.withdrawVote,
-                        systemImage: chip.content.isVotedUp ? "hand.thumbsup.fill" : "hand.thumbsdown.fill"
-                    ) {
-                        model.voteTag(chip, vote: chip.withdrawVote)
-                    }
-                } else {
-                    pill(MenuTitles.voteUp, systemImage: "hand.thumbsup") { model.voteTag(chip, vote: 1) }
-                    pill(MenuTitles.voteDown, systemImage: "hand.thumbsdown") { model.voteTag(chip, vote: -1) }
+                ForEach(chip.votes) { vote in
+                    pill(vote.title, systemImage: vote.systemImage) { model.voteTag(chip, vote: vote.id) }
                 }
             }
         }

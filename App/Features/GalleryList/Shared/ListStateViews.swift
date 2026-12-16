@@ -138,9 +138,12 @@ struct ListEmptyState: View {
             }
         } actions: {
             if let filters {
-                FiltersButton(action: filters)
-                    .statusSecondaryButtonStyle(actionForm)
-                    .buttonBorderShape(.capsule)
+                Button(
+                    L10n.Localizable.ToolbarItem.Button.filters, systemImage: "line.3.horizontal.decrease",
+                    action: filters
+                )
+                .statusSecondaryButtonStyle(actionForm)
+                .buttonBorderShape(.capsule)
             }
         }
     }
@@ -149,18 +152,12 @@ struct ListEmptyState: View {
 /// The first page failed: the shared error view with Retry and, when the design offers it and
 /// the error is a network error, "Open History" (Wall).
 struct ListFailedState: View {
-    private let error: AppError
-    private let retry: () -> Void
-    private let openHistory: (() -> Void)?
+    let error: AppError
+    let retry: () -> Void
+    var openHistory: (() -> Void)?
     @Environment(\.look) private var look
     @Environment(\.statusActionForm) private var actionForm
     @Environment(\.onTint) private var onTint
-
-    init(error: AppError, retry: @escaping () -> Void, openHistory: (() -> Void)? = nil) {
-        self.error = error
-        self.retry = retry
-        self.openHistory = openHistory
-    }
 
     var body: some View {
         if let openHistory, error.isNetworkError {

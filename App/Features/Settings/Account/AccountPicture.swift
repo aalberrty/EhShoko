@@ -19,7 +19,7 @@ struct AccountPicture<Fallback: View>: View {
     var body: some View {
         if let url = pictures.fileURL(named: fileName) {
             KFImage(source: .provider(LocalFileImageDataProvider(fileURL: url, cacheKey: fileName)))
-                .setProcessor(DownsampleProcessor(pixelSize: CGSize(width: size * displayScale, height: size * displayScale)))
+                .setProcessor(DownsampleProcessor(size: CGSize(width: size, height: size), scale: displayScale))
                 .cacheMemoryOnly()
                 .scaleFactor(displayScale)
                 .placeholder { fallback() }

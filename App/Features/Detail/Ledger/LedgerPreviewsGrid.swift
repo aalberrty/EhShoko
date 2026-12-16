@@ -11,16 +11,11 @@ struct LedgerPreviewsGrid: View {
     let detail: GalleryDetailModel
 
     @State private var model: PreviewsModel
-    @Environment(StackRouter.self) private var stack: StackRouter?
-    @Environment(AppRouter.self) private var appRouter: AppRouter?
     @Environment(\.look) private var look
 
     init(detail: GalleryDetailModel) {
         self.detail = detail
-        _model = State(initialValue: PreviewsModel(
-            gallery: detail.gallery, pageCount: detail.pageCount, config: detail.previewConfig,
-            previewURLs: detail.previewURLs
-        ))
+        _model = State(initialValue: PreviewsModel(detail))
     }
 
     var body: some View {
@@ -54,44 +49,7 @@ struct LedgerPreviewsGrid: View {
             }
         }
         .background { look.background.ignoresSafeArea() }
-        .navigationTitle(L10n.Localizable.PreviewsView.Title.previews)
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await model.load() }
-        .readerCover(
-            item: reading, detail: detail,
-            source: { request in request.page.map { .preview(gid: request.gallery.gid, page: $0) } },
-            onExit: leaveReader
-        )
-        .sensoryFeedback(.impact(weight: .light), trigger: model.readerDestination) { _, destination in
-            destination != nil
-        }
-        .previewsZoomScope()
-    }
-
-    /// The reader the grid asked for, as the cover presents it.
-    private var reading: Binding<ReadingRequest?> {
-        Binding(
-            get: {
-                guard case .reader(let page)? = model.readerDestination else { return nil }
-                return ReadingRequest(gallery: model.gallery, page: page)
-            },
-            set: { if $0 == nil { model.readerDestination = nil } }
-        )
-    }
-
-    /// Where the reader's closing page leads from here: back to the gallery page, its
-    /// comments, a search, or signing in.
-    private func leaveReader(_ exit: ReaderExit) {
-        switch exit {
-        case .gallery:
-            stack?.pop()
-        case .comments:
-            detail.destination = .comments(scrollTo: nil)
-        case .search(let keyword):
-            stack?.push(.search(keyword: keyword))
-        case .signIn:
-            appRouter?.presentSignIn()
-        }
+        .previewsScreen(model, detail: detail, keepsUnderComments: true)
     }
 }
 

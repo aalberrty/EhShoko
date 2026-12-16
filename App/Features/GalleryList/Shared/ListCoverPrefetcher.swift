@@ -32,7 +32,7 @@ final class ListCoverPrefetcher {
     private var watermark = 0
     private var current: ImagePrefetcher?
 
-    private static let options = CoverImage.prefetchOptions + [.alsoPrefetchToMemory]
+    private static let options = CoverLoads.options + [.alsoPrefetchToMemory]
 
     /// Takes the list's rows. Rows appended to the same list keep the progress made and only
     /// they are indexed; another list (or the rows narrowed by Find) starts over.

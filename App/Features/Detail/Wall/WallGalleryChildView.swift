@@ -17,7 +17,7 @@ struct WallGalleryChildView: View {
             WallPreviewsWall(detail: model)
         case .galleryInfos:
             if let detail = model.detail {
-                WallGalleryInfosView(gallery: model.gallery, detail: detail)
+                GalleryInfosScreen(gallery: model.gallery, detail: detail)
             }
         case .archives, .torrents, .tagDetail, .reader:
             EmptyView()
@@ -31,16 +31,52 @@ struct WallGallerySheet: View {
     let destination: DetailDestination
     let model: GalleryDetailModel
 
+    @Environment(\.look) private var look
+
     var body: some View {
         switch destination {
         case .archives(let archiveURL):
-            WallArchivesSheet(gallery: model.gallery, archiveURL: archiveURL)
+            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL) {
+                ArchivesList(model: $0, ground: look.fill2)
+            } failure: {
+                WallSheetFailure(error: $0, retry: $1)
+            }
         case .torrents:
-            WallTorrentsSheet(gallery: model.gallery)
+            TorrentsSheet(gallery: model.gallery) {
+                TorrentsList(model: $0, ground: look.fill2)
+            } failure: {
+                WallSheetFailure(error: $0, retry: $1)
+            }
         case .tagDetail(let detail):
             WallTagDetailSheet(detail: detail, model: model)
         case .comments, .previews, .galleryInfos, .reader:
             EmptyView()
         }
+    }
+}
+
+/// A sheet's content could not be loaded: what went wrong and Retry as a fill, because the
+/// sheet under it is glass below full height.
+private struct WallSheetFailure: View {
+    let error: AppError
+    let retry: () -> Void
+
+    @Environment(\.look) private var look
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.medium) {
+            Image(systemName: error.symbol.rawValue)
+                .font(.largeTitle)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(look.tertiaryLabel)
+                .accessibilityHidden(true)
+            Text(error.alertText)
+                .font(.subheadline)
+                .foregroundStyle(look.secondaryLabel)
+                .multilineTextAlignment(.center)
+            WallRetryButton(retry: retry)
+        }
+        .padding(.horizontal, Tokens.Spacing.xLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

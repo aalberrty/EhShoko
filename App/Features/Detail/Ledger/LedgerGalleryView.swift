@@ -141,10 +141,8 @@ struct LedgerGalleryView: View {
             .disabled(!model.isLoggedIn || !hasPage)
         Button(Action.archive, systemImage: "doc.zipper") { model.showArchives() }
             .disabled(!model.canOpenArchives)
-        Button(
-            model.torrentCount > 0 ? Action.Torrents.count(model.torrentCount) : Action.torrents, systemImage: "leaf"
-        ) { model.showTorrents() }
-        .disabled(model.torrentCount == 0)
+        Button(model.torrentsTitle, systemImage: "leaf") { model.showTorrents() }
+            .disabled(model.torrentCount == 0)
         Button(L10n.Localizable.GalleryInfosView.Title.galleryInfos, systemImage: "info.circle") {
             model.destination = .galleryInfos
         }

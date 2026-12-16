@@ -19,13 +19,8 @@ struct ActionDock: View {
     static let height: CGFloat = 52
     static let spacing: CGFloat = 8
 
-    private let content: DockContent
-    private let perform: (DockAction) -> Void
-
-    init(content: DockContent, perform: @escaping (DockAction) -> Void) {
-        self.content = content
-        self.perform = perform
-    }
+    let content: DockContent
+    let perform: (DockAction) -> Void
 
     var body: some View {
         HStack(spacing: Self.spacing) {

@@ -1,14 +1,11 @@
 import EhCore
-import EhDatabase
 import EhFeatures
 import EhModels
-import Kingfisher
 import SwiftUI
 
-/// "Tags" with "All 58 ›" over one line per namespace (`shelf.md` section 4, item 7): the
-/// namespace's name right-aligned in a 60 pt column, then its tags as chips. A group with more
-/// than six shows six and "+12", which shows the rest; "All 58 ›" opens every group. A tap
-/// searches the tag; a long press offers v3's menu (the tag's details, vote up, vote down).
+/// "Tags" with "All 58 ›" over one line per namespace: the namespace's name right-aligned in a
+/// 60 pt column, then its tags as chips. A group with more than six shows six and "+12", which
+/// shows the rest; "All 58 ›" opens every group.
 struct ShelfGalleryTags: View {
     let model: GalleryDetailModel
 
@@ -18,13 +15,17 @@ struct ShelfGalleryTags: View {
     @State private var expandsAll = false
     @State private var searchCount = 0
 
-    static let visibleChips = 6
+    private static let visibleChips = 6
 
     var body: some View {
         let rows = model.tagRows
         if !rows.isEmpty {
             let total = rows.reduce(0) { $0 + $1.chips.count }
-            let hasHidden = rows.contains { $0.chips.count > Self.visibleChips && !isExpanded($0) }
+            let hasHidden = rows.contains { $0.chips.count > visibleChips(of: $0) }
+            let actions = GalleryTagActions(model) { keyword in
+                searchCount += 1
+                stack?.push(.search(keyword: keyword))
+            }
             VStack(alignment: .leading, spacing: 0) {
                 ShelfGallerySectionHeading(
                     title: L10n.Localizable.Gallery.tags,
@@ -34,10 +35,15 @@ struct ShelfGalleryTags: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(rows) { row in
+                        let visible = visibleChips(of: row)
                         ShelfTagGroup(
-                            row: row, isExpanded: isExpanded(row),
-                            style: style(for: row), actions: actions
-                        )
+                            name: row.tag.namespace?.localizedName ?? row.tag.rawNamespace,
+                            tags: model.chips(of: row, limit: visible, settings: settings),
+                            hidden: row.chips.count - visible,
+                            offersDetail: settings.translatesTags, isLoggedIn: model.isLoggedIn, actions: actions
+                        ) {
+                            withAnimation(.snappy) { _ = expanded.insert(row.id) }
+                        }
                         .equatable()
                     }
                 }
@@ -47,80 +53,31 @@ struct ShelfGalleryTags: View {
         }
     }
 
-    private func isExpanded(_ row: DetailTagRow) -> Bool {
-        expandsAll || expanded.contains(row.id)
+    private func visibleChips(of row: DetailTagRow) -> Int {
+        expandsAll || expanded.contains(row.id) ? row.chips.count : min(row.chips.count, Self.visibleChips)
     }
-
-    /// The chips' texts, looked up here so that a group redraws only when its own change.
-    private func style(for row: DetailTagRow) -> ShelfTagGroup.Style {
-        let translates = settings.translatesTags
-        let showsImages = settings.showsImagesInTags
-        var chips: [String: ShelfTagGroup.ChipText] = [:]
-        if translates {
-            for chip in row.chips {
-                let translation = model.translation(for: chip)
-                chips[chip.id] = ShelfTagGroup.ChipText(
-                    text: chip.content.chipText(translation: translation, showsImages: showsImages),
-                    imageURL: showsImages ? translation?.valueImageURL : nil
-                )
-            }
-        }
-        return ShelfTagGroup.Style(
-            chips: chips, offersDetail: translates, isLoggedIn: model.isLoggedIn
-        )
-    }
-
-    private var actions: ShelfTagActions {
-        ShelfTagActions(
-            search: { keyword in
-                searchCount += 1
-                stack?.push(.search(keyword: keyword))
-            },
-            vote: { chip, vote in model.voteTag(chip, vote: vote) },
-            showDetail: { detail in model.showTagDetail(detail) },
-            expand: { id in
-                withAnimation(.snappy) { _ = expanded.insert(id) }
-            }
-        )
-    }
-}
-
-struct ShelfTagActions {
-    let search: (String) -> Void
-    let vote: (DetailTagChip, Int) -> Void
-    let showDetail: (TagDetail) -> Void
-    let expand: (String) -> Void
 }
 
 /// One namespace: its name and its chips.
 private struct ShelfTagGroup: View, Equatable {
-    struct ChipText: Equatable {
-        let text: String
-        let imageURL: URL?
-    }
-
-    struct Style: Equatable {
-        /// Translated texts by chip id; empty when tags are not translated.
-        let chips: [String: ChipText]
-        /// v3 offered a tag's details only while translating.
-        let offersDetail: Bool
-        let isLoggedIn: Bool
-    }
-
-    let row: DetailTagRow
-    let isExpanded: Bool
-    let style: Style
-    let actions: ShelfTagActions
+    let name: String
+    let tags: [GalleryTagChip]
+    /// How many more there are: "+12".
+    let hidden: Int
+    let offersDetail: Bool
+    let isLoggedIn: Bool
+    let actions: GalleryTagActions
+    let expand: () -> Void
 
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.row == rhs.row && lhs.isExpanded == rhs.isExpanded && lhs.style == rhs.style
+        lhs.name == rhs.name && lhs.tags == rhs.tags && lhs.hidden == rhs.hidden
+            && lhs.offersDetail == rhs.offersDetail && lhs.isLoggedIn == rhs.isLoggedIn
     }
 
     var body: some View {
-        let hidden = isExpanded ? 0 : max(row.chips.count - ShelfGalleryTags.visibleChips, 0)
         // At the accessibility text sizes the name goes above its chips, which then have the
         // width.
         let isStacked = typeSize.isAccessibilitySize
@@ -129,7 +86,7 @@ private struct ShelfTagGroup: View, Equatable {
             : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
         layout {
             // As tall as a chip, so the name sits level with the first line of chips.
-            Text(row.tag.namespace?.localizedName ?? row.tag.rawNamespace)
+            Text(name)
                 .font(.caption)
                 .foregroundStyle(look.secondaryLabel)
                 .lineLimit(1)
@@ -138,13 +95,13 @@ private struct ShelfTagGroup: View, Equatable {
                 .frame(minHeight: isStacked ? nil : 28)
                 .accessibilityAddTraits(.isHeader)
             FlowLayout(spacing: 6) {
-                ForEach(row.chips.prefix(row.chips.count - hidden)) { chip in
-                    chipButton(chip)
+                ForEach(tags) { tag in
+                    GalleryTagButton(
+                        tag: tag, fill: look.fill3, offersDetail: offersDetail, isLoggedIn: isLoggedIn, actions: actions
+                    )
                 }
                 if hidden > 0 {
-                    Button {
-                        actions.expand(row.id)
-                    } label: {
+                    Button(action: expand) {
                         Text(L10n.Localizable.Gallery.Tags.more(hidden))
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(.tint)
@@ -159,106 +116,5 @@ private struct ShelfTagGroup: View, Equatable {
         .padding(.leading, ShelfGalleryLayout.leading)
         .padding(.trailing, ShelfGalleryLayout.trailing)
         .padding(.vertical, 5)
-    }
-
-    private func chipButton(_ chip: DetailTagChip) -> some View {
-        let text = style.chips[chip.id]
-        return Button {
-            actions.search(chip.searchKeyword)
-        } label: {
-            ShelfTagChip(text: text?.text ?? chip.content.text, imageURL: text?.imageURL, content: chip.content)
-        }
-        .buttonStyle(.plain)
-        .contextMenu { menu(for: chip) }
-    }
-
-    @ViewBuilder
-    private func menu(for chip: DetailTagChip) -> some View {
-        if style.offersDetail, let detail = chip.detail {
-            Button(L10n.Localizable.DetailView.ContextMenu.Button.detail, systemImage: "doc.richtext") {
-                actions.showDetail(detail)
-            }
-        }
-        if style.isLoggedIn {
-            if chip.hasVote {
-                Button(
-                    L10n.Localizable.DetailView.ContextMenu.Button.withdrawVote,
-                    systemImage: chip.content.isVotedUp ? "hand.thumbsup.fill" : "hand.thumbsdown.fill"
-                ) {
-                    actions.vote(chip, chip.withdrawVote)
-                }
-            } else {
-                Button(L10n.Localizable.DetailView.ContextMenu.Button.voteUp, systemImage: "hand.thumbsup") {
-                    actions.vote(chip, 1)
-                }
-                Button(L10n.Localizable.DetailView.ContextMenu.Button.voteDown, systemImage: "hand.thumbsdown") {
-                    actions.vote(chip, -1)
-                }
-            }
-        }
-    }
-}
-
-/// A tag in a capsule 28 high on the look's faintest fill; one the user voted for is marked.
-private struct ShelfTagChip: View {
-    let text: String
-    let imageURL: URL?
-    let content: GalleryTag.Content
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        HStack(spacing: Tokens.Spacing.xSmall) {
-            if content.isVotedUp || content.isVotedDown {
-                Image(systemName: content.isVotedUp ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-                    .imageScale(.small)
-                    .foregroundStyle(.tint)
-            }
-            Text(text)
-                .foregroundStyle(foreground)
-            if let imageURL {
-                // Sized by an invisible symbol, so it follows the text size.
-                Image(systemName: "photo")
-                    .hidden()
-                    .overlay { ShelfTagImage(url: imageURL) }
-                    .accessibilityHidden(true)
-            }
-        }
-        .font(.footnote)
-        .lineLimit(1)
-        .padding(.horizontal, 11)
-        .frame(minHeight: 28)
-        .background(background, in: .capsule)
-        .contentShape(.capsule)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// A watched tag keeps the colour the site gives it.
-    private var background: Color {
-        content.backgroundColor?.color ?? look.fill3
-    }
-
-    private var foreground: Color {
-        content.textColor ?? (content.isWeak ? look.secondaryLabel : look.label)
-    }
-}
-
-/// A translation's image beside its tag, decoded no larger than 48 pt.
-private struct ShelfTagImage: View {
-    let url: URL
-
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        KFImage(url)
-            .setProcessor(DownsampleProcessor(
-                pixelSize: CGSize(width: 48 * displayScale, height: 48 * displayScale), mode: .fit
-            ))
-            .cacheOriginalImage()
-            .cacheMemoryOnly()
-            .scaleFactor(displayScale)
-            .cancelOnDisappear(true)
-            .resizable()
-            .aspectRatio(contentMode: .fit)
     }
 }

@@ -16,7 +16,7 @@ struct ShelfGalleryChildView: View {
             ShelfPreviewsScreen(detail: model)
         case .galleryInfos:
             if let detail = model.detail {
-                ShelfGalleryInfosScreen(gallery: model.gallery, detail: detail)
+                GalleryInfosScreen(gallery: model.gallery, detail: detail)
             }
         case .archives, .torrents, .tagDetail, .reader:
             EmptyView()
@@ -30,12 +30,22 @@ struct ShelfGallerySheet: View {
     let destination: DetailDestination
     let model: GalleryDetailModel
 
+    @Environment(\.look) private var look
+
     var body: some View {
         switch destination {
         case .archives(let archiveURL):
-            ShelfArchivesSheet(gallery: model.gallery, archiveURL: archiveURL)
+            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL) {
+                ArchivesList(model: $0, ground: look.surface)
+            } failure: {
+                SheetFailure(error: $0, retry: $1)
+            }
         case .torrents:
-            ShelfTorrentsSheet(gallery: model.gallery)
+            TorrentsSheet(gallery: model.gallery) {
+                TorrentsList(model: $0, ground: look.surface)
+            } failure: {
+                SheetFailure(error: $0, retry: $1)
+            }
         case .tagDetail(let detail):
             TagDetailSheet(detail: detail)
         case .comments, .previews, .galleryInfos, .reader:

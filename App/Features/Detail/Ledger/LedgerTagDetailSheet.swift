@@ -2,8 +2,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-private typealias Titles = L10n.Localizable.DetailView.ContextMenu.Button
-
 /// Tag detail (`ledger.md` section 4, child screens): a sheet at the medium detent with the
 /// namespace in small capitals, the translated name in the title face, the description and
 /// images, then the actions as rows: search the tag, vote (signed in), and the translation's
@@ -95,7 +93,7 @@ struct LedgerTagDetailSheet: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 8) {
                 ForEach(detail.imageURLs, id: \.self) { url in
-                    RemoteImage(url: url, size: CGSize(width: 110, height: 110 / Tokens.Aspect.preview), cornerRadius: 4)
+                    RemoteImage(url: url, width: 110, height: 110 / Tokens.Aspect.preview, cornerRadius: 4)
                 }
             }
         }
@@ -111,13 +109,8 @@ struct LedgerTagDetailSheet: View {
             stack?.push(.search(keyword: chip.searchKeyword))
         }
         if model.isLoggedIn {
-            if chip.hasVote {
-                row(Titles.withdrawVote, systemImage: chip.content.isVotedUp ? "hand.thumbsup.fill" : "hand.thumbsdown.fill") {
-                    model.voteTag(chip, vote: chip.withdrawVote)
-                }
-            } else {
-                row(Titles.voteUp, systemImage: "hand.thumbsup") { model.voteTag(chip, vote: 1) }
-                row(Titles.voteDown, systemImage: "hand.thumbsdown") { model.voteTag(chip, vote: -1) }
+            ForEach(chip.votes) { vote in
+                row(vote.title, systemImage: vote.systemImage) { model.voteTag(chip, vote: vote.id) }
             }
         }
     }

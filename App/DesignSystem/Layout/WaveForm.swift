@@ -1,21 +1,15 @@
 import SwiftUI
 
-/// The animated wave behind the login screen (legacy `WaveForm`).
+/// The animated wave behind the login screen.
 ///
 /// Drawn with `Canvas` on the animation timeline; the timeline pauses under Reduce Motion. Stack
 /// two with different amplitudes and directions, and add `.drawingGroup()` around them.
 struct WaveForm: View {
-    private let color: Color
-    private let amplitude: CGFloat
-    private let isReversed: Bool
+    let color: Color
+    let amplitude: CGFloat
+    var isReversed = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(color: Color, amplitude: CGFloat, isReversed: Bool = false) {
-        self.color = color
-        self.amplitude = amplitude
-        self.isReversed = isReversed
-    }
 
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { timeline in

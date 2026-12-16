@@ -1,5 +1,4 @@
 import EhCore
-import Kingfisher
 import SwiftUI
 
 /// What the card stands on (`wall.md` section 4): the ground, and over its top a still mesh of
@@ -116,16 +115,11 @@ struct WallGalleryCover: View {
 
 /// Takes a cover's palette from the bitmap `CoverImage` shows, away from the main actor.
 nonisolated enum WallCoverPalette {
-    /// The palette of the cover at `url`. The options are `CoverImage`'s, so this finds the
-    /// cover's one decoded bitmap in the cache, or joins the load the cover view started:
+    /// The palette of the cover at `url`, from the cover view's load when it is still running:
     /// nothing is decoded a second time.
     static func load(_ url: URL) async -> CoverPalette? {
-        let options: KingfisherOptionsInfo = [.processor(CoverProcessor.shared), .cacheOriginalImage, .cacheMemoryOnly]
-        guard let result = try? await KingfisherManager.shared.retrieveImage(with: url, options: options),
-              !Task.isCancelled,
-              let image = result.image.cgImage
-        else { return nil }
-        return await extract(image)
+        guard case .image(let image) = await CoverLoads.shared.load(url), let bitmap = image.cgImage else { return nil }
+        return await extract(bitmap)
     }
 
     @concurrent

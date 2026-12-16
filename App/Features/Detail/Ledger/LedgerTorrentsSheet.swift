@@ -2,46 +2,13 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Torrents (`ledger.md` section 4, child screens): a sheet at the medium detent, a ruled
-/// table of the gallery's torrents with each size trailing in monospaced digits. A tap copies
-/// the magnet link; a swipe shares the torrent file, as in v3.
+/// The torrents as a ruled table on the sheet's own glass. A tap copies the magnet link; a
+/// swipe shares the torrent file.
 struct LedgerTorrentsSheet: View {
-    @State private var model: TorrentsModel
-    @State private var hud: HUDConfiguration?
-    @Environment(\.dismiss) private var dismiss
-
-    init(gallery: Gallery) {
-        _model = State(initialValue: TorrentsModel(
-            gid: gallery.gid, token: gallery.token, galleryURL: gallery.galleryURL
-        ))
-    }
+    let gallery: Gallery
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(L10n.Localizable.TorrentsView.Title.torrents)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        SheetCloseButton { dismiss() }
-                    }
-                }
-        }
-        .presentationDetents([.medium, .large])
-        .task { await model.load() }
-        .hud($hud)
-        .onChange(of: model.copyCount) { hud = .copiedToClipboard }
-        .sensoryFeedback(.success, trigger: model.copyCount)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.sharedFile) { _, file in file != nil }
-        .sheet(item: $model.sharedFile) { file in
-            ActivityView(items: [file.url])
-                .presentationDetents([.medium, .large])
-        }
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if !model.torrents.isEmpty {
+        TorrentsSheet(gallery: gallery, hasCloseButton: true) { model in
             List(model.torrents) { torrent in
                 Button { model.copyMagnet(of: torrent) } label: {
                     LedgerTorrentRow(torrent: torrent)
@@ -49,22 +16,16 @@ struct LedgerTorrentsSheet: View {
                 .buttonStyle(.plain)
                 .listRowBackground(Color.clear)
                 .swipeActions {
-                    Button {
+                    Button(L10n.Localizable.DetailView.ToolbarItem.Button.share, systemImage: "arrow.down.doc.fill") {
                         model.shareFile(of: torrent)
-                    } label: {
-                        Label(L10n.Localizable.DetailView.ToolbarItem.Button.share, systemImage: "arrow.down.doc.fill")
                     }
                     .tint(.accentColor)
                 }
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
-        } else if let error = model.loadingState.failed {
-            // On the sheet's glass: a filled Retry, not glass on glass.
-            ErrorStateView(error: error, retry: model.retry)
-                .statusActionForm(.filled)
-        } else {
-            LoadingStateView()
+        } failure: {
+            SheetFailure(error: $0, retry: $1)
         }
     }
 }

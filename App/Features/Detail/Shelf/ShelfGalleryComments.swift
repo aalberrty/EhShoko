@@ -104,16 +104,8 @@ struct ShelfCommentByline: View {
             if !typeSize.isAccessibilitySize {
                 Spacer(minLength: Tokens.Spacing.small)
             }
-            if item.comment.votedUp || item.comment.votedDown {
-                Image(systemName: item.comment.votedUp ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-                    .font(.caption)
-                    .foregroundStyle(.tint)
-                    .accessibilityLabel(
-                        item.comment.votedUp
-                            ? L10n.Localizable.DetailView.ContextMenu.Button.voteUp
-                            : L10n.Localizable.DetailView.ContextMenu.Button.voteDown
-                    )
-            }
+            CommentVoteMark(comment: item.comment)
+                .font(.caption)
             if let score = item.comment.score {
                 Text(score)
                     .font(.footnote)

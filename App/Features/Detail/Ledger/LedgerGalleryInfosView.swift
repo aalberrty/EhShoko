@@ -7,7 +7,6 @@ import SwiftUI
 /// A tap copies a value.
 struct LedgerGalleryInfosView: View {
     @State private var model: GalleryInfosModel
-    @State private var hud: HUDConfiguration?
 
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -18,7 +17,10 @@ struct LedgerGalleryInfosView: View {
 
     var body: some View {
         ScrollView {
-            LedgerRuledTable(items: rows, columns: typeSize.isAccessibilitySize ? 1 : 2) { row in
+            LedgerRuledTable(
+                items: model.rows(fileSize: LedgerGalleryFacts.size(of: model.detail)),
+                columns: typeSize.isAccessibilitySize ? 1 : 2
+            ) { row in
                 Button {
                     if let value = row.value { model.copy(value) }
                 } label: {
@@ -38,55 +40,6 @@ struct LedgerGalleryInfosView: View {
             .padding(.vertical, 12)
         }
         .background { look.background.ignoresSafeArea() }
-        .navigationTitle(L10n.Localizable.GalleryInfosView.Title.galleryInfos)
-        .navigationBarTitleDisplayMode(.inline)
-        .hud($hud)
-        .onChange(of: model.copyCount) { hud = .copiedToClipboard }
-        .sensoryFeedback(.success, trigger: model.copyCount)
-    }
-
-    /// v3's fields, in v3's order.
-    private var rows: [InfoRow] {
-        typealias Title = L10n.Localizable.GalleryInfosView.Title
-        let gallery = model.gallery
-        let detail = model.detail
-        let yes = L10n.Localizable.GalleryInfosView.Value.yes
-        let no = L10n.Localizable.GalleryInfosView.Value.no
-        return [
-            InfoRow(Title.id, detail.gid),
-            InfoRow(Title.token, gallery.token),
-            InfoRow(Title.title, detail.title),
-            InfoRow(Title.japaneseTitle, detail.jpnTitle),
-            InfoRow(Title.galleryURL, gallery.galleryURL?.absoluteString),
-            InfoRow(Title.coverURL, detail.coverURL?.absoluteString),
-            InfoRow(Title.archiveURL, detail.archiveURL?.absoluteString),
-            InfoRow(Title.torrentURL, model.torrentURL.absoluteString),
-            InfoRow(Title.parentURL, detail.parentURL?.absoluteString),
-            InfoRow(Title.category, detail.category.localizedName),
-            InfoRow(Title.uploader, detail.uploader),
-            InfoRow(Title.postedDate, detail.postedDate.shortDateAndTime),
-            InfoRow(Title.visibility, detail.visibility.localizedName),
-            InfoRow(Title.language, detail.language.localizedName),
-            InfoRow(Title.pageCount, String(detail.pageCount)),
-            InfoRow(Title.fileSize, LedgerGalleryFacts.size(of: detail)),
-            InfoRow(Title.favoritedTimes, String(detail.favoritedCount)),
-            InfoRow(Title.favorited, detail.isFavorited ? yes : no),
-            InfoRow(Title.ratingCount, String(detail.ratingCount)),
-            InfoRow(Title.averageRating, detail.rating.formatted(.number.precision(.fractionLength(2)))),
-            InfoRow(Title.myRating, detail.userRating == 0 ? nil : detail.userRating.formatted()),
-            InfoRow(Title.torrentCount, String(detail.torrentCount)),
-        ]
-    }
-}
-
-private struct InfoRow: Identifiable {
-    let title: String
-    let value: String?
-
-    var id: String { title }
-
-    init(_ title: String, _ value: String?) {
-        self.title = title
-        self.value = value
+        .galleryInfosScreen(model)
     }
 }

@@ -160,16 +160,3 @@ private struct GalleryMenuPreview: View {
         .background(look.background)
     }
 }
-
-extension ParsedTitle {
-    /// "Circle (Artist, Artist)", as the title writes it; `nil` when it names neither.
-    var credit: String? {
-        let names = self.artists.joined(separator: ", ")
-        switch (circle, names.isEmpty) {
-        case (let circle?, false): return "\(circle) (\(names))"
-        case (let circle?, true): return circle
-        case (nil, false): return names
-        case (nil, true): return nil
-        }
-    }
-}

@@ -24,21 +24,15 @@ struct TagText: View {
         }
     }
 
-    private let namespace: String
-    private let color: Color
-    private let tags: [Tag]
+    let namespace: String
+    let color: Color
+    let tags: [Tag]
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The name's column: "CHARACTER" in Ledger's small capitals takes about 73 pt at the
     /// default size.
     @ScaledMetric(relativeTo: .caption2) private var smallCapsColumn: CGFloat = 80
     @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 72
-
-    init(namespace: String, color: Color, tags: [Tag]) {
-        self.namespace = namespace
-        self.color = color
-        self.tags = tags
-    }
 
     var body: some View {
         if typeSize.isAccessibilitySize {

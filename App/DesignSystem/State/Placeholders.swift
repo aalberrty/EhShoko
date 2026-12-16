@@ -1,29 +1,19 @@
 import SwiftUI
 
-/// Stand-in for a cover or preview while it loads (legacy `Placeholder(style: .activity)`).
-///
-/// With an aspect ratio it sizes itself like the image it replaces; with `nil` it fills whatever
-/// it is proposed. `.activity` shows a spinner, which Core Animation drives off the render loop
-/// and stays cheap in long lists; `.shimmer` sweeps a highlight and suits short, skeleton-like
-/// screens.
+/// Stand-in for a picture while it loads: it has the size of the picture it replaces, or fills
+/// what it is proposed without an aspect ratio. The spinner is driven by Core Animation off the
+/// render loop, so it stays cheap in long lists.
 struct ImagePlaceholder: View {
     enum Style {
         case activity
-        case shimmer
         case plain
         /// The load failed: a static fill with a photo symbol.
         case failure
     }
 
-    private let aspectRatio: CGFloat?
-    private let cornerRadius: CGFloat
-    private let style: Style
-
-    init(aspectRatio: CGFloat? = Tokens.Aspect.cover, cornerRadius: CGFloat = Tokens.Radius.image, style: Style = .activity) {
-        self.aspectRatio = aspectRatio
-        self.cornerRadius = cornerRadius
-        self.style = style
-    }
+    let aspectRatio: CGFloat?
+    var cornerRadius = Tokens.Radius.image
+    let style: Style
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -37,31 +27,29 @@ struct ImagePlaceholder: View {
                     Image(systemName: "photo")
                         .font(.title2)
                         .foregroundStyle(.tertiary)
-                case .shimmer, .plain:
+                case .plain:
                     EmptyView()
                 }
             }
-            .shimmering(style == .shimmer)
             .accessibilityHidden(true)
     }
 }
 
 extension View {
-    /// Sweeps a soft highlight across the view while `isActive`. Stops under Reduce Motion.
-    func shimmering(_ isActive: Bool = true) -> some View {
-        modifier(ShimmerModifier(isActive: isActive))
+    /// Sweeps a soft highlight across the view. Stops under Reduce Motion.
+    func shimmering() -> some View {
+        modifier(ShimmerModifier())
     }
 }
 
 private struct ShimmerModifier: ViewModifier {
-    let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        if isActive, !reduceMotion {
-            content.overlay { ShimmerHighlight().mask(content) }
-        } else {
+        if reduceMotion {
             content
+        } else {
+            content.overlay { ShimmerHighlight().mask(content) }
         }
     }
 }

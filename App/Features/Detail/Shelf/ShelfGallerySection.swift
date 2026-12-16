@@ -7,8 +7,6 @@ struct ShelfGallerySectionHeading: View {
     var link: String?
     var action: () -> Void = {}
 
-    @Environment(\.look) private var look
-
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)

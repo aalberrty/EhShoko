@@ -103,11 +103,8 @@ struct LedgerGalleryTags: View {
     /// translated and its translation has one.
     @ViewBuilder
     private func menu(for chip: DetailTagChip) -> some View {
-        if chip.hasVote {
-            Button(MenuTitles.withdrawVote) { model.voteTag(chip, vote: chip.withdrawVote) }
-        } else {
-            Button(MenuTitles.voteUp) { model.voteTag(chip, vote: 1) }
-            Button(MenuTitles.voteDown) { model.voteTag(chip, vote: -1) }
+        ForEach(chip.votes) { vote in
+            Button(vote.title) { model.voteTag(chip, vote: vote.id) }
         }
         if settings.translatesTags, let detail = chip.detail {
             Button(MenuTitles.detail) { model.showTagDetail(detail) }

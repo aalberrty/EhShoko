@@ -51,13 +51,8 @@ extension View {
 /// A `GlassEffectContainer`, so neighbouring glass shapes blend and morph; a plain group on
 /// iOS 18.
 struct GlassGroup<Content: View>: View {
-    private let spacing: CGFloat?
-    private let content: Content
-
-    init(spacing: CGFloat? = nil, @ViewBuilder content: () -> Content) {
-        self.spacing = spacing
-        self.content = content()
-    }
+    var spacing: CGFloat?
+    @ViewBuilder let content: Content
 
     var body: some View {
         if #available(iOS 26, *) {

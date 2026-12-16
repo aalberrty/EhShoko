@@ -33,7 +33,6 @@ nonisolated extension Look {
     })
 
     /// The same tokens for UIKit (window tints, `UISearchTextField`).
-    var uiBackground: UIColor { palette.background.ui }
     var uiLabel: UIColor { palette.label.ui }
     var uiSecondaryLabel: UIColor { palette.secondaryLabel.ui }
     var uiDefaultAccent: UIColor { palette.defaultAccent.ui }

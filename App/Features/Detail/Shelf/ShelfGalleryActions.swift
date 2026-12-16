@@ -8,7 +8,7 @@ import SwiftUI
 /// that need an account are dimmed and a tap opens sign-in; Torrents is dimmed when there are
 /// none.
 struct ShelfGalleryActions: View {
-    @Bindable var model: GalleryDetailModel
+    let model: GalleryDetailModel
     /// Opens sign-in (`AppRouter.presentSignIn`), through the page.
     let signIn: () -> Void
 
@@ -31,7 +31,7 @@ struct ShelfGalleryActions: View {
                 model.isLoggedIn ? model.showArchives() : signIn()
             }
             ShelfActionTile(
-                title: torrentsTitle, systemImage: "square.and.arrow.down",
+                title: model.torrentsTitle, systemImage: "square.and.arrow.down",
                 isDimmed: model.torrentCount == 0, isEnabled: model.torrentCount > 0,
                 action: model.showTorrents
             )
@@ -78,23 +78,7 @@ struct ShelfGalleryActions: View {
         ) {
             model.isLoggedIn ? model.toggleRatingControl() : signIn()
         }
-        .popover(isPresented: ratingIsShown, arrowEdge: .bottom) {
-            ShelfRatingPopover(model: model)
-        }
-    }
-
-    private var ratingIsShown: Binding<Bool> {
-        Binding(
-            get: { model.showsRatingControl },
-            set: { isShown in
-                if !isShown, model.showsRatingControl { model.toggleRatingControl() }
-            }
-        )
-    }
-
-    private var torrentsTitle: String {
-        let count = model.torrentCount
-        return count > 0 ? L10n.Localizable.Gallery.Action.Torrents.count(count) : L10n.Localizable.Gallery.Action.torrents
+        .galleryRatingPopover(model)
     }
 }
 
@@ -160,22 +144,5 @@ private struct ShelfActionLabel: View {
         .frame(maxWidth: .infinity, minHeight: 58)
         .background(look.surface, in: .rect(cornerRadius: 16, style: .continuous))
         .contentShape(.rect(cornerRadius: 16, style: .continuous))
-    }
-}
-
-/// Five stars that follow a sideways drag in half steps and commit on release.
-private struct ShelfRatingPopover: View {
-    @Bindable var model: GalleryDetailModel
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        RatingControl(rating: $model.userRating) { model.rate($0) }
-            .font(.title)
-            .foregroundStyle(look.rating)
-            .padding(.horizontal, Tokens.Spacing.xLarge)
-            .padding(.vertical, Tokens.Spacing.large)
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: model.ratingCommitCount)
-            .presentationCompactAdaptation(.popover)
     }
 }

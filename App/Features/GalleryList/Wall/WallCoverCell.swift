@@ -124,7 +124,7 @@ private struct WallCellCover: View {
                 // No placeholder of its own, so the tile shows through while the image is on
                 // its way.
                 CoverImage(
-                    url: entry.gallery.coverURL, fillingCornerRadius: WallCellMetrics.coverRadius,
+                    url: entry.gallery.coverURL, size: nil, cornerRadius: WallCellMetrics.coverRadius,
                     placeholder: .clear, failureCaption: texts.coverMissing
                 )
                 .opacity(style.isDimmed ? 0.5 : 1)

@@ -1,64 +1,74 @@
 import Kingfisher
 import UIKit
+#if DEBUG || HARNESS
+import Synchronization
+#endif
 
-/// Webtoon-style cover cropping, ported from legacy `WebtoonModifier`: a cover narrower than
-/// `minAspect` (width / height) keeps only its top part, cut to `idealAspect`.
-nonisolated struct WebtoonCrop: Hashable, Sendable {
-    var minAspect: CGFloat = Tokens.Webtoon.minAspect
-    var idealAspect: CGFloat = Tokens.Webtoon.idealAspect
-
-    static let standard = WebtoonCrop()
-
-    /// The region to keep in an image of `size`, or `nil` when the image is not tall enough.
-    func region(in size: CGSize) -> CGRect? {
-        guard size.height > 0, idealAspect > 0, size.width / size.height < minAspect else { return nil }
-        return CGRect(x: 0, y: 0, width: size.width, height: min(size.height, size.width / idealAspect))
-    }
-}
-
-/// Decodes an image straight to its display size, optionally applying ``WebtoonCrop`` first.
+/// Decodes an image straight to the size it is needed at; nothing is ever upscaled.
 ///
 /// Unlike Kingfisher's `DownsamplingImageProcessor`, a decoded input is redrawn rather than
-/// re-encoded to data, and the downsampling factor honours fill / fit and width-only targets.
-/// Legacy applied the webtoon crop as an `ImageModifier` on every display; here the cropped,
-/// downsampled bitmap is what gets cached.
+/// re-encoded to data, and the target can be a width alone.
 nonisolated struct DownsampleProcessor: ImageProcessor {
     enum Mode: String, Sendable {
-        /// The result covers the target (use with `.fill` content mode).
+        /// The result covers `pixelSize`; the view crops the overflow.
         case fill
-        /// The result fits inside the target (use with `.fit` content mode).
+        /// The result fits inside `pixelSize`.
         case fit
     }
 
-    /// Target size in pixels. A zero height means "match the width, any height".
-    let pixelSize: CGSize
-    let mode: Mode
-    let webtoon: WebtoonCrop?
-    let identifier: String
+    /// Gallery covers, at the size the site sends them. The identifier has no display size in
+    /// it, so a cover shown 54 pt wide in one design and 136 pt wide in another is one cache
+    /// entry and is decoded once.
+    static let cover = DownsampleProcessor(
+        identifier: "app.ehshoko.cover(250)", pixelSize: CGSize(width: 250, height: 0), cropsStrips: true
+    )
+    /// Page previews that are images of their own, shared by every screen like the covers. The
+    /// site sends them 100 or 200 px wide.
+    static let preview = DownsampleProcessor(
+        identifier: "app.ehshoko.preview(400)", pixelSize: CGSize(width: 400, height: 0)
+    )
 
-    init(pixelSize: CGSize, mode: Mode = .fill, webtoon: WebtoonCrop? = nil) {
-        self.pixelSize = CGSize(width: pixelSize.width.rounded(.up), height: pixelSize.height.rounded(.up))
+    let identifier: String
+    /// A height of 0 limits the width only.
+    private let pixelSize: CGSize
+    private let mode: Mode
+    /// Whether an image narrower than 1:4 (a webtoon's strip) keeps only its top, cut to 2:3.
+    private let cropsStrips: Bool
+
+    private init(identifier: String, pixelSize: CGSize, mode: Mode = .fill, cropsStrips: Bool = false) {
+        self.identifier = identifier
+        self.pixelSize = pixelSize
         self.mode = mode
-        self.webtoon = webtoon
-        var identifier = "app.ehshoko.downsample(\(Int(self.pixelSize.width))x\(Int(self.pixelSize.height)),\(mode.rawValue)"
-        if let webtoon {
-            identifier += ",webtoon(\(webtoon.minAspect),\(webtoon.idealAspect))"
-        }
-        self.identifier = identifier + ")"
+        self.cropsStrips = cropsStrips
+    }
+
+    /// For a view of `size` points on a screen of `scale`.
+    init(size: CGSize, scale: CGFloat, mode: Mode = .fill) {
+        let width = (size.width * scale).rounded(.up)
+        let height = (size.height * scale).rounded(.up)
+        self.init(
+            identifier: "app.ehshoko.downsample(\(Int(width))x\(Int(height)),\(mode.rawValue))",
+            pixelSize: CGSize(width: width, height: height), mode: mode
+        )
     }
 
     func process(item: ImageProcessItem, options: KingfisherParsedOptionsInfo) -> KFCrossPlatformImage? {
         let result: CGImage? = switch item {
         case .data(let data):
-            downsample(data: data)
+            decode(data: data)
         case .image(let image):
-            ImageDecoding.uprightCGImage(of: image).flatMap(downsample(image:))
+            ImageDecoding.uprightCGImage(of: image).flatMap(redraw(image:))
         }
+        #if DEBUG || HARNESS
+        if result != nil, identifier == Self.cover.identifier {
+            CoverDecodeCounter.increment()
+        }
+        #endif
         return result.map { UIImage(cgImage: $0, scale: options.scaleFactor, orientation: .up) }
     }
 
-    /// The factor that makes `region` cover or fit the target, capped at 1 so nothing is upscaled.
-    func scale(for region: CGSize) -> CGFloat {
+    /// The factor that brings `region` down to the target; never above 1.
+    private func scale(for region: CGSize) -> CGFloat {
         guard region.width > 0, region.height > 0, pixelSize.width > 0 else { return 1 }
         let horizontal = pixelSize.width / region.width
         guard pixelSize.height > 0 else { return min(1, horizontal) }
@@ -66,24 +76,30 @@ nonisolated struct DownsampleProcessor: ImageProcessor {
         return min(1, mode == .fill ? max(horizontal, vertical) : min(horizontal, vertical))
     }
 
-    private func downsample(data: Data) -> CGImage? {
+    /// The part of an image of `size` to keep, or `nil` for all of it.
+    private func region(in size: CGSize) -> CGRect? {
+        guard cropsStrips, size.height > 0, size.width / size.height < 1 / 4 else { return nil }
+        return CGRect(x: 0, y: 0, width: size.width, height: min(size.height, size.width * 3 / 2))
+    }
+
+    private func decode(data: Data) -> CGImage? {
         guard let source = ImageDecoding.source(from: data),
               let size = ImageDecoding.orientedPixelSize(of: source)
         else { return nil }
-        let region = webtoon?.region(in: size)
+        let region = region(in: size)
         let factor = scale(for: region?.size ?? size)
-        // ImageIO decodes straight to the reduced size, so a large original is never fully decoded.
-        guard let thumbnail = ImageDecoding.thumbnail(
+        // Decode the whole image at the target scale, then crop: never the full-size bitmap.
+        guard let decoded = ImageDecoding.thumbnail(
             from: source, maxPixelSize: max(size.width, size.height) * factor
         ) else { return nil }
-        guard let region else { return thumbnail }
-        let actual = CGFloat(thumbnail.width) / size.width
-        return ImageDecoding.render(thumbnail, crop: region.applying(CGAffineTransform(scaleX: actual, y: actual)))
+        guard let region else { return decoded }
+        let actual = CGFloat(decoded.width) / size.width
+        return ImageDecoding.render(decoded, crop: region.applying(CGAffineTransform(scaleX: actual, y: actual)))
     }
 
-    private func downsample(image: CGImage) -> CGImage? {
+    private func redraw(image: CGImage) -> CGImage? {
         let size = CGSize(width: image.width, height: image.height)
-        let region = webtoon?.region(in: size) ?? CGRect(origin: .zero, size: size)
+        let region = region(in: size) ?? CGRect(origin: .zero, size: size)
         let factor = scale(for: region.size)
         guard factor < 1 || region.size != size else { return image }
         return ImageDecoding.render(
@@ -91,3 +107,17 @@ nonisolated struct DownsampleProcessor: ImageProcessor {
         )
     }
 }
+
+#if DEBUG || HARNESS
+/// How many covers were decoded since the app started, for the harnesses' check that a cover is
+/// decoded once. Counted on Kingfisher's processing queue.
+nonisolated enum CoverDecodeCounter {
+    private static let count = Atomic<Int>(0)
+
+    static var value: Int { count.load(ordering: .relaxed) }
+
+    static func increment() {
+        count.add(1, ordering: .relaxed)
+    }
+}
+#endif

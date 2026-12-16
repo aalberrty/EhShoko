@@ -75,8 +75,6 @@ private struct ShelfPreviewCell: View {
     let preview: PreviewThumbnail
     let isCurrent: Bool
 
-    @Environment(\.look) private var look
-
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         PreviewThumbnailView(thumbnail: preview)

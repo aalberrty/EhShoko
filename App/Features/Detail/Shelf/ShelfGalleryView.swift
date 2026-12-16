@@ -102,30 +102,19 @@ private struct ShelfGalleryMain: View {
                 .padding(.top, Tokens.Spacing.xxLarge)
         } else if let detail = model.detail {
             if let failure = model.loadingState.failed {
-                ListOfflineBanner(form: .line(banner(for: failure)), retry: model.refetch)
+                ListOfflineBanner(form: .line(failure.savedPageNotice), retry: model.refetch)
                     .padding(.horizontal, Tokens.Spacing.large)
                     .padding(.top, Tokens.Spacing.medium)
             }
             ShelfGalleryFigures(
-                detail: detail, readingProgress: model.readingProgress, isTranslated: Self.isTranslated(model)
+                detail: detail, readingProgress: model.readingProgress,
+                isTranslated: (model.tagRows.isEmpty ? model.gallery.tags : model.tagRows.map(\.tag)).sayTranslated
             )
             .padding(.top, Tokens.Spacing.medium)
             ShelfGalleryActions(model: model, signIn: signIn)
             ShelfGalleryPreviews(model: model)
         } else {
             ShelfGalleryPlaceholder()
-        }
-    }
-
-    private func banner(for failure: AppError) -> String {
-        failure == .networkingFailed ? L10n.Localizable.Gallery.offline : failure.headline ?? L10n.Localizable.Gallery.offline
-    }
-
-    /// Whether the gallery carries the "translated" language tag.
-    private static func isTranslated(_ model: GalleryDetailModel) -> Bool {
-        let tags = model.tagRows.isEmpty ? model.gallery.tags : model.tagRows.map(\.tag)
-        return tags.contains { tag in
-            tag.namespace == .language && tag.contents.contains { $0.text == "translated" }
         }
     }
 }
@@ -152,8 +141,6 @@ private struct ShelfGalleryBarTitle: ViewModifier {
     @Environment(SettingsStore.self) private var settings
 
     func body(content: Content) -> some View {
-        content.hiddenBarTitle(
-            ShelfGalleryTitles(model.titles.shown(prefersJapanese: settings.displaysJapaneseTitle)).heading
-        )
+        content.hiddenBarTitle(model.titles.shown(prefersJapanese: settings.displaysJapaneseTitle).parsed.core)
     }
 }

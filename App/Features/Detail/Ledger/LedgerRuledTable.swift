@@ -99,9 +99,3 @@ struct LedgerSectionHeading<Trailing: View>: View {
         }
     }
 }
-
-extension LedgerSectionHeading where Trailing == EmptyView {
-    init(title: String) {
-        self.init(title: title) { EmptyView() }
-    }
-}

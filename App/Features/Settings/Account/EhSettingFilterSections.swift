@@ -13,12 +13,28 @@ struct RatingsSection: View, Equatable {
             description: L10n.Localizable.EhSettingView.Description.ratingsColor
         ) {
             LabeledContent(L10n.Localizable.EhSettingView.Title.ratingsColor) {
-                SettingTextField(
-                    text: editor.binding(\.ratingsColor, value),
-                    prompt: L10n.Localizable.EhSettingView.Promt.ratingsColor, width: 80
-                )
+                RatingsColorField(text: editor.binding(\.ratingsColor, value))
             }
         }
+    }
+}
+
+private struct RatingsColorField: View {
+    @Binding var text: String
+    /// Grows with Dynamic Type so the letters are not clipped.
+    @ScaledMetric(relativeTo: .body) private var width: CGFloat = 80
+
+    var body: some View {
+        let prompt = L10n.Localizable.EhSettingView.Promt.ratingsColor
+        TextField(prompt, text: $text, prompt: Text(prompt))
+            .keyboardType(.numbersAndPunctuation)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, Tokens.Spacing.xSmall)
+            .padding(.vertical, Tokens.Spacing.xxSmall)
+            .background(.fill.tertiary, in: .rect(cornerRadius: Tokens.Radius.field, style: .continuous))
+            .frame(width: width)
     }
 }
 

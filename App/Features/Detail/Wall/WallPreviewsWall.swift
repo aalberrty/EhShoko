@@ -29,18 +29,13 @@ struct WallPreviewsWall: View {
     @State private var hud: HUDConfiguration?
     @State private var stepCount = 0
 
-    @Environment(StackRouter.self) private var stack: StackRouter?
-    @Environment(AppRouter.self) private var appRouter: AppRouter?
     @Environment(\.chrome) private var chrome
     @Environment(\.look) private var look
     @ScaledMetric(relativeTo: .caption2) private var numberHeight: CGFloat = 14
 
     init(detail: GalleryDetailModel) {
         self.detail = detail
-        _model = State(initialValue: PreviewsModel(
-            gallery: detail.gallery, pageCount: detail.pageCount,
-            config: detail.previewConfig, previewURLs: detail.previewURLs
-        ))
+        _model = State(initialValue: PreviewsModel(detail))
         let lastRead = detail.readingProgress ?? 0
         opensAt = lastRead > 1 ? lastRead : nil
         _position = State(
@@ -93,21 +88,12 @@ struct WallPreviewsWall: View {
         .scaleEffect(cue.scale)
         .opacity(cue.opacity)
         .background { (chrome.isSidePane ? look.surface : look.background).ignoresSafeArea() }
-        .navigationTitle(L10n.Localizable.PreviewsView.Title.previews)
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { densityMenu }
         }
-        .task { await model.load() }
-        .readerCover(item: reading, detail: detail, source: { request in
-            .preview(gid: gid, page: request.page ?? 1)
-        }, onExit: leaveReader)
         .hud($hud)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.readerDestination) { _, destination in
-            destination != nil
-        }
         .sensoryFeedback(.selection, trigger: stepCount)
-        .previewsZoomScope()
+        .previewsScreen(model, detail: detail)
     }
 
     // MARK: Opening
@@ -178,35 +164,6 @@ struct WallPreviewsWall: View {
         Task { withAnimation(.snappy(duration: 0.25)) { cue = .rest } }
         stepCount += 1
         hud = .symbol("square.grid.2x2", title: L10n.Localizable.List.Density.columns(new.columns))
-    }
-
-    // MARK: Reader
-
-    private var reading: Binding<ReadingRequest?> {
-        Binding(
-            get: {
-                guard case .reader(let page)? = model.readerDestination else { return nil }
-                return ReadingRequest(gallery: model.gallery, page: page)
-            },
-            set: { request in
-                if request == nil { model.readerDestination = nil }
-            }
-        )
-    }
-
-    /// Where the reader's closing page leads: back to the gallery page, or on from there.
-    private func leaveReader(_ exit: ReaderExit) {
-        switch exit {
-        case .gallery:
-            stack?.pop()
-        case .comments:
-            stack?.pop()
-            detail.destination = .comments(scrollTo: nil)
-        case .search(let keyword):
-            stack?.push(.search(keyword: keyword))
-        case .signIn:
-            appRouter?.presentSignIn()
-        }
     }
 }
 

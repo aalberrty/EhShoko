@@ -23,7 +23,10 @@ struct PrivacyOverlayView: View {
                 // The ground shows at the blurred edges instead of the sharp window below.
                 look.background
                 SnapshotView(view: view)
-                    .autoBlur(radius: lock.blurRadius)
+                    .blur(radius: lock.blurRadius)
+                    .allowsHitTesting(lock.blurRadius < 1)
+                    .accessibilityHidden(lock.blurRadius >= 1)
+                    .animation(.linear(duration: 0.1), value: lock.blurRadius)
             } else {
                 Rectangle()
                     .fill(.ultraThickMaterial)

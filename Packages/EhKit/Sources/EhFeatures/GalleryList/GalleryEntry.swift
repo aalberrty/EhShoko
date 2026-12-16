@@ -173,13 +173,8 @@ nonisolated extension GalleryEntry {
 
     /// "Circle · Artist, Artist", "Circle" or "Artist"; a circle named after its one artist once.
     static func credit(of title: ParsedTitle) -> String? {
-        let artists = title.artists.joined(separator: ", ")
-        switch (title.circle, artists.isEmpty) {
-        case (let circle?, false):
-            return circle.caseInsensitiveCompare(artists) == .orderedSame ? circle : circle + " · " + artists
-        case (let circle?, true): return circle
-        case (nil, false): return artists
-        case (nil, true): return nil
+        title.credit { circle, artists in
+            circle.caseInsensitiveCompare(artists) == .orderedSame ? circle : circle + " · " + artists
         }
     }
 

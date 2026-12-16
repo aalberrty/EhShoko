@@ -60,7 +60,6 @@ private struct WallGalleryDock: ViewModifier {
     /// greyed out until there is one, as v3's menu was.
     private var moreMenu: DockMenu {
         let hasPage = model.detail != nil
-        let torrents = model.torrentCount
         return DockMenu(sections: [
             DockMenuSection(entries: [
                 DockMenuEntry(
@@ -81,8 +80,8 @@ private struct WallGalleryDock: ViewModifier {
                     action: .archive, isEnabled: model.canOpenArchives
                 ),
                 DockMenuEntry(
-                    title: torrents > 0 ? Action.Torrents.count(torrents) : Action.torrents,
-                    systemImage: "square.and.arrow.down", action: .torrents, isEnabled: torrents > 0
+                    title: model.torrentsTitle, systemImage: "square.and.arrow.down",
+                    action: .torrents, isEnabled: model.torrentCount > 0
                 ),
             ]),
         ])
