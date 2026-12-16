@@ -3,20 +3,18 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// The sheet a press of Translate opens when the models are not installed (`README` 8, the
-/// designer's `wall/10-translation-download-dark` without its Wi-Fi switch): what the
-/// feature does, the download and its progress, Pause or Resume, Keep Reading, and the line
-/// that translation starts in this gallery when the download finishes. Every design presents
-/// it through `readerDestinationSheets`, at the medium height.
+/// The sheet a press of Translate opens when the models are not installed: what the feature does,
+/// the download and its progress, Pause or Resume, Keep Reading, and the line that translation
+/// starts in this gallery when the download finishes. Every design presents it through
+/// `readerDestinationSheets`, at the medium height.
 ///
 /// It has a navigation stack of its own. "Open Settings" pushes Settings › Translation onto
 /// it: Settings is the shell's sheet and cannot show over the reader's full-screen cover, and
 /// the reader never knows who presented it, so the reader stays open under the sheet. The
 /// sheet grows to its full height for the pushed screens.
 ///
-/// The download belongs to the store: closing the sheet or the reader does not stop it. The
-/// sheet is the system's, so on iOS 26 it is glass, and nothing on it is (`Design/designs/
-/// README.md` section 13).
+/// The download belongs to the store: closing the sheet or the reader does not stop it. The sheet
+/// is the system's, so on iOS 26 it is glass, and nothing on it is.
 struct ReaderTranslationDownloadSheet: View {
     let translation: ReaderTranslationModel
     let close: () -> Void

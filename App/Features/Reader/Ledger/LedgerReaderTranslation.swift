@@ -1,12 +1,11 @@
 import EhFeatures
 import SwiftUI
 
-// Ledger's page translation (`ledger.md` section 5, `README` 8): at rest, a round Translate
-// button leading the buttons, with the mark for pages translated before, and Compare beside it
-// while Translate is on; pulled up, the group
-// "TRANSLATION · ON THIS IPHONE" with the switch and the segmented control. The switch and
-// the button are one state, on or off for this reader. All of it is fills on the system
-// sheet: no glass on glass.
+// Ledger's page translation: at rest, a round Translate button leading the buttons, with the mark
+// for pages translated before, and Compare beside it while Translate is on; pulled up, the group
+// "TRANSLATION · ON THIS IPHONE" with the switch and the segmented control. The switch and the
+// button are one state, on or off for this reader. All of it is fills on the system sheet: no glass
+// on glass.
 //
 // Each piece reads the translation's values in a view of its own, so a download's progress
 // or a page's status re-renders that piece and nothing else of the sheet.
@@ -69,7 +68,6 @@ private struct LedgerCompareButton: View {
     }
 }
 
-/// The open rows' translation group, where the gallery offers it.
 struct LedgerTranslationSection: View {
     let model: ReaderModel
 
@@ -117,7 +115,6 @@ private struct LedgerTranslateButton: View {
 }
 
 extension LedgerTranslateButton {
-    /// The shared value ("Translation on, 12 pages already translated"), then the failure.
     fileprivate static func value(_ accessibility: ReaderTranslateAccessibility, failedPage: Int?) -> String {
         guard let failedPage else { return accessibility.value }
         return [accessibility.value, Strings.Status.failed(failedPage)].joined(separator: ", ")
@@ -146,7 +143,6 @@ struct LedgerTranslationWarningMark: View {
     }
 }
 
-/// The download's progress around the round button, in the tint.
 private struct LedgerDownloadRing: View {
     let fraction: Double
 
@@ -162,7 +158,6 @@ private struct LedgerDownloadRing: View {
     }
 }
 
-/// Pulled up: the group's line, then one group of the switch and the segmented control.
 private struct LedgerTranslationGroup: View {
     let model: ReaderModel
 
@@ -190,12 +185,11 @@ private struct LedgerTranslationGroup: View {
 /// keeps its height whatever it says, so the open sheet, and the page above it, do not move
 /// with every page.
 ///
-/// The one exception: once getting ready has lasted 5 s, a second line in caption under the
-/// status says the first time after an update takes up to a minute, as a grouped list's
-/// header takes a second line, and goes when the models are ready. The open sheet already
-/// stands at its tallest where the group shows, so the sheet and the page keep their place;
-/// the rows under the line move down by it, at the default text size into the sheet's bottom
-/// inset. VoiceOver reads it with the status.
+/// The one exception: once getting ready has lasted 5 s, a second line in caption under the status
+/// says the first time after an update takes up to a minute, and goes when the models are ready.
+/// The open sheet already stands at its tallest where the group shows, so the sheet and the page
+/// keep their place; the rows under the line move down by it, at the default text size into the
+/// sheet's bottom inset. VoiceOver reads it with the status.
 private struct LedgerTranslationLine: View {
     let model: ReaderModel
 
@@ -295,8 +289,7 @@ private struct LedgerTranslateSwitchRow: View {
     }
 }
 
-/// Original, Translated or Compare while Translate is on (`README` 7.4; there is no side by
-/// side). Compare puts the wipe over the page.
+/// Original, Translated or Compare while Translate is on. Compare puts the wipe over the page.
 private struct LedgerTranslationDisplayRow: View {
     let model: ReaderModel
 

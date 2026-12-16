@@ -4,9 +4,9 @@ import SwiftUI
 
 private typealias Strings = L10n.Localizable.Reader.Translate
 
-/// Compare (`README` 7.4; `wall.md` and `ledger.md`, section 5): a vertical line over the
-/// pages, with the original on its left and the translation on its right, and a handle that
-/// drags it across. The 原文 and 译文 labels name the two sides, at the top, below Close.
+/// Compare: a vertical line over the pages, with the original on its left and the translation on
+/// its right, and a handle that drags it across. The 原文 and 译文 labels name the two sides, at the
+/// top, below Close.
 ///
 /// `ReaderScreen` places it between the engine and the controls, so it stays while the
 /// controls hide, and it is the same whichever design drives the display: Wall's pill and
@@ -36,7 +36,6 @@ struct ReaderTranslationWipe: View {
     }
 }
 
-/// The line, its handle and the two labels, over the engine's own frame.
 private struct ReaderTranslationWipeLayer: View {
     let translation: ReaderTranslationModel
     let viewport: ReaderViewport
@@ -137,7 +136,6 @@ private struct ReaderTranslationWipeLayer: View {
             }
     }
 
-    /// A finger came down at `x` on the screen: how far from the line.
     private func take(at x: CGFloat) -> CGFloat {
         let grip = x - track.position(of: fraction ?? CGFloat(translation.compareFraction))
         self.grip = grip
@@ -183,7 +181,6 @@ private struct ReaderTranslationWipeLayer: View {
         #endif
     }
 
-    /// The finger asked for the line at `fraction`.
     private func tellProbe(asked fraction: CGFloat?) {
         #if DEBUG || HARNESS
         if let probe, let fraction {
@@ -207,11 +204,9 @@ private struct ReaderTranslationWipeLayer: View {
 }
 
 enum ReaderTranslationWipeMetrics {
-    /// The handle's diameter (the mockup's 45, on the 44 pt grid of the reader's controls).
+    /// The handle's diameter, on the 44 pt grid of the reader's controls.
     static let handleSize: CGFloat = 44
-    /// The line's width.
     static let lineWidth: CGFloat = 3
-    /// The labels' height.
     static let labelHeight: CGFloat = 26
     /// How far around the handle a finger still takes it: a square of 60 pt.
     static let touchMargin: CGFloat = 8
@@ -273,12 +268,11 @@ private struct ReaderTranslationWipeHandle: View {
     }
 }
 
-/// 原文 at the leading edge and 译文 at the trailing edge, at the top below Close: the original
-/// is left of the line and the translation right of it, as drawn (`recommended/02`), whatever
-/// the reading direction. A label the line reaches fades, so it never names the wrong side.
-/// The labels are in the same words in every language, as Wall's pill is.
+/// 原文 at the leading edge and 译文 at the trailing edge, at the top below Close: the original is left
+/// of the line and the translation right of it, whatever the reading direction. A label the line
+/// reaches fades, so it never names the wrong side. The labels are in the same words in every
+/// language, as Wall's pill is.
 private struct ReaderTranslationWipeLabels: View {
-    /// The line, across the engine's frame.
     let lineX: CGFloat
     /// The safe area's sides across the same frame: the labels are laid out inside them,
     /// which on a phone on its side is 62 pt from the frame's.

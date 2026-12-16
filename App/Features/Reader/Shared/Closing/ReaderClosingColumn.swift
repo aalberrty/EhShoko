@@ -2,14 +2,13 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The closing page's centred column, at most 420 pt wide (`closing-page.md`, "What is on
-/// it"): the cover, "THE END · 48 PAGES", the title and the credit, the rating, the three tiles
-/// and "More by …".
+/// The closing page's centred column, at most 420 pt wide: the cover, "THE END · 48 PAGES", the
+/// title and the credit, the rating, the three tiles and "More by …".
 ///
-/// Its height does not depend on the height it is given (spike S7, rule 3), and changes only
-/// when the "More by" line comes or goes: the title keeps two lines, the credit one, and every
-/// placeholder is the size of what replaces it. The page tells the vertical strip about that
-/// one change (`ReaderClosingSizeReporter`).
+/// Its height does not depend on the height it is given, and changes only when the "More by" line
+/// comes or goes: the title keeps two lines, the credit one, and every placeholder is the size of
+/// what replaces it. The page tells the vertical strip about that one change
+/// (`ReaderClosingSizeReporter`).
 struct ReaderClosingColumn: View {
     let gallery: Gallery
     let pageCount: Int

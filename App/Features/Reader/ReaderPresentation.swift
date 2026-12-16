@@ -11,7 +11,6 @@ extension ReaderAutoPlayPolicy {
         }
     }
 
-    /// "Every 5 seconds", or its name while off.
     var intervalName: String {
         seconds.map { L10n.Localizable.Reader.Autoplay.every($0) } ?? localizedName
     }

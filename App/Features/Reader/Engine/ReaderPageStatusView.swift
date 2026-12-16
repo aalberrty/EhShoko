@@ -1,26 +1,19 @@
 import EhModels
 import UIKit
 
-/// What a page shows while it has no image, the same in every reader design: "PAGE 23" in
-/// small capitals over a spinner while its URL is resolved; a progress ring, the percentage and
-/// "Loading · 1.4 MB of 2.3 MB" while it downloads; a short card when it failed
-/// (`ReaderPageFailureCard`). It keeps the page's full height, and in a very long page its
-/// content stays near the top.
-///
-/// It is content, never glass, in the look's colours and title face (`ReaderPageStyle`, which
-/// the reader hands down from SwiftUI's environment as a trait).
+/// What a page shows while it has no image, the same in every reader design: "PAGE 23" over a
+/// spinner while its URL is resolved; a progress ring, the percentage and "Loading · 1.4 MB of 2.3
+/// MB" while it downloads; a short card when it failed (`ReaderPageFailureCard`). It keeps the
+/// page's full height, and in a very long page its content stays near the top. It is content, never
+/// glass, in the look's colours and title face (`ReaderPageStyle`).
 final class ReaderPageStatusView: UIView {
     enum Mode: Equatable {
-        /// The image URL is being resolved.
         case resolving
-        /// The image is downloading or decoding.
         case loading
-        /// Resolving or loading failed.
         case failed
     }
 
     var onRetry: (() -> Void)?
-    /// "Reload all N failed pages".
     var onRetryAllFailed: (() -> Void)?
 
     private let kickerLabel = ReaderPageKickerLabel()
@@ -111,8 +104,8 @@ final class ReaderPageStatusView: UIView {
         setNeedsLayout()
     }
 
-    /// How far the download has come. The bytes line appears with the first report: a
-    /// download reports only once the server has said how large the image is.
+    /// The bytes line appears with the first report: a download reports only once the server has
+    /// said how large the image is.
     func setProgress(_ progress: ImageLoadProgress) {
         ring.setProgress(CGFloat(progress.fraction), animated: true)
         let newPercent = Int(progress.fraction * 100)
@@ -131,21 +124,18 @@ final class ReaderPageStatusView: UIView {
         }
     }
 
-    /// Why the page failed; `nil` when it is not known.
     func setFailureReason(_ text: String?) {
         guard text != failureReason else { return }
         failureReason = text
         updateFailureCard()
     }
 
-    /// How many pages of the gallery have failed.
     func setFailedPageCount(_ count: Int) {
         guard count != failedPageCount else { return }
         failedPageCount = count
         updateFailureCard()
     }
 
-    /// Stops the spinner while the view is hidden or waiting in the reuse pool.
     func pause() {
         mode = nil
         spinner.stopAnimating()
@@ -218,7 +208,6 @@ final class ReaderPageStatusView: UIView {
         }
     }
 
-    /// The kicker over the spinner, or over the ring, its percentage and the bytes line.
     private func layoutIndicator(centerY: CGFloat) {
         let width = bounds.width
         let fitting = CGSize(width: max(width - 2 * Self.margin, 0), height: .greatestFiniteMagnitude)

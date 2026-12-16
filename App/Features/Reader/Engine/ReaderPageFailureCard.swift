@@ -1,8 +1,7 @@
 import UIKit
 
-/// The card of a page that failed: "PAGE 23", a warning, "This page didn't load", the reason,
-/// a Retry pill and "Reload all 2 failed pages". Like the rest of `ReaderPageStatusView` it is
-/// content in the look's colours and title face.
+/// The card of a page that failed: "PAGE 23", a warning, "This page didn't load", the reason, a
+/// Retry pill and "Reload all 2 failed pages".
 final class ReaderPageFailureCard: UIView {
     private let kickerLabel = ReaderPageKickerLabel()
     private let symbolView = UIImageView()

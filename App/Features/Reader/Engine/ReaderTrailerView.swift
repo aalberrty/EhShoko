@@ -1,20 +1,17 @@
 import UIKit
 
-/// Where the trailer is relative to what the reader is on.
 enum ReaderTrailerState: Equatable {
-    /// Not what the reader is on.
     case away
     /// On screen beside a last page that is alone: the reader is on both.
     case besideLastPage
-    /// What the reader is on, without a page.
     case alone
 }
 
 /// The plain view that stands in the trailer's place and holds the host's content.
 ///
-/// It is not a page view. Nothing that is indexed by page knows it, it is never pooled or
-/// recycled, and it has no zoom, menu or Live Text. One exists per engine; the scroll view of
-/// the reading mode adds it while its place is tiled and takes it out again.
+/// It is not a page view: nothing indexed by page knows it, it is never pooled, and it has no zoom,
+/// menu or Live Text. One exists per engine; the scroll view of the reading mode adds it while its
+/// place is tiled and takes it out again.
 final class ReaderTrailerView: UIView {
     private(set) weak var controller: UIViewController?
 

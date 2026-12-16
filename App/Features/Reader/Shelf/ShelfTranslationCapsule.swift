@@ -3,12 +3,11 @@ import SwiftUI
 
 private typealias Strings = L10n.Localizable.Reader.Translate
 
-/// Translation's state, in a glass capsule above the panel (`shelf.md` section 5, `README` 7.5):
-/// "Translating page 23…", "简体中文 | Hold Translate to see the original", "Couldn't translate
-/// page 23 | Try again". It is a shape of the panel's glass container, so it is shown and hidden
-/// with the controls and is never glass on glass. When getting ready has lasted 5 s, a second
-/// line under the status says the first time after an update takes up to a minute; the
-/// capsule grows to hold it.
+/// Translation's state, in a glass capsule above the panel: "Translating page 23…", "简体中文 | Hold
+/// Translate to see the original", "Couldn't translate page 23 | Try again". It is a shape of the
+/// panel's glass container, so it is shown and hidden with the controls and is never glass on
+/// glass. When getting ready has lasted 5 s, a second line under the status says the first time
+/// after an update takes up to a minute; the capsule grows to hold it.
 ///
 /// It shows the current page's status while Translate is on, and the download while a press
 /// waits for the models. Otherwise there is nothing: Translate not pressed, an animated page,
@@ -32,24 +31,17 @@ struct ShelfTranslationCapsule: View {
     }
 }
 
-/// What the capsule says, from the model's few observable values.
 private struct ShelfTranslationCapsuleContent: Equatable {
     enum Kind: Equatable {
-        /// Getting ready, a page in work, the models downloading: a spinner.
         case working
-        /// The page shows its translation, or there was nothing to draw on it.
         case done
-        /// The original is held.
         case original
-        /// With Retry.
         case failed
     }
 
     let kind: Kind
     let text: String
-    /// After a separator, in the secondary colour: how to see the original.
     var detail: String?
-    /// Under the text, in the secondary colour: why getting ready takes long.
     var note: String?
 
     init?(model: ReaderModel) {
@@ -93,9 +85,7 @@ private struct ShelfTranslationCapsuleRow: View {
     @Environment(\.onTint) private var onTint
 
     private static let height: CGFloat = 38
-    /// Around Try again's title, inside the capsule's end.
     private static let retryInset: CGFloat = 8
-    /// Above and below the two lines while the note shows.
     private static let noteInset: CGFloat = 6
 
     var body: some View {
@@ -144,7 +134,6 @@ private struct ShelfTranslationCapsuleRow: View {
         .accessibilityElement(children: content.kind == .failed ? .contain : .combine)
     }
 
-    /// A 22 pt disc in the tint with the state's symbol, or a spinner while work goes on.
     @ViewBuilder private var badge: some View {
         switch content.kind {
         case .working:

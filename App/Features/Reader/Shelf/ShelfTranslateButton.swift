@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Translate in the panel (`shelf.md` section 5), between the reading direction and Settings.
+/// Translate in the panel, between the reading direction and Settings.
 ///
 /// - A tap turns translation on or off in this reader (without models, it opens the download
 ///   sheet). The tile is lit in the tint while it is on.
@@ -46,7 +46,6 @@ struct ShelfTranslateButton: View {
     }
 }
 
-/// Draws the press, and shows the original from the update that draws it.
 private struct ShelfTranslateButtonStyle: ButtonStyle {
     let model: ReaderModel
     let press: ShelfTranslatePress
@@ -73,15 +72,12 @@ private struct ShelfTranslateButtonStyle: ButtonStyle {
 /// finger slid off the button. An activation with no finger down (VoiceOver's double tap,
 /// Switch Control, a keyboard) reaches only the action, and is a tap.
 final class ShelfTranslatePress {
-    /// From this long on, a press while Translate is on is a hold, not a tap.
     static let holdDuration: Duration = .milliseconds(350)
 
     private var start: ContinuousClock.Instant?
     /// Whether this press shows the original: Translate was on when it began.
     private var holdsOriginal = false
-    /// Counts presses, so a late check of one press leaves the next alone.
     private var number = 0
-    /// The press whose lift was handled. Equal to `number` when no finger went down since.
     private var liftedNumber = 0
 
     func began(on model: ReaderModel) {
@@ -91,7 +87,6 @@ final class ShelfTranslatePress {
         if holdsOriginal { model.translation.holdOriginal(true) }
     }
 
-    /// The finger lifted on the button.
     func lifted(on model: ReaderModel) {
         guard liftedNumber != number else {
             // No finger went down since the last lift: an assistive activation, a tap.
@@ -108,7 +103,6 @@ final class ShelfTranslatePress {
         }
     }
 
-    /// The press ended, on the button or off it.
     func ended(on model: ReaderModel) {
         guard holdsOriginal else { return }
         if isHold {

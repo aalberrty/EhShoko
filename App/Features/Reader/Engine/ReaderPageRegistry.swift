@@ -2,11 +2,9 @@ import CoreGraphics
 import EhModels
 import Foundation
 
-/// What the engine remembers about pages between the moments their views exist: aspect
-/// ratios, image failures and which image sizes the host has already been told about.
-/// A few numbers per page, so a thousand pages cost next to nothing.
+/// What the engine remembers about pages between the moments their views exist: aspect ratios,
+/// image failures and which image sizes the host has already been told about.
 struct ReaderPageRegistry {
-    /// An image that did not load: the URL it was at, and why when that is known.
     struct ImageFailure {
         var url: URL
         var reason: ReaderImageFailure?
@@ -29,7 +27,7 @@ struct ReaderPageRegistry {
         aspectRatios.indices.contains(page - 1) ? aspectRatios[page - 1] : nil
     }
 
-    /// Records a page's width / height ratio. Returns whether its shape actually changed.
+    /// Returns whether the page's shape actually changed.
     mutating func setAspectRatio(_ ratio: CGFloat?, forPage page: Int) -> Bool {
         guard aspectRatios.indices.contains(page - 1), let ratio = Self.usable(ratio) else { return false }
         if let known = aspectRatios[page - 1], abs(known - ratio) <= known * Self.aspectRatioTolerance {
@@ -39,7 +37,6 @@ struct ReaderPageRegistry {
         return true
     }
 
-    /// The failure of the page's image at `url`, or `nil` when that image did not fail.
     func imageFailure(page: Int, url: URL) -> ImageFailure? {
         guard let failure = failedImages[page], failure.url == url else { return nil }
         return failure

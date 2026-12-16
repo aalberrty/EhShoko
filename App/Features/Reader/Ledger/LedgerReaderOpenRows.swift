@@ -13,7 +13,6 @@ struct LedgerOpenRows: View {
     let model: ReaderModel
     let sheet: LedgerSheetState
     let isReversed: Bool
-    /// Whether the sheet has left its resting height.
     let isUncovered: Bool
 
     @Environment(\.lookTint) private var tint
@@ -27,8 +26,8 @@ struct LedgerOpenRows: View {
                     .clipped()
             }
             // "TRANSLATION · ON THIS IPHONE", its switch and Original, Translated (and later
-            // Compare; there is no side by side): a group above this one where the gallery
-            // offers Translate. Not in the hierarchy otherwise.
+            // Compare): a group above this one where the gallery offers Translate. Not in the
+            // hierarchy otherwise.
             LedgerTranslationSection(model: model)
             LedgerReadingGroup(model: model, sheet: sheet)
                 .padding(.top, LedgerReaderMetrics.groupGap)
@@ -59,7 +58,7 @@ struct LedgerOpenRows: View {
 }
 
 /// The group: the reading direction as a segmented control, Auto-play with its interval and a
-/// switch, and v3's reader options that have no other place in this design: Live Text, and in
+/// switch, and the reader options that have no other place in this design: Live Text, and in
 /// landscape, in a paged direction, the two settings for two pages side by side.
 private struct LedgerReadingGroup: View {
     let model: ReaderModel
@@ -69,7 +68,6 @@ private struct LedgerReadingGroup: View {
     @Environment(\.look) private var look
 
     private static let shape = RoundedRectangle(cornerRadius: LedgerReaderMetrics.groupCornerRadius, style: .continuous)
-    /// As drawn: left to right, right to left, vertical.
     private static let directions: [ReadingDirection] = [.leftToRight, .rightToLeft, .vertical]
     private typealias Strings = L10n.Localizable.ReadingView.ToolbarItem.Title
 
@@ -95,7 +93,7 @@ private struct LedgerReadingGroup: View {
                 // The system analyzer is missing on some devices and in the simulator.
                 .disabled(!ReaderLiveText.isSupported)
 
-            // Where v3 offered them: where two pages can show.
+            // Where two pages can show.
             if sheet.isLandscape, settings.readingDirection != .vertical {
                 LedgerSwitchRow(
                     title: Strings.dualPageMode, symbol: "rectangle.split.2x1", isOn: $settings.enablesDualPageMode
@@ -143,7 +141,6 @@ struct LedgerGroupRow<Trailing: View>: View {
     }
 }
 
-/// The line between two rows of a group. It takes no height, so a row is as tall as it says.
 struct LedgerGroupHairline: View {
     @Environment(\.look) private var look
 

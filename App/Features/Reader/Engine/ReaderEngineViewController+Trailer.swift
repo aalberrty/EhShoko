@@ -1,20 +1,17 @@
 import UIKit
 
 // The engine's side of the trailer, the one thing after the last page that is not a page (the
-// closing page). The two layouts say where it is, the scroll view of the reading mode places
-// its view, and the engine owns that view and tells the host when the reader is on it.
-// Nothing that takes or returns a page number is involved, so nothing indexed by page (the
-// prefetcher, the registry, decoding, the page menu, Live Text) can see it.
+// closing page). The scroll view of the reading mode places its view; the engine owns that view
+// and tells the host when the reader is on it. Nothing here takes or returns a page number, so
+// nothing indexed by page (prefetcher, registry, decoding, page menu, Live Text) can see it.
 extension ReaderEngineViewController {
     /// The view for the trailer's place, making its content the first time the moment is right.
     ///
-    /// Making the content (a hosting controller and its first layout) takes longer than a
-    /// frame. So it is made while the scroll view rests, where the frame it costs shows
-    /// nothing moving, and not before the reader's first page is up, which it would hold
-    /// back. A place that is already on screen cannot wait for rest. Before the first page
-    /// only the reader's own scrolling counts for that: an opening layout that happens to
-    /// show the place (a strip shorter than the screen, a last page with the trailer beside
-    /// it) leaves it empty until the first page has settled.
+    /// Making the content (a hosting controller and its first layout) takes longer than a frame,
+    /// so it is made while the scroll view rests, and not before the first page is up, which it
+    /// would hold back. A place already on screen cannot wait for rest. Before the first page only
+    /// the reader's own scrolling counts for that: an opening layout that happens to show the place
+    /// leaves it empty until the first page has settled.
     func trailerView(isOnScreen: Bool, isMoving: Bool) -> ReaderTrailerView? {
         if let trailer { return trailer }
         guard hasTrailer else { return nil }
@@ -48,8 +45,8 @@ extension ReaderEngineViewController {
         delegate?.readerDidChangeTrailerVisibility(isCurrent)
     }
 
-    /// The reader's first page is up, or has failed: from now on the trailer's content may be
-    /// made at rest, and at once where its place is on screen.
+    /// The reader's first page is up, or has failed: the trailer's content may now be made at rest,
+    /// and at once where its place is on screen.
     func firstPageDidSettle() {
         guard !hasSettledFirstPage else { return }
         hasSettledFirstPage = true
@@ -62,7 +59,6 @@ extension ReaderEngineViewController {
         }
     }
 
-    /// Takes the trailer down: a reload found that the host has none any more.
     func discardTrailer() {
         contentDidChangeTrailer(.away)
         guard let trailer else { return }

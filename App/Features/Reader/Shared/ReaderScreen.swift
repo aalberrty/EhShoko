@@ -3,16 +3,15 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The full-screen reader for a gallery (legacy `ReadingView`). Present it with `readerCover`.
-/// `initialPage` is 1-based; nil opens at the stored reading progress. `detail` is the
-/// gallery's detail page when the presenter has it, for the title.
+/// The full-screen reader for a gallery. Present it with `readerCover`. `initialPage` is 1-based;
+/// nil opens at the stored reading progress. `detail` is the gallery's detail page when the
+/// presenter has it, for the title.
 ///
 /// Three layers: the background, the UIKit reading engine, and the controls on top; while the
-/// reader compares a page with its translation, the wipe lies between the last two. The
-/// controls are the reader part's switch point (`Design/designs/README.md` section 4): the
-/// one place that reads `designReader`. Every controls design drives the same `ReaderModel`
-/// and is given the same two things, the model and the `ReaderViewport`; none knows who
-/// presented the reader.
+/// reader compares a page with its translation, the wipe lies between the last two. The controls
+/// are the reader part's switch point: the one place that reads `designReader`. Every controls
+/// design drives the same `ReaderModel` and is given the same two things, the model and the
+/// `ReaderViewport`; none knows who presented the reader.
 ///
 /// The engine reads the reading settings and nothing of the controls, so showing them,
 /// dragging the slider or turning a page never re-renders it. Only the viewport's inset
@@ -32,7 +31,6 @@ struct ReaderScreen: View {
     var body: some View {
         let model = session.model
         ZStack {
-            // What the engine paints behind its pages, here while the stored pages are read.
             Color(uiColor: .readerBackground).ignoresSafeArea()
             ReaderEngineFrame(viewport: session.viewport) {
                 ReaderEngineHost(model: model, bridge: session.bridge)
@@ -74,8 +72,7 @@ private final class ReaderSession {
     }
 }
 
-/// The reader part's switch point. Each branch is that design's controls; until a design is
-/// built its file adapts today's control panel.
+/// The reader part's switch point. Each branch is that design's controls.
 private struct ReaderControls: View {
     let model: ReaderModel
     let viewport: ReaderViewport
@@ -92,9 +89,9 @@ private struct ReaderControls: View {
 }
 
 /// Where the engine draws: the whole screen, less the viewport's bottom inset. The padding is
-/// inside `ignoresSafeArea`, so the inset is measured from the screen's edge (spike S4). It is
-/// its own view so that a change of the inset reaches the engine's frame and nothing else, and
-/// it hands the look to the engine's page status views, which are UIKit.
+/// inside `ignoresSafeArea`, so the inset is measured from the screen's edge. It is its own view so
+/// that a change of the inset reaches the engine's frame and nothing else, and it hands the look to
+/// the engine's page status views, which are UIKit.
 private struct ReaderEngineFrame<Content: View>: View {
     let viewport: ReaderViewport
     @ViewBuilder let content: Content
@@ -110,7 +107,6 @@ private struct ReaderEngineFrame<Content: View>: View {
     }
 }
 
-/// The engine, configured from the individual reading settings so a change applies live.
 private struct ReaderEngineHost: View {
     let model: ReaderModel
     let bridge: ReaderEngineBridge
@@ -159,7 +155,7 @@ private struct ReaderChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // Legacy: the status bar shows with the controls.
+            // The status bar shows with the controls.
             .statusBarHidden(!model.showsPanel)
             .hud(model.notice?.hud) { model.notice = nil }
             .sensoryFeedback(.impact(flexibility: .soft), trigger: model.showsSliderPreview)

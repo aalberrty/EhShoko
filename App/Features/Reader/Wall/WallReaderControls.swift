@@ -2,10 +2,9 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// Wall's reader controls (`wall.md` section 5): Close at the top and one cluster under the
-/// thumb, Translate, the scrub capsule and More. While Translate is on a row above the
-/// cluster holds the pill and the status toast. While a finger is on the capsule a filmstrip
-/// of page thumbnails stands above it all.
+/// Wall's reader controls: Close at the top and one cluster under the thumb, Translate, the scrub
+/// capsule and More. While Translate is on a row above the cluster holds the pill and the status
+/// toast. While a finger is on the capsule a filmstrip of page thumbnails stands above it all.
 ///
 /// Close, Translate, the capsule, More, the pill and the toast are glass shapes in one container, which stays in the hierarchy
 /// while hidden (`ReaderControlsLayer`); they slide a little as they fade, Close up and the
@@ -81,17 +80,11 @@ private struct WallReaderBottom: View {
     }
 }
 
-/// Sizes of Wall's controls, at the default text size.
 nonisolated enum WallReaderMetrics {
-    /// The capsule and More are this high; More and Translate are circles of it.
     static let clusterHeight: CGFloat = 52
-    /// The translation row's pill and toast are this high.
     static let rowHeight: CGFloat = 44
-    /// Between the capsule and More, and how near two shapes of the container blend.
     static let clusterSpacing: CGFloat = 8
-    /// The cluster's distance from the sides.
     static let clusterInset: CGFloat = 12
-    /// In landscape and on wide screens the cluster is centred at this width.
     static let clusterMaximumWidth: CGFloat = 560
     /// How far the cluster reaches below the safe area where the screen has a home indicator,
     /// and how far it stands from the edge where it has none: the command bar's place.
@@ -99,8 +92,6 @@ nonisolated enum WallReaderMetrics {
     /// Between the filmstrip's place and what is under it. The place keeps 8 pt of its own
     /// under the thumbnails, so they stand 16 pt above the cluster.
     static let filmGap: CGFloat = 8
-    /// How many thumbnails the filmstrip shows.
     static let filmLength = 11
-    /// How far Close and the cluster slide while they fade in and out.
     static let slide: CGFloat = 32
 }

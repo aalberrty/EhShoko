@@ -15,7 +15,6 @@ struct LedgerReaderSheet: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
     @State private var stage: LedgerSheetStage
-    /// Whether the open rows have been built while the sheet rests.
     @State private var hasOpenRows = false
 
     init(model: ReaderModel, sheet: LedgerSheetState) {

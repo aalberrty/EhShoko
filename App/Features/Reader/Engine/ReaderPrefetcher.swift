@@ -1,13 +1,11 @@
 import EhFeatures
 import UIKit
 
-/// Keeps the pages around the visible ones warm.
-///
-/// It tells the host which pages moved into and out of reach (so it can resolve their URLs),
-/// and downloads the image data of in-reach pages whose URL is known, a few at a time and
-/// nearest first. Pages that have a view load their own image and are skipped here. Nothing is
-/// decoded: the data goes to disk, and only the image's size is read from it, which lets the
-/// vertical strip give a page its real height before it scrolls into view.
+/// Keeps the pages around the visible ones warm: tells the host which pages moved into and out of
+/// reach (so it can resolve their URLs), and downloads the image data of in-reach pages whose URL
+/// is known, a few at a time and nearest first. Pages that have a view load their own image and are
+/// skipped. Nothing is decoded: the data goes to disk, and only the image's size is read from it,
+/// which lets the vertical strip give a page its real height before it scrolls into view.
 final class ReaderPrefetcher {
     var pageState: (Int) -> ReaderPageState = { _ in .pending }
     var onNeedPages: ([Int]) -> Void = { _ in }
@@ -17,7 +15,6 @@ final class ReaderPrefetcher {
     private static let maximumConcurrentDownloads = 3
 
     private var window: ClosedRange<Int>?
-    /// The window's pages, most urgent first.
     private var queue: [Int] = []
     private var loadedPages: ClosedRange<Int>?
     private var running: [Int: (url: URL, task: Task<Void, Never>)] = [:]
@@ -30,7 +27,6 @@ final class ReaderPrefetcher {
         }
     }
 
-    /// Moves the window to follow the visible pages.
     func update(visible: ClosedRange<Int>?, loaded: ClosedRange<Int>?, pageCount: Int, limit: Int) {
         loadedPages = loaded
         let newWindow = visible.flatMap {
@@ -59,7 +55,6 @@ final class ReaderPrefetcher {
         schedule()
     }
 
-    /// A page's state may have changed: forget what was fetched for its old URL.
     func pageDidChange(_ page: Int) {
         var currentURL: URL?
         if case .image(let url) = pageState(page) {

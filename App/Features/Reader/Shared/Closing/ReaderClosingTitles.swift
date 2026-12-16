@@ -1,17 +1,14 @@
 import EhFeatures
 import EhModels
 
-/// What the closing page writes about the gallery's title, worked out off the main actor:
-/// the parsed title, the credit under it and the "More by" search (`closing-page.md`, items 3
-/// and 6). They come from the list's title, so they are there at once, and from the detail's
-/// preferred title once it is known.
+/// What the closing page writes about the gallery's title, worked out off the main actor: the
+/// parsed title, the credit under it and the "More by" search. They come from the list's title, so
+/// they are there at once, and from the detail's preferred title once it is known.
 nonisolated struct ReaderClosingTitles: Equatable, Sendable {
-    /// The title these were worked out from.
     let source: String
     /// The title as the reader shows it: the parsed core, or the whole title when it does not
     /// follow the site's convention.
     let title: String
-    /// "Circle · Artist", or `nil` when the title names neither.
     let credit: String?
     /// The circle, else the first artist, as the tag search the list's menu offers.
     let moreBy: Search?

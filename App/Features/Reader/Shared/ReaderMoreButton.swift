@@ -13,7 +13,6 @@ import UIKit
 struct ReaderMoreButton: UIViewRepresentable {
     let size: CGFloat
     let weight: UIImage.SymbolWeight
-    /// The button keeps its size, so the symbol stops growing where the text beside it does.
     let maximumTextSize: UIContentSizeCategory
     var order: UIContextMenuConfiguration.ElementOrder = .automatic
     let makeMenu: () -> [UIMenuElement]
@@ -57,11 +56,9 @@ struct ReaderMoreButton: UIViewRepresentable {
     }
 }
 
-/// The groups More's menus are put together from, made from the state of the moment.
 struct ReaderMenuGroups {
     let model: ReaderModel
     let settings: SettingsStore
-    /// In landscape, in a paged direction.
     let offersDualPage: Bool
 
     private typealias Strings = L10n.Localizable.ReadingView.ToolbarItem
@@ -76,7 +73,6 @@ struct ReaderMenuGroups {
         )
     }
 
-    /// Live Text and, where two pages can show, the two-page settings.
     func options() -> UIMenu {
         var children = [
             action(
@@ -125,7 +121,6 @@ struct ReaderMenuGroups {
 }
 
 extension ReaderModel {
-    /// `actions` on `page`, as a menu shows them.
     func menuElements(for actions: [ReaderImageAction], page: Int) -> [UIMenuElement] {
         actions.map { action in
             UIAction(title: action.localizedName, image: UIImage(systemName: action.symbolName)) { [weak self] _ in

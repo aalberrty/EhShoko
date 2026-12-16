@@ -3,27 +3,22 @@ import UIKit
 
 /// A page's translation, over the page's image: one layer for each patch.
 ///
-/// The page view keeps showing the original image and puts this view above it. Showing the
-/// original is hiding this view; nothing is decoded, loaded or laid out for it. The view takes
-/// no touches, so Live Text and the page's menu under it work as before.
+/// The page view keeps showing the original image and puts this view above it; showing the original
+/// is hiding this view. The view takes no touches, so Live Text and the page's menu under it work.
 ///
-/// **Geometry.** The view's own coordinates are the pixels of the bitmap the patches were
-/// made on, so a patch's layer is placed once, on whole pixels, and never again. The page view
-/// maps the whole view onto the image's rectangle with `place(over:displayScale:)`, which is a
-/// transform: rotation, resizing and zoom move one view and no layer.
+/// **Geometry.** The view's own coordinates are the pixels of the bitmap the patches were made on,
+/// so a patch's layer is placed once, on whole pixels. The page view maps the whole view onto the
+/// image's rectangle with `place(over:displayScale:)`, which is a transform: rotation, resizing and
+/// zoom move one view and no layer.
 ///
-/// **Compare.** The wipe shows the translation on one side of a line only
-/// (`showOnly(fromX:)`): the view's bounds are narrowed to the part of the bitmap right of the
-/// line and clip to it. A rectangular clip of an axis-aligned view costs the render server a
-/// scissor, not an offscreen pass as a mask layer would, and nothing is drawn or decoded for
-/// it: the patches keep their layers and their places.
+/// **Compare.** The wipe shows the translation on one side of a line only (`showOnly(fromX:)`): the
+/// view's bounds are narrowed to the part of the bitmap right of the line and clip to it. A
+/// rectangular clip of an axis-aligned view costs the render server a scissor, not an offscreen
+/// pass as a mask layer would, and the patches keep their layers and places.
 final class ReaderTranslationOverlayView: UIView {
-    /// The size of the bitmap the patches were made on; zero while there are none.
     private(set) var pageSize = CGSize.zero
     private var patchLayers: [CALayer] = []
-    /// Whether the patches are drawn from mipmaps: see `place(over:displayScale:)`.
     private var usesMipmaps = false
-    /// The rectangle of the superview the bitmap is mapped onto, as last placed.
     private var imageRect = CGRect.zero
     /// While comparing, where the shown part starts, in the bitmap's pixels; `nil` shows all.
     private(set) var visibleFromX: CGFloat?
@@ -64,7 +59,6 @@ final class ReaderTranslationOverlayView: UIView {
         CATransaction.commit()
     }
 
-    /// Drops the patches and their images.
     func clear() {
         visibleFromX = nil
         clipsToBounds = false
@@ -74,9 +68,9 @@ final class ReaderTranslationOverlayView: UIView {
         pageSize = .zero
     }
 
-    /// Shows only the part of the patches right of `x`, in the bitmap's pixels (the
-    /// translation's side of the wipe), or all of them for `nil`. Changing it sets the view's
-    /// bounds and centre: no layer moves and nothing is drawn, so it can follow a finger.
+    /// Shows only the part of the patches right of `x`, in the bitmap's pixels (the translation's
+    /// side of the wipe), or all of them for `nil`. It sets the view's bounds and centre: no layer
+    /// moves and nothing is drawn, so it can follow a finger.
     func showOnly(fromX x: CGFloat?) {
         let x = x.map { min(max($0, 0), pageSize.width) }
         guard x != visibleFromX else { return }

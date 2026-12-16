@@ -2,19 +2,18 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// Ledger's reader controls (`ledger.md` section 5): Close in the top leading corner and one
-/// system sheet with two heights. The sheet is not modal: the page behind it scrolls, zooms
-/// and turns as usual, and a tap in the middle of the page hides and shows the sheet and Close
-/// together.
+/// Ledger's reader controls: Close in the top leading corner and one system sheet with two heights.
+/// The sheet is not modal: the page behind it scrolls, zooms and turns as usual, and a tap in the
+/// middle of the page hides and shows the sheet and Close together.
 ///
 /// The sheet is the system's, so on iOS 26 it is glass, and what sits on it is fills. Close is
 /// the one custom glass shape; it is in the reader's own view, where it stays reachable above
 /// the sheet.
 ///
-/// At its open height the sheet would cover the lower half of the page, so in a paged
-/// direction, in portrait, the engine gives up that room: this is the design that sets the
-/// viewport's inset (spike S4). Nothing else of the engine is touched, so showing, hiding or
-/// dragging the sheet re-renders nothing of it.
+/// At its open height the sheet would cover the lower half of the page, so in a paged direction, in
+/// portrait, the engine gives up that room: this is the design that sets the viewport's inset.
+/// Nothing else of the engine is touched, so showing, hiding or dragging the sheet re-renders
+/// nothing of it.
 struct LedgerReaderControls: View {
     let model: ReaderModel
     let viewport: ReaderViewport
@@ -42,7 +41,7 @@ struct LedgerReaderControls: View {
         .background { LedgerPageInsetDriver(model: model, viewport: viewport, sheet: sheet) }
         .background { LedgerTranslationPresence(model: model, sheet: sheet) }
         .background { LedgerScreenDestinations(model: model) }
-        // Closing needs nothing taken down first: the sheet leaves with the reader (spike S4).
+        // Closing needs nothing taken down first: the sheet leaves with the reader.
         .sheet(isPresented: $model.showsPanel) {
             LedgerReaderSheet(model: model, sheet: sheet)
         }
@@ -54,7 +53,6 @@ struct LedgerReaderControls: View {
 /// it was left.
 @Observable
 final class LedgerSheetState {
-    /// Whether the open height is the chosen one.
     var isOpen = false
     /// The open height, above the safe area: what the open rows need. It starts at what they
     /// need at the default text size and follows them once they are laid out (a larger text
@@ -62,7 +60,6 @@ final class LedgerSheetState {
     private(set) var openHeight: CGFloat
     /// Whether the reader's screen is wider than tall. The sheet cannot see that itself.
     private(set) var isLandscape = false
-    /// Auto-play's interval while it is off: the switch turns it on at this.
     private(set) var autoPlayInterval: ReaderAutoPlayPolicy = .fiveSeconds
     /// Where the sheet's top edge is in the window, in whole points; `nil` until it is laid
     /// out. In regular width the system floats the sheet as a card above the screen's bottom
@@ -74,7 +71,7 @@ final class LedgerSheetState {
     private(set) var showsTranslation = true
 
     private let hasPages: Bool
-    /// The reader's screen's height, in portrait or landscape as it stands; 0 until measured.
+    /// The reader's screen's height as it stands; 0 until measured.
     @ObservationIgnored private var screenHeight: CGFloat = 0
     @ObservationIgnored private var defaultOpenHeight: CGFloat
     @ObservationIgnored private var maximumOpenHeight: CGFloat
@@ -90,10 +87,9 @@ final class LedgerSheetState {
         minimumOpenHeight = heights.rest + LedgerReaderMetrics.minimumPull
     }
 
-    /// The reader's screen turned or changed size. The open rows differ between portrait and
-    /// landscape (landscape adds the two-page rows), and in portrait the open sheet takes at
-    /// most a share of the screen, so the open height starts over from what portrait needs and
-    /// follows the rows from there.
+    /// The open rows differ between portrait and landscape (landscape adds the two-page rows), and
+    /// in portrait the open sheet takes at most a share of the screen, so the open height starts
+    /// over from what portrait needs and follows the rows from there.
     func screenDidChange(isLandscape: Bool, height: CGFloat) {
         guard isLandscape != self.isLandscape || height != screenHeight else { return }
         self.isLandscape = isLandscape
@@ -101,8 +97,8 @@ final class LedgerSheetState {
         resetOpenHeight()
     }
 
-    /// The translation group came or went (a gallery's language became known, `README` 8).
-    /// The open height starts over from what the rows need with or without it.
+    /// The translation group came or went (a gallery's language became known). The open height
+    /// starts over from what the rows need with or without it.
     func translationDidChange(isShown: Bool) {
         guard isShown != showsTranslation else { return }
         showsTranslation = isShown
@@ -119,7 +115,6 @@ final class LedgerSheetState {
         openHeight = defaultOpenHeight
     }
 
-    /// The open rows were laid out `height` tall.
     func openRowsDidLayOut(height: CGFloat) {
         let fitted = min(max(height.rounded(.up), minimumOpenHeight), maximumOpenHeight)
         if abs(fitted - openHeight) >= 1 {
@@ -127,7 +122,7 @@ final class LedgerSheetState {
         }
     }
 
-    /// Auto-play as chosen in a menu: an interval is also remembered for the switch.
+    /// An interval is also remembered for the switch.
     func setAutoPlay(_ policy: ReaderAutoPlayPolicy, of model: ReaderModel) {
         if policy != .off {
             autoPlayInterval = policy
@@ -135,7 +130,7 @@ final class LedgerSheetState {
         model.setAutoPlay(policy)
     }
 
-    /// The interval chosen in the open sheet's row. It applies at once while auto-play runs.
+    /// It applies at once while auto-play runs.
     func setAutoPlayInterval(_ interval: ReaderAutoPlayPolicy, of model: ReaderModel) {
         guard interval != .off else { return }
         autoPlayInterval = interval
@@ -145,11 +140,11 @@ final class LedgerSheetState {
     }
 }
 
-/// How much of the screen's bottom the page gives up (spike S4): what the open sheet covers,
-/// and only while the controls show, at the open height, in a paged direction, in portrait on
-/// a screen of compact width. Otherwise nothing: at rest the sheet covers the page's foot, in
-/// the vertical direction the strip scrolls behind the sheet (and only the closing page makes
-/// room, `coveredBottom`), and in landscape there is no room above it.
+/// How much of the screen's bottom the page gives up: what the open sheet covers, and only while
+/// the controls show, at the open height, in a paged direction, in portrait on a screen of compact
+/// width. Otherwise nothing: at rest the sheet covers the page's foot, in the vertical direction
+/// the strip scrolls behind the sheet (and only the closing page makes room, `coveredBottom`), and
+/// in landscape there is no room above it.
 ///
 /// What the sheet covers is its open height and the safe area under it: sizes, never the
 /// sheet's position, which has values in flight while the system moves it. So the inset has
@@ -164,8 +159,8 @@ nonisolated struct LedgerPageInset: Equatable {
     var isCompactWidth: Bool
     var openHeight: CGFloat
     var safeAreaBottom: CGFloat
-    /// In regular width: from the sheet's top edge to the screen's bottom edge, at rest or
-    /// open, wherever the system has put the card. Unused in compact width.
+    /// In regular width: from the sheet's top edge to the screen's bottom edge, at rest or open.
+    /// Unused in compact width.
     var floatingCover: CGFloat = 0
 
     var value: CGFloat {
@@ -189,9 +184,9 @@ nonisolated struct LedgerPageInset: Equatable {
     private var covered: CGFloat { (openHeight + safeAreaBottom).rounded() }
 }
 
-/// Sets the viewport's inset: one animated change whenever what decides it changes, and back
-/// to nothing when the design goes away. A view of its own, behind the controls and of their
-/// size, so that these changes re-render nothing else.
+/// Sets the viewport's inset: one animated change whenever what decides it changes, and back to
+/// nothing when the design goes away. A view of its own, so that these changes re-render nothing
+/// else.
 private struct LedgerPageInsetDriver: View {
     let model: ReaderModel
     let viewport: ReaderViewport
@@ -241,9 +236,9 @@ private struct LedgerPageInsetDriver: View {
     }
 }
 
-/// What the controls take from the reader's screen: whether it is wider than tall, the safe
-/// area at its bottom, which is also under the sheet, where its bottom edge is in the window,
-/// and its height, safe areas included. Changes only when the screen turns or changes size.
+/// What the controls take from the reader's screen: whether it is wider than tall, the safe area at
+/// its bottom (also under the sheet), where its bottom edge is in the window, and its height with
+/// safe areas. Changes only when the screen turns or changes size.
 nonisolated struct LedgerScreenShape: Equatable {
     var isLandscape = false
     var safeAreaBottom: CGFloat = 0
@@ -260,17 +255,16 @@ nonisolated struct LedgerScreenShape: Equatable {
         height = (bottom - (frame.minY - geometry.safeAreaInsets.top)).rounded()
     }
 
-    /// From a sheet's top edge, in the window, to the screen's bottom edge.
     func cover(below top: CGFloat?) -> CGFloat {
         guard let top, bottom > 0 else { return 0 }
         return max(bottom - top, 0)
     }
 }
 
-/// The reading settings and the share sheet while the control sheet is down: a page's
-/// long-press menu can ask for the share sheet then. While the control sheet is up they are
-/// presented from inside it, because a second sheet on the reader's screen would wait until
-/// the control sheet went away (spike S4).
+/// The reading settings and the share sheet while the control sheet is down: a page's long-press
+/// menu can ask for the share sheet then. While the control sheet is up they are presented from
+/// inside it, because a second sheet on the reader's screen would wait until the control sheet went
+/// away.
 private struct LedgerScreenDestinations: View {
     let model: ReaderModel
 

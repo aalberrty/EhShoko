@@ -2,9 +2,8 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// The look and accent the page status views draw in. The engine is UIKit and cannot read
-/// SwiftUI's environment, so the reader sets this environment value and SwiftUI hands it to
-/// the engine's views as a trait.
+/// The look and accent the page status views draw in. The engine is UIKit and cannot read SwiftUI's
+/// environment, so the reader sets this value and SwiftUI hands it down as a trait.
 nonisolated struct ReaderPageStyle: Equatable, Sendable {
     var look: Look = .shelf
     /// `nil`: the look's own tint.
@@ -40,7 +39,6 @@ nonisolated private struct ReaderPageStyleKey: EnvironmentKey, UITraitBridgedEnv
 }
 
 extension EnvironmentValues {
-    /// Set by the reader around its engine (`ReaderScreen`).
     nonisolated var readerPageStyle: ReaderPageStyle {
         get { self[ReaderPageStyleKey.self] }
         set { self[ReaderPageStyleKey.self] = newValue }

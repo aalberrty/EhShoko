@@ -22,10 +22,9 @@ struct ShelfReaderBottom: View {
     }
 }
 
-/// The panel (`shelf.md` section 5): nine thumbnails around the slider's page, the slider with
-/// the first and last page numbers at its ends, and a row of buttons. The strip and the slider
-/// follow the reading direction; a gallery of one page has neither. Nothing on the panel is
-/// glass: the panel is.
+/// The panel: nine thumbnails around the slider's page, the slider with the first and last page
+/// numbers at its ends, and a row of buttons. The strip and the slider follow the reading
+/// direction; a gallery of one page has neither. Nothing on the panel is glass: the panel is.
 private struct ShelfReaderPanel: View {
     let model: ReaderModel
     let isReversed: Bool
@@ -85,7 +84,6 @@ private struct ShelfReaderButtonRow: View {
     }
 }
 
-/// The reading direction, named on the button; a menu of the three.
 private struct ShelfDirectionButton: View {
     @Environment(SettingsStore.self) private var settings
 

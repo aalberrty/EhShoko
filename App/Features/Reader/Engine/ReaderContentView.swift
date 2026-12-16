@@ -1,7 +1,6 @@
 import EhFeatures
 import UIKit
 
-/// How a page view should decode its image.
 struct ReaderDecodeRequest: Equatable {
     var target: ImageDecodeTarget
     /// Zoomed-in decodes are large and short-lived, so they stay out of the memory cache.
@@ -13,24 +12,20 @@ protocol ReaderContentHost: AnyObject {
     /// Width / height of a page's image, if the host or an earlier load has told us.
     func aspectRatio(forPage page: Int) -> CGFloat?
 
-    /// Fills a recycled or new page view with the page's current content.
     func configure(_ pageView: ReaderPageView, forPage page: Int, request: ReaderDecodeRequest)
 
     func contentDidChangeCurrentPage(_ page: Int)
 
-    /// The pages on screen, or the pages that have a view, changed.
     func contentDidChangeVisiblePages()
 
-    /// The pages moved on screen: a scroll step, a zoom step or a new layout. Called often,
-    /// so the host does nothing here unless something fixed on the screen lies over the pages
-    /// (the compare wipe's line).
+    /// Called often, so the host does nothing here unless something fixed on the screen lies
+    /// over the pages (the compare wipe's line).
     func contentDidMove()
 
-    /// The view for the trailer's place, which has come within the tiled range. `nil` when
-    /// there is none, or when its content does not exist yet and this is not the moment to
-    /// make it (`ReaderEngineViewController.trailerView(isOnScreen:isMoving:)` has the rule).
-    /// A scroll view that got `nil` asks again whenever it comes to rest and when
-    /// `placeTrailerIfNeeded()` is called.
+    /// The view for the trailer's place, which has come within the tiled range. `nil` when there
+    /// is none, or when its content does not exist yet and this is not the moment to make it
+    /// (`ReaderEngineViewController.trailerView(isOnScreen:isMoving:)` has the rule). A scroll view
+    /// that got `nil` asks again when it comes to rest and on `placeTrailerIfNeeded()`.
     func trailerView(isOnScreen: Bool, isMoving: Bool) -> ReaderTrailerView?
 
     /// The height the trailer's content asks for at a width, for the vertical strip; 0 until
@@ -45,13 +40,10 @@ protocol ReaderContentHost: AnyObject {
 protocol ReaderContentView: UIScrollView {
     var host: ReaderContentHost? { get set }
 
-    /// The page to report as current.
     var currentPage: Int { get }
 
-    /// Where the trailer is relative to what the reader is on.
     var trailerState: ReaderTrailerState { get }
 
-    /// Pages that are at least partly on screen.
     var visiblePages: ClosedRange<Int>? { get }
 
     /// The pages the reader is on, nearest first: the current page and what shares the
@@ -79,7 +71,6 @@ protocol ReaderContentView: UIScrollView {
     /// is tiled and still empty.
     func placeTrailerIfNeeded()
 
-    /// The engine learned (or changed) a page's aspect ratio.
     func aspectRatioDidChange(forPage page: Int)
 
     /// Double tap at `point`, in this view's coordinates.
@@ -87,7 +78,7 @@ protocol ReaderContentView: UIScrollView {
 }
 
 extension UIColor {
-    /// Behind and between pages, and the fill of a page that has no image yet (as in legacy).
+    /// Behind and between pages, and the fill of a page that has no image yet.
     static let readerBackground = UIColor { traits in
         traits.userInterfaceStyle == .dark ? .systemGray6 : .systemGray4
     }

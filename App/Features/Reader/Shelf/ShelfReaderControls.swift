@@ -2,9 +2,9 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// Shelf's reader controls (`shelf.md` section 5): a top group (Close, the title with the page,
-/// Share and More) and a bottom panel (the strip of thumbnails, the slider, and Auto-play, the
-/// reading direction and Settings), each in a glass container of its own.
+/// Shelf's reader controls: a top group (Close, the title with the page, Share and More) and a
+/// bottom panel (the strip of thumbnails, the slider, and Auto-play, the reading direction and
+/// Settings), each in a glass container of its own.
 ///
 /// Both stay in the hierarchy while hidden (`ReaderControlsLayer`), and slide a little as they
 /// fade: the top group up, the panel down. They float over the engine without changing its
@@ -59,15 +59,10 @@ struct ShelfReaderControls: View {
     }
 }
 
-/// Sizes of Shelf's controls, at the default text size.
 nonisolated enum ShelfReaderMetrics {
-    /// Between Close, the title capsule and the Share and More group.
     static let topSpacing: CGFloat = 8
-    /// The panel's distance from the sides, and from the bottom where there is room.
     static let panelInset: CGFloat = 12
-    /// In landscape and on wide screens the panel is centred at this width.
     static let panelMaximumWidth: CGFloat = 560
     static let panelCornerRadius: CGFloat = 34
-    /// How far the groups slide while they fade in and out.
     static let slide: CGFloat = 40
 }

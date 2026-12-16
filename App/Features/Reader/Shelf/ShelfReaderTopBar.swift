@@ -28,7 +28,7 @@ private struct ShelfReaderTitleCapsule: View {
 
     var body: some View {
         VStack(spacing: 1) {
-            // The title without its groups, as drawn ("Yoake no Hakoniwa"), parsed by the model.
+            // The title without its groups, parsed by the model.
             Text(model.shortTitle(prefersJapanese: settings.displaysJapaneseTitle))
                 .font(.footnote.weight(.semibold))
                 .fontDesign(look.titleDesign)
@@ -47,7 +47,6 @@ private struct ShelfReaderTitleCapsule: View {
     }
 }
 
-/// Share (the page on screen) and More, two 44 pt buttons on one capsule.
 private struct ShelfReaderActionGroup: View {
     let model: ReaderModel
     let offersDualPage: Bool
