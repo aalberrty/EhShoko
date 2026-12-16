@@ -22,8 +22,6 @@ extension PageTranslationResultWriter: DependencyKey {
         @Dependency(\.appLogger) var logger
         return PageTranslationResultWriter(database: database, logger: logger)
     }
-
-    public static var previewValue: PageTranslationResultWriter { testValue }
 }
 
 extension PageTranslationPatchStore: DependencyKey {
@@ -39,8 +37,6 @@ extension PageTranslationPatchStore: DependencyKey {
             )
         )
     }
-
-    public static var previewValue: PageTranslationPatchStore { testValue }
 }
 
 extension DependencyValues {

@@ -60,15 +60,6 @@ extension ApplicationClient: TestDependencyKey {
         setAlternateIconName: unimplemented("ApplicationClient.setAlternateIconName", placeholder: false),
         setOrientationLock: unimplemented("ApplicationClient.setOrientationLock")
     )
-
-    public static let previewValue = ApplicationClient(
-        isPad: { false },
-        openURL: { _ in true },
-        openSettings: {},
-        alternateIconName: { nil },
-        setAlternateIconName: { _ in true },
-        setOrientationLock: { _ in }
-    )
 }
 
 extension DependencyValues {

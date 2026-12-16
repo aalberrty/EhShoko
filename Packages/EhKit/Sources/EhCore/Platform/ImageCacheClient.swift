@@ -59,12 +59,6 @@ extension ImageCacheClient: TestDependencyKey {
         clearDiskCache: unimplemented("ImageCacheClient.clearDiskCache"),
         imageData: unimplemented("ImageCacheClient.imageData")
     )
-
-    public static let previewValue = ImageCacheClient(
-        diskCacheSize: { 0 },
-        clearDiskCache: {},
-        imageData: { _ in Data() }
-    )
 }
 
 extension DependencyValues {

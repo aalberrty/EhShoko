@@ -36,11 +36,6 @@ extension BiometricsClient: DependencyKey {
         isAvailable: unimplemented("BiometricsClient.isAvailable", placeholder: false),
         authenticate: unimplemented("BiometricsClient.authenticate", placeholder: false)
     )
-
-    public static let previewValue = BiometricsClient(
-        isAvailable: { true },
-        authenticate: { _ in true }
-    )
 }
 
 extension DependencyValues {

@@ -31,8 +31,6 @@ extension CookieStore: DependencyKey {
     public static var testValue: CookieStore {
         CookieStore(storage: HTTPCookieStorage())
     }
-
-    public static var previewValue: CookieStore { testValue }
 }
 
 extension DependencyValues {
@@ -63,10 +61,6 @@ extension EhClient: DependencyKey {
     public static var testValue: EhClient {
         EhClient(transport: UnimplementedTransport(), cookies: .testValue, host: { .ehentai })
     }
-
-    public static var previewValue: EhClient {
-        EhClient(transport: OfflineTransport(), cookies: .testValue, host: { .ehentai })
-    }
 }
 
 extension DependencyValues {
@@ -84,12 +78,5 @@ struct UnimplementedTransport: HTTPTransport {
                 + "Install an EhClient with a StubTransport."
         )
         throw URLError(.unsupportedURL)
-    }
-}
-
-/// Fails every request quietly, for previews.
-struct OfflineTransport: HTTPTransport {
-    func send(_ request: URLRequest) async throws -> HTTPResponse {
-        throw URLError(.notConnectedToInternet)
     }
 }

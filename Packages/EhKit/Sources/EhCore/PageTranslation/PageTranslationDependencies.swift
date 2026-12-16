@@ -17,11 +17,6 @@ extension PageTranslationClient: DependencyKey {
             openSession: unimplemented("PageTranslationClient.openSession", placeholder: .ended)
         )
     }
-
-    /// Sessions in which nothing ever happens.
-    public static var previewValue: PageTranslationClient {
-        PageTranslationClient(openSession: { _ in .ended })
-    }
 }
 
 extension DependencyValues {

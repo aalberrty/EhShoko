@@ -20,12 +20,6 @@ extension TagTranslationRemote: TestDependencyKey {
         latestReleaseDate: unimplemented("TagTranslationRemote.latestReleaseDate"),
         downloadDatabase: unimplemented("TagTranslationRemote.downloadDatabase")
     )
-
-    /// Never has updates, so previews keep whatever is stored.
-    public static let previewValue = TagTranslationRemote(
-        latestReleaseDate: { _, storedDate in storedDate },
-        downloadDatabase: { _ in [:] }
-    )
 }
 
 extension DependencyValues {

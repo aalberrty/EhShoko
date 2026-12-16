@@ -88,7 +88,6 @@ nonisolated enum TagSuggestionSourceKey: DependencyKey {
     }
 
     static let testValue = TagSuggestionSource.unavailable
-    static let previewValue = TagSuggestionSource.unavailable
 }
 
 nonisolated extension DependencyValues {

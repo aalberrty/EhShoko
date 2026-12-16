@@ -34,8 +34,6 @@ extension DomainFrontingClient: DependencyKey {
         isEnabled: unimplemented("DomainFrontingClient.isEnabled", placeholder: false),
         setEnabled: unimplemented("DomainFrontingClient.setEnabled")
     )
-
-    public static let previewValue = DomainFrontingClient(isEnabled: { false }, setEnabled: { _ in })
 }
 
 extension DependencyValues {

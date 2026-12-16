@@ -55,8 +55,6 @@ extension PageTranslationModelStore: DependencyKey {
         return PageTranslationModelStore(environment: .offline(), choices: .settings(settings))
     }
 
-    public nonisolated static var previewValue: PageTranslationModelStore { testValue }
-
     /// The name of the app's background session, which the app delegate is handed when
     /// the system wakes the app for it.
     public nonisolated static var backgroundSessionIdentifier: String {

@@ -185,7 +185,6 @@ private extension AccountSession {
 nonisolated private enum AccountSessionKey: DependencyKey {
     static let liveValue = AccountSession()
     static var testValue: AccountSession { AccountSession() }
-    static var previewValue: AccountSession { AccountSession() }
 }
 
 nonisolated extension DependencyValues {

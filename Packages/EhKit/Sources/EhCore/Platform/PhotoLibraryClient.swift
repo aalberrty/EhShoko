@@ -16,8 +16,6 @@ extension PhotoLibraryClient: TestDependencyKey {
     public static let testValue = PhotoLibraryClient(
         saveImage: unimplemented("PhotoLibraryClient.saveImage", placeholder: false)
     )
-
-    public static let previewValue = PhotoLibraryClient(saveImage: { _ in true })
 }
 
 extension DependencyValues {

@@ -156,10 +156,9 @@ extension AppLogger: DependencyKey {
     public static let liveValue = AppLogger.live(directory: defaultDirectory, minimumLevel: .info)
     #endif
 
-    // Logging is ambient, so tests and previews get a console-only logger instead of an
-    // unimplemented one that would fail every test touching a model that logs.
+    // Logging is ambient, so tests get a console-only logger instead of an unimplemented one
+    // that would fail every test touching a model that logs.
     public static let testValue = AppLogger.console()
-    public static let previewValue = AppLogger.console()
 }
 
 extension DependencyValues {

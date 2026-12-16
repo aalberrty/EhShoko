@@ -23,7 +23,6 @@ extension ClipboardChangeCountStore: DependencyKey {
     )
 
     public static var testValue: ClipboardChangeCountStore { .inMemory() }
-    public static var previewValue: ClipboardChangeCountStore { .inMemory() }
 }
 
 extension DependencyValues {

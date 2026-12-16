@@ -40,15 +40,6 @@ extension LaunchClient: DependencyKey {
         installDatabase: unimplemented("LaunchClient.installDatabase"),
         expirePages: unimplemented("LaunchClient.expirePages")
     )
-
-    /// An in-memory database.
-    public static let previewValue = LaunchClient(
-        prepareCookies: {},
-        openDatabase: { try await AppDatabase.inMemory() },
-        dropDatabase: {},
-        installDatabase: { _ in },
-        expirePages: { _ in }
-    )
 }
 
 extension DependencyValues {
