@@ -15,7 +15,7 @@ import UIKit
 /// `measure.sh` uses to bound the hitches it counts.
 ///
 /// It also counts late display-link frames, for the probes that have nothing better
-/// (`SettingsProbe`, the previews harness). That count is no measure of a list: it misses
+/// (`SettingsProbe`). That count is no measure of a list: it misses
 /// every update that overruns its frame by less than half a frame, which is most of what a
 /// list does (it read 0 to 2 ms/s where Instruments counted 113), so the list harness's
 /// result and `measure.sh` no longer carry it.

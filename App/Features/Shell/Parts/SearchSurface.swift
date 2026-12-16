@@ -77,19 +77,6 @@ struct SearchSurface: View {
 
     @ViewBuilder
     private var surface: some View {
-        #if DEBUG || HARNESS
-        if SearchSampleSurface.isRequested {
-            SearchSampleSurface(model: model)
-        } else {
-            design
-        }
-        #else
-        design
-        #endif
-    }
-
-    @ViewBuilder
-    private var design: some View {
         switch settings.designSearch {
         case .shelf: ShelfSearchView(model: model)
         case .wall: WallSearchView(model: model)

@@ -356,8 +356,7 @@ session() {
     ${hitches[@]+"${hitches[@]}"} --runs "$shell_runs" shell -HarnessPreset shelf
 
   block stage 1 "the moving preview playing in a sheet for 40 s" \
-    ${hitches[@]+"${hitches[@]}"} --app-arg -Harness --app-arg previews --app-arg -HarnessPage --app-arg stage \
-    --app-arg -HarnessOpen --app-arg YES signposts 40
+    ${hitches[@]+"${hitches[@]}"} --app-arg -Harness --app-arg previews signposts 40
 }
 
 if [[ "$list_only" == YES ]]; then
