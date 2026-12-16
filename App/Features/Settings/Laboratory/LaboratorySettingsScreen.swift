@@ -2,7 +2,7 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// Settings › Laboratory (legacy `LaboratorySettingView`), and in debug builds the harnesses.
+/// In debug builds it also opens the harnesses.
 struct LaboratorySettingsScreen: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
@@ -25,9 +25,6 @@ struct LaboratorySettingsScreen: View {
             }
             .settingsRow()
             #if DEBUG
-            // Development aids: the reader engine with synthetic pages; synthetic galleries with a
-            // scripted scroll for measuring lists; one part of the selectable designs in each of its
-            // surroundings.
             Section {
                 ReaderHarnessLauncher()
                 ListHarnessLauncher()

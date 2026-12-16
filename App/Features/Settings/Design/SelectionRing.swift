@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// The ring in the tint and the check around a selected preview (a preset tile, an option
-/// card's picture in the wizard's tiles). It follows the preview's rounded corners and sits
-/// just outside it, so the drawing is never covered.
+/// The ring and check around a selected preview. It follows the preview's rounded corners and
+/// sits just outside it, so the drawing is never covered.
 struct SelectionRing: View {
     let isSelected: Bool
-    /// The preview's width, which sets its corner radius.
     let width: CGFloat
     var showsCheck = true
 

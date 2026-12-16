@@ -1,9 +1,6 @@
 import SwiftUI
 
 nonisolated extension ReaderSchematic {
-    /// Ledger's controls at rest: the close button and a sheet holding a slider, the page
-    /// number and three round buttons: Translate (two overlapping glyphs, for the two
-    /// languages), Auto-play and the reading settings.
     static func ledgerControls(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         closeButton(canvas)

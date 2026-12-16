@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The ten categories as tiles in two columns, under "8 of 10 categories". A tile on a 22% tint
-/// of its hue with a filled mark is shown in results; a struck-through tile on the look's fill
-/// is excluded.
+/// The ten categories as tiles in two columns. A tile on a 22% tint of its hue with a filled
+/// mark is shown in results; a struck-through tile on the look's fill is excluded.
 struct FiltersCategorySection: View {
     let model: FiltersModel
 
@@ -12,8 +11,7 @@ struct FiltersCategorySection: View {
         Section {
             FiltersCategoryGrid(model: model)
         } header: {
-            // Counted as the site receives the filter, like the lists' summaries: excluding
-            // every category is no category filter.
+            // Counted as the site receives the filter: excluding every category is no filter.
             Text(
                 L10n.Localizable.List.Filter.Summary.categories(
                     FilterSummary(model.filter).categoriesShown, FilterSummary.categoryCount
@@ -31,7 +29,7 @@ private struct FiltersCategoryGrid: View {
 
     @State private var toggles = 0
 
-    /// The site's order, two to a row. A `Grid`, not a lazy one: ten tiles inside a list row.
+    /// A `Grid`, not a lazy one: ten tiles inside a list row.
     private static let rows: [[EhModels.Category]] = stride(from: 0, to: FiltersModel.categories.count, by: 2)
         .map { Array(FiltersModel.categories[$0..<min($0 + 2, FiltersModel.categories.count)]) }
 

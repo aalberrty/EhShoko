@@ -5,16 +5,13 @@ import SwiftUI
 
 private typealias Offer = L10n.Localizable.Offer
 
-/// The offer after install (`settings.md`, "The offer after install"): the wizard's first
-/// step, lighter, offered once. A title and one sentence, then the stage playing the presets
-/// in turn over its three tiles, Shelf selected because it is the default.
+/// The offer after install: the wizard's first step, lighter, offered once.
 ///
-/// - Three ways out: "Use …" (the prominent button, named after the selected tile) and "Set
-///   up step by step" in the sheet's bottom toolbar, "Not now" at the top trailing corner.
-///   Swiping the sheet away is "Not now". The model decides what each does.
+/// - Three ways out: "Use …" (named after the selected tile) and "Set up step by step" in the
+///   bottom toolbar, "Not now" at the top trailing corner. Swiping the sheet away is "Not
+///   now". The model decides what each does.
 /// - It is built from `PresetStage` alone, which draws schematics: no part is created while
-///   it shows. The stage has no glass around it (it brings its own pause button) and pauses
-///   itself when it is not seen; the offer has no alert of its own that could cover it.
+///   it shows. The stage has no glass around it and pauses itself when it is not seen.
 struct ExperienceOfferSheet: View {
     let model: ExperienceOfferModel
 
@@ -71,11 +68,9 @@ struct ExperienceOfferSheet: View {
     }
 }
 
-/// "Not now" at the top trailing corner; "Set up step by step" and the prominent "Use …" in
-/// the sheet's bottom toolbar (glass on iOS 26, `README.md` section 13).
 private struct ExperienceOfferControls: ToolbarContent {
     let model: ExperienceOfferModel
-    /// Set on the prominent button: in a sheet it can lose the inherited tint (`spikes/S5.md`).
+    /// Set on the prominent button: in a sheet it can lose the inherited tint.
     let tint: Color
 
     var body: some ToolbarContent {

@@ -3,7 +3,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The Settings page's Experience card: the preset tiles, Customise and the setup wizard.
 struct ExperienceSection: View {
     @Environment(SettingsStore.self) private var settings
 
@@ -31,8 +30,6 @@ struct ExperienceSection: View {
     }
 }
 
-/// Whether the setup wizard can be opened (`Design/Setup/`, routed as `.designSetup` in
-/// `SettingsDestination`).
 enum DesignSetupEntry {
     static let isAvailable = true
 }

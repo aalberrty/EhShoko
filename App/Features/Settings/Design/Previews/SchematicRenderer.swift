@@ -4,13 +4,9 @@ import SwiftUI
 /// Draws a preview's subject: pure, and callable from any thread, so the moving preview can
 /// draw the same layers off the main thread.
 nonisolated enum SchematicRenderer {
-    /// The grid's width and a preview's height, in grid units.
     static let gridWidth: CGFloat = 100
-    /// The preview's corner radius, in grid units.
     static let cornerRadius: CGFloat = 9
 
-    /// Fills `size` with `subject` in `palette`: the ground, the schematic, and a hairline at the
-    /// rounded edge it is clipped to.
     static func render(
         _ subject: DesignPreview.Subject, palette: SchematicPalette, into context: GraphicsContext, size: CGSize
     ) {
@@ -24,8 +20,7 @@ nonisolated enum SchematicRenderer {
         canvas.outline(0, 0, gridWidth, canvas.height, cornerRadius, palette.separator, canvas.hairline)
     }
 
-    /// A canvas on `context` scaled to the grid for `size`, without ground or clip: what a
-    /// moving preview draws its layers on.
+    /// Without ground or clip: what a moving preview draws its layers on.
     static func canvas(in context: GraphicsContext, size: CGSize, palette: SchematicPalette) -> SchematicCanvas {
         let unit = size.width / gridWidth
         var scaled = context

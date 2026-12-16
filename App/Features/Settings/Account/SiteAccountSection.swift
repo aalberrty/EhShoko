@@ -2,8 +2,7 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// The first section of the site's account settings: My tags and the daily reward, which
-/// v3 had on its Account screen.
+/// My tags and the daily reward.
 struct SiteAccountSection: View {
     @State private var model = AccountSettingModel()
     @Environment(SettingsStore.self) private var settings

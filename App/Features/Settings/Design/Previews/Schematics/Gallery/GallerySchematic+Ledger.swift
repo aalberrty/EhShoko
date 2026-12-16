@@ -1,9 +1,6 @@
 import SwiftUI
 
 nonisolated extension GallerySchematic {
-    /// Ledger's page: text beside a small cover, a ruled table of facts in two columns and four
-    /// rows, the tags heading with Vote, tag lines with labels in their namespace's hue, and
-    /// the dock.
     static func ledger(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         topButtons(canvas)

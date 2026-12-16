@@ -2,8 +2,6 @@ import EhModels
 import SwiftUI
 
 nonisolated extension StartSchematic {
-    /// Shelf's Home: a large title with the account button, a shelf of two Continue cards, a
-    /// shelf of covers, a section title with a pill, and the first rows of the list.
     static func shelf(_ canvas: SchematicCanvas, list: DesignStyle) {
         let palette = canvas.palette
         canvas.box(6, 9, 24, 2.4, palette.tertiary)

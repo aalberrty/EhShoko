@@ -3,21 +3,19 @@ import EhFeatures
 import EhModels
 import Foundation
 
-// What the reader's note and Settings › Translation say when this device cannot translate
-// pages, and while the app checks that it can. The figures are the measured ones, formatted as
-// the selection cards format theirs.
+// What the reader's note and Settings say when this device cannot translate pages, and while
+// the app checks that it can. The figures are the measured ones, formatted as the selection
+// cards format theirs.
 
 private typealias Check = L10n.Localizable.Translation.Check
 private typealias Status = L10n.Localizable.Settings.Translation.Status
 
-/// One reason, and the figure that shows it when there is one.
 struct PageTranslationRefusalReason: Hashable {
     var reason: String
     var figure: String?
 }
 
 extension PageTranslationDeviceRefusal {
-    /// Every reason, in the order the check found them.
     var reasons: [PageTranslationRefusalReason] {
         switch self {
         case .chip(let chip):
@@ -27,7 +25,6 @@ extension PageTranslationDeviceRefusal {
         }
     }
 
-    /// The reader's note: the first reason, without its figure.
     var noteText: String {
         reasons.first?.reason ?? ""
     }
@@ -77,8 +74,7 @@ extension PageTranslationCheckFailure {
 }
 
 extension PageTranslationCheckActivity {
-    /// "Checking that this iPhone can translate", or what it waits for. While the app is in
-    /// the background nobody sees it, and it says it checks.
+    /// While the app is in the background nobody sees it, and it says it checks.
     var text: String {
         switch self {
         case .running, .waiting(.background): Status.checking(PageTranslationDevice.name)
@@ -89,7 +85,7 @@ extension PageTranslationCheckActivity {
 }
 
 private extension Int64 {
-    /// Memory in megabytes of 1,048,576 bytes, as the figures measured in the harnesses are.
+    /// Megabytes of 1,048,576 bytes, as the figures measured in the harnesses are.
     var megabyteText: String {
         MeasuredFigure.Value.megabytes(Int((Double(self) / 1_048_576).rounded())).text
     }

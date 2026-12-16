@@ -5,9 +5,8 @@ import SwiftUI
 
 private typealias Part = L10n.Localizable.Settings.Design.Part
 
-/// The wizard's summary: the draft's state as the title, a sentence on what differs from the
-/// nearest preset, three pictures of the draft, and the eight choices as lines, in the tint
-/// where they differ from what the app uses now. A tap on a line opens that page's step.
+/// The choices are in the tint where they differ from what the app uses now. A tap on a line
+/// opens that page's step.
 struct DesignSetupSummary: View {
     let model: DesignSetupModel
     let open: (DesignPart) -> Void
@@ -30,7 +29,6 @@ struct DesignSetupSummary: View {
     }
 }
 
-/// The draft's first screen, gallery page and reader, side by side, in the draft's colours.
 private struct DesignSetupPictures: View {
     let choices: DesignChoices
 
@@ -60,8 +58,6 @@ private struct DesignSetupPictures: View {
     }
 }
 
-/// One line per page in the wizard's order: the page and the draft's choice, which is in the
-/// tint when it differs from the app's current one. A tap opens that page's step.
 private struct DesignSetupLines: View {
     let model: DesignSetupModel
     let open: (DesignPart) -> Void

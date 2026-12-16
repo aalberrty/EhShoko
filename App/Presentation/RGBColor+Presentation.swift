@@ -7,7 +7,7 @@ extension RGBColor {
         Color(red: red, green: green, blue: blue)
     }
 
-    /// The sRGB components of `color`, or `nil` when it cannot be expressed in RGB.
+    /// `nil` when `color` cannot be expressed in RGB.
     init?(_ color: Color) {
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
         guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }

@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// What each `StageDrawing` draws: the still previews' schematic functions, and the pieces
-/// only the moving preview needs (`tools/schematics.py`, "pieces only the moving previews
-/// use", and Shelf's Watched from `tools/anim.py`).
+/// What each `StageDrawing` draws: the still previews' schematic functions, and the pieces only
+/// the moving preview needs.
 nonisolated enum StagePieces {
     static func draw(_ drawing: StageDrawing, in canvas: SchematicCanvas) {
         switch drawing {
@@ -22,13 +21,11 @@ nonisolated enum StagePieces {
         }
     }
 
-    /// Shelf's Watched after the tab is switched: a large title over rows with other covers.
     private static func watched(_ canvas: SchematicCanvas) {
         canvas.box(6, 12, 40, 7, canvas.palette.label, 1.5)
         ListSchematic.rows(canvas, .shelf, top: 26, first: 4)
     }
 
-    /// Wall's filmstrip: eleven pages, the current one larger with a white edge.
     private static func filmstrip(_ canvas: SchematicCanvas) {
         var x: CGFloat = 4
         for page in 0..<11 {
@@ -45,7 +42,6 @@ nonisolated enum StagePieces {
         }
     }
 
-    /// Ledger's swipe actions on the row at `y`: Favourite in the tint, More in grey.
     private static func swipeActions(_ canvas: SchematicCanvas, y: CGFloat) {
         let palette = canvas.palette
         canvas.box(64, y, 18, 20.5, palette.accent, 0)
@@ -64,9 +60,7 @@ nonisolated enum StagePieces {
     /// 98.5 of the stage's 160 units.
     static let openSheetTop: CGFloat = 61.5
 
-    /// Ledger's reader sheet pulled up: its rows at the real sheet's proportions (one point is
-    /// about 0.18 units): the page number, the slider, a strip, the translation group under its
-    /// line, the reading group and four pills.
+    /// The rows at the real sheet's proportions; one point is about 0.18 units.
     private static func openSheet(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         let top = openSheetTop
@@ -89,8 +83,6 @@ nonisolated enum StagePieces {
         }
     }
 
-    /// The open sheet's reading group, 142 pt tall: the reading direction as a segmented
-    /// control, then Auto-play and Live Text, each with a symbol, its name and a switch.
     private static func openSheetGroup(_ canvas: SchematicCanvas, top: CGFloat) {
         let palette = canvas.palette
         canvas.card(6, top, 88, 26, palette.raised, 4)
@@ -108,9 +100,6 @@ nonisolated enum StagePieces {
         }
     }
 
-    /// The open sheet's translation group with Translate on, 122 pt tall: the group's name on
-    /// a line of 26 pt, then one group holding "Translate to" with its symbol and switch (46 pt)
-    /// and Original, Translated and Compare as a segmented control (50 pt), Translated chosen.
     private static func translationGroup(_ canvas: SchematicCanvas, top: CGFloat) {
         let palette = canvas.palette
         canvas.box(9, top + 1.6, 30, 1.6, palette.tertiary)
@@ -126,8 +115,7 @@ nonisolated enum StagePieces {
         canvas.box(36.9, display + 2.1, 27.3, 4.9, palette.surface, 2.4)
     }
 
-    /// The fingertip at its pose: a grey disc with a white edge, at the pose's strength. The
-    /// generator's soft shadow under it is left out: previews draw no blur.
+    /// A soft shadow under it is left out: previews draw no blur.
     static func fingertip(_ pose: LayerPose, in context: GraphicsContext) {
         guard pose.opacity > 0.001 else { return }
         let radius = Fingertip.diameter / 2 * pose.scale
@@ -137,8 +125,8 @@ nonisolated enum StagePieces {
             Path(ellipseIn: disc),
             with: .color(Color(.sRGB, red: 128 / 255, green: 128 / 255, blue: 134 / 255, opacity: 0.75 * pose.opacity))
         )
-        // The edge lies outside the disc, as the generator's outer box shadow does, so the two
-        // never overlap and need no layer to fade together.
+        // The edge lies outside the disc, so the two never overlap and need no layer to fade
+        // together.
         context.stroke(
             Path(ellipseIn: disc.insetBy(dx: -edge / 2, dy: -edge / 2)),
             with: .color(.white.opacity(0.75 * pose.opacity)),

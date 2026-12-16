@@ -2,7 +2,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Profile selection and management (legacy `EhProfileSection`).
 struct EhProfileSection: View, Equatable {
     @Bindable var model: EhSettingModel
     let profiles: [EhProfile]
@@ -67,7 +66,7 @@ struct EhProfileSection: View, Equatable {
         }
     }
 
-    /// Choosing a profile switches it on the server at once, as legacy did.
+    /// Choosing a profile switches it on the server at once.
     private func selection(_ selected: EhProfile) -> Binding<Int> {
         Binding(
             get: { selected.value },

@@ -3,8 +3,7 @@ import EhModels
 import os
 import SwiftUI
 
-/// The three presets' palettes, each drawn in its own look as a preset tile is, resolved once
-/// on the main actor and handed to the canvas.
+/// Resolved once on the main actor and handed to the canvas.
 nonisolated struct StagePalettes: Equatable, Sendable {
     let shelf: SchematicPalette
     let wall: SchematicPalette
@@ -34,21 +33,18 @@ extension StagePalettes {
 
 /// Draws a frame of the stage: pure, and called by an asynchronous canvas off the main thread.
 ///
-/// Each scene is its storyboard's layers at the scene's time, bottom to top, then its
-/// fingertips. A layer that is invisible, off the stage or under an opaque layer that covers
-/// the stage is not drawn, and a list that scrolls draws only the rows that reach the stage.
-/// A layer or scene part way through a fade is drawn into its own layer and faded as a whole,
-/// as the generator's opacity on a group of shapes does.
+/// A layer that is invisible, off the stage or under an opaque layer that covers the stage is
+/// not drawn, and a list that scrolls draws only the rows that reach the stage. A layer or
+/// scene part way through a fade is drawn into its own layer and faded as a whole.
 nonisolated enum StageRenderer {
-    /// The stage's corner radius in points (the generator's 16 px on a 150 px stage).
     static let cornerRadius: CGFloat = 16
 
     private static let signposter = OSSignposter(
         subsystem: PerformanceSignposts.subsystem, category: PerformanceSignposts.category
     )
 
-    /// The canvas's renderer for `frame`. Made here, outside the main actor, so the closure is
-    /// not isolated to it and can run where the asynchronous canvas runs it.
+    /// Made here, outside the main actor, so the closure is not isolated to it and can run where
+    /// the asynchronous canvas runs it.
     static func renderer(
         _ frame: StageFrame, palettes: StagePalettes
     ) -> @Sendable (inout GraphicsContext, CGSize) -> Void {
@@ -136,7 +132,6 @@ nonisolated enum StageRenderer {
         }
     }
 
-    /// The layer's box on the stage at `pose`.
     private static func frame(of layer: StageLayer, _ pose: LayerPose) -> CGRect {
         let origin = layer.transformOrigin
         return CGRect(

@@ -1,7 +1,6 @@
 import EhModels
 
 extension StageBeat {
-    /// The caption under the stage, naming what the beat shows.
     var caption: String {
         typealias Stage = L10n.Localizable.Settings.Design.Stage
         let captions = switch style {
@@ -14,9 +13,8 @@ extension StageBeat {
 }
 
 extension DesignStyle {
-    /// What the preset's animation shows, in a sentence: the stage's value for VoiceOver.
-    /// Shelf's names the tab bar tucking away only where the playback shows it
-    /// (`StagePlayback.tabBarTucks`).
+    /// The stage's value for VoiceOver. Shelf's names the tab bar tucking away only where the
+    /// playback shows it (`StagePlayback.tabBarTucks`).
     func stageSummary(tabBarTucks: Bool) -> String {
         typealias Summary = L10n.Localizable.Settings.Design.Stage.A11y
         return switch self {

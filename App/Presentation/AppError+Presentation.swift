@@ -22,8 +22,8 @@ extension AppError {
         }
     }
 
-    /// A short headline above `alertText` in full-screen error views, for the errors whose
-    /// explanation is longer than a line. Legacy errors keep their single message.
+    /// Above `alertText` in full-screen error views, for the errors whose explanation is longer
+    /// than a line.
     var headline: String? {
         switch self {
         case .parseFailed: L10n.Localizable.ErrorView.Headline.parseFailed
@@ -38,8 +38,7 @@ extension AppError {
         }
     }
 
-    /// What happened and what to do about it. Stands on its own where no headline is shown
-    /// (HUD captions, footers).
+    /// Stands on its own where no headline is shown (HUD captions, footers).
     var alertText: String {
         let tryLater = L10n.Localizable.ErrorView.Title.tryLater
         switch self {
@@ -83,7 +82,6 @@ extension AppError {
 }
 
 extension ErrorStateView {
-    /// The error's headline, explanation and symbol, with an optional retry button.
     init(
         error: AppError, retryTitle: String = L10n.Localizable.ErrorView.Button.retry,
         retry: (() -> Void)? = nil

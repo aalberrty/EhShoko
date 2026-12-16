@@ -1,8 +1,7 @@
 import EhModels
 import SwiftUI
 
-/// The three presets as small still tiles under the stage. The one playing has a grey ring;
-/// the selected one has the tint's ring and a check instead. A tap selects a preset.
+/// The one playing has a grey ring; the selected one has the tint's ring and a check instead.
 ///
 /// Compared without its action, so the stage's beats, which run through it every two
 /// seconds, draw the tiles again only when the preset playing or the selection changes.

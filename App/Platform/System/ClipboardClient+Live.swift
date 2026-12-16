@@ -28,8 +28,7 @@ extension ClipboardClient: @retroactive DependencyKey {
         return patterns?.contains(\.probableWebURL) == true
     }
 
-    /// Puts the original bytes on the pasteboard under their own type so a GIF stays animated
-    /// and nothing is re-encoded.
+    /// Under their own type, so a GIF stays animated and nothing is re-encoded.
     @concurrent
     nonisolated private static func copyImageData(_ data: Data) async {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),

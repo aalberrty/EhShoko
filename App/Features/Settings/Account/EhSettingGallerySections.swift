@@ -71,8 +71,7 @@ struct PageLabelingSection: View, Equatable {
     }
 }
 
-/// Only shown when the page offers the multi-page viewer (legacy showed it when all three
-/// options were present).
+/// Only shown when the page offers the multi-page viewer.
 struct MultiPageViewerSection: View, Equatable {
     let editor: EhSettingEditor
     let isOn: Bool?

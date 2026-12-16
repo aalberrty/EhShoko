@@ -1,8 +1,6 @@
 import SwiftUI
 
 nonisolated extension Storyboard {
-    /// Wall (`tools/anim.py`, `wall`).
-    ///
     /// 1. The wall scrolls; two fingers pinch and the covers grow from three columns to two.
     /// 2. A swipe along the bar slides to the next place; its label changes.
     /// 3. A tap on a cover lifts it into the card over its colours; the bar becomes the actions.

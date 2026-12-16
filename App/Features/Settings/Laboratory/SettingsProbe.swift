@@ -6,18 +6,17 @@ import UIKit
 /// A scripted run over the Settings sheet, for measuring it: launched with
 /// `-SettingsProbe <n>`, it does nothing otherwise.
 ///
-/// Once the Settings page has been opened (by hand or with the device tools) it waits, then
-/// scrolls the page and the Experience screen three times each with the list harness's
-/// scroller (late frames counted from the display link), writes the per-design objects in
-/// memory with the part harness's heap scan, closes the sheet, and opens and closes it `n`
-/// times. For each opening it records the time from the request to the page's first
-/// appearance and the late frames in the second after the request; around the openings it
-/// records the memory footprint with the sheet closed. Everything goes to
-/// `Documents/settings-probe.txt`.
+/// Once the Settings page has been opened it waits, then scrolls the page and the Experience
+/// screen three times each with the list harness's scroller (late frames counted from the
+/// display link), writes the per-design objects in memory with the part harness's heap scan,
+/// closes the sheet, and opens and closes it `n` times. For each opening it records the time
+/// from the request to the page's first appearance and the late frames in the second after the
+/// request; around the openings it records the memory footprint with the sheet closed.
+/// Everything goes to `Documents/settings-probe.txt`.
 @MainActor
 final class SettingsProbe {
     static let shared = SettingsProbe()
-    /// `-SettingsProbe <n>`: how many times the sheet is opened and closed; 0 is off.
+    /// How many times the sheet is opened and closed; 0 is off.
     static let cycles = UserDefaults.standard.integer(forKey: "SettingsProbe")
 
     let scroller = ListHarnessScroller()
@@ -26,7 +25,6 @@ final class SettingsProbe {
     private var openTimes: [Double] = []
     private var lines: [String] = []
 
-    /// The Settings page appeared: closes the timing of an opening, and starts the run once.
     func pageAppeared(router: AppRouter) {
         if let requestedAt {
             openTimes.append((CACurrentMediaTime() - requestedAt) * 1_000)
@@ -115,7 +113,6 @@ private final class LateFrameCounter: NSObject {
     private var lateTime: CFTimeInterval = 0
     private var worst: CFTimeInterval = 0
 
-    /// Late frames over `seconds`, as "count (total ms, worst ms)".
     func count(for seconds: Double) async -> String {
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -142,8 +139,7 @@ private final class LateFrameCounter: NSObject {
 }
 
 extension View {
-    /// Marks a Settings screen for `SettingsProbe`: where its scroll view is, and, for the
-    /// Settings page, when it appears. Nothing without `-SettingsProbe`.
+    /// Does nothing without `-SettingsProbe`.
     func settingsProbe(isPage: Bool = false) -> some View {
         modifier(SettingsProbeMarker(isPage: isPage))
     }

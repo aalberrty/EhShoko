@@ -1,32 +1,25 @@
 import SwiftUI
 
-// Settings on the look's tokens: the look's surface as the ground, its raised colour for the
-// cards, its separator and its secondary colour for headings. The sheet is the system's
-// (`README.md` section 13): nothing here sets `presentationBackground`, and no row is glass.
-//
-// The ground, the rows and the headings are the shared sheets' form (`LookFormStyle.swift`),
-// so Settings, Filters and quick searches look alike. Settings reaches it only through this
-// file.
+// Settings on the look's tokens. The sheet is the system's: nothing here sets
+// `presentationBackground`, and no row is glass. The form is the shared sheets' form
+// (`LookFormStyle.swift`), so Settings, Filters and quick searches look alike.
 
 extension View {
-    /// The form's ground: the look's surface in place of the system's grouped background.
     func settingsFormStyle() -> some View {
         lookFormStyle(sectionSpacing: .compact)
     }
 
-    /// A section's heading: small, semibold, uppercase, in the look's secondary colour.
     func settingsSectionHeader() -> some View {
         lookFormHeader()
     }
 
-    /// The rows of a card: the look's raised colour and separator. Unlike the Filters row it
-    /// leaves the text colour to the control, so a button keeps its tint or its red; rows
-    /// that draw their own text take it from the look (`SettingsRowLabel`).
+    /// Unlike the Filters row it leaves the text colour to the control, so a button keeps its
+    /// tint or its red; rows that draw their own text take it from the look
+    /// (`SettingsRowLabel`).
     func settingsRow() -> some View {
         lookFormRow(.control)
     }
 
-    /// A footnote under a card, in the look's secondary colour.
     func settingsFootnote() -> some View {
         modifier(SettingsFootnote())
     }
@@ -42,15 +35,12 @@ private struct SettingsFootnote: ViewModifier {
     }
 }
 
-/// A row's label as the Settings page draws it, with Wall's icons and descriptions: a
-/// monochrome line symbol without a tile, the title, and a description under it.
+/// A monochrome line symbol without a tile, the title, and a description under it.
 struct SettingsRowLabel: View {
     enum Role {
-        /// The look's label colour.
         case standard
         /// The tint: an action that leads somewhere new (Sign in).
         case tinted
-        /// Red: Sign out.
         case destructive
     }
 

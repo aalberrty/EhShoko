@@ -1,8 +1,6 @@
 import SwiftUI
 
 nonisolated extension Storyboard {
-    /// Ledger (`tools/anim.py`, `ledger`).
-    ///
     /// 1. The Index; a tap on Front Page pushes its dense rows, which scroll.
     /// 2. A swipe on a row uncovers Favourite and More, then closes.
     /// 3. A tap on a row zooms its cover into the document page with its dock.

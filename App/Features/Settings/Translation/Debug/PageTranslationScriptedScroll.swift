@@ -8,8 +8,8 @@ extension View {
     /// gone quiet, such as the device tools reading the accessibility tree), with the list harness's scripted
     /// scroller (a steady drag at 1,200 pt/s), and logs one line a run (category
     /// `PageTranslationScroll`): late display-link frames and the main thread's CPU time.
-    /// Instruments cannot record hitches on a simulator, so this is how a selection screen's
-    /// scroll is checked there, as `SettingsProbe` checks the Settings page.
+    /// Instruments cannot record hitches on a simulator, so this is how the scroll is checked
+    /// there.
     func pageTranslationScriptedScroll() -> some View {
         modifier(ScriptedScrollModifier())
     }

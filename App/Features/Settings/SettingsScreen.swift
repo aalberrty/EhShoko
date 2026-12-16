@@ -2,11 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The Settings page, the same for every design (`settings.md`): Shelf's layout with Wall's
-/// icons and descriptions. The account card, Experience, then one row per settings screen.
-///
-/// It is the root of the Settings sheet's stack; the shell presents the sheet and gives it
-/// its Done button.
+/// The Settings page, the same for every design. It is the root of the Settings sheet's stack;
+/// the shell presents the sheet and gives it its Done button.
 struct SettingsScreen: View {
     var body: some View {
         List {
@@ -25,7 +22,6 @@ struct SettingsScreen: View {
     }
 }
 
-/// General, Reading, Translation, Laboratory and About.
 private struct SettingsScreensSection: View {
     var body: some View {
         Section {
@@ -44,7 +40,6 @@ private struct SettingsScreensSection: View {
         }
     }
 
-    /// "Version 3.0 (158)".
     private static let version: String = {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? ""

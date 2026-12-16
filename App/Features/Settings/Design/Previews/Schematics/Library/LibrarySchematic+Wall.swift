@@ -1,9 +1,8 @@
 import SwiftUI
 
 nonisolated extension LibrarySchematic {
-    /// Wall's library: a grid of fanned piles of covers, three across, each with its folder's
-    /// dot, a name and a count. The first pile is all favourites and has no dot. Rows as close
-    /// as the screen sets them, so three of its four rows show.
+    /// The first pile is all favourites and has no dot. Rows are as close as the screen sets
+    /// them, so three of its four rows show.
     static func wall(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         canvas.box(6, 10, 44, 7, palette.label, 1.5)

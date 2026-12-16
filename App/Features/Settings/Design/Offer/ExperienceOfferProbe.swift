@@ -8,15 +8,15 @@ import UIKit
 /// `-OfferProbe YES` it does nothing otherwise (add `-settings.experienceOfferShown NO` so the
 /// offer shows on every launch).
 ///
-/// From the moment the sheet appears it notes when that was (since the process started), the
+/// From the moment the sheet appears it notes the time since the process started, the
 /// footprint and the per-design objects in memory (the part harness's heap scan); then, every
 /// 3 s for `-OfferProbeSeconds` (default 96), the process's and the main thread's CPU time with
 /// the app's state: long enough to send the app to the background and back by hand, and to
 /// pass the stage's 72 s idle stop. Then it leaves the offer as `-OfferProbeWayOut` says
 /// (`notnow`, the default, `use` or `setup`, with the selection `-OfferProbeSelect
-/// shelf|wall|ledger`), measures once more without the sheet, lists the objects again and
-/// writes everything to `Documents/offer-probe.txt`. Nothing else touches the app meanwhile:
-/// the device tools' snapshots block its main thread.
+/// shelf|wall|ledger`), measures once more without the sheet and writes everything to
+/// `Documents/offer-probe.txt`. Nothing else touches the app meanwhile: the device tools'
+/// snapshots block its main thread.
 @MainActor
 final class ExperienceOfferProbe {
     static let shared = ExperienceOfferProbe()

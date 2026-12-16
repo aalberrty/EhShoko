@@ -1,11 +1,10 @@
 import EhFeatures
 import SwiftUI
 
-/// Settings › Sign in: username / password over a wave background, plus the web login, on the
-/// look's colours. The fields are filled cards (content, not glass); the button that signs in
-/// is the one control on glass, and a failure's web sign-in button under it the other. Nothing
-/// scrolls, so neither is glass inside scrolling content: a failure shows once the sign-in has
-/// dropped the keyboard, and hides while a field is edited.
+/// The fields are filled cards, not glass; the button that signs in is the one control on glass,
+/// and a failure's web sign-in button under it the other. Nothing scrolls, so neither is glass
+/// inside scrolling content. A failure shows once the sign-in has dropped the keyboard, and
+/// hides while a field is edited.
 struct LoginScreen: View {
     @State private var model = LoginModel()
     @State private var loginTask: Task<Void, Never>?
@@ -20,7 +19,6 @@ struct LoginScreen: View {
             form
         }
         .onSubmit { run { await model.submit() } }
-        // Two-way sync between the model's focus decisions and the keyboard.
         .onChange(of: model.focusedField) { _, newValue in focusedField = newValue }
         .onChange(of: focusedField) { _, newValue in model.focusedField = newValue }
         .onChange(of: model.didLogin) { _, didLogin in

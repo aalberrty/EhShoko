@@ -3,8 +3,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Experience › one page's options (`settings.md`, "One page's options"): the page's caption,
-/// a card per choice, and, for Lists and the gallery page, the settings that only affect them.
 /// A tap on a card applies at once and the screen stays.
 struct DesignOptionsScreen: View {
     let part: DesignPart
@@ -49,8 +47,7 @@ struct DesignOptionsScreen: View {
     }
 }
 
-/// "In lists": the tag settings v3 had under Appearance. Ledger's rows never show tags, so the
-/// group is dimmed while Lists is Ledger.
+/// Ledger's rows never show tags, so the group is dimmed while Lists is Ledger.
 private struct DesignListSettings: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
@@ -85,7 +82,6 @@ private struct DesignListSettings: View {
     }
 }
 
-/// "On this page": the Japanese title, shown on the gallery page.
 private struct DesignGallerySettings: View {
     @Environment(SettingsStore.self) private var settings
 
@@ -101,7 +97,6 @@ private struct DesignGallerySettings: View {
 }
 
 extension DesignPart {
-    /// The sentence under a page's name saying what it covers; the wizard's steps use it too.
     var localizedCaption: String {
         typealias Caption = L10n.Localizable.Settings.Design.Caption
         return switch self {

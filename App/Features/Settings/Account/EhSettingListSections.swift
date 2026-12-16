@@ -71,7 +71,7 @@ struct FrontPageSection: View, Equatable {
     }
 }
 
-/// Category tiles; a dimmed tile is hidden from the front page (legacy `CategoryView`).
+/// A dimmed tile is hidden from the front page.
 private struct CategoryGrid: View {
     let host: GalleryHost
     @Binding var disabled: [Bool]

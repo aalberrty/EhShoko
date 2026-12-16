@@ -1,11 +1,10 @@
 import EhModels
 
-// The names a preview is read by. The option card and the Experience rows (F9) can use the
-// same names for their own text.
+// The names a preview is read by; the option card and the Experience rows use them too.
 
 extension DesignPreview.Subject {
-    /// What the picture shows: the page, the choice and its description for an option; the
-    /// page and the preset's name (or "Custom") for a set of choices.
+    /// The page, the choice and its description for an option; the page and the preset's name
+    /// (or "Custom") for a set of choices.
     var accessibilityLabel: String {
         switch self {
         case .option(let part, let option):
@@ -24,7 +23,6 @@ extension DesignPreview.Subject {
 }
 
 extension DesignPart {
-    /// The page's name: "Bottom bar", "Lists", "Colours and type".
     var localizedName: String {
         typealias Part = L10n.Localizable.Settings.Design.Part
         return switch self {
@@ -39,8 +37,7 @@ extension DesignPart {
         }
     }
 
-    /// The one-line description of `option` on this page (`settings.md`'s table), or `nil`
-    /// for an option the page cannot take.
+    /// `nil` for an option the page cannot take.
     func localizedDescription(of option: DesignOption) -> String? {
         typealias Desc = L10n.Localizable.Settings.Design.Desc
         switch (self, option) {
@@ -67,7 +64,6 @@ extension DesignPart {
 }
 
 extension DesignOption {
-    /// The option's name: Tabs, Menu & search, or a design's name, which is not translated.
     var localizedName: String {
         switch self {
         case .bar(.tabs): L10n.Localizable.Settings.Design.Bar.tabs
@@ -78,7 +74,7 @@ extension DesignOption {
 }
 
 extension DesignStyle {
-    /// Shelf, Wall and Ledger stay as they are in every language (`strings.md`).
+    /// Shelf, Wall and Ledger stay as they are in every language.
     var localizedName: String {
         switch self {
         case .shelf: "Shelf"

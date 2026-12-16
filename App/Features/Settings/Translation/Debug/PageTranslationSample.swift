@@ -9,8 +9,8 @@ import Foundation
 /// a debug build with `-PageTranslationSample <state>` (and `-PageTranslationSampleToken <text>`
 /// for a kept token).
 ///
-/// The sample's catalog is the app's plus the four language models MT24 will list, so the
-/// Translate screen has five cards. Its folder is a temporary one, written afresh at each
+/// The sample's catalog is the app's plus four more language models, so the Translate screen
+/// has five cards. Its folder is a temporary one, written afresh at each
 /// launch with records of installed models (their sizes are the catalog's, their files are
 /// empty), so nothing is downloaded or compiled. Its transport never reaches the network:
 /// it serves zeros slowly, so a download shows its progress and ends with a checksum that
@@ -34,8 +34,8 @@ import Foundation
 /// | `chip`, `missed`, `misread`, `untranslated`, `misplaced`, `slow`, `memory`, `interrupted`, `modelsFailed`, `checking`, `waitingHeat`, `waitingLowPower` | The device check's states (`PageTranslationSample+DeviceCheck.swift`) |
 ///
 /// Only `publicStore` and the two built states have the public store; the other states have
-/// none, so each shows what it did before the store existed. Nothing is ever built: a download
-/// in the sample ends with a checksum that does not match, before a build would start. The states that download need a private source for the
+/// none. Nothing is ever built: a download in the sample ends with a checksum that does not
+/// match, before a build would start. The states that download need a private source for the
 /// detector, which is private-only: launch them with
 /// `-settings.pageTranslationSourceAddress https://models.example` unless the settings hold one.
 ///
@@ -49,7 +49,6 @@ enum PageTranslationSample: String {
     case chip, missed, misread, untranslated, misplaced, slow, memory, interrupted, modelsFailed
     case checking, waitingHeat, waitingLowPower
 
-    /// Someone without a private source, with the public store.
     private var isPublicUser: Bool {
         self == .publicStore || self == .built || self == .builtInstalled
     }
@@ -59,7 +58,7 @@ enum PageTranslationSample: String {
     private static let root = URL.temporaryDirectory.appending(path: "PageTranslationSample", directoryHint: .isDirectory)
     private static var isPrepared = false
 
-    /// The one sample store of the process, which the reader's download sheet shows too.
+    /// The reader's download sheet shows it too.
     static var sampleStore: PageTranslationModelStore? { store }
 
     private static let store: PageTranslationModelStore? = atLaunch.map { state in
@@ -75,7 +74,6 @@ enum PageTranslationSample: String {
             ),
             // Nothing is built in the sample, whatever a download gives.
             builder: ModelBuilder { _ in throw ModelBuildError.unreadableSource("the sample builds nothing") },
-            // `-PageTranslationSampleToken <text>` starts with a token kept.
             tokens: .inMemory(UserDefaults.standard.string(forKey: "PageTranslationSampleToken")),
             publicStore: state.isPublicUser ? ModelCatalog.publicStoreAddress : nil,
             memoryFit: memoryFit,
@@ -87,8 +85,6 @@ enum PageTranslationSample: String {
         return PageTranslationModelStore(environment: environment, choices: choices)
     }
 
-    /// The measured rule, or with `-PageTranslationSampleWithoutRepaint` one made-up translator
-    /// that leaves no room for the repaint model on any device.
     private static var memoryFit: PageTranslationMemoryFit {
         let name = UserDefaults.standard.string(forKey: "PageTranslationSampleWithoutRepaint")
         guard let translator = name.flatMap(TranslatorChoice.init(rawValue:)) else {
@@ -97,7 +93,7 @@ enum PageTranslationSample: String {
         return PageTranslationMemoryFit(translatorsWithoutRepaint: [translator], measuredMemory: .max, deviceMemory: 0)
     }
 
-    /// The Translation screen's model over the sample store, or `nil` without the argument.
+    /// `nil` without the argument.
     static func makeModel() -> PageTranslationSettingsModel? {
         guard let store else { return nil }
         return withDependencies {
@@ -108,9 +104,8 @@ enum PageTranslationSample: String {
         }
     }
 
-    /// The settings the sample's store and Translation screen read: the app's, or for
-    /// `noSource` and the public user's states a copy of them with the address blank, kept apart from the
-    /// app's so the sample does not wipe an address the app holds.
+    /// The app's, or for `noSource` and the public user's states a copy with the address blank,
+    /// kept apart from the app's so the sample does not wipe an address the app holds.
     private static let settings: SettingsStore = {
         @Dependency(\.settings) var appSettings
         let suite = "PageTranslationSample"
@@ -125,7 +120,6 @@ enum PageTranslationSample: String {
         return settings
     }()
 
-    /// Writes the sample's folder, once per launch, before the store first reads it.
     static func prepare() async {
         guard let state = atLaunch, !isPrepared else { return }
         isPrepared = true
@@ -191,8 +185,7 @@ enum PageTranslationSample: String {
         }
     }
 
-    /// A download the store finds when it reads the folder, paused or going on: what was
-    /// asked for, and a sparse part of the first file, a third of it.
+    /// What was asked for, and a sparse part of the first file, a third of it.
     private nonisolated static func writeDownload(of id: ModelArtifactID, isPaused: Bool, catalog: ModelCatalog, root: URL) {
         guard let file = catalog.artifact(id)?.files.first else { return }
         let files = FileManager()
@@ -209,8 +202,7 @@ enum PageTranslationSample: String {
         }
     }
 
-    /// The app's catalog with the four language models after the default translator. Their
-    /// sizes are the files' own; their checksums are made up, as nothing is downloaded.
+    /// Their sizes are the files' own; their checksums are made up, as nothing is downloaded.
     private static let catalog: ModelCatalog = {
         var artifacts = ModelCatalog.generated.artifacts
         let index = (artifacts.firstIndex { $0.id == .jmtFast1 } ?? artifacts.count - 1) + 1

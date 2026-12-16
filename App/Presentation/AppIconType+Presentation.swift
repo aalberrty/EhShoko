@@ -7,6 +7,5 @@ extension AppIconType {
         }
     }
 
-    /// The icon's set in the asset catalog, drawn as its preview in the picker.
     var iconSetName: String { alternateIconName ?? "AppIcon" }
 }

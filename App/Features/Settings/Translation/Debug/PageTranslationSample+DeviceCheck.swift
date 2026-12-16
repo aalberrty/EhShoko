@@ -22,7 +22,6 @@ import Foundation
 /// | `waitingHeat` | No result: the device is hot, and the check waits |
 /// | `waitingLowPower` | No result: Low Power Mode is on, and the check waits |
 extension PageTranslationSample {
-    /// The models the settings choose, which the check states install.
     nonisolated struct ChosenSet: Sendable {
         var artifacts: [ModelArtifactID]
         var key: String
@@ -48,7 +47,7 @@ extension PageTranslationSample {
         }
     }
 
-    /// The check of the device check's states; the other states check nothing, as before.
+    /// The other states check nothing.
     var deviceCheck: PageTranslationDeviceCheckEnvironment? {
         guard isDeviceCheckState else { return nil }
         let state = self
@@ -70,7 +69,6 @@ extension PageTranslationSample {
         )
     }
 
-    /// What the check found, as made up for each state that has a result.
     private nonisolated var failures: [PageTranslationCheckFailure]? {
         switch self {
         case .missed: [.missedBalloons(found: 4, of: 5), .misplaced(inPlace: 3, of: 5)]
@@ -84,7 +82,6 @@ extension PageTranslationSample {
         }
     }
 
-    /// Writes the result, or the mark of a check that did not end, into the sample's folder.
     nonisolated static func writeDeviceCheck(_ state: Self, chosen: ChosenSet, root: URL) {
         let layout = ModelStoreLayout(root: root)
         try? FileManager().createDirectory(at: root, withIntermediateDirectories: true)

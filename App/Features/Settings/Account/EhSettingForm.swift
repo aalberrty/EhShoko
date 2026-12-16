@@ -3,9 +3,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The site's account settings: My tags and the daily reward, then every option group of the
-/// settings page, on the look's colours.
-///
 /// This view reads `model.setting` and hands each section only the values it shows. Sections
 /// are `Equatable`, so an edit re-renders the section that changed and leaves the others.
 struct EhSettingForm: View {
@@ -27,7 +24,6 @@ struct EhSettingForm: View {
     }
 }
 
-/// Every option group of the site's page, in the site's order.
 private struct EhSettingSections: View {
     let model: EhSettingModel
     let setting: EhSetting
@@ -89,10 +85,8 @@ private struct EhSettingSections: View {
     }
 }
 
-/// Writes a section's edits back into `model.setting`.
-///
-/// Equal whenever the model is the same, so a section's equality depends only on the values
-/// it shows.
+/// Equal whenever the model is the same, so a section's equality depends only on the values it
+/// shows.
 struct EhSettingEditor: Equatable {
     let model: EhSettingModel
 
@@ -100,12 +94,12 @@ struct EhSettingEditor: Equatable {
         lhs.model === rhs.model
     }
 
-    /// A binding that shows `value` (the section's copy) and writes to `keyPath`.
+    /// Shows `value` (the section's copy) and writes to `keyPath`.
     func binding<Value>(_ keyPath: WritableKeyPath<EhSetting, Value>, _ value: Value) -> Binding<Value> {
         Binding(get: { value }, set: { model.setting?[keyPath: keyPath] = $0 })
     }
 
-    /// A binding to an option that only some accounts have; `nil` when the page omits it.
+    /// `nil` when the page omits the option, which only some accounts have.
     func binding<Value>(_ keyPath: WritableKeyPath<EhSetting, Value?>, _ value: Value?) -> Binding<Value>? {
         value.map { value in
             Binding(get: { value }, set: { model.setting?[keyPath: keyPath] = $0 })
@@ -115,7 +109,6 @@ struct EhSettingEditor: Equatable {
 
 // MARK: Shared rows
 
-/// A form section with the site's group title as header and its explanation as footer.
 struct EhSettingSection<Content: View>: View {
     let title: String
     var description: String?
@@ -134,7 +127,6 @@ struct EhSettingSection<Content: View>: View {
     }
 }
 
-/// A menu picker over a list of options.
 struct OptionPicker<Value: Hashable>: View {
     let title: String
     let selection: Binding<Value>
@@ -151,7 +143,6 @@ struct OptionPicker<Value: Hashable>: View {
     }
 }
 
-/// A whole-number slider with its current value (legacy `ValuePicker`).
 struct ValueSlider: View {
     let title: String
     let value: Binding<Float>

@@ -1,9 +1,7 @@
 import SwiftUI
 
 nonisolated extension BarSchematic {
-    /// The tab bar: the Continue capsule over a four-item bar and a round search button.
-    /// Minimised, the current tab alone, Continue inline beside it with its cover, its title
-    /// and its ring only, and search.
+    /// Minimised, the current tab stands alone with Continue inline beside it.
     static func tabs(_ canvas: SchematicCanvas, selected: Int, minimised: Bool) {
         let palette = canvas.palette
         if minimised {

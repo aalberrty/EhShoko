@@ -3,8 +3,7 @@ import EhModels
 import SFSafeSymbols
 import SwiftUI
 
-/// Settings › Site account settings: My tags and the daily reward, then the site's own settings
-/// page (`uconfig.php`).
+/// My tags and the daily reward, then the site's own settings page (`uconfig.php`).
 struct EhSettingScreen: View {
     @State private var model = EhSettingModel()
     @State private var hud: HUDConfiguration?
@@ -82,7 +81,6 @@ struct EhSettingScreen: View {
         }
     }
 
-    /// Runs a request that outlives the button that started it but not the screen.
     private func perform(_ operation: @escaping () async -> Void) {
         task?.cancel()
         task = Task { await operation() }

@@ -4,29 +4,24 @@ import os
 import SwiftUI
 
 /// A still picture of a design choice: a schematic of flat shapes drawn by one `Canvas` from a
-/// look's tokens (`Design/designs/settings.md`, "Previews"). It never creates a part, holds
-/// nothing after it leaves the screen, and draws again only when its subject, the look, the
-/// appearance, the accent or its size changes; scrolling moves it without redrawing.
+/// look's tokens. It never creates a part, holds nothing after it leaves the screen, and draws
+/// again only when its subject, the look, the appearance, the accent or its size changes.
 ///
-/// It draws on a 100 × 160 grid scaled to its width, at an aspect of 5:8; the caller gives it
-/// a width (or a frame) in points that does not grow with the text size.
+/// It draws on a 100 × 160 grid scaled to its width; the caller gives it a width (or a frame)
+/// in points that does not grow with the text size.
 ///
 /// Which look it is drawn in: an option of Colours and type always in its own; otherwise the
 /// look passed in; otherwise, for a set of choices, their look; otherwise the app's look.
 struct DesignPreview: View {
     nonisolated enum Subject: Hashable, Sendable {
-        /// One option of one page, alone.
         case option(DesignPart, DesignOption)
-        /// The first screen with its list and its bar, as a set of choices puts them together.
         case firstScreen(DesignChoices)
-        /// The gallery page of a set of choices.
         case gallery(DesignChoices)
-        /// The reader of a set of choices.
         case reader(DesignChoices)
     }
 
     let subject: Subject
-    /// The look to draw in; `nil` for the app's. Presets, look options and the wizard pass one.
+    /// `nil` for the app's look.
     var look: DesignStyle?
 
     @Environment(\.look) private var appLook
@@ -55,7 +50,6 @@ struct DesignPreview: View {
 }
 
 nonisolated extension DesignPreview.Subject {
-    /// The look this subject is drawn in (see `DesignPreview`).
     func look(given look: DesignStyle?, app: Look) -> Look {
         switch self {
         case .option(.look, .style(let style)): Look(style)

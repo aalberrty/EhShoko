@@ -2,13 +2,10 @@ import EhFeatures
 import SwiftUI
 import WebKit
 
-/// A site page in a web view (legacy `WebView`): web login, tags management and the settings
-/// page.
+/// A site page in a web view: web login, tags management and the settings page.
 ///
-/// The page loads with the app's cookies for its host, so pages that need an account see the
-/// session the app is using. With `onLoginFinished`, the page is a web sign-in
-/// (`WebSignInFlow`): after the forum's sign-in it goes on to ExHentai and then hands the web
-/// view's site cookies back.
+/// The page loads with the app's cookies for its host. With `onLoginFinished`, the page is a
+/// web sign-in (`WebSignInFlow`) and hands the web view's site cookies back.
 ///
 /// Each web view has its own non-persistent data store, seeded from the app's cookies when it
 /// opens. The app's cookie store stays the only record of the session, so after a logout no web
@@ -26,7 +23,6 @@ struct AccountWebView: View {
     }
 }
 
-/// `AccountWebView` on iOS 26, over the SwiftUI `WebView`.
 @available(iOS 26, *)
 private struct WebPageAccountView: View {
     let url: URL
@@ -91,7 +87,6 @@ private struct WebPageAccountView: View {
     }
 }
 
-/// A page over a data store of its own that is never written to disk.
 @available(iOS 26, *)
 @MainActor
 private final class WebSession {

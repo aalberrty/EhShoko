@@ -3,12 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Settings › Experience (`settings.md`, "The Experience screen"): the current choices with
-/// three pictures of them and the presets as chips; Look (colours and type, theme, accent);
-/// and one row per page, each pushing that page's options.
-///
-/// Every change applies at once, behind the sheet. The screen is still: its previews draw
-/// again only when a choice, the look, the theme or the accent changes.
+/// Every change applies at once, behind the sheet. The screen is still: its previews draw again
+/// only when a choice, the look, the theme or the accent changes.
 struct DesignScreen: View {
     var body: some View {
         List {
@@ -25,8 +21,6 @@ struct DesignScreen: View {
     }
 }
 
-/// "Your experience": the state, what it is, three pictures of it, and the chips that apply a
-/// preset or bring the remembered mix back.
 private struct DesignSummaryCard: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
@@ -60,7 +54,6 @@ private struct DesignSummaryCard: View {
     }
 }
 
-/// The first screen, the gallery page and the reader of a set of choices, side by side.
 private struct DesignPictures: View {
     let choices: DesignChoices
 
@@ -82,8 +75,8 @@ private struct DesignPictures: View {
                 .frame(width: Self.size.width, height: Self.size.height)
             Text(caption)
                 .font(.caption2)
-                // A caption under a picture of fixed width: beyond this size its words break
-                // in the middle. The row above says the same in full.
+                // Beyond this size the caption breaks inside its words; the row above says the
+                // same in full.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(look.secondaryLabel)
                 .multilineTextAlignment(.center)
@@ -97,7 +90,7 @@ private struct DesignPictures: View {
 }
 
 /// Shelf, Wall, Ledger and, when a mix is current or remembered, Custom. The current preset is
-/// filled with the tint; Custom is outlined in it. A tap applies at once.
+/// filled with the tint; Custom is outlined in it.
 private struct DesignPresetChips: View {
     let choices: DesignChoices
     let remembered: DesignChoices?

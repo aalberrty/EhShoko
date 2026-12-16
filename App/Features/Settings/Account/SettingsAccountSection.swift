@@ -2,9 +2,8 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// The account card at the top of the Settings page: who is signed in and the account's
-/// screens. It shows what is stored and never waits for the network. The app picks the site
-/// by itself (`AccountSession+Site`), so there is no control for it.
+/// Shows what is stored and never waits for the network. The app picks the site by itself
+/// (`AccountSession+Site`), so there is no control for it.
 struct SettingsAccountSection: View {
     @State private var model = AccountSettingModel()
 
@@ -37,7 +36,6 @@ struct SettingsAccountSection: View {
     }
 }
 
-/// The avatar, the name and the account's state.
 private struct SettingsAccountHeader: View {
     let isSignedIn: Bool
 
@@ -64,7 +62,6 @@ private struct SettingsAccountHeader: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The picture the web sign-in saved; never the forum's address (`AccountPicture`).
     @ViewBuilder private var avatar: some View {
         if isSignedIn, let file = user.pictureFile {
             AccountPicture(fileName: file, size: Self.avatarSize) { defaultAvatar }
@@ -89,8 +86,7 @@ private struct SettingsAccountHeader: View {
         return user.displayName ?? L10n.Localizable.Settings.Account.signedIn
     }
 
-    /// "Signed in · 356 credits", "Signed in" until the credits are known, or what an account
-    /// is for while signed out.
+    /// "Signed in" until the credits are known; what an account is for while signed out.
     private var subtitle: String? {
         guard isSignedIn else { return L10n.Localizable.Settings.Account.SignedOut.body }
         if let credits = user.credits {
@@ -100,7 +96,6 @@ private struct SettingsAccountHeader: View {
     }
 }
 
-/// Sign out, after the existing confirmation.
 private struct SignOutRow: View {
     @Bindable var model: AccountSettingModel
 

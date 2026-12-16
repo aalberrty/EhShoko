@@ -185,12 +185,12 @@ extension EhSetting.GalleryPageNumbering {
 
 
 extension EhSetting {
-    /// The detected country's localized name, or the site's when it is not a known country.
+    /// The site's name when it is not a known country.
     var localizedDetectedCountry: String {
         detectedCountryValue?.localizedName ?? detectedCountry
     }
 
-    /// The detected H@H region's localized name, or the site's when it is not a known region.
+    /// The site's name when it is not a known region.
     var localizedDetectedRegion: String {
         detectedRegionValue?.localizedName ?? detectedRegion
     }

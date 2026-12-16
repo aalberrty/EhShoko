@@ -1,7 +1,6 @@
 import EhModels
 import SwiftUI
 
-/// The search surfaces, each with the keyboard up.
 nonisolated enum SearchSchematic {
     static func draw(_ canvas: SchematicCanvas, _ style: DesignStyle) {
         switch style {
@@ -11,8 +10,6 @@ nonisolated enum SearchSchematic {
         }
     }
 
-    /// The system keyboard from `top` to the bottom: three rows of keys, then the space bar
-    /// between two wide keys, the trailing one in the tint.
     static func keyboard(_ canvas: SchematicCanvas, top: CGFloat = 112) {
         let palette = canvas.palette
         canvas.box(0, top, 100, 160 - top, palette.surface, 0)
@@ -29,8 +26,7 @@ nonisolated enum SearchSchematic {
         canvas.box(76, top + 34.5, 20, 8.5, palette.accent, 1.6)
     }
 
-    /// A suggestion: the namespace in its hue, the tag, and the translation; `highlighted` is
-    /// the row nearest the field in Wall's surface.
+    /// `highlighted` is the row nearest the field in Wall's surface.
     static func suggestion(
         _ canvas: SchematicCanvas, y: CGFloat, _ index: Int, namespaceWidth: CGFloat = 14, highlighted: Bool = false
     ) {

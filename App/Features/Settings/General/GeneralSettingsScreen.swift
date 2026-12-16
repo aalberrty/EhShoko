@@ -3,7 +3,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Settings › General (legacy `GeneralSettingView`), with the app icon after the language.
 struct GeneralSettingsScreen: View {
     @State private var model = GeneralSettingsModel()
     @State private var isConfirmingClearCache = false
@@ -99,7 +98,7 @@ struct GeneralSettingsScreen: View {
         }
     }
 
-    /// The app's current language in its own words (legacy `GeneralSettingView.language`).
+    /// The app's current language in its own words.
     private static var languageName: String {
         Locale.current.language.languageCode
             .map(\.identifier)
@@ -108,7 +107,7 @@ struct GeneralSettingsScreen: View {
     }
 }
 
-/// Auto-Lock and the background blur. `SettingsStore` keeps the two consistent.
+/// `SettingsStore` keeps Auto-Lock and the background blur consistent.
 private struct SecuritySection: View {
     let isPasscodeSet: Bool
     @Environment(SettingsStore.self) private var settings

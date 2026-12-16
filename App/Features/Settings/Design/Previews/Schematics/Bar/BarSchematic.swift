@@ -1,11 +1,9 @@
 import EhModels
 import SwiftUI
 
-/// The bottom bars, drawn over whatever is behind them with the ground fading in under them.
 nonisolated enum BarSchematic {
-    /// The bar of `style` at the bottom of the grid. `selected` is the tab, `place` the place
-    /// menu's entry; `minimised` (tabs) and `index` (Ledger's Index under the command bar) are
-    /// the states the moving previews show.
+    /// `selected` is the tab, `place` the place menu's entry; `minimised` (tabs) and `index`
+    /// (Ledger's Index under the command bar) are the states the moving previews show.
     static func draw(
         _ canvas: SchematicCanvas, _ style: BarStyle, selected: Int = 0, place: Int = 0,
         minimised: Bool = false, index: Bool = false
@@ -17,7 +15,6 @@ nonisolated enum BarSchematic {
         }
     }
 
-    /// The option's preview: neutral rows, so the bar is the subject.
     static func alone(_ canvas: SchematicCanvas, _ style: BarStyle) {
         let fill = canvas.palette.fill
         var y: CGFloat = 8

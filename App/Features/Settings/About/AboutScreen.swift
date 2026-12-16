@@ -1,8 +1,6 @@
 import Foundation
 import SwiftUI
 
-/// Settings › About: the project link, the version, thanks and the libraries in use, on the
-/// look's colours.
 /// Links open outside the app.
 struct AboutScreen: View {
     @Environment(\.look) private var look
@@ -45,7 +43,6 @@ struct AboutScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// "Version 3.0.0 (42)".
     private static var version: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
@@ -74,7 +71,7 @@ private struct AboutLinkRows: View {
                 }
                 .foregroundStyle(look.label)
             } else {
-                // Credits without a profile link are listed as plain text, as in legacy.
+                // Credits without a profile link are listed as plain text.
                 Text(link.text).fontWeight(.medium).foregroundStyle(look.label)
             }
         }

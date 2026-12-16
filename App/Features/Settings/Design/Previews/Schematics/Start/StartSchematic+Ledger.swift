@@ -1,8 +1,6 @@
 import SwiftUI
 
 nonisolated extension StartSchematic {
-    /// Ledger's Index: a title, the Continue card, five list rows with a leading mark and a
-    /// count, a grid of folder cells, and two saved searches.
     static func ledger(_ canvas: SchematicCanvas, showsContinue: Bool) {
         let palette = canvas.palette
         canvas.box(6, 10, 26, 8, palette.label, 1.5)

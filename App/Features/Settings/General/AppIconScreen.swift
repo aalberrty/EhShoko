@@ -4,8 +4,7 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// Settings › General › App icon (legacy `AppIconView`). General hides its row while the app
-/// has one icon (`AppIconModel.offersChoice`).
+/// General hides its row while the app has one icon (`AppIconModel.offersChoice`).
 struct AppIconScreen: View {
     @State private var model = AppIconModel()
     @Environment(SettingsStore.self) private var settings

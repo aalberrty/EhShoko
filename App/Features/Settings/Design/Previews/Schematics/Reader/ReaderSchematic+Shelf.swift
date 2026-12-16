@@ -1,10 +1,7 @@
 import SwiftUI
 
 nonisolated extension ReaderSchematic {
-    /// Shelf's controls: a top bar of three shapes (close, title, actions) and a bottom panel
-    /// with a strip of nine pages, a slider and four buttons: Auto-play, the direction,
-    /// Translate and Settings. Translate is drawn off; its status capsule is transient and is
-    /// not drawn.
+    /// Translate is drawn off; its status capsule is transient and is not drawn.
     static func shelfControls(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         closeButton(canvas)

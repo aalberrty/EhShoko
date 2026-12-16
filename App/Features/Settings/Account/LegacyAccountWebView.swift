@@ -4,7 +4,7 @@ import WebKit
 
 /// `AccountWebView` on iOS 18, which has no SwiftUI `WebView`: a `WKWebView` whose loading
 /// state, title and URL are mirrored into `LegacyWebSession`, so the web sign-in takes the same
-/// steps as on iOS 26 (`WebSignInFlow`).
+/// steps as on iOS 26.
 struct LegacyAccountWebView: View {
     let url: URL
     let onLoginFinished: (([WebCookie]) -> Void)?
@@ -47,8 +47,7 @@ struct LegacyAccountWebView: View {
     }
 }
 
-/// What the view shows of the web view, over a data store of its own that is never written to
-/// disk. The web view itself is created with the representable, not here, so this stays cheap.
+/// The web view itself is created with the representable, not here, so this stays cheap.
 @Observable
 @MainActor
 private final class LegacyWebSession {
@@ -57,10 +56,8 @@ private final class LegacyWebSession {
     var url: URL?
 
     @ObservationIgnored let dataStore = WKWebsiteDataStore.nonPersistent()
-    /// The web view the representable made, for the sign-in's next page.
     @ObservationIgnored weak var webView: WKWebView?
 
-    /// The web view as the sign-in's steps use it.
     var signInWebView: WebSignInWebView {
         WebSignInWebView(
             cookieStore: dataStore.httpCookieStore,
@@ -117,7 +114,7 @@ private struct WKWebViewContainer: UIViewRepresentable {
                 }
             ]
             loadTask = Task { [weak webView] in
-                // Seeds the app's cookies for the host before the first request, as on iOS 26.
+                // Seeds the app's cookies for the host before the first request.
                 let cookieStore = session.dataStore.httpCookieStore
                 for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] {
                     await cookieStore.setCookie(cookie)

@@ -4,7 +4,6 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// Settings › Reading (legacy `ReadingSettingView`).
 struct ReadingSettingsScreen: View {
     var body: some View {
         ReadingSettingsForm()
@@ -13,10 +12,10 @@ struct ReadingSettingsScreen: View {
     }
 }
 
-/// The reading options. The reader shows the same form in its settings sheet, where the
-/// sheet's own ground shows behind the rows; Settings gives it the look's ground.
+/// The reader shows the same form in its settings sheet, where the sheet's own ground shows
+/// behind the rows; Settings gives it the look's ground.
 ///
-/// Dual-page mode and "except the cover" are only edited from the reader's panel, as in legacy.
+/// Dual-page mode and "except the cover" are only edited from the reader's panel.
 struct ReadingSettingsForm: View {
     @State private var model = ReadingSettingsModel()
     @Environment(SettingsStore.self) private var settings
@@ -76,7 +75,7 @@ struct ReadingSettingsForm: View {
     }
 }
 
-/// A zoom factor slider in steps of 0.5. `SettingsStore` keeps double-tap ≤ maximum.
+/// `SettingsStore` keeps double-tap ≤ maximum.
 private struct ScaleFactorRow: View {
     let title: String
     @Binding var value: Double

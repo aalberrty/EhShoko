@@ -9,22 +9,19 @@ import SwiftUI
 /// A scripted walk through the setup wizard, for measuring it: launched with
 /// `-SetupProbe YES`, it does nothing otherwise.
 ///
-/// Once the wizard has been opened (by hand or with the device tools) it waits, then records
-/// the process's CPU time while the stage plays, while an alert covers it and after it plays
-/// again, and on step 2, without the stage, alone and under the same alert. It moves through
-/// every step to the summary and back two steps, counting late frames in the second after
-/// each move and listing the per-design objects in memory (the part harness's heap scan) at
-/// each step. With `-SetupProbeApply shelf|wall|ledger` it then goes back to the start,
-/// chooses that preset, walks to the summary and applies, lists the objects in memory again,
-/// and for comparison makes the same change directly, as a preset tile does (back to the
-/// original choices, then the preset). Everything goes to `Documents/setup-probe.txt`.
+/// Once the wizard has been opened it waits, then records the process's CPU time while the
+/// stage plays, while an alert covers it and after it plays again, and on step 2, without the
+/// stage, alone and under the same alert. It moves through every step to the summary and back
+/// two steps, counting late frames in the second after each move and listing the per-design
+/// objects in memory (the part harness's heap scan) at each step. With
+/// `-SetupProbeApply shelf|wall|ledger` it then goes back to the start, chooses that preset,
+/// walks to the summary and applies, lists the objects again, and for comparison makes the same
+/// change directly, as a preset tile does. Everything goes to `Documents/setup-probe.txt`.
 @MainActor
 final class DesignSetupProbe {
-    /// What the probe may do with the wizard on screen.
     struct Hooks {
         let model: DesignSetupModel
         let move: (DesignSetupScreen.Move) -> Void
-        /// Shows or hides the discard alert, which covers the stage.
         let cover: (Bool) -> Void
         let finish: () -> Void
     }
@@ -62,7 +59,6 @@ final class DesignSetupProbe {
             note("heap at \(hooks.model.stepNumber.map { "step \($0)" } ?? "the summary"):\n" + PartHarnessHeap.report())
             if hooks.model.stepNumber == 2 {
                 note("step 2, the stage gone: " + (await HarnessCPU.sample(for: 3)))
-                // The alert's own cost, with no stage under it.
                 hooks.cover(true)
                 await rest(3)
                 note("step 2, the same alert: " + (await HarnessCPU.sample(for: 3)))
@@ -97,8 +93,7 @@ final class DesignSetupProbe {
         note("apply \(preset.rawValue) in the wizard: " + (await timed(hooks.finish)))
         await rest(3)
         note("heap after apply:\n" + PartHarnessHeap.report())
-        // The same change made directly, as a preset tile makes it, for comparison: back to
-        // the original choices, then the preset again.
+        // The same change made directly, as a preset tile makes it, for comparison.
         @Dependency(\.settings) var settings
         await rest(5)
         note("directly back to the original: " + (await timed { settings.designChoices = original }))
@@ -106,8 +101,7 @@ final class DesignSetupProbe {
         note("\(preset.rawValue) directly: " + (await timed { settings.applyDesignPreset(preset) }))
     }
 
-    /// Late frames in the second after `action`, and how long that second took to end: a
-    /// main thread held up by the change makes it longer.
+    /// Late frames in the second after `action`, and how long that second took to end.
     private func timed(_ action: () -> Void) async -> String {
         let start = CACurrentMediaTime()
         let late = await lateFrames(during: action)
@@ -157,7 +151,6 @@ private final class DesignSetupLateFrames: NSObject {
         self.link = link
     }
 
-    /// "frames, late (total ms, worst ms)".
     func stop() -> String {
         link?.invalidate()
         link = nil

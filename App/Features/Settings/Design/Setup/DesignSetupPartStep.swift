@@ -3,9 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A page's step: its name, its caption, the draft's state so far, and one option card per
-/// choice, the draft's selected and the app's current one tagged "Current". The cards are the
-/// options screen's; their previews are drawn in the draft's colours, which step 2 chose.
+/// One option card per choice, the draft's selected and the app's current one tagged
+/// "Current". The previews are drawn in the draft's colours.
 ///
 /// On an iPad at the standard text sizes (its form sheet) the cards' previews
 /// shrink until every card fits the step's visible height, so no card waits under the bottom
@@ -13,16 +12,13 @@ import SwiftUI
 struct DesignSetupPartStep: View {
     let model: DesignSetupModel
     let part: DesignPart
-    /// The height of the step's scroll view inside its bars and insets.
     let visibleHeight: CGFloat
-    /// Called after a card was chosen, for the selection haptic.
     let chose: () -> Void
 
     @State private var headingHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     static let spacing = Tokens.Spacing.medium
-    /// The preview's width on the phone, and the most it takes anywhere.
     static let previewWidth: CGFloat = 84
     /// The least it shrinks to: as tall as a card's name, description and tag.
     static let leastPreviewWidth: CGFloat = 52

@@ -4,19 +4,16 @@ import Foundation
 import Synchronization
 import TipKit
 
-/// TipKit, which keeps the Favourite tip's state in a small store of its own
-/// (`Design/designs/README.md` section 5.4). There is no setting for the tip: whether it was
-/// earned, shown or settled lives in that store alone.
+/// TipKit keeps the Favourite tip's state in a small store of its own; there is no setting for
+/// the tip.
 ///
 /// `Tips.configure` opens the store, which is file I/O, so it runs once, off the main actor,
-/// after the first screen is up: never on the launch path. Until it has run TipKit shows no
-/// tip, and the tip's anchor costs nothing more than a clear source view whose wait for the
-/// tip's status has no answer yet.
+/// after the first screen is up: never on the launch path. Until it has run TipKit shows no tip.
 nonisolated enum TipsConfiguration {
     private static let isConfigured = Mutex(false)
 
-    /// Opens TipKit's store. Any later call does nothing, so the launch sequence may call it
-    /// without knowing whether something else (a harness) already has.
+    /// Any later call does nothing, so the launch sequence may call it without knowing whether a
+    /// harness already has.
     @concurrent
     static func configure() async {
         let isFirstCall = isConfigured.withLock { isConfigured in
@@ -28,7 +25,6 @@ nonisolated enum TipsConfiguration {
             #if DEBUG || HARNESS
             try DebugRequest.atLaunch?.applyBeforeConfiguring()
             #endif
-            // One tip in the app, so no pacing between tips: it shows as soon as it is earned.
             try Tips.configure([.displayFrequency(.immediate), .datastoreLocation(.applicationDefault)])
         } catch {
             @Dependency(\.appLogger) var logger

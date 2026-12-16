@@ -2,8 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Maps a `SettingsRoute` to its screen. Every screen takes the tint the shell set from the
-/// look and the accent.
+/// Every screen takes the tint the shell set from the look and the accent.
 struct SettingsDestination: View {
     let route: SettingsRoute
 

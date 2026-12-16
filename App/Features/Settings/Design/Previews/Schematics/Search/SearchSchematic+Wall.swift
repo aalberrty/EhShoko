@@ -1,10 +1,7 @@
 import SwiftUI
 
 nonisolated extension SearchSchematic {
-    /// Wall's search, anchored to the bottom: the screen behind under a material, the quick
-    /// searches, the Filters row, the suggestions with the best match nearest the field
-    /// highlighted, and the field (the scope's magnifier and a grey token) beside a Close
-    /// circle over the keyboard.
+    /// Anchored to the bottom, with the screen behind under a material.
     static func wall(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         var cover = 0
@@ -23,14 +20,14 @@ nonisolated extension SearchSchematic {
             canvas.box(x + 2.5, 39.5, 3, 3, palette.accent, 0.8)
             x += width + 2.5
         }
-        // "Filters · 8 of 10 · ★ 3+": a funnel where the tags have their namespace.
+        // A funnel where the tags have their namespace.
         canvas.rule(6, 48.1, 88)
         for (index, width) in [CGFloat(4.4), 3, 1.6].enumerated() {
             canvas.box(19.8 - width / 2, 50.6 + CGFloat(index) * 1.3, width, 0.7, palette.secondary, 0.35)
         }
         canvas.box(25, 51, 13, 3.4, palette.label)
         canvas.box(76, 51.6, 18, 2.4, palette.tertiary)
-        // The suggestions from the field upward: the best match nearest it, on a fill.
+        // From the field upward, the best match nearest it.
         for row in 0..<4 {
             let y = 60.5 + CGFloat(row) * 9.5
             if row < 3 {
@@ -42,9 +39,7 @@ nonisolated extension SearchSchematic {
         keyboard(canvas)
     }
 
-    /// The capsule with the scope's magnifier, a token in solid grey with white text (the
-    /// field draws token text white, `spikes/S6.md` section 10) and the caret, then the Close
-    /// circle.
+    /// The field draws token text white.
     private static func wallField(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         canvas.chrome(5, 97, 74, 12, 6)
@@ -62,7 +57,7 @@ nonisolated extension SearchSchematic {
         }
     }
 
-    /// The system grey the field gives Wall's tokens (`SearchTokenStyle.grey`), the same in
-    /// both appearances.
+    /// The system grey the field gives Wall's tokens (`SearchTokenStyle.grey`), in both
+    /// appearances.
     private static let wallTokenGrey = Color(.sRGB, red: 142 / 255, green: 142 / 255, blue: 147 / 255)
 }

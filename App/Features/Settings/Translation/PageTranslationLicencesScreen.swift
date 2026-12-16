@@ -3,13 +3,10 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Settings › Translation › Models and licences (`README.md` section 15.4): for every model of
-/// the catalog its name, author, source, licence (opening its full text), what this project
-/// changed and whether it is for non-commercial use only, and for a model built on this
-/// device that it was, with the notices of the software it follows; then the notices that licences ask
-/// to go with every copy: llama.cpp's, followed by those of its parts (the code and data its
-/// library contains), then those of the three fonts translated pages are lettered in. Names,
-/// authors and legal texts are data and are not translated; the labels are.
+/// For every model of the catalog its credits, then the notices that licences ask to go with
+/// every copy: llama.cpp's and those of its parts, then those of the three fonts translated
+/// pages are lettered in. Names, authors and legal texts are data and are not translated; the
+/// labels are.
 struct PageTranslationLicencesScreen: View {
     @Bindable var model: PageTranslationSettingsModel
 
@@ -36,7 +33,7 @@ struct PageTranslationLicencesScreen: View {
     }
 }
 
-/// One model's credits. Long texts wrap: a licence can be a sentence, an author ten names.
+/// Long texts wrap: a licence can be a sentence, an author ten names.
 private struct CreditSection: View {
     let credit: PageTranslationModelCredit
     let showLicenceFile: () -> Void
@@ -80,8 +77,8 @@ private struct CreditSection: View {
         .settingsRow()
     }
 
-    /// That the model is built on this device, over whose software it follows; once it is
-    /// installed, it opens that software's notices from the files kept beside the model.
+    /// Once the model is installed, it opens the notices of the software it follows from the
+    /// files kept beside the model.
     @ViewBuilder
     private func buildRow(_ notice: String) -> some View {
         let label = L10n.Localizable.Settings.Translation.built(PageTranslationDevice.name)
@@ -94,8 +91,8 @@ private struct CreditSection: View {
         }
     }
 
-    /// The licence's name, opening its full text: the file that came with the model when it
-    /// is installed, else the licence's own page.
+    /// Opens the file that came with the model when it is installed, else the licence's own
+    /// page.
     @ViewBuilder
     private func licenceRow(_ details: ArtifactCredit) -> some View {
         if credit.hasLicenceFile {
@@ -110,7 +107,6 @@ private struct CreditSection: View {
     }
 }
 
-/// A label over a value that wraps.
 private struct CreditLine: View {
     let label: String
     let value: String
@@ -132,7 +128,6 @@ private struct CreditLine: View {
     }
 }
 
-/// A library's or a font's notice, which its licence asks to go with every copy of the app.
 private struct NoticeSection: View {
     let notice: PageTranslationNotice
 
@@ -167,7 +162,6 @@ private struct NoticeSection: View {
     }
 }
 
-/// A licence's full text, from the file beside its model.
 private struct LicenceSheet: View {
     let licence: LicenceText
 

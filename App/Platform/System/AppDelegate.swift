@@ -2,11 +2,9 @@ import Dependencies
 import EhCore
 import UIKit
 
-/// Owns the interface orientation mask. Legacy behaviour: iPhone is portrait-only except in
-/// the reader when landscape is enabled; iPad allows every orientation.
-///
-/// It is also where the system hands back the downloads of page translation models that
-/// went on while the app was suspended or closed.
+/// Owns the interface orientation mask: iPhone is portrait-only except in the reader when
+/// landscape is enabled; iPad allows every orientation. It is also where the system hands back
+/// the downloads of page translation models that went on while the app was suspended or closed.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     private static var orientationMask: UIInterfaceOrientationMask =
         UIDevice.current.userInterfaceIdiom == .pad ? .all : [.portrait, .portraitUpsideDown]
@@ -18,10 +16,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Self.orientationMask
     }
 
-    /// The system woke the app, or started it in the background, because the transfers of a
-    /// background session are done. The model store takes delivery and calls the handler.
-    /// This is the only place the store is reached outside a screen, and it never runs at
-    /// an ordinary launch.
+    /// The system woke the app because the transfers of a background session are done. The
+    /// model store takes delivery and calls the handler. This is the only place the store is
+    /// reached outside a screen, and it never runs at an ordinary launch.
     func application(
         _ application: UIApplication,
         handleEventsForBackgroundURLSession identifier: String,
@@ -40,7 +37,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     /// Page translation lets its repaint model go first and keeps to the pages on screen.
-    /// Before Translate was ever pressed this reaches nothing.
     func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
         PageTranslationService.memoryWarningReceived()
     }
@@ -62,8 +58,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
-/// Time the app asks the system for while it is in the background: about half a minute.
-/// It is given back when the work is done, or when the system says the time is up.
+/// About half a minute of background time, given back when the work is done or the system says
+/// the time is up.
 private final class BackgroundTime {
     private var identifier = UIBackgroundTaskIdentifier.invalid
 

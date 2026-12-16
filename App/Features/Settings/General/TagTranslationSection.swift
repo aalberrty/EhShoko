@@ -3,7 +3,6 @@ import EhFeatures
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Tags section of Settings › General (legacy `GeneralSettingView`, "Tags").
 struct TagTranslationSection: View {
     @State private var model = TagTranslationSettingsModel()
     @State private var isImporting = false

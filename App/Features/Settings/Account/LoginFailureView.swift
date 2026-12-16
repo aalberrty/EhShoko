@@ -1,9 +1,9 @@
 import EhModels
 import SwiftUI
 
-/// Why the last sign-in failed, under the sign-in button, with the web sign-in as the way on.
-/// The forum's browser check gets words of its own: only the web page can answer it. Text on
-/// the screen (content); its one button is glass like the sign-in button above it.
+/// Why the last sign-in failed, with the web sign-in as the way on. The forum's browser check
+/// gets words of its own: only the web page can answer it. Its one button is glass like the
+/// sign-in button above it.
 struct LoginFailureView: View {
     let error: AppError
     /// Opens the web sign-in; `nil` where it cannot open (domain fronting).

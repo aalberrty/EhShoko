@@ -1,11 +1,10 @@
 import EhFeatures
 import SwiftUI
 
-/// "Translate drawn sound effects", under the four models: one switch, off by default. On,
-/// every box the detector finds is read, translated, erased and lettered, sound effects drawn
-/// on the artwork too. With a detector that does not tell sound effects from other text
-/// (ogkalu v4-s) it changes nothing, so the row is disabled and says why; what it was set to
-/// is kept for another detector.
+/// Off by default. On, every box the detector finds is read, translated, erased and lettered,
+/// sound effects drawn on the artwork too. With a detector that does not tell sound effects
+/// from other text (ogkalu v4-s) it changes nothing, so the row is disabled and says why; what
+/// it was set to is kept for another detector.
 struct PageTranslationSoundEffectsSection: View {
     @Bindable var model: PageTranslationSettingsModel
 

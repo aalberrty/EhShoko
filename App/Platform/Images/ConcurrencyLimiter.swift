@@ -1,8 +1,7 @@
 /// Lets a fixed number of jobs run at once.
 ///
 /// Waiters are served newest first: when a reader flings through many pages, the pages it
-/// lands on are the ones worth decoding. A waiter whose task is cancelled leaves the queue at
-/// once instead of holding its place (and its data) until a slot frees up.
+/// lands on are the ones worth decoding. A cancelled waiter leaves the queue at once.
 actor ConcurrencyLimiter {
     private let limit: Int
     private var running = 0
@@ -13,8 +12,8 @@ actor ConcurrencyLimiter {
         self.limit = max(limit, 1)
     }
 
-    /// Waits for a slot. Throws `CancellationError` if the task is cancelled while waiting.
-    /// Every successful call must be balanced by `release()`.
+    /// Throws `CancellationError` if the task is cancelled while waiting. Every successful call
+    /// must be balanced by `release()`.
     func acquire() async throws {
         try Task.checkCancellation()
         if running < limit {
