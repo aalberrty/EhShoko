@@ -13,22 +13,7 @@ extension Parser {
     ///
     /// - Throws: `AppError.ipBanned` when the page is empty because of an IP ban.
     public static func parseGalleries(doc: HTMLDocument) throws -> [Gallery] {
-        let galleries: [Gallery]
-        switch try? ListParser.parseDisplayMode(doc: doc) {
-        case "Minimal":
-            galleries = ListParser.parseMinimalModeGalleries(doc: doc, parsesTags: false)
-        case "Minimal+":
-            galleries = ListParser.parseMinimalModeGalleries(doc: doc, parsesTags: true)
-        case "Compact":
-            galleries = ListParser.parseCompactModeGalleries(doc: doc)
-        case "Extended":
-            galleries = ListParser.parseExtendedModeGalleries(doc: doc)
-        case "Thumbnail":
-            galleries = ListParser.parseThumbnailModeGalleries(doc: doc)
-        default:
-            // Toplists doesn't have a display mode selector and it's compact mode
-            galleries = ListParser.parseCompactModeGalleries(doc: doc)
-        }
+        let galleries = ListParser.parseGalleries(doc: doc, displayMode: try? ListParser.parseDisplayMode(doc: doc))
 
         if galleries.isEmpty, let banInterval = parseBanInterval(doc: doc) {
             throw AppError.ipBanned(banInterval)
@@ -63,96 +48,57 @@ extension Parser {
 // MARK: Display modes
 
 enum ListParser {
-    static func parseMinimalModeGalleries(doc: HTMLDocument, parsesTags: Bool) -> [Gallery] {
-        var galleries = [Gallery]()
-        for link in doc.xpath("//tr") {
-            guard let gl2mNode = link.descendant("td", class: "gl2m"),
-                  let gl3mNode = link.descendant("td", class: "gl3m glname"),
-                  let panel = try? parseThumbnailPanel(node: gl2mNode),
-                  let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: gl3mNode)
-            else { continue }
-            let tagsNode = parsesTags ? link.descendant("div", class: "gltm") : nil
-            galleries.append(
-                makeGallery(
-                    title: galleryTitle, url: galleryURL, panel: panel,
-                    tags: (try? parseGalleryTags(node: tagsNode)) ?? [], uploader: try? parseUploader(node: link)
-                )
+    static func parseGalleries(doc: HTMLDocument, displayMode: String?) -> [Gallery] {
+        let rows = doc.xpath(displayMode == "Thumbnail" ? "//div [@class='gl1t']" : "//tr")
+        return rows.compactMap { row in
+            guard let nodes = nodes(of: row, displayMode: displayMode),
+                  let panel = try? parseThumbnailPanel(node: nodes.panel),
+                  let (title, url) = try? parseGalleryTitle(node: nodes.title)
+            else { return nil }
+            let uploader: String? = switch displayMode {
+            case "Extended": panel.uploader
+            case "Thumbnail": nil
+            default: try? parseUploader(node: row)
+            }
+            // `parseGalleryTitle` guarantees at least four path components.
+            return Gallery(
+                gid: url.pathComponents[2],
+                token: url.pathComponents[3],
+                title: title,
+                rating: panel.rating,
+                tags: (try? parseGalleryTags(node: nodes.tags)) ?? [],
+                category: panel.category,
+                uploader: uploader,
+                pageCount: panel.pageCount,
+                postedDate: panel.publishedDate,
+                coverURL: panel.coverURL,
+                galleryURL: url
             )
         }
-        return galleries
     }
 
-    static func parseCompactModeGalleries(doc: HTMLDocument) -> [Gallery] {
-        var galleries = [Gallery]()
-        for link in doc.xpath("//tr") {
-            guard let gl2cNode = link.descendant("td", class: "gl2c"),
-                  let gl3cNode = link.descendant("td", class: "gl3c glname"),
-                  let panel = try? parseThumbnailPanel(node: gl2cNode),
-                  let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: gl3cNode)
-            else { continue }
-            galleries.append(
-                makeGallery(
-                    title: galleryTitle, url: galleryURL, panel: panel,
-                    tags: (try? parseGalleryTags(node: gl3cNode)) ?? [],
-                    uploader: try? parseUploader(node: link)
-                )
-            )
+    /// Where a row keeps its panel, title and tags; `nil` for a row that is no gallery.
+    private static func nodes(
+        of row: Kanna.XMLElement, displayMode: String?
+    ) -> (panel: Kanna.XMLElement, title: Kanna.XMLElement, tags: Kanna.XMLElement?)? {
+        switch displayMode {
+        case "Minimal", "Minimal+":
+            guard let panel = row.descendant("td", class: "gl2m"),
+                  let title = row.descendant("td", class: "gl3m glname")
+            else { return nil }
+            return (panel, title, displayMode == "Minimal+" ? row.descendant("div", class: "gltm") : nil)
+        case "Extended":
+            guard let title = row.descendant("div", class: "gl3e")?.nextSibling else { return nil }
+            return (row, title, title)
+        case "Thumbnail":
+            return (row, row, row.descendant("div", class: "gl6t"))
+        default:
+            // Compact, and the toplists, which have no display mode selector and are compact.
+            guard let panel = row.descendant("td", class: "gl2c"),
+                  let title = row.descendant("td", class: "gl3c glname")
+            else { return nil }
+            return (panel, title, title)
         }
-        return galleries
-    }
-
-    static func parseExtendedModeGalleries(doc: HTMLDocument) -> [Gallery] {
-        var galleries = [Gallery]()
-        for link in doc.xpath("//tr") {
-            guard let gl3eSiblingNode = link.descendant("div", class: "gl3e")?.nextSibling,
-                  let panel = try? parseThumbnailPanel(node: link),
-                  let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: gl3eSiblingNode)
-            else { continue }
-            galleries.append(
-                makeGallery(
-                    title: galleryTitle, url: galleryURL, panel: panel,
-                    tags: (try? parseGalleryTags(node: gl3eSiblingNode)) ?? [],
-                    uploader: panel.uploader
-                )
-            )
-        }
-        return galleries
-    }
-
-    static func parseThumbnailModeGalleries(doc: HTMLDocument) -> [Gallery] {
-        var galleries = [Gallery]()
-        for link in doc.xpath("//div [@class='gl1t']") {
-            let gl6tNode = link.descendant("div", class: "gl6t")
-            guard let panel = try? parseThumbnailPanel(node: link),
-                  let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: link)
-            else { continue }
-            galleries.append(
-                makeGallery(
-                    title: galleryTitle, url: galleryURL, panel: panel,
-                    tags: (try? parseGalleryTags(node: gl6tNode)) ?? [], uploader: nil
-                )
-            )
-        }
-        return galleries
-    }
-
-    private static func makeGallery(
-        title: String, url: URL, panel: ThumbnailPanel, tags: [GalleryTag], uploader: String?
-    ) -> Gallery {
-        // `parseGalleryTitle` guarantees at least four path components.
-        Gallery(
-            gid: url.pathComponents[2],
-            token: url.pathComponents[3],
-            title: title,
-            rating: panel.rating,
-            tags: tags,
-            category: panel.category,
-            uploader: uploader,
-            pageCount: panel.pageCount,
-            postedDate: panel.publishedDate,
-            coverURL: panel.coverURL,
-            galleryURL: url
-        )
     }
 }
 
