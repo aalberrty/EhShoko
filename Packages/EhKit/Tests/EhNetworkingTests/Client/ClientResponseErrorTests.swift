@@ -14,7 +14,7 @@ struct ClientResponseErrorTests {
         )
 
         await #expect(throws: AppError.exhentaiAccessDenied) {
-            try await harness.client.frontpage(filter: Filter())
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         }
     }
 
@@ -22,7 +22,7 @@ struct ClientResponseErrorTests {
         let harness = ClientHarness(host: .exhentai, reply: .status(200))
 
         await #expect(throws: AppError.exhentaiAccessDenied) {
-            try await harness.client.favorites(category: -1)
+            try await harness.client.galleryList { $0.favoritesGalleries(favIndex: -1) }
         }
     }
 
@@ -41,10 +41,10 @@ struct ClientResponseErrorTests {
         let harness = ClientHarness(host: .exhentai, reply: .error(URLError(.httpTooManyRedirects)))
 
         await #expect(throws: AppError.exhentaiAccessDenied) {
-            try await harness.client.frontpage(filter: Filter())
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         }
         #expect(harness.failures.all.map(\.description) == [
-            "frontpage(filter:after:) failed: exhentaiAccessDenied (redirect loop); GET exhentai.org/"
+            "galleryList(_:) failed: exhentaiAccessDenied (redirect loop); GET exhentai.org/"
         ])
     }
 
@@ -52,7 +52,7 @@ struct ClientResponseErrorTests {
         let harness = ClientHarness(reply: .error(URLError(.httpTooManyRedirects)))
 
         await #expect(throws: AppError.networkingFailed) {
-            try await harness.client.frontpage(filter: Filter())
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         }
         #expect(harness.failures.all.isEmpty)
     }
@@ -75,7 +75,9 @@ struct ClientResponseErrorTests {
             body: try Fixture.data(ClientFixture.loginRequired)
         ))
 
-        await #expect(throws: AppError.loginRequired) { try await harness.client.favorites(category: -1) }
+        await #expect(throws: AppError.loginRequired) {
+            try await harness.client.galleryList { $0.favoritesGalleries(favIndex: -1) }
+        }
         #expect(harness.failures.all.first?.description.contains("e-hentai.org/favorites.php?favcat → "
             + "e-hentai.org/bounce_login.php, status 200, text/html, 1307 bytes") == true)
     }
@@ -102,7 +104,7 @@ struct ClientResponseErrorTests {
         let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
         await #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
-            try await harness.client.frontpage(filter: Filter())
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         }
     }
 
@@ -155,7 +157,7 @@ struct ClientResponseErrorTests {
             host: .exhentai, reply: .fixture(ClientFixture.list("FrontPageCompactList"))
         )
 
-        let page = try await harness.client.frontpage(filter: Filter())
+        let page = try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
 
         #expect(!page.galleries.isEmpty)
         #expect(harness.failures.all.isEmpty)
@@ -174,7 +176,7 @@ struct ClientResponseErrorTests {
 
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            return try await harness.client.frontpage(filter: Filter())
+            return try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         }
         let result = await task.result
 

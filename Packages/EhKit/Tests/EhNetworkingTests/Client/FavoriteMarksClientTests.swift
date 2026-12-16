@@ -11,7 +11,7 @@ struct FavoriteMarksClientTests {
     @Test func favoritesPageCarriesFoldersAndMarks() async throws {
         let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesMinimalList")))
 
-        let page = try await harness.client.favorites(category: 2)
+        let page = try await harness.client.galleryList { $0.favoritesGalleries(favIndex: 2) }
 
         #expect(harness.requests.count == 1)
         #expect(page.folders.count == 10)
@@ -24,7 +24,7 @@ struct FavoriteMarksClientTests {
     @Test func moreFavoritesCarriesFoldersAndMarks() async throws {
         let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesExtendedList")))
 
-        let page = try await harness.client.moreFavorites(category: -1, lastID: "1", lastTimestamp: "2")
+        let page = try await harness.client.galleryList { $0.favoritesGalleries(favIndex: -1, after: ("1", "2")) }
 
         #expect(page.folders.map(\.count).reduce(0, +) == 120)
         #expect(page.favoriteMarks.count == 100)
@@ -37,22 +37,12 @@ struct FavoriteMarksClientTests {
         )
         harness.transport.on(.any, reply: .html(html))
 
-        let frontpage = try await harness.client.frontpage(filter: filter)
-        let search = try await harness.client.search(keyword: "x", filter: filter)
-        let popular = try await harness.client.popularPage(filter: filter)
+        let frontpage = try await harness.client.galleryList { $0.frontpageGalleries(filter: filter) }
+        let search = try await harness.client.galleryList { $0.searchGalleries(keyword: "x", filter: filter) }
+        let popular = try await harness.client.galleryList { $0.popularGalleries(filter: filter) }
 
         for page in [frontpage, search, popular] {
             #expect(page.favoriteMarks == ["2668616": FavoriteMark(folder: 1)])
         }
-    }
-
-    @Test func popularPageIsPopular() async throws {
-        let harness = ClientHarness(reply: .fixture(ClientFixture.list("PopularCompactList")))
-
-        let page = try await harness.client.popularPage(filter: filter)
-
-        #expect(try harness.onlyRequest().url == harness.builder.popularGalleries(filter: filter).url)
-        #expect(page.galleries.count == 100)
-        #expect(page.favoriteMarks.isEmpty)
     }
 }

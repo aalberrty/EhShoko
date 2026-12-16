@@ -9,7 +9,7 @@ import Observation
 public final class FavoritesModel {
     /// `-1` (every folder) and the folders 0–9, in menu order.
     public static let categories = Array(-1...9)
-    public static let allFolders = -1
+    public nonisolated static let allFolders = -1
 
     /// The selected folder; `-1` is every folder.
     public private(set) var category = -1

@@ -4,89 +4,37 @@ import EhTestSupport
 import Foundation
 import Testing
 
+/// Each list's request is tested by `ListRequestTests`; here, what comes of its answer.
 struct ListClientTests {
-    private let filter = Filter()
+    @Test(arguments: [
+        ("FrontPageCompactList", 100, "2668617", "2668517"), ("FrontPageMinimalList", 100, nil, nil),
+        ("PopularCompactList", 100, nil, nil), ("WatchedCompactList", 100, nil, "2592671"),
+        // The next favourites page is asked for with a time, the others' with the last gallery.
+        ("FavoritesCompactList", 100, "2636342", "1610434311"), ("ToplistsCompactList", 50, "596447", nil)
+    ] as [(String, Int, String?, String?)])
+    func aPageIsReadForItsGalleriesAndItsPaging(
+        fixture: String, count: Int, firstID: String?, lastItem: String?
+    ) async throws {
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list(fixture)))
 
-    @Test func frontpageParsesGalleriesAndPagingFromOnePage() async throws {
-        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageCompactList")))
+        let page = try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
 
-        let page = try await harness.client.frontpage(filter: filter)
-
-        let request = try harness.onlyRequest()
-        #expect(request.url == harness.builder.frontpageGalleries(filter: filter).url)
-        #expect(request.url?.host() == "e-hentai.org" && request.url?.path() == "/")
-        #expect(page.galleries.count == 100)
-        #expect(page.galleries.first?.gid == "2668617")
-        #expect(page.pageNumber.isNextButtonEnabled)
-        #expect(page.pageNumber.lastItemTimestamp == "2668517")
-    }
-
-    @Test func frontpageContinuesAfterLastID() async throws {
-        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageCompactList")))
-
-        _ = try await harness.client.frontpage(filter: filter, after: "2668517")
-
-        let request = try harness.onlyRequest()
-        #expect(request.url == harness.builder.moreFrontpageGalleries(filter: filter, lastID: "2668517").url)
-        #expect(request.url?.query()?.contains("next=2668517") == true)
-    }
-
-    @Test func popular() async throws {
-        let harness = ClientHarness(reply: .fixture(ClientFixture.list("PopularCompactList")))
-
-        let galleries = try await harness.client.popularPage(filter: filter).galleries
-
-        let request = try harness.onlyRequest()
-        #expect(request.url == harness.builder.popularGalleries(filter: filter).url)
-        #expect(request.url?.path() == "/popular")
-        #expect(galleries.count == 100)
-    }
-
-    @Test func watchedFirstAndNextPage() async throws {
-        let harness = ClientHarness(
-            host: .exhentai, reply: .fixture(ClientFixture.list("WatchedCompactList"))
-        )
-
-        let first = try await harness.client.watched(filter: filter, keyword: "tag")
-        _ = try await harness.client.watched(filter: filter, keyword: "tag", after: "2592671")
-
-        let requests = harness.requests
-        #expect(requests.map(\.url) == [
-            harness.builder.watchedGalleries(filter: filter, keyword: "tag").url,
-            harness.builder.moreWatchedGalleries(filter: filter, lastID: "2592671", keyword: "tag").url
-        ])
-        #expect(requests.allSatisfy { $0.url?.host() == "exhentai.org" && $0.url?.path() == "/watched" })
-        #expect(first.galleries.count == 100)
-        #expect(first.pageNumber.lastItemTimestamp == "2592671")
-    }
-
-    @Test func searchFirstAndNextPage() async throws {
-        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageMinimalList")))
-
-        let page = try await harness.client.search(keyword: "mks", filter: filter)
-        _ = try await harness.client.search(keyword: "mks", filter: filter, after: "1")
-
-        #expect(harness.requests.map(\.url) == [
-            harness.builder.searchGalleries(keyword: "mks", filter: filter).url,
-            harness.builder.moreSearchGalleries(keyword: "mks", filter: filter, lastID: "1").url
-        ])
-        #expect(harness.requests.first?.url?.query()?.contains("f_search=mks") == true)
-        #expect(page.galleries.count == 100)
-    }
-
-    @Test func favoritesReadsSortOrderAndTimestampCursor() async throws {
-        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesCompactList")))
-
-        let page = try await harness.client.favorites(category: 3, sortOrder: .lastUpdateTime)
-
-        let request = try harness.onlyRequest()
-        #expect(request.url == harness.builder.favoritesGalleries(favIndex: 3, sortOrder: .lastUpdateTime).url)
-        #expect(request.url?.path() == "/favorites.php")
-        #expect(page.galleries.first?.gid == "2636342")
-        #expect(page.galleries.count == 100)
-        #expect(page.pageNumber.lastItemTimestamp == "1610434311")
-        // This page has no sort toggle.
+        #expect(try harness.onlyRequest().url?.absoluteString == "https://e-hentai.org/")
+        #expect(page.galleries.count == count)
+        if let firstID { #expect(page.galleries.first?.gid == firstID) }
+        if let lastItem { #expect(page.pageNumber.lastItemTimestamp == lastItem) }
+        // None of these pages has a sort toggle.
         #expect(page.sortOrder == nil)
+    }
+
+    /// The request is built for the site in use; a toplist's says e-hentai.org itself.
+    @Test func theRequestIsForTheSiteInUse() async throws {
+        let harness = ClientHarness(host: .exhentai, reply: .fixture(ClientFixture.list("ToplistsCompactList")))
+
+        _ = try await harness.client.galleryList { $0.watchedGalleries(filter: Filter()) }
+        _ = try await harness.client.galleryList { $0.toplistsGalleries(type: .allTime, pageNum: 2) }
+
+        #expect(harness.requests.map(\.url?.host) == ["exhentai.org", "e-hentai.org"])
     }
 
     @Test func favoritesSortOrderComesFromTheSamePage() async throws {
@@ -94,47 +42,17 @@ struct ListClientTests {
             ##"<div class="ido"><div><div><a href="#">Use Posted</a></div></div></div>"##
         ))
 
-        let page = try await harness.client.favorites(category: -1)
+        let page = try await harness.client.galleryList { $0.favoritesGalleries(favIndex: -1) }
 
         #expect(page.sortOrder == .favoritedTime)
         #expect(page.galleries.isEmpty)
-    }
-
-    @Test func moreFavorites() async throws {
-        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesCompactList")))
-
-        let page = try await harness.client.moreFavorites(
-            category: -1, keyword: "miku", lastID: "1452536", lastTimestamp: "1610434311"
-        )
-
-        let request = try harness.onlyRequest()
-        #expect(request.url == harness.builder.moreFavoritesGalleries(
-            favIndex: -1, lastID: "1452536", lastTimestamp: "1610434311", keyword: "miku"
-        ).url)
-        #expect(request.url?.query()?.contains("next=1452536-1610434311") == true)
-        #expect(page.galleries.count == 100)
-    }
-
-    @Test func toplistsStayOnEhentaiWhateverTheHost() async throws {
-        let harness = ClientHarness(
-            host: .exhentai, reply: .fixture(ClientFixture.list("ToplistsCompactList"))
-        )
-
-        let page = try await harness.client.toplists(type: .allTime, pageNumber: 2)
-
-        let request = try harness.onlyRequest()
-        #expect(request.url == harness.builder.toplistsGalleries(type: .allTime, pageNum: 2).url)
-        #expect(request.url?.host() == "e-hentai.org" && request.url?.path() == "/toplist.php")
-        #expect(page.galleries.count == 50)
-        #expect(page.galleries.first?.gid == "596447")
-        #expect(page.pageNumber.current == 0)
     }
 
     @Test func ipBannedListPage() async throws {
         let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
         await #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
-            try await harness.client.frontpage(filter: filter)
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         }
     }
 }

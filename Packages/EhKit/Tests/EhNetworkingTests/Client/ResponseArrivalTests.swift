@@ -12,9 +12,9 @@ struct ResponseArrivalTests {
         let arrivals = Mutex(0)
 
         try await ResponseArrival.$observer.withValue({ arrivals.withLock { $0 += 1 } }) {
-            _ = try await harness.client.frontpage(filter: Filter())
+            _ = try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
             #expect(arrivals.withLock { $0 } == 1)
-            _ = try await harness.client.popularPage(filter: Filter())
+            _ = try await harness.client.galleryList { $0.popularGalleries(filter: Filter()) }
         }
 
         #expect(arrivals.withLock { $0 } == 2)
@@ -27,7 +27,7 @@ struct ResponseArrivalTests {
 
         await #expect(throws: AppError.networkingFailed) {
             try await ResponseArrival.$observer.withValue({ arrivals.withLock { $0 += 1 } }) {
-                _ = try await harness.client.frontpage(filter: Filter())
+                _ = try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
             }
         }
 
@@ -37,7 +37,7 @@ struct ResponseArrivalTests {
     @Test func nothingIsBoundOutsideAnObservedOperation() async throws {
         #expect(ResponseArrival.observer == nil)
         let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageCompactList")))
-        let page = try await harness.client.frontpage(filter: Filter())
+        let page = try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         #expect(!page.galleries.isEmpty)
     }
 }

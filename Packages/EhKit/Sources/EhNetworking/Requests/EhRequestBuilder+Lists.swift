@@ -1,60 +1,49 @@
 import EhModels
 import Foundation
 
-// Gallery lists. "More" variants load the page after the gallery `lastID`, the site's
-// cursor (`next`); toplists page by number instead.
+// Gallery lists. `lastID` asks for the page after that gallery, the site's cursor (`next`);
+// toplists page by number instead.
 extension EhRequestBuilder {
-    public func searchGalleries(keyword: String, filter: Filter) -> URLRequest {
-        list(hostURL, [item(.fSearch, keyword)], filter: filter)
+    public func searchGalleries(keyword: String, filter: Filter, after lastID: String? = nil) -> URLRequest {
+        list(hostURL, [item(.fSearch, keyword)] + cursor(lastID), filter: filter)
     }
 
-    public func moreSearchGalleries(keyword: String, filter: Filter, lastID: String) -> URLRequest {
-        list(hostURL, [item(.fSearch, keyword), item(.next, lastID)], filter: filter)
+    public func frontpageGalleries(filter: Filter, after lastID: String? = nil) -> URLRequest {
+        list(hostURL, cursor(lastID), filter: filter)
     }
 
-    public func frontpageGalleries(filter: Filter) -> URLRequest {
-        list(hostURL, [], filter: filter)
-    }
-
-    public func moreFrontpageGalleries(filter: Filter, lastID: String) -> URLRequest {
-        list(hostURL, [item(.next, lastID)], filter: filter)
-    }
-
+    /// It has no further pages.
     public func popularGalleries(filter: Filter) -> URLRequest {
         list(popularURL, [], filter: filter)
     }
 
-    /// Unlike search, an empty keyword sends no `f_search` at all.
-    public func watchedGalleries(filter: Filter, keyword: String = "") -> URLRequest {
-        list(watchedURL, keywordItems(keyword), filter: filter)
-    }
-
-    public func moreWatchedGalleries(filter: Filter, lastID: String, keyword: String = "") -> URLRequest {
-        list(watchedURL, [item(.next, lastID)] + keywordItems(keyword), filter: filter)
+    /// Requires login. Unlike search, an empty keyword sends no `f_search` at all.
+    public func watchedGalleries(filter: Filter, keyword: String = "", after lastID: String? = nil) -> URLRequest {
+        list(watchedURL, cursor(lastID) + (keyword.isEmpty ? [] : [item(.fSearch, keyword)]), filter: filter)
     }
 
     /// - Parameters:
     ///   - favIndex: The favorites category, 0–9, or -1 for all categories.
     ///   - sortOrder: When set, also switches the account's favorites sort order
     ///     (`inline_set`), which the site remembers for later pages.
+    ///   - last: The last gallery of the page before with its sort timestamp
+    ///     (`PageNumber.lastItemTimestamp`): the favorites cursor is `next=<gid>-<timestamp>`.
     public func favoritesGalleries(
-        favIndex: Int, keyword: String = "", sortOrder: FavoritesSortOrder? = nil
+        favIndex: Int, keyword: String = "", sortOrder: FavoritesSortOrder? = nil,
+        after last: (gid: String, timestamp: String)? = nil
     ) -> URLRequest {
-        var items = favoritesItems(favIndex: favIndex, keyword: keyword)
+        var items = cursor(last.map { "\($0.gid)-\($0.timestamp)" })
+        items.append(item(.favcat, favIndex == -1 ? RequestQueryValue.all : String(favIndex)))
+        if !keyword.isEmpty {
+            // The favorites search only applies the keyword with these switches on.
+            items.append(item(.fSearch, keyword))
+            items += [RequestQueryKey.sn, .st, .sf].map { item($0, RequestQueryValue.filterOn) }
+        }
         if let sortOrder {
             let value = sortOrder == .favoritedTime
                 ? RequestQueryValue.sortOrderByFavoritedTime : RequestQueryValue.sortOrderByUpdateTime
             items.append(item(.inlineSet, value))
         }
-        return RequestEncoding.get(favoritesURL.appendingQueryItems(items))
-    }
-
-    /// The favorites cursor pairs the last gallery with its sort timestamp: `next=<gid>-<timestamp>`.
-    public func moreFavoritesGalleries(
-        favIndex: Int, lastID: String, lastTimestamp: String, keyword: String = ""
-    ) -> URLRequest {
-        let cursor = item(.next, [lastID, lastTimestamp].joined(separator: "-"))
-        let items = [cursor] + favoritesItems(favIndex: favIndex, keyword: keyword)
         return RequestEncoding.get(favoritesURL.appendingQueryItems(items))
     }
 
@@ -77,17 +66,7 @@ private extension EhRequestBuilder {
         RequestEncoding.get(base.appendingQueryItems(items + FilterQuery.items(for: filter)))
     }
 
-    func keywordItems(_ keyword: String) -> [URLQueryItem] {
-        keyword.isEmpty ? [] : [item(.fSearch, keyword)]
-    }
-
-    func favoritesItems(favIndex: Int, keyword: String) -> [URLQueryItem] {
-        var items = [item(.favcat, favIndex == -1 ? RequestQueryValue.all : String(favIndex))]
-        if !keyword.isEmpty {
-            // The favorites search only applies the keyword with these switches on.
-            items.append(item(.fSearch, keyword))
-            items += [RequestQueryKey.sn, .st, .sf].map { item($0, RequestQueryValue.filterOn) }
-        }
-        return items
+    func cursor(_ next: String?) -> [URLQueryItem] {
+        next.map { [item(.next, $0)] } ?? []
     }
 }

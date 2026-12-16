@@ -1,10 +1,11 @@
 @testable import EhFeatures
 import EhModels
+@testable import EhNetworking
 import Testing
 
 @Suite struct GalleryListPagingTests {
-    private func page(_ gids: [String], _ pageNumber: PageNumber) -> FetchedPage {
-        FetchedPage(galleries: gids.map { Gallery.stub($0) }, pageNumber: pageNumber)
+    private func page(_ gids: [String], _ pageNumber: PageNumber) -> GalleryListPage {
+        GalleryListPage(galleries: gids.map { Gallery.stub($0) }, pageNumber: pageNumber)
     }
 
     @Test func sourcesUseTheirFilterRange() {
@@ -26,6 +27,24 @@ import Testing
         #expect(GalleryListSource.favorites(category: 1, keyword: "", sortOrder: nil).requiresLogin)
         #expect(!GalleryListSource.frontpage.requiresLogin)
         #expect(!GalleryListSource.toplists(.yesterday).requiresLogin)
+    }
+
+    /// The first page's request is also the one that is sent ahead of a screen.
+    @Test func eachListAsksTheSiteForItsPages() {
+        let next = PageRequest.after(lastID: "7", timestamp: nil)
+        let favorites = GalleryListSource.favorites(category: 2, keyword: "k", sortOrder: .lastUpdateTime)
+        let requests: [(GalleryListSource, PageRequest, String)] = [
+            (.frontpage, .first, "/"), (.frontpage, next, "/?next=7"), (.popular, .first, "/popular"),
+            (.watched(keyword: ""), .first, "/watched"), (.watched(keyword: "k"), next, "/watched?next=7&f_search=k"),
+            (.search(keyword: "k"), .first, "/?f_search=k"), (.search(keyword: "k"), next, "/?f_search=k&next=7"),
+            (.toplists(.allTime), .first, "/toplist.php?tl=11"), (.toplists(.allTime), .page(3), "/toplist.php?tl=11&p=3"),
+            (favorites, .first, "/favorites.php?favcat=2&f_search=k&sn=on&st=on&sf=on&inline_set=fs_p"),
+            (favorites, .after(lastID: "7", timestamp: "9"), "/favorites.php?next=7-9&favcat=2&f_search=k&sn=on&st=on&sf=on")
+        ]
+        for (source, page, expected) in requests {
+            let request = source.request(page, filter: Filter(), EhRequestBuilder(host: .ehentai))
+            #expect(request.url?.absoluteString == "https://e-hentai.org" + expected)
+        }
     }
 
     @Test func singlePageListsHaveNoNextPage() {

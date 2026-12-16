@@ -45,7 +45,7 @@ public final class FavoriteFolderCounts {
             return
         }
         do {
-            let page = try await client.favorites(category: FavoritesModel.allFolders)
+            let page = try await client.galleryList { $0.favoritesGalleries(favIndex: FavoritesModel.allFolders) }
             userStore.updateFavoriteFolders(page.folders)
         } catch {
             // Offline or cancelled: the screen is local apart from the counts, and shows what

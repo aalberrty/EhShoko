@@ -84,7 +84,7 @@ public final class HomeModel {
 
     @concurrent
     nonisolated private static func fetchEntries(client: EhClient, filter: Filter) async throws -> [GalleryEntry] {
-        let page = try await client.popularPage(filter: filter)
+        let page = try await client.galleryList { $0.popularGalleries(filter: filter) }
         let unique = GalleryListPaging.deduplicated(page.galleries, excluding: [])
         return GalleryEntry.entries(for: unique, marks: page.favoriteMarks)
     }

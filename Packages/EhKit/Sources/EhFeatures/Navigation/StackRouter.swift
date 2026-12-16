@@ -61,8 +61,8 @@ public final class StackRouter {
         let wanted = sources.compactMap(\.self).filter { !$0.requiresLogin || client.cookies.didLogin }
         guard !wanted.isEmpty else { return }
         client.sendAhead { builder in
-            wanted.compactMap { source in
-                source.firstPage(builder, filter: source.filterRange.map { filterStore[$0] } ?? Filter())
+            wanted.map { source in
+                source.request(filter: source.filterRange.map { filterStore[$0] } ?? Filter(), builder)
             }
         }
     }

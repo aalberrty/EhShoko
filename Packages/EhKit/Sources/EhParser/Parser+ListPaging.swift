@@ -58,15 +58,11 @@ extension Parser {
     /// The favorites page's current sort order, read from its "Use Posted / Use Favorited"
     /// toggle (which names the order you would switch to).
     public static func parseFavoritesSortOrder(doc: HTMLDocument) -> FavoritesSortOrder? {
-        guard let idoNode = doc.at_xpath("//div [@class='ido']") else { return nil }
-        for link in idoNode.xpath("//div") where link.className == nil {
-            guard let aText = link.at_xpath("//div")?.at_xpath("//a")?.text else { continue }
-            if aText == "Use Posted" {
-                return .favoritedTime
-            } else if aText == "Use Favorited" {
-                return .lastUpdateTime
-            }
+        guard doc.at_xpath("//div[@class='ido']") != nil else { return nil }
+        return switch doc.at_xpath("//a")?.text {
+        case "Use Posted": .favoritedTime
+        case "Use Favorited": .lastUpdateTime
+        default: nil
         }
-        return nil
     }
 }

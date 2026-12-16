@@ -289,7 +289,7 @@ public final class GalleryListModel {
     ) async throws -> PageResult {
         var request = request
         while true {
-            let page = try await fetch(request, of: source, filter: filter, client: client)
+            let page = try await client.galleryList { [request] in source.request(request, filter: filter, $0) }
             let next = GalleryListPaging.nextRequest(after: page, of: source, requested: request)
             guard page.galleries.isEmpty, let next else {
                 let entries = await Self.entries(for: page, database: database)
@@ -371,7 +371,7 @@ public final class GalleryListModel {
 }
 
 nonisolated struct PageResult: Sendable {
-    let page: FetchedPage
+    let page: GalleryListPage
     let entries: [GalleryEntry]
     let next: PageRequest?
 }

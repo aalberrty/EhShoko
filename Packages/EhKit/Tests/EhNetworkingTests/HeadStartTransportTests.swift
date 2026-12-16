@@ -86,7 +86,7 @@ import Testing
         let galleryURL = try #require(URL(string: "https://e-hentai.org/g/3103480/0000000000/"))
         client.sendAhead { [$0.galleryDetail(galleryURL: galleryURL), $0.popularGalleries(filter: filter)] }
         _ = try await client.galleryDetail(gid: "3103480", galleryURL: galleryURL)
-        _ = try await client.popularPage(filter: filter)
+        _ = try await client.galleryList { [filter] in $0.popularGalleries(filter: filter) }
         #expect(stub.requests.count == 2)
     }
 

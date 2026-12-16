@@ -1,4 +1,5 @@
 import EhModels
+import EhNetworking
 
 /// One request for a page of a list.
 nonisolated enum PageRequest: Hashable, Sendable {
@@ -14,16 +15,6 @@ nonisolated enum PageRequest: Hashable, Sendable {
     }
 }
 
-nonisolated struct FetchedPage: Sendable {
-    var galleries: [Gallery]
-    var pageNumber: PageNumber
-    var sortOrder: FavoritesSortOrder?
-    /// Keyed by gid.
-    var favoriteMarks: [String: FavoriteMark] = [:]
-    /// Favourites pages only.
-    var folders: [FavoriteFolder] = []
-}
-
 /// The paging rules of the lists, as pure functions.
 nonisolated enum GalleryListPaging {
     /// Cursor lists continue after the last gallery **of the page just received**: the last of
@@ -35,7 +26,7 @@ nonisolated enum GalleryListPaging {
     ///
     /// A request identical to the one that produced `page` means no progress, so it ends the list.
     static func nextRequest(
-        after page: FetchedPage, of source: GalleryListSource, requested: PageRequest
+        after page: GalleryListPage, of source: GalleryListSource, requested: PageRequest
     ) -> PageRequest? {
         let next: PageRequest?
         switch source.paging {
@@ -51,7 +42,7 @@ nonisolated enum GalleryListPaging {
     }
 
     private static func cursorRequest(
-        after page: FetchedPage, of source: GalleryListSource, requested: PageRequest
+        after page: GalleryListPage, of source: GalleryListSource, requested: PageRequest
     ) -> PageRequest? {
         guard page.pageNumber.hasNextPage() else { return nil }
         if case .favorites = source {
