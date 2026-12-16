@@ -14,11 +14,10 @@ extension EhClient {
     /// Resolves a page again through another image server, for a page whose image failed to
     /// load. Stores the server's skip-server hint in `cookies`.
     ///
-    /// Two requests, as in legacy: the viewer page, for its skip-server identifier and image;
-    /// the viewer page again with `nl=<identifier>`. The first image wins unless it is
-    /// `storedImageURL`, the one that failed. Legacy looked the viewer link up on the preview
-    /// page when it had none; a page that has an image to replace has its link, and a page
-    /// without one is resolved from `previewPage(galleryURL:pageNumber:)` like any other.
+    /// Two requests: the viewer page, for its skip-server identifier and image; the viewer
+    /// page again with `nl=<identifier>`. The first image wins unless it is `storedImageURL`,
+    /// the one that failed. A page that has an image to replace has its link; a page without
+    /// one is resolved from `previewPage(galleryURL:pageNumber:)` like any other.
     public func refetchPageImage(index: Int, pageLink link: URL, storedImageURL: URL) async throws -> PageImage {
         // The skip-server cookie belongs to the site the viewer page is on.
         try await perform(siteOf: link) { builder in
@@ -33,7 +32,7 @@ extension EhClient {
             let imageURL = Parser.refetchedImageURL(
                 first: first.image.imageURL, reloaded: reloaded.imageURL, storedImageURL: storedImageURL
             )
-            // Legacy kept the old original-image URL; this takes the one shown with the chosen image.
+            // The original-image URL is the one shown with the chosen image.
             return imageURL == first.image.imageURL ? first.image : reloaded
         }
     }

@@ -36,8 +36,8 @@ extension EhClient {
     }
 
     /// Sends a request and records it in the operation's trace. Statuses are not checked
-    /// here: the site reports most errors inside its pages, and legacy parsed every body
-    /// whatever the status. A status only explains a body that then fails to parse.
+    /// here: the site reports most errors inside its pages, so every body is parsed whatever
+    /// the status. A status only explains a body that then fails to parse.
     func send(_ request: URLRequest) async throws -> HTTPResponse {
         let trace = OperationTrace.current
         trace?.willSend(request)
@@ -59,7 +59,7 @@ extension EhClient {
         return response.data
     }
 
-    /// Sends a request whose response legacy ignored (favourites, ratings, comments, votes).
+    /// Sends a request whose response is ignored (favourites, ratings, comments, votes).
     /// Only transport failures surface.
     func fire(_ request: URLRequest) async throws {
         _ = try await send(request)
@@ -82,8 +82,8 @@ extension AppError {
     }
 }
 
-/// Converts an id the API sends as a number. Legacy callers skipped the operation when this
-/// failed (no login, malformed gid); the client reports it instead of pretending success.
+/// Converts an id the API sends as a number. A failure (no login, malformed gid) is reported
+/// instead of pretending success.
 func number(_ string: String) throws -> Int {
     guard let value = Int(string) else { throw AppError.unknown }
     return value

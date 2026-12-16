@@ -20,8 +20,7 @@ extension EhClient {
     ///
     /// An image-page link is loaded first to find its gallery URL; the gallery page is then
     /// loaded plainly (without `hc=1`). Throws the page's notice (a removal, a copyright claim)
-    /// when it shows one, else `AppError.parseFailed` when that page is not a gallery, where
-    /// legacy failed with `.unknown`.
+    /// when it shows one, else `AppError.parseFailed` when that page is not a gallery.
     ///
     /// A link to a gallery e-hentai.org does not show is followed on exhentai.org when ExHentai
     /// is signed in (`onExhentaiWhenAbsent`); the gallery then carries its exhentai.org address.
@@ -94,7 +93,7 @@ extension EhClient {
 
     /// The account's funds, read through e-hentai.org when the archive page did not show them.
     ///
-    /// Two steps, as in legacy: the gallery page on e-hentai.org for its archive URL, then
+    /// Two steps: the gallery page on e-hentai.org for its archive URL, then
     /// that archive page for the funds. A gallery page without an archive link throws
     /// `AppError.notFound`. A gallery only on ExHentai has no page on e-hentai.org and fails
     /// with `notOnEhentai`; trying exhentai.org would not help, because its archive page is
@@ -137,10 +136,9 @@ extension EhClient {
     /// of the gallery pages it lists, by 1-based page index. `pageNumber` is the 0-based
     /// preview page; page 0 is what `galleryDetail` already returned as `previewPage`.
     ///
-    /// This is the only request for a preview page. The previews grid, the reader and the
-    /// reader's slider all take both halves from it, so nobody fetches the page again for the
-    /// half someone else kept. A link may be a multi-page-viewer URL (`EhURL.isMPVURL`), in
-    /// which case the gallery is read through the MPV operations.
+    /// This is the only request for a preview page: the previews grid, the reader and the
+    /// reader's slider all take both halves from it. A link may be a multi-page-viewer URL
+    /// (`EhURL.isMPVURL`), in which case the gallery is read through the MPV operations.
     ///
     /// Loaded from exhentai.org when e-hentai.org does not show the gallery
     /// (`onExhentaiWhenAbsent`), for a reader opened from an address saved before.
@@ -163,9 +161,8 @@ extension EhClient {
 }
 
 private extension EhClient {
-    /// The archive link on a gallery page. Legacy failed the chain without a value (shown as
-    /// `.unknown`) both when the page did not parse and when it had no link; this reports the
-    /// parser's error and `notFound` respectively.
+    /// The archive link on a gallery page. Reports the parser's error when the page did not
+    /// parse and `notFound` when it had no link.
     func archiveURL(_ request: URLRequest, gid: String) async throws -> URL {
         let data = try await body(request)
         let document = try Parser.htmlDocument(data: data)

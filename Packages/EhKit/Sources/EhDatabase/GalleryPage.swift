@@ -8,7 +8,7 @@ public struct GalleryPage: Sendable, Hashable {
     public var gid: String
     /// 1-based, as on the site.
     public var index: Int
-    /// The page's HTML viewer page (legacy `thumbnailURLs`).
+    /// The page's HTML viewer page.
     public var pageURL: URL?
     public var imageURL: URL?
     public var originalImageURL: URL?

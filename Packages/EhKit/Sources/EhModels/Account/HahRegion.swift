@@ -1,6 +1,6 @@
 extension EhSetting {
-    /// The H@H regions the settings page offers for image loading since mid-2026, by the value
-    /// its form sends. A value or name the app does not know stays the site's own.
+    /// The H@H regions the settings page offers for image loading, by the value its form
+    /// sends. A value or name the app does not know stays the site's own.
     public enum HahRegion: String, CaseIterable, Sendable {
         case autoDetect = ""
         case europe = "NL"
@@ -38,7 +38,6 @@ extension EhSetting.SiteOption {
 }
 
 extension EhSetting {
-    /// The detected region, matched by its name.
     public var detectedRegionValue: HahRegion? {
         HahRegion(englishName: detectedRegion)
     }

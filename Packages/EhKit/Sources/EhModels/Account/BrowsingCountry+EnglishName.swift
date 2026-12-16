@@ -1,7 +1,6 @@
 import Foundation
 
 extension EhSetting.BrowsingCountry {
-    /// The country the site calls `englishName`, if it is one of these.
     public init?(englishName: String) {
         guard let country = Self.allCases.first(where: { $0.englishName == englishName }) else { return nil }
         self = country

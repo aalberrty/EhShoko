@@ -73,25 +73,24 @@ struct ResponseSnapshot: Sendable, Equatable {
 /// challenge, a refused ExHentai session, a login prompt, an IP ban, a server failure) so
 /// they can be reported as what they are instead of as a parse error.
 ///
-/// Evidence for each rule (checked against the live site without an account, and against
-/// the legacy parser):
+/// Evidence for each rule (checked against the live site without an account):
 /// - exhentai.org answers every page with `200`, `text/html` and an empty body when the
 ///   login cookies are stale, rejected (`igneous=mystery`) or not entitled. Older versions
 ///   sent the "sad panda" image instead. Without any cookies it first redirects through
 ///   forums.e-hentai.org; a cookie-storing `URLSession` ends at the same empty `200`, while a
 ///   client that drops those cookies loops until `URLError.httpTooManyRedirects`, which
 ///   `EhClientError.resolve` also reports as a refusal.
-/// - Seen on 2026-12-07: exhentai.org sends a request without `igneous` to
+/// - exhentai.org sends a request without `igneous` to
 ///   `forums.e-hentai.org/remoteapi.php`, which checks the forum's sign-in and sends it back
 ///   with `poni=<token>` (signed in) or `poni=no`; `poni=no` sets `yay` and the empty page
 ///   follows. A request to exhentai.org that ends on the forum stopped on that way back.
-/// - Seen on 2026-12-07: forums.e-hentai.org answers its pages, the sign-in form among them,
+/// - forums.e-hentai.org answers its pages, the sign-in form among them,
 ///   with Cloudflare's challenge: status 403, `cf-mitigated: challenge` and a "Just a
 ///   moment..." page whose script only a browser runs. `remoteapi.php` was not challenged.
 /// - e-hentai.org answers pages that need a login (`favorites.php`, `uconfig.php`,
 ///   `home.php`, `gallerypopups.php`) with a `302` to `bounce_login.php`, a small page that
 ///   says "This page requires you to log on.".
-/// - The IP ban page is plain text ending "The ban expires in …" (legacy `parseBanInterval`).
+/// - The IP ban page is plain text ending "The ban expires in …".
 enum ResponseClassifier {
     static let prefixLength = 4096
 

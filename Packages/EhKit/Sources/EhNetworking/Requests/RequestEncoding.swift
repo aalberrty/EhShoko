@@ -1,7 +1,7 @@
 import EhModels
 import Foundation
 
-/// The query vocabulary the site understands (legacy `Defaults.URL.Component.Key`).
+/// The query vocabulary the site understands.
 enum RequestQueryKey: String {
     case token = "t"
     case gid
@@ -40,7 +40,7 @@ enum RequestQueryKey: String {
     case fSft = "f_sft"
 }
 
-/// Fixed query values (legacy `Defaults.URL.Component.Value`).
+/// Fixed query values.
 enum RequestQueryValue {
     static let one = "1"
     static let all = "all"
@@ -66,10 +66,10 @@ enum RequestEncoding {
     /// percent-escaped.
     ///
     /// The escaping is what the site has always received from the app (`.urlQueryAllowed`),
-    /// with one correction: `&`, `=` and `+` inside a value are escaped too. The legacy app
-    /// left them as is, which cut a password or comment short at the first `&` and turned
-    /// `+` into a space. A sequence that is already escaped, such as the `%0A` that comment
-    /// newlines are sent as, is still escaped again to `%250A`, exactly as before.
+    /// with one correction: `&`, `=` and `+` inside a value are escaped too, because left as
+    /// they are they cut a password or comment short at the first `&` and turn `+` into a
+    /// space. A sequence that is already escaped, such as the `%0A` that comment newlines
+    /// are sent as, is still escaped again to `%250A`, as the site has always received it.
     static func formBody(_ fields: [(String, String)]) -> Data? {
         fields
             .map { escapeFormComponent($0) + "=" + escapeFormComponent($1) }
@@ -111,7 +111,7 @@ extension RequestEncoding {
         return request
     }
 
-    /// Legacy sent `api.php` calls without a `Content-Type` header; the site accepts that.
+    /// `api.php` calls are sent without a `Content-Type` header; the site accepts that.
     static func postJSON(_ url: URL, body: some Encodable) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"

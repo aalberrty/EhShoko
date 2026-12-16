@@ -202,8 +202,8 @@ extension CookieStore {
         setOrEditCookie(for: Self.exhentaiURL, name: CookieName.ignoreOffensive, value: "1")
     }
 
-    /// Makes the e-hentai.org login reach forums.e-hentai.org as well, where ExHentai now asks
-    /// whether the user is signed in (`remoteapi.php`). Logins stored before were written for
+    /// Makes the e-hentai.org login reach forums.e-hentai.org as well, where ExHentai asks
+    /// whether the user is signed in (`remoteapi.php`). Logins stored earlier were written for
     /// e-hentai.org alone, which the forum never receives. Does nothing when the forum's
     /// domain already holds them.
     public func shareForumCookies() {

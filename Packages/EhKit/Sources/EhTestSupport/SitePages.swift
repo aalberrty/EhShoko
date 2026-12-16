@@ -3,7 +3,7 @@ import Foundation
 /// Invented pages shaped like answers of the site that no saved page is kept of: only their
 /// structure, with no script, token or gallery content.
 public enum SitePages {
-    /// Cloudflare's challenge page, as forums.e-hentai.org served it on 2026-12-07: the title,
+    /// Cloudflare's challenge page, as forums.e-hentai.org served it: the title,
     /// the text shown without script and the challenge's options object, without the script.
     public static let challenge = """
         <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title>\

@@ -16,8 +16,8 @@ extension EhClient {
 
     /// Downloads and decodes the tag-translation database for `language`.
     ///
-    /// The translations are returned as published; legacy's conversion to Traditional
-    /// Chinese for `.traditionalChinese` is left to the caller (it needs OpenCC, in `EhCore`).
+    /// The translations are returned as published; the conversion to Traditional Chinese for
+    /// `.traditionalChinese` is left to the caller (it needs OpenCC, in `EhCore`).
     public func tagTranslations(
         language: TranslatableLanguage
     ) async throws -> [String: TagTranslation] {

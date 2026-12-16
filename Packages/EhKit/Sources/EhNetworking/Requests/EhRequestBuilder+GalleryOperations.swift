@@ -42,7 +42,7 @@ extension EhRequestBuilder {
     }
 
     /// Posts a comment to the gallery page. Newlines are sent as a literal `%0A`, which the
-    /// legacy form encoding escapes again to `%250A`; kept as legacy sent it.
+    /// form encoding escapes again to `%250A`; kept as the app has always sent it.
     public func commentGallery(content: String, galleryURL: URL) -> URLRequest {
         RequestEncoding.postForm(galleryURL, fields: [("commenttext_new", newlinesEscaped(content))])
     }

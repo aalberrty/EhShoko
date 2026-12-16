@@ -4,7 +4,7 @@ import GRDB
 // MARK: - Search history
 
 extension AppDatabase {
-    /// Legacy keeps the 20 most recent keywords (`SearchRootReducer.appendHistoryKeywords`).
+    /// The 20 most recent keywords are kept.
     public static let searchHistoryLimit = 20
 
     /// Records that `keyword` was searched. See ``recordSearchKeywords(_:at:)``.
@@ -14,7 +14,7 @@ extension AppDatabase {
 
     /// Records searches in order, the last being the most recent.
     ///
-    /// As in legacy, empty keywords are ignored, a keyword equal to a stored one ignoring
+    /// Empty keywords are ignored, a keyword equal to a stored one ignoring
     /// case replaces it (taking the new spelling) and becomes the newest, and only the
     /// ``searchHistoryLimit`` newest keywords are kept.
     public func recordSearchKeywords(_ keywords: [String], at date: Date = .now) async throws {

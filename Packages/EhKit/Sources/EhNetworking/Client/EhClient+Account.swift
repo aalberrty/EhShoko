@@ -6,10 +6,10 @@ extension EhClient {
     /// Signs in and stores the session cookies. Throws when the server did not accept the
     /// credentials.
     ///
-    /// The forum answers with a page either way; legacy decided success by whether the cookie
-    /// jar held a complete login afterwards (`didLogin`), and so does this, after storing the
-    /// response's credentials (responses served through domain fronting skip the session's
-    /// own cookie handling). Throws `AppError.challenged` when Cloudflare's challenge answered
+    /// The forum answers with a page either way, so success is decided by whether the cookie
+    /// jar holds a complete login afterwards (`didLogin`), after storing the response's
+    /// credentials (responses served through domain fronting skip the session's own cookie
+    /// handling). Throws `AppError.challenged` when Cloudflare's challenge answered
     /// instead of the forum, which no form sent from here can pass, and
     /// `AppError.loginNotAccepted` when the forum answered without signing in.
     public func login(username: String, password: String) async throws {

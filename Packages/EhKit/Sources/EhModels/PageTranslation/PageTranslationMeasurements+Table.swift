@@ -1,8 +1,7 @@
-// Every figure measured for the choices, in the order a selection screen shows them. The
-// research's table of measured figures is the authority; an opt-in test compares the two row
-// for row. A new measurement replaces its `.notMeasured` row here. A new choice or a new kind
-// of figure is added here and in the tests, which then ask for it for every choice of the
-// same kind.
+// Every figure measured for the choices, in the order a selection screen shows them. An opt-in
+// test compares them row for row with the research's table of measured figures. A new
+// measurement replaces its `.notMeasured` row here. A new choice or a new kind of figure is
+// added here and in the tests, which then ask for it for every choice of the same kind.
 //
 // The accuracy figures are counted on the 17 test pages that exist (page p2 is lost): the
 // research's records of each page, tallied again without it, and the pairs scored by the
@@ -117,10 +116,10 @@ extension PageTranslationMeasurements {
         row(.pair(.v4s, .narSmall), .linesReadExactlyWithSoundEffects, .tally(86, of: 130), .pagesMac),
 
         // The device check's page, each stage with each choice, warm, on the phone: the time
-        // the check holds a device to (three times the set's sum). MT36's phone sitting 1
-        // (2026-12-07), the median of the harness's timed runs: six for v4s, cpt2 and
-        // jmt-fast-1, three each for drawing with lama-manga and with repaint off. k2xl is one
-        // run, the app's own check. A set with a stage not measured is not judged for speed.
+        // the check holds a device to (three times the set's sum). The median of the harness's
+        // timed runs: six for v4s, cpt2 and jmt-fast-1, three each for drawing with lama-manga
+        // and with repaint off. k2xl is one run, the app's own check. A set with a stage not
+        // measured is not judged for speed.
         row(.checkPage(.detector(.k2xl)), .timePerPage, .seconds(0.40), .phone),
         row(.checkPage(.detector(.yolo26s)), .timePerPage, .notMeasured, .phone),
         row(.checkPage(.detector(.v4s)), .timePerPage, .seconds(0.042), .phone),
@@ -136,7 +135,7 @@ extension PageTranslationMeasurements {
         row(.checkPage(.drawing(.lamaManga)), .timePerPage, .seconds(0.558), .phone),
         row(.checkPage(.drawing(.bigLama)), .timePerPage, .notMeasured, .phone),
 
-        // The iPad Pro 12.9-inch of 2018 (A12X), the default set over 14 test pages (MT20): a
+        // The iPad Pro 12.9-inch of 2018 (A12X), the default set over 14 test pages: a
         // page on average, and the memory above reading without translation. Why the A12
         // generation is turned down before any download.
         row(.device(.a12x), .timePerPage, .seconds(20.7), .ipadA12X),

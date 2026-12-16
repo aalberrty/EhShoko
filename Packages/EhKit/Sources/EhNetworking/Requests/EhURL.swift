@@ -1,7 +1,7 @@
 import EhModels
 import Foundation
 
-/// What a gallery or image-page link points at (legacy `URLClient.analyzeURL`).
+/// What a gallery or image-page link points at.
 public struct EhLinkAnalysis: Sendable, Equatable {
     /// An image page (`/s/<key>/<gid>-<page>`) rather than a gallery page.
     public var isGalleryImageURL: Bool
@@ -40,9 +40,8 @@ public enum EhURL {
     /// Whether the app can open the link: an `https` gallery (`/g/<gid>/<token>`) or image
     /// page (`/s/<key>/<gid>-<page>`) on e-hentai.org or exhentai.org.
     ///
-    /// Legacy matched the URL string against `https://e-hentai.org/` and
-    /// `https://exhentai.org/`; checking scheme and host accepts the same links without
-    /// also accepting ones that merely mention the site in a query.
+    /// Scheme and host are checked, so a link that merely mentions the site in a query is
+    /// not accepted.
     public static func isHandleable(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https", galleryHost(of: url) != nil else { return false }
         let components = url.pathComponents

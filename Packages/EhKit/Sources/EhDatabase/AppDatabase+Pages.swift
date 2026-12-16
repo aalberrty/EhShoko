@@ -59,8 +59,8 @@ extension AppDatabase {
     }
 
     /// Deletes the pages of every gallery not opened within `interval` before `now`, and pages
-    /// with no `gallery` row at all. Image URLs expire on the site, so legacy dropped them
-    /// after a week (`removeExpiredImageURLs`).
+    /// with no `gallery` row at all. Image URLs expire on the site, so they are dropped after
+    /// a week.
     public func deleteExpiredPages(notOpenedWithin interval: TimeInterval, now: Date = .now) async throws {
         let cutoff = now.addingTimeInterval(-interval)
         try await writer.write { db in

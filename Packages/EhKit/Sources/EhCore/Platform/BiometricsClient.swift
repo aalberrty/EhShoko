@@ -20,7 +20,7 @@ public struct BiometricsClient: Sendable {
 }
 
 extension BiometricsClient: DependencyKey {
-    // `.deviceOwnerAuthentication` falls back to the passcode, matching the legacy app lock.
+    // `.deviceOwnerAuthentication` falls back to the passcode.
     public static let liveValue = BiometricsClient(
         isAvailable: {
             var error: NSError?

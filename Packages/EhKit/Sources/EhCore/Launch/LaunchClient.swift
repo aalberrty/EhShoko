@@ -5,7 +5,7 @@ import Foundation
 
 /// The launch work that touches disk, as replaceable steps. `AppModel` decides the order.
 public struct LaunchClient: Sendable {
-    /// Cookie housekeeping (legacy `AppDelegateReducer.onLaunchFinish`). Runs off the main actor.
+    /// Cookie housekeeping. Runs off the main actor.
     public var prepareCookies: @Sendable () async -> Void
     /// Opens, creating or migrating it if needed, the app database.
     public var openDatabase: @Sendable () async throws -> AppDatabase
@@ -14,10 +14,10 @@ public struct LaunchClient: Sendable {
     /// Makes the database available to everything that reads `\.database`.
     public var installDatabase: @Sendable (AppDatabase) -> Void
     /// Deletes the stored page URLs of galleries not opened within `pageLifetime`; the site's
-    /// image URLs expire (legacy `removeExpiredImageURLs`).
+    /// image URLs expire.
     public var expirePages: @Sendable (AppDatabase) async throws -> Void
 
-    /// Legacy kept page URLs for a week after a gallery was last opened.
+    /// Page URLs are kept for a week after a gallery was last opened.
     public static let pageLifetime: TimeInterval = 7 * 24 * 60 * 60
 
     public init(
@@ -74,9 +74,8 @@ extension DependencyValues {
 
 /// Cookie fixes applied on every launch.
 enum CookieHousekeeping {
-    /// Legacy ran these in the order remove `yay`, sync ExHentai cookies, ignore offensive,
-    /// fill the other host. Filling the other host first means credentials copied from
-    /// e-hentai.org reach s.exhentai.org in the same launch instead of the next one. The
+    /// Filling the other host comes before syncing the ExHentai cookies, so credentials copied
+    /// from e-hentai.org reach s.exhentai.org in the same launch instead of the next one. The
     /// forum's copy of the login comes last, so that the launch's account upkeep can ask
     /// ExHentai for `igneous` through the forum.
     @concurrent

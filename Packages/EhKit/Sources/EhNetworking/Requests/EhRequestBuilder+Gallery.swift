@@ -21,7 +21,7 @@ extension EhRequestBuilder {
     }
 
     /// First step of reading the user's GP and credits: the gallery page on e-hentai.org,
-    /// whatever the gallery URL's host (legacy always read funds there).
+    /// whatever the gallery URL's host.
     /// Parse its archive URL and load that with `galleryArchive(archiveURL:)`.
     /// Returns `nil` when the URL cannot be rewritten.
     public func galleryArchiveFunds(galleryURL: URL) -> URLRequest? {
@@ -33,7 +33,7 @@ extension EhRequestBuilder {
     }
 
     /// A page of the gallery's preview grid, which lists each page's thumbnail and the link to
-    /// its viewer page (legacy requested it once for each). `pageNum` is the site's 0-based `p`.
+    /// its viewer page. `pageNum` is the site's 0-based `p`.
     public func galleryPreviewPage(galleryURL: URL, pageNum: Int) -> URLRequest {
         RequestEncoding.get(appending([RequestEncoding.item(.letterP, String(pageNum))], to: galleryURL))
     }

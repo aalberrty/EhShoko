@@ -19,7 +19,7 @@ extension EhRequestBuilder {
         RequestEncoding.get(EhEndpoints.tagTranslatorDownload(language: language))
     }
 
-    /// A plain GET of any URL (legacy `DataRequest`).
+    /// A plain GET of any URL.
     public func data(url: URL) -> URLRequest {
         RequestEncoding.get(url)
     }

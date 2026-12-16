@@ -45,7 +45,7 @@ private final class InMemoryDefaults: UserDefaults, @unchecked Sendable {
 }
 
 /// Encodes and writes JSON preferences on a serial background queue, so JSON coding never
-/// runs on the main actor (performance rule 1) and writes land in the order they were made.
+/// runs on the main actor and writes land in the order they were made.
 final class JSONPreferenceWriter: Sendable {
     private let storage: PreferenceStorage
     private let queue = DispatchQueue(label: "EhCore.JSONPreferenceWriter", qos: .utility)

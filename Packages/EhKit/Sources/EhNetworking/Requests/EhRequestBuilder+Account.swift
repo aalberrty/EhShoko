@@ -3,8 +3,7 @@ import Foundation
 
 // Account and site settings.
 extension EhRequestBuilder {
-    /// Always the forum on forums.e-hentai.org. Values are encoded with the legacy form
-    /// rules, so `&`, `=` and `+` in a username or password are sent unescaped.
+    /// Always the forum on forums.e-hentai.org.
     public func login(username: String, password: String) -> URLRequest {
         RequestEncoding.postForm(EhEndpoints.login, fields: [
             ("b", "d"),

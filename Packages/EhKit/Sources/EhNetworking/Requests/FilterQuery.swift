@@ -1,10 +1,8 @@
 import EhModels
 import Foundation
 
-/// Turns a `Filter` into the site's search query items (legacy `URL.applyingFilter`).
-///
-/// Legacy collected the items in two dictionaries, values first, then switches, so the
-/// order inside each group was unspecified. Here each group follows declaration order.
+/// Turns a `Filter` into the site's search query items: values first, then switches, each
+/// group in declaration order.
 enum FilterQuery {
     static func items(for filter: Filter) -> [URLQueryItem] {
         var values = [URLQueryItem]()
@@ -62,7 +60,7 @@ enum FilterQuery {
     }
 
     /// When both bounds parse, both are sent only if they form a valid positive range;
-    /// an invalid pair sends neither (legacy did not fall back to a single bound).
+    /// an invalid pair sends neither, and does not fall back to a single bound.
     private static func pageRange(_ filter: Filter) -> [(RequestQueryKey, Int)] {
         switch (Int(filter.pageLowerBound), Int(filter.pageUpperBound)) {
         case let (.some(minPages), .some(maxPages)):

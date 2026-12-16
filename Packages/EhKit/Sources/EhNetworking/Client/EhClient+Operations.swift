@@ -6,9 +6,9 @@ import Foundation
 // of `galleryURL`, the gallery's address, which is the selected site's but for a gallery found
 // on exhentai.org while E-Hentai is selected (`perform(siteOf:)`).
 //
-// Legacy ignored every response body here, so only transport failures are reported. The API
-// takes numeric ids; a gid, comment id or member id (no login) that is not a number throws
-// `AppError.unknown` before anything is sent, where legacy silently skipped the request.
+// Response bodies are ignored here, so only transport failures are reported. The API takes
+// numeric ids; a gid, comment id or member id (no login) that is not a number throws
+// `AppError.unknown` before anything is sent.
 extension EhClient {
     public func addFavorite(gid: String, token: String, category: Int, galleryURL: URL?) async throws {
         try await perform(siteOf: galleryURL) { builder in

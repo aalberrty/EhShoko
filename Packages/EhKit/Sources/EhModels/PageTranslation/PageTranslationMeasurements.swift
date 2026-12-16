@@ -60,7 +60,7 @@ public struct MeasuredFigure: Sendable, Equatable {
         case phone
         case mac
         /// The iPad named by `PageTranslationMeasurements.a12xIPadName`, the one A12X device
-        /// that was measured (MT20).
+        /// that was measured.
         case ipadA12X
     }
 
@@ -87,8 +87,8 @@ public struct MeasuredFigure: Sendable, Equatable {
 /// selection screens. A static table: nothing is read or computed until it is first asked for.
 /// The rows are in `PageTranslationMeasurements+Table.swift`.
 public enum PageTranslationMeasurements {
-    /// The test pages every accuracy figure is counted on: the research's 18 but the one
-    /// that is lost (p2, whose lines no figure counts any more).
+    /// The test pages every accuracy figure is counted on: the research's 18 but the lost one
+    /// (p2).
     public static let testPageCount = 17
     /// The phone that every `.phone` figure was measured on. A model name, not localized text.
     public static let phoneName = "iPhone 14 Pro Max"

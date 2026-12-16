@@ -1,13 +1,11 @@
 import EhModels
 
-// The design setting as a whole (`Design/designs/README.md` section 3). Each part's property
+// The design setting as a whole. Each part's property
 // is read at that part's switch point only; these accessors are for Settings and the wizard,
 // except `look`, which every reader of the look uses.
 
 extension SettingsStore {
-    /// The look the app wears. The one place that decides it: if colours and type should
-    /// follow the first screen instead, this returns `designStart` and `.look` leaves
-    /// `DesignPart.choosable`.
+    /// The look the app wears. The one place that decides it.
     public var look: DesignStyle { self.designLook }
 
     /// All eight choices. Reading it observes all eight properties, so only Settings and the

@@ -5,9 +5,8 @@ import Observation
 /// The three gallery filters (`FilterRange`), each its own observable property, persisted as
 /// JSON under one key per range: `"filters.search"`, `"filters.global"`, `"filters.watched"`.
 ///
-/// Every change is validated the way legacy `FiltersReducer` did (`Filter.fixInvalidData()`
-/// clears page bounds that are not whole numbers; `Filter` itself keeps low-power and
-/// downvoted tags exclusive).
+/// Every change is validated (`Filter.fixInvalidData()` clears page bounds that are not
+/// whole numbers; `Filter` itself keeps low-power and downvoted tags exclusive).
 @MainActor @Observable
 public final class FilterStore {
     @ObservationIgnored private let writer: JSONPreferenceWriter
@@ -46,7 +45,7 @@ public final class FilterStore {
         }
     }
 
-    /// Restores `range` to `Filter()`. Legacy: `FiltersReducer` `.resetFilters`.
+    /// Restores `range` to `Filter()`.
     public func reset(_ range: FilterRange) {
         self[range] = Filter()
     }

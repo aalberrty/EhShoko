@@ -2,7 +2,7 @@ import EhNetworking
 import Foundation
 import os
 
-/// The timings the performance budgets are measured with (`Design/designs/README.md` 9.5).
+/// The timings the performance budgets are measured with.
 ///
 /// Each is an `os_signpost` interval under subsystem `app.ehshoko`, category `Performance`,
 /// which Instruments shows in its os_signpost and Points of Interest tracks and

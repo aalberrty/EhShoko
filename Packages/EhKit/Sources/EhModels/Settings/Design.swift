@@ -16,9 +16,6 @@ public enum DesignPart: String, Sendable, Hashable, CaseIterable {
     case bar, start, list, gallery, reader, search, library, look
 
     /// The parts the Experience screens and the wizard offer, in order.
-    ///
-    /// If colours and type should follow the first screen instead of being chosen, `.look`
-    /// leaves this list and `SettingsStore.look` returns `designStart`; nothing else changes.
     public static let choosable: [DesignPart] = allCases
 
     /// Every value this part can take: two for the bar, three for every other part.

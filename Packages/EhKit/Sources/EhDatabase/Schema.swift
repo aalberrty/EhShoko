@@ -78,8 +78,8 @@ enum Schema {
     }
 
     private static func createGalleryPageTable(_ db: Database) throws {
-        // One row per page replaces legacy's four `[Int: URL]` blobs. WITHOUT ROWID keeps
-        // rows clustered by (gid, pageIndex), which is the only access path.
+        // One row per page. WITHOUT ROWID keeps rows clustered by (gid, pageIndex), which is
+        // the only access path.
         try db.create(table: galleryPage, options: .withoutRowID) { table in
             table.column("gid", .text).notNull()
             table.column("pageIndex", .integer).notNull()

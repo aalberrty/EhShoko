@@ -17,13 +17,12 @@ public struct EhSetting: Sendable, Equatable {
     /// Where images load from (the form's `co`): the value of the selected option, sent back
     /// as the page gave it.
     public var hahRegion: String = ""
-    /// The options the page offers for `hahRegion`: H@H regions on the page since mid-2026,
-    /// countries on older ones.
+    /// The options the page offers for `hahRegion`: H@H regions, or countries on older pages.
     public var hahRegions: [SiteOption] = []
     /// The country the site detected (the paragraph's first bold text), or empty.
     public var detectedCountry: String = ""
     /// The H@H region the site loads images from for `detectedCountry` (the paragraph's second
-    /// bold text, since mid-2026), or empty.
+    /// bold text), or empty.
     public var detectedRegion: String = ""
     public var imageResolution: ImageResolution = .auto
     public var imageSizeWidth: Float = 0
@@ -79,12 +78,10 @@ extension EhSetting {
         254, 1278, 2302, 255, 1279, 2303
     ]
 
-    /// Whether `name` is one of the names the app gives its own profile.
     public static func verifyAppProfileName(with name: String?) -> Bool {
         ["EhShoko", "EhShoko (Default)"].contains(name ?? "")
     }
 
-    /// The profile the app created for itself, if any.
     public var appProfile: EhProfile? {
         ehProfiles.first(where: { EhSetting.verifyAppProfileName(with: $0.name) })
     }
@@ -102,7 +99,6 @@ extension EhSetting {
         ThumbnailRowCount.allCases.filter { $0 <= capableThumbnailConfigRowCount }
     }
 
-    /// The country the site detected, matched against `BrowsingCountry.englishName`.
     public var detectedCountryValue: BrowsingCountry? {
         BrowsingCountry(englishName: detectedCountry)
     }
@@ -113,7 +109,6 @@ public typealias FavoritesSortOrder = EhSetting.FavoritesSortOrder
 extension EhSetting {
     /// One option of a list on the settings page, as the site sends it.
     public struct SiteOption: Sendable, Hashable, Identifiable {
-        /// What the form sends.
         public let value: String
         /// The site's own (English) name for it.
         public let text: String

@@ -9,7 +9,6 @@ extension EhRequestBuilder {
     }
 
     /// One image page (a thumbnail link), parsed for the image and original image URLs.
-    /// Legacy fanned these out, one per thumbnail.
     public func galleryNormalImageURL(thumbnailURL: URL) -> URLRequest {
         RequestEncoding.get(thumbnailURL)
     }
@@ -45,6 +44,6 @@ private struct MPVImageDispatchBody: Encodable {
     let page: Int
     let imgkey: String
     let mpvkey: String
-    /// Omitted when `nil`, as legacy did.
+    /// Omitted when `nil`.
     let nl: String?
 }
