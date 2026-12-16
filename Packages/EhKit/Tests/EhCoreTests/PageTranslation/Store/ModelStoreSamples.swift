@@ -248,6 +248,22 @@ final class StoreHarness {
     }
 }
 
+extension StoreHarness {
+    /// The store after its first look at the disk.
+    func loadedStore() async -> PageTranslationModelStore {
+        await store.refresh()
+        return store
+    }
+}
+
+extension PageTranslationModelStore {
+    /// Asks for the artifacts and waits until nothing is in work.
+    func downloadToEnd(_ artifacts: [ModelArtifactID]) async {
+        download(artifacts)
+        await waitUntilIdle()
+    }
+}
+
 /// Waits until `condition` holds. The deadline is long because this Mac is often busy.
 @MainActor
 func waitUntil(

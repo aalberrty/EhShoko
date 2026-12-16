@@ -17,8 +17,7 @@ import Testing
         harness.publish(.galTransl4B, at: StoreSamples.privateStore)
         let model = harness.address(of: "model.gguf", in: .galTransl4B)
         harness.transport.hang(model, from: ranges * 1024)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         store.download([.galTransl4B])
         await waitUntil("\(ranges) ranges are on disk") {
             if case .downloading(let progress) = store.state(of: .galTransl4B) {
@@ -157,8 +156,7 @@ import Testing
 
         // Downloading puts the checked file in its place.
         harness.publish(id, at: StoreSamples.privateStore)
-        store.download([id])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([id])
         #expect(store.state(of: id) == .installed)
         #expect(store.uncheckedCopies.isEmpty)
         #expect(Set(harness.transport.requests.map(\.url)) == [harness.address(of: path, in: id)])
@@ -169,8 +167,7 @@ import Testing
     @Test func deletingAModelUnloadsItFirstAndFreesItsSpace() async throws {
         let harness = StoreHarness()
         harness.publishDefaultSet()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         store.downloadRequiredModels()
         await store.waitUntilIdle()
         let unloaded = Shared<[[ModelArtifactID]]>([])
@@ -197,8 +194,7 @@ import Testing
         harness.publishDefaultSet()
         harness.publish(.galTransl4B, at: StoreSamples.privateStore)
         harness.transport.hang(harness.address(of: "model.gguf", in: .galTransl4B), from: 2 * 1024)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         store.download(defaultSet + [.galTransl4B])
         await waitUntil("the default set is installed") { defaultSet.allSatisfy { store.state(of: $0) == .installed } }
 
@@ -217,8 +213,7 @@ import Testing
         let harness = StoreHarness()
         harness.publishDefaultSet()
         harness.transport.hang(harness.address(of: "K2XL.mlpackage/Manifest.json", in: .k2xl))
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(store.isConnected)
 
         harness.connectivity.yield(false)
@@ -234,8 +229,7 @@ import Testing
 
     @Test func theTokenIsKeptAndOnlyItsPresenceIsShown() async throws {
         let harness = StoreHarness(privateStore: false)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(!store.hasSourceToken)
 
         try await store.setSourceToken("another-made-up-token")

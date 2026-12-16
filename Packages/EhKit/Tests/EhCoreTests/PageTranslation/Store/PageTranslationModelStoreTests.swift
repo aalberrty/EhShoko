@@ -18,8 +18,7 @@ import Testing
     @Test func theDefaultSetIsDownloadedAndInstalled() async throws {
         let harness = StoreHarness()
         harness.publishDefaultSet()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(store.isLoaded)
         #expect(store.requiredArtifacts == defaultSet)
         #expect(store.requiredModelsState == .missing(bytes: defaultSetBytes))
@@ -53,11 +52,9 @@ import Testing
         let harness = StoreHarness(publicStore: StoreSamples.publicStore)
         harness.publishDefaultSet()
         harness.publish(.v4s, at: StoreSamples.publicStore)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download(defaultSet + [.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd(defaultSet + [.v4s])
 
         #expect(store.state(of: .v4s) == .installed)
         let requests = harness.transport.requests
@@ -78,12 +75,10 @@ import Testing
         let harness = StoreHarness()
         try harness.tokens.write(nil)
         harness.publish(.v4s, at: StoreSamples.privateStore)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(!store.hasSourceToken)
 
-        store.download([.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.v4s])
 
         #expect(store.state(of: .v4s) == .installed)
         #expect(harness.transport.requests.allSatisfy { $0.token == nil })
@@ -93,11 +88,9 @@ import Testing
     @Test func aFileItsAuthorNoLongerOffersComesFromTheNextSource() async throws {
         let harness = StoreHarness()
         harness.publish(.jmtFast1, atPublisher: StoreSamples.mirror)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.jmtFast1])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.jmtFast1])
 
         #expect(store.state(of: .jmtFast1) == .installed)
         #expect(!harness.transport.requests(to: "author.example").isEmpty)
@@ -109,11 +102,9 @@ import Testing
     @Test func theLicenceFilesArriveWithAnArtifact() async throws {
         let harness = StoreHarness()
         harness.publish(.v4s, at: StoreSamples.privateStore)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.v4s])
 
         let files = try #require(store.installedFiles(of: .v4s))
         #expect(try Data(contentsOf: files.file("LICENSE")) == StoreSamples.data("LICENSE", of: .v4s))
@@ -126,11 +117,9 @@ import Testing
     @Test func aLanguageModelIsInstalledWithoutCompilingOrPreparing() async throws {
         let harness = StoreHarness()
         harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.galTransl4B])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.galTransl4B])
 
         #expect(store.state(of: .galTransl4B) == .installed)
         #expect(harness.compiler.compiled.isEmpty && harness.compiler.prepared.isEmpty)
@@ -146,8 +135,7 @@ import Testing
         harness.publishDefaultSet()
         let needed = ModelStoreEnvironment.spaceNeeded(forDownloading: defaultSetBytes)
         harness.freeSpace.set(needed - 1)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         store.downloadRequiredModels()
         await store.waitUntilIdle()
@@ -172,28 +160,23 @@ import Testing
 
     @Test func aFileNoSourceHasFailsAndCanBeTriedAgain() async throws {
         let harness = StoreHarness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.v4s])
         #expect(store.state(of: .v4s) == .failed(.refused(status: 404)))
         #expect(harness.logs.get().contains { $0.contains("det-v4s stopped") })
 
         harness.publish(.v4s, at: StoreSamples.privateStore)
-        store.download([.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.v4s])
         #expect(store.state(of: .v4s) == .installed)
     }
 
     @Test func aWrongChecksumAtEverySourceStopsWithAMessage() async throws {
         let harness = StoreHarness()
         harness.publish(.v4s, at: StoreSamples.privateStore, corrupting: ["V4S.mlpackage/Data/com.apple.CoreML/weights/weight.bin"])
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.v4s])
 
         #expect(store.state(of: .v4s) == .failed(.checksumMismatch))
         #expect(harness.compiler.compiled.isEmpty)
@@ -202,11 +185,9 @@ import Testing
 
     @Test func anArtifactNoSourceOffersCannotBeDownloaded() async throws {
         let harness = StoreHarness(privateStore: false)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(.noSource))
         #expect(harness.transport.requests.isEmpty)
@@ -216,11 +197,9 @@ import Testing
         let harness = StoreHarness()
         harness.publish(.v4s, at: StoreSamples.privateStore)
         harness.compiler.failCompiling(CocoaError(.fileReadCorruptFile))
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.v4s])
 
         #expect(store.state(of: .v4s) == .failed(.installFailed))
         #expect(store.installedFiles(of: .v4s) == nil)
@@ -230,11 +209,9 @@ import Testing
         let harness = StoreHarness()
         harness.publish(.v4s, at: StoreSamples.privateStore)
         harness.compiler.failPreparing(CocoaError(.fileReadUnknown))
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.v4s])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.v4s])
 
         #expect(store.state(of: .v4s) == .installed)
         #expect(store.installedFiles(of: .v4s)?.isPrepared == false)

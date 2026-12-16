@@ -11,25 +11,16 @@ import Testing
     private let builtSize = StoreBuildSamples.downloadSize
     private let storeSize = StoreSamples.artifact(.k2xl).downloadSize
 
-    /// Someone who built the app and set up nothing: the public store and no private one.
-    private func publicUser() -> StoreHarness {
-        let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
-        harness.publishBuild()
-        return harness
-    }
-
     // MARK: A choice, never the default
 
     @Test func withoutAPrivateStoreTheDetectorIsBuiltWhenItIsAskedFor() async throws {
-        let harness = publicUser()
-        let store = harness.store
-        await store.refresh()
+        let harness = StoreHarness.publicUser()
+        let store = await harness.loadedStore()
         #expect(store.isBuiltOnDevice(.k2xl))
         #expect(store.downloadSize(of: .k2xl) == builtSize)
         #expect(store.bytesToDownload(for: [.k2xl]) == builtSize)
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .installed)
         #expect(store.isInstalledBuilt(.k2xl))
@@ -53,13 +44,11 @@ import Testing
     /// The author's file comes from its author's own address and the rest from the public
     /// store; no token goes anywhere, and a private store that is not set up is not asked.
     @Test func theAuthorsFileComesFromItsAuthorAndTheRecipeFromThePublicStore() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         try harness.tokens.write(StoreSamples.token)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         let requests = harness.transport.requests
         #expect(requests.allSatisfy { $0.token == nil })
@@ -78,11 +67,10 @@ import Testing
     /// Nothing changes for anyone who does not choose it: it is not what a choice falls
     /// back to, not part of the set that is downloaded, and not counted.
     @Test func itIsNeverTheDefaultAndNeverDownloadedUnasked() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         for id in [ModelArtifactID.v4s, .cpt2, .lamaManga] { harness.publish(id, at: StoreSamples.publicStore) }
         harness.publish(.jmtFast1, atPublisher: StoreSamples.publisher)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         // The settings still name it, as they do for everyone who never chose.
         #expect(harness.settings.modelSet.detector == .k2xl)
         #expect(!store.isAvailable(.k2xl))
@@ -102,12 +90,10 @@ import Testing
     /// Once it is installed it is the detector the settings name, and deleting it gives the
     /// other one back.
     @Test func onceInstalledItIsUsedAndDeletingItGivesTheOtherBack() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         harness.publish(.v4s, at: StoreSamples.publicStore)
-        let store = harness.store
-        await store.refresh()
-        store.download([.k2xl, .v4s])
-        await store.waitUntilIdle()
+        let store = await harness.loadedStore()
+        await store.downloadToEnd([.k2xl, .v4s])
         #expect(store.resolvedDetector == .k2xl)
 
         await store.delete([.k2xl])
@@ -120,12 +106,10 @@ import Testing
 
     @Test func withoutAPublicStoreNothingCanBeBuilt() async throws {
         let harness = StoreHarness(privateStore: false, publicStore: nil)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(!store.isBuiltOnDevice(.k2xl))
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(.noSource))
         #expect(harness.transport.requests.isEmpty)
@@ -140,15 +124,13 @@ import Testing
         let harness = StoreHarness(publicStore: StoreSamples.publicStore)
         harness.publish(.k2xl, at: StoreSamples.privateStore)
         harness.publishBuild()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(!store.isBuiltOnDevice(.k2xl))
         #expect(store.isAvailable(.k2xl))
         #expect(store.resolvedDetector == .k2xl)
         #expect(store.bytesToDownload(for: [.k2xl]) == storeSize)
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .installed)
         #expect(!store.isInstalledBuilt(.k2xl))
@@ -164,12 +146,10 @@ import Testing
     @Test func aPrivateStoreWithoutTheFilesLeadsToABuild() async throws {
         let harness = StoreHarness(publicStore: StoreSamples.publicStore)
         harness.publishBuild()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(!store.isBuiltOnDevice(.k2xl))
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .installed)
         #expect(store.isInstalledBuilt(.k2xl))
@@ -195,11 +175,9 @@ import Testing
                 Array(repeating: .status(status), count: 64), at: harness.address(of: file.path, in: .k2xl)
             )
         }
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(.refused(status: status)))
         #expect(harness.builder.calls.isEmpty)
@@ -214,19 +192,16 @@ import Testing
         let needed = ModelStoreEnvironment.spaceNeeded(forDownloading: builtSize)
         #expect(needed > enoughForTheStore)
 
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         harness.freeSpace.set(needed - 1)
-        let store = harness.store
-        await store.refresh()
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        let store = await harness.loadedStore()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(.noSpace(needed: needed, available: needed - 1)))
         #expect(harness.transport.requests.isEmpty)
 
         harness.freeSpace.set(needed)
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
         #expect(store.state(of: .k2xl) == .installed)
     }
 
@@ -238,11 +213,9 @@ import Testing
         let harness = StoreHarness(publicStore: StoreSamples.publicStore)
         harness.publishBuild()
         harness.freeSpace.set(enoughForTheStore)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(.noSpace(needed: needed, available: enoughForTheStore)))
         #expect(harness.requests(forDetectorAt: "author.example").isEmpty)
@@ -253,10 +226,9 @@ import Testing
 
     /// The download's total is what this way fetches, and a pause keeps what arrived.
     @Test func progressCountsWhatTheBuildDownloadsAndAPauseKeepsIt() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         harness.transport.hang(StoreBuildSamples.sourceAddress, from: 3 * 1024)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         store.download([.k2xl])
         let small = builtSize - 7300
         await waitUntil("everything but the end of the author's file is here") {

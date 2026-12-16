@@ -221,43 +221,23 @@ import Testing
         return try await Task { try await pipeline.text(of: page) }.value
     }
 
-    @Test func cancelledAfterTheDetectorNothingIsRead() async throws {
+    /// A model call cannot be interrupted: the cancel is seen when it returns. After the detector
+    /// (no block read yet) nothing is read; after a block, no further one and nothing is translated.
+    @Test(arguments: [0, 1, 2])
+    func cancellingStopsBeforeTheNextStage(afterReading blocks: Int) async throws {
         let log = StageLog()
+        let cancel: @Sendable () -> Void = { withUnsafeCurrentTask { $0?.cancel() } }
         let pipeline = PagePipeline(
-            // A model call cannot be interrupted: the cancel is seen when it returns.
             detector: StubDetector(log: log, blocks: { _ in [Self.dialogue, Self.note] }, onDetect: {
-                withUnsafeCurrentTask { $0?.cancel() }
+                if blocks == 0 { cancel() }
             }),
-            reader: StubReader(log: log, texts: Self.texts), translator: StubTranslator(log: log, translations: Self.translations)
-        )
-        await #expect(throws: CancellationError.self) { try await Self.inATaskOfItsOwn(pipeline) }
-        #expect(log.all == ["detect 0"])
-    }
-
-    @Test func cancelledBetweenTwoBlocksTheSecondIsNotRead() async throws {
-        let log = StageLog()
-        let pipeline = PagePipeline(
-            detector: StubDetector(log: log, blocks: { _ in [Self.dialogue, Self.note] }),
             reader: StubReader(log: log, texts: Self.texts, onRead: { number in
-                if number == 1 { withUnsafeCurrentTask { $0?.cancel() } }
+                if number == blocks { cancel() }
             }),
             translator: StubTranslator(log: log, translations: Self.translations)
         )
         await #expect(throws: CancellationError.self) { try await Self.inATaskOfItsOwn(pipeline) }
-        #expect(log.all == ["detect 0", "read 38x108"])
-    }
-
-    @Test func cancelledAfterTheLastBlockNothingIsTranslated() async throws {
-        let log = StageLog()
-        let pipeline = PagePipeline(
-            detector: StubDetector(log: log, blocks: { _ in [Self.dialogue, Self.note] }),
-            reader: StubReader(log: log, texts: Self.texts, onRead: { number in
-                if number == 2 { withUnsafeCurrentTask { $0?.cancel() } }
-            }),
-            translator: StubTranslator(log: log, translations: Self.translations)
-        )
-        await #expect(throws: CancellationError.self) { try await Self.inATaskOfItsOwn(pipeline) }
-        #expect(!log.all.contains { $0.hasPrefix("translate") })
+        #expect(log.all == Array(["detect 0", "read 38x108", "read 28x68"].prefix(blocks + 1)))
     }
 
     // MARK: Tall pages

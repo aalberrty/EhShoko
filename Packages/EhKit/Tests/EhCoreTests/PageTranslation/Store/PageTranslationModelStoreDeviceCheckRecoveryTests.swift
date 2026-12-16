@@ -76,8 +76,7 @@ import Testing
         let stub = DeviceCheckStub()
         stub.runs.set([.unwindsLate])
         let harness = try stub.harness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
         await waitUntil("the run started") { stub.isHoldingLateRun }
         #expect(harness.hasCheckStart)
@@ -98,8 +97,7 @@ import Testing
         let stub = DeviceCheckStub()
         stub.runs.set([.unwindsLate])
         let harness = try stub.harness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
         await waitUntil("the run started") { stub.isHoldingLateRun }
 
@@ -206,8 +204,7 @@ import Testing
         let stub = DeviceCheckStub()
         stub.runs.set([.hangs, .hangs, .hangs])
         let harness = try stub.harness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
 
         for run in 1...DeviceCheckAttempts.hotRunLimit {

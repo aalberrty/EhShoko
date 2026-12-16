@@ -7,11 +7,8 @@ import Testing
 /// at each of the service's times, and no more once a reader has opened.
 @Suite struct PageTranslationServiceMemoryReturnTests {
     @Test func freedMemoryIsHandedBackOnceAfterTheLastReaderCloses() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        let (world, service, session) = try await TranslationWorld.opened()
+        try await service.translate(session, page: 1)
         #expect(world.value(\.memoryReturns) == 0)
 
         await service.perform(.close(session.id))
@@ -26,8 +23,7 @@ import Testing
         let service = world.service()
         let first = await service.open()
         let second = await service.open(gid: "another")
-        await service.show(first, onScreen: [1])
-        try await eventually("page 1 to be translated") { first.events.isTranslated(1) }
+        try await service.translate(first, page: 1)
 
         await service.perform(.close(first.id))
         try await settled(service)

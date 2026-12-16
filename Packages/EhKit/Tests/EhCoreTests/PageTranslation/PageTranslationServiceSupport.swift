@@ -134,6 +134,18 @@ final class TranslationWorld: Sendable {
         )
     }
 
+    /// A world, changed as asked before its service is made, and one reader open on it.
+    static func opened(
+        _ modelSet: PageTranslationModelSet = .default, repaint: RepaintChoice = .off,
+        _ change: (inout State) -> Void = { _ in }
+    ) async throws -> (TranslationWorld, PageTranslationService, OpenSession) {
+        let world = try await TranslationWorld(setup: setup(modelSet, repaint: repaint))
+        world.set(change)
+        let service = world.service()
+        let session = await service.open()
+        return (world, service, session)
+    }
+
     // MARK: Reading what happened
 
     var log: [String] { state.withLock { $0.log } }
@@ -236,6 +248,16 @@ final class TranslationWorld: Sendable {
         return PageTranslation(
             gid: gid, pageIndex: page, modelSetKey: modelSet.key, imageWidth: width(of: page), imageHeight: height,
             regions: regions, createdAt: now
+        )
+    }
+
+    /// A patch file of one small patch for the page, as an earlier drawing left it.
+    func writePatchFile(of page: Int, variant: PageTranslationPatchVariant? = nil) async throws {
+        let rect = PixelRect(x: 1, y: 1, width: 2, height: 2)
+        let patch = Patch(rect: rect, pixels: Data(repeating: 255, count: 16))
+        _ = try await PatchFile.write(
+            [patch], imageWidth: Self.width(of: page), imageHeight: Self.height,
+            colorSpace: CGColorSpaceCreateDeviceRGB(), to: patchFile(of: page, variant: variant)
         )
     }
 
@@ -436,6 +458,16 @@ extension PageTranslationService {
 
     func show(_ session: OpenSession, onScreen: [Int], ahead: [Int] = [], behind: [Int] = []) async {
         await perform(.window(session.id, TranslationWorld.window(onScreen: onScreen, ahead: ahead, behind: behind)))
+    }
+
+    /// Puts the page on screen and waits until it is translated.
+    func translate(
+        _ session: OpenSession, page: Int, sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        await show(session, onScreen: [page])
+        try await eventually("page \(page) to be translated", sourceLocation: sourceLocation) {
+            session.events.isTranslated(page)
+        }
     }
 }
 

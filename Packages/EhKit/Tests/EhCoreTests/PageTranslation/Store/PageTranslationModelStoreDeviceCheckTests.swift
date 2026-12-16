@@ -178,8 +178,7 @@ import Testing
         let stub = DeviceCheckStub()
         stub.runs.set([.hangs])
         let harness = try stub.harness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
         await waitUntil("the first run started") { stub.calls == 1 }
         #expect(harness.hasCheckStart)
@@ -250,8 +249,7 @@ import Testing
         let harness = StoreHarness()
         harness.publishDefaultSet()
         harness.deviceCheck = stub.environment(modelIdentifier: "iPad8,7")
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.requiredModelsState == .notCapable(.chip("A12X")))
         store.downloadRequiredModels()
@@ -284,8 +282,7 @@ import Testing
         let stub = DeviceCheckStub()
         stub.runs.set([.hangs])
         let harness = try stub.harness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
         await waitUntil("the run started") { stub.calls == 1 }
 

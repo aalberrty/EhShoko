@@ -11,12 +11,24 @@ import Testing
 @Suite struct PageTranslationServiceLanguageModelTests {
     static let modelSet = PageTranslationModelSet(translator: .hyMT2)
 
-    /// A world whose translator is Hy-MT2 on a stub model, and that model's ledger.
-    static func world() async throws -> (TranslationWorld, LanguageModelLedger) {
-        let world = try await TranslationWorld(setup: TranslationWorld.setup(modelSet))
+    /// A world whose translator is Hy-MT2 on a stub model, that model's ledger, and a reader.
+    static func opened() async throws
+        -> (TranslationWorld, LanguageModelLedger, PageTranslationService, OpenSession) {
         let ledger = LanguageModelLedger()
-        world.set { $0.languageModels = ledger }
-        return (world, ledger)
+        let (world, service, session) = try await TranslationWorld.opened(modelSet) {
+            $0.languageModels = ledger
+        }
+        return (world, ledger, service, session)
+    }
+
+    /// Page 1 on screen, its answer held inside the model.
+    static func holdPageOne(
+        _ service: PageTranslationService, _ session: OpenSession, _ ledger: LanguageModelLedger,
+        ahead: [Int] = []
+    ) async throws {
+        ledger.hold(call: 1)
+        await service.show(session, onScreen: [1], ahead: ahead)
+        try await eventually("page 1 to be with the model") { ledger.generating == 1 }
     }
 
     static func texts(_ world: TranslationWorld) -> [String] { world.log.filter { $0.hasPrefix("text") } }
@@ -31,12 +43,9 @@ import Testing
     // MARK: A page
 
     @Test func aPageGoesToTheModelAsNumberedLinesAndIsStoredAndDrawn() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
+        let (world, ledger, service, session) = try await Self.opened()
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        try await service.translate(session, page: 1)
 
         // The model's own prompt, with the page's one line, and an answer sized for it.
         #expect(ledger.prompts == [LanguageModelPrompt.hymt2.text(for: ["こんにちは"])])
@@ -50,13 +59,10 @@ import Testing
     // MARK: Loading
 
     @Test func theModelIsLoadedWhenTheFirstPageNeedsItAndOnceForAllPages() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
+        let (world, ledger, service, session) = try await Self.opened()
         #expect(ledger.loaded == 0 && world.pipelineLoads.isEmpty)
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        try await service.translate(session, page: 1)
         await service.show(session, onScreen: [2], behind: [1])
         try await eventually("page 2 to be translated") { session.events.isTranslated(2) }
 
@@ -77,10 +83,8 @@ import Testing
     func aModelThatDoesNotLoadFailsItsPagesAndTheReasonIsKept(
         error: any Error, failure: PageTranslationService.LoadFailure
     ) async throws {
-        let (world, ledger) = try await Self.world()
+        let (world, ledger, service, session) = try await Self.opened()
         world.set { $0.modelLoadError = error }
-        let service = world.service()
-        let session = await service.open()
 
         await service.show(session, onScreen: [1], ahead: [2])
         try await eventually("both pages to fail") {
@@ -124,9 +128,7 @@ import Testing
     // MARK: How far ahead
 
     @Test func onePageAheadThenThePageBefore() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
+        let (world, ledger, service, session) = try await Self.opened()
 
         await service.show(session, onScreen: [5], ahead: [6, 7, 8], behind: [4])
         try await eventually("the pages to be translated") { [4, 5, 6].allSatisfy(session.events.isTranslated) }
@@ -138,10 +140,8 @@ import Testing
     }
 
     @Test func atSeriousHeatOnlyThePageOnScreenGoesToTheModel() async throws {
-        let (world, ledger) = try await Self.world()
+        let (world, ledger, service, session) = try await Self.opened()
         world.set { $0.heat = .serious }
-        let service = world.service()
-        let session = await service.open()
 
         await service.show(session, onScreen: [5], ahead: [6], behind: [4])
         try await eventually("page 5 to be translated") { session.events.isTranslated(5) }
@@ -154,9 +154,7 @@ import Testing
     /// tokens are spent, and it is the page the reader comes to next. Its text is kept, and
     /// it is drawn when it comes on screen. Nothing else is begun.
     @Test func thePageAheadInWorkWhenThePhoneTurnsHotIsFinishedAndNoOtherIsBegun() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
+        let (world, ledger, service, session) = try await Self.opened()
         ledger.hold(call: 2)
 
         await service.show(session, onScreen: [5], ahead: [6, 7], behind: [4])
@@ -184,13 +182,9 @@ import Testing
     /// A page that is no longer wanted stops the model within its answer; what the model had
     /// written is thrown away, and the page is cancelled, not failed.
     @Test func aPageThatLeavesTheWindowStopsTheModelAndWritesNothing() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
-        ledger.hold(call: 1)
+        let (world, ledger, service, session) = try await Self.opened()
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be with the model") { ledger.generating == 1 }
+        try await Self.holdPageOne(service, session, ledger)
         await service.show(session, onScreen: [])
         try await eventually("the model to stop") { ledger.stoppedAnswers == 1 && ledger.generating == 0 }
         try await settled(service)
@@ -201,21 +195,16 @@ import Testing
         #expect(session.events.status(of: 1) == .translating)
         // The model stays for the next page, which it translates as usual.
         #expect(ledger.alive == 1)
-        await service.show(session, onScreen: [2])
-        try await eventually("page 2 to be translated") { session.events.isTranslated(2) }
+        try await service.translate(session, page: 2)
         #expect(ledger.loaded == 1)
     }
 
     /// An answer ended by `stop()` on the model, in no task the service cancelled: the page
     /// is still wanted, so it is not failed and not kept in part. It is asked for again.
     @Test func aPageWhoseAnswerWasStoppedFromOutsideIsAskedForAgain() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
-        ledger.hold(call: 1)
+        let (world, ledger, service, session) = try await Self.opened()
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be with the model") { ledger.generating == 1 }
+        try await Self.holdPageOne(service, session, ledger)
         ledger.stop()
         try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
 
@@ -227,13 +216,9 @@ import Testing
     /// Closing the last reader cancels its pages, stops the model and lets it go: nothing
     /// holds the model's memory after the answer in work has ended.
     @Test func closingTheLastReaderStopsTheModelAndLetsItGo() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
-        ledger.hold(call: 1)
+        let (world, ledger, service, session) = try await Self.opened()
 
-        await service.show(session, onScreen: [1], ahead: [2])
-        try await eventually("page 1 to be with the model") { ledger.generating == 1 }
+        try await Self.holdPageOne(service, session, ledger, ahead: [2])
         await service.perform(.close(session.id))
 
         try await eventually("the model to be let go") { ledger.alive == 0 }
@@ -246,13 +231,10 @@ import Testing
 
     /// The model keeps running while another reader is open, and only its own page stops.
     @Test func closingOneOfTwoReadersKeepsTheModel() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let first = await service.open(), second = await service.open(gid: "77")
-        ledger.hold(call: 1)
+        let (_, ledger, service, first) = try await Self.opened()
+        let second = await service.open(gid: "77")
 
-        await service.show(first, onScreen: [1])
-        try await eventually("page 1 to be with the model") { ledger.generating == 1 }
+        try await Self.holdPageOne(service, first, ledger)
         await service.show(second, onScreen: [3])
         await service.perform(.close(first.id))
         try await eventually("the second reader's page to be translated") { second.events.isTranslated(3) }
@@ -263,13 +245,9 @@ import Testing
 
     /// Before the model's file is deleted the answer in work has ended and the model is gone.
     @Test func aModelAboutToBeDeletedIsStoppedAndLetGoFirst() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
-        ledger.hold(call: 1)
+        let (world, ledger, service, session) = try await Self.opened()
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be with the model") { ledger.generating == 1 }
+        try await Self.holdPageOne(service, session, ledger)
         await service.perform(.unload([TranslatorChoice.hyMT2.artifact]))
 
         // The call under way returned before `unload` did.
@@ -281,13 +259,9 @@ import Testing
     /// Another choice of translator lets the model go and starts the pages again with the
     /// new one; nothing the model was writing is kept under either.
     @Test func choosingAnotherTranslatorLetsTheModelGo() async throws {
-        let (world, ledger) = try await Self.world()
-        let service = world.service()
-        let session = await service.open()
-        ledger.hold(call: 1)
+        let (world, ledger, service, session) = try await Self.opened()
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be with the model") { ledger.generating == 1 }
+        try await Self.holdPageOne(service, session, ledger)
         world.set { $0.setup = TranslationWorld.setup() }
         await service.show(session, onScreen: [1])
         try await eventually("page 1 to be translated by the other translator") { session.events.isTranslated(1) }

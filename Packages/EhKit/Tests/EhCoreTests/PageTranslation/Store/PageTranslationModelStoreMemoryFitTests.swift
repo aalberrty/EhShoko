@@ -20,8 +20,7 @@ import Testing
     @Test func withThatTranslatorRepaintIsOffAndItsModelIsNotNeeded() async {
         let harness = harness()
         harness.settings.modelSet.translator = .galTransl4B
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.translatorWithoutRepaint == .galTransl4B)
         #expect(store.resolvedRepaint == .off)
@@ -32,8 +31,7 @@ import Testing
 
     @Test func withAnotherTranslatorTheChosenRepaintModelIsUsed() async {
         let harness = harness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.translatorWithoutRepaint == nil)
         #expect(store.resolvedRepaint == .lamaManga)
@@ -49,8 +47,7 @@ import Testing
         let harness = harness()
         harness.memoryFit.deviceMemory = 8_000_000_000
         harness.settings.modelSet.translator = .galTransl4B
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.translatorWithoutRepaint == nil)
         #expect(store.resolvedRepaint == .lamaManga)
@@ -63,8 +60,7 @@ import Testing
         let harness = harness()
         harness.settings.modelSet.translator = .galTransl4B
         for id in [ModelArtifactID.k2xl, .cpt2, .galTransl4B] { try harness.copyIn(id) }
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
 
         #expect(store.requiredModelsState == .ready)
@@ -93,8 +89,7 @@ import Testing
         )
         // With no public store the language model cannot be had; the default translator can.
         harness.settings.modelSet.translator = .galTransl4B
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.resolvedTranslator == .jmtFast1)
         #expect(store.translatorWithoutRepaint == nil)

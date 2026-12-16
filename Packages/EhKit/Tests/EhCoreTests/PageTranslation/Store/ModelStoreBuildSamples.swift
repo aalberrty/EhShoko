@@ -137,6 +137,13 @@ final class StubBuilder: Sendable {
 // MARK: Publishing what a build needs
 
 extension StoreHarness {
+    /// Someone who built the app and set up nothing: the public store and no private one.
+    static func publicUser() -> StoreHarness {
+        let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
+        harness.publishBuild()
+        return harness
+    }
+
     /// Publishes what the detector is built from: its author's file at its own address, the
     /// recipe's files and the artifact's licence and credits in the public store.
     func publishBuild(withoutSource: Bool = false, corrupting corrupted: Set<String> = []) {

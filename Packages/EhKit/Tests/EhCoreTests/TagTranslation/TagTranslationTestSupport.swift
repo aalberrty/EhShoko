@@ -84,6 +84,19 @@ struct ServiceHarness {
         )
         return Self(service: service, database: database, remote: remote, languages: preferred, defaults: defaults)
     }
+
+    func publishChinese(date: Date = Samples.releaseDate) {
+        remote.publish(.simplifiedChinese, date: date, translations: Samples.chinese)
+    }
+
+    /// A harness whose service has downloaded the Chinese sample release.
+    @MainActor
+    static func fetched() async throws -> Self {
+        let harness = try await make()
+        harness.publishChinese()
+        await harness.service.fetchUpdates()
+        return harness
+    }
 }
 
 enum Samples {
