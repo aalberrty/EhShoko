@@ -70,8 +70,6 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
     @ObservationIgnored var pagesOnScreen: [Int] = []
     /// Seconds from this model's creation to the first image the engine reported.
     @ObservationIgnored private(set) var firstPageDelay: Double?
-    /// Seconds it took to make the slot's controller, once the engine has asked for it.
-    @ObservationIgnored private(set) var trailerMakeDuration: Double?
     @ObservationIgnored private let createdAt = CACurrentMediaTime()
     @ObservationIgnored private var states: [Int: ReaderPageState] = [:]
     @ObservationIgnored private var resolving: [Int: Task<Void, Never>] = [:]
@@ -209,7 +207,6 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
             }
         }
         let duration = CACurrentMediaTime() - started
-        trailerMakeDuration = duration
         log(String(format: "closing page made in %.1f ms, on page %d", duration * 1_000, currentPage))
         return controller
     }

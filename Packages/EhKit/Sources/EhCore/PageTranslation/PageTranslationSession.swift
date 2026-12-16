@@ -189,7 +189,7 @@ public struct PageTranslationReport: Sendable, Equatable {
     /// Stages 1 to 4, for a page translated now.
     public var text: PageTextTimings?
     /// Stages 5 and 6, for a page that was drawn.
-    public var drawing: PageDrawingTimings?
+    public var drawing: RenderTimings?
     /// Encoding and writing the patch file.
     public var writing: Duration
     public var patches: Int

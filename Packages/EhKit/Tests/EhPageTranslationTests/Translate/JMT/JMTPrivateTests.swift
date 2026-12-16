@@ -78,7 +78,7 @@ import Testing
                 }
             }
         }
-        let milliseconds = Double(elapsed.components.attoseconds) / 1e15 + Double(elapsed.components.seconds) * 1000
+        let milliseconds = elapsed / .milliseconds(1)
         let perLine = milliseconds / Double(rounds * lines.count)
         print("JMT tokenize + detokenize: \(String(format: "%.4f", perLine)) ms a line (checksum \(checksum))")
         #expect(perLine < Self.lineBudget)

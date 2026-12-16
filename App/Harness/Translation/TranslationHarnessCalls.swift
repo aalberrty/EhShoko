@@ -137,8 +137,7 @@ nonisolated final class TranslationHarnessCalls: Sendable {
     }
 
     static func milliseconds(_ duration: Duration) -> Double {
-        let parts = duration.components
-        return Double(parts.seconds) * 1_000 + Double(parts.attoseconds) / 1e15
+        duration / .milliseconds(1)
     }
 }
 

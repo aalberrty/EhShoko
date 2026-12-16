@@ -123,7 +123,7 @@ import Testing
             modelAt: candidate.url(), configuration: LlamaConfiguration(contextLength: profile.contextLength)
         )
         let translator = LanguageModelTranslator(profile: profile, engine: engine)
-        run.loadSeconds = (clock.now - loadStart).seconds
+        run.loadSeconds = (clock.now - loadStart) / .seconds(1)
         run.modelSummary = engine.info.summary
         run.contextLength = engine.contextLength
         run.systemInfo = try await engine.systemInfo
@@ -133,7 +133,8 @@ import Testing
             let load = ComparisonRun.loadAverage()
             let start = clock.now
             let result = try await translator.translateRecording(page.lines.map(\.ja))
-            run.pages.append(ComparisonRun.Page(page, result: result, wall: (clock.now - start).seconds, load: load))
+            let wall = (clock.now - start) / .seconds(1)
+            run.pages.append(ComparisonRun.Page(page, result: result, wall: wall, load: load))
             try run.write(to: file)
         }
         await engine.unload()
@@ -278,8 +279,8 @@ struct ComparisonRun: Codable {
             generatedTokens = generations.map(\.generatedTokens).reduce(0, +)
             comparedGeneratedTokens = compared.timings.predictedN
             finish = generations.map { "\($0.finish)" }.joined(separator: ",")
-            promptSeconds = generations.map(\.promptDuration.seconds).reduce(0, +)
-            generationSeconds = generations.map(\.generationDuration.seconds).reduce(0, +)
+            promptSeconds = generations.map(\.promptDuration).reduce(.zero, +) / .seconds(1)
+            generationSeconds = generations.map(\.generationDuration).reduce(.zero, +) / .seconds(1)
             wallSeconds = wall
             loadAverage = load
             answer = generations.map(\.text).joined(separator: "\n----\n")
@@ -336,11 +337,5 @@ struct ComparisonRun: Codable {
           load \(String(format: "%.0f", loads.min() ?? 0)) to \(String(format: "%.0f", loads.max() ?? 0)), \
         model loaded in \(String(format: "%.1f", loadSeconds)) s
         """
-    }
-}
-
-extension Duration {
-    var seconds: Double {
-        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }

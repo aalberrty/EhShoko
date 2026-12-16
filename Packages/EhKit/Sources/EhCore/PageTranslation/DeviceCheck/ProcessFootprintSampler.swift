@@ -48,12 +48,12 @@ final class ProcessFootprintSampler: Sendable {
     private func sample() {
         let clock = ContinuousClock()
         var previous = clock.now
-        let pause = interval.seconds
+        let pause = interval / .seconds(1)
         while true {
             Thread.sleep(forTimeInterval: pause)
             let now = clock.now
             let reading = Self.footprint()
-            let gap = (now - previous).seconds
+            let gap = (now - previous) / .seconds(1)
             previous = now
             let isStopped = state.withLock { state in
                 guard !state.isStopped else { return true }
@@ -75,13 +75,5 @@ final class ProcessFootprintSampler: Sendable {
             }
         }
         return result == KERN_SUCCESS ? Int64(info.phys_footprint) : 0
-    }
-}
-
-extension Duration {
-    /// The duration in seconds, as a number.
-    var seconds: Double {
-        let parts = components
-        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
     }
 }

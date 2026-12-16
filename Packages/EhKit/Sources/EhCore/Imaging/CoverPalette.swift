@@ -1,4 +1,5 @@
 import CoreGraphics
+import EhModels
 
 /// The main colours of a gallery cover, for the cover glow and Home's cards.
 ///
@@ -6,24 +7,7 @@ import CoreGraphics
 /// most common first. A cover with fewer distinct colours is filled up with darker shades of
 /// the ones it has, so there are always ``CoverPaletteExtractor/colorCount`` colours.
 public struct CoverPalette: Hashable, Sendable {
-    /// An sRGB colour, each component in 0...1.
-    public struct RGB: Hashable, Sendable {
-        public var red: Double
-        public var green: Double
-        public var blue: Double
-
-        public init(red: Double, green: Double, blue: Double) {
-            self.red = red
-            self.green = green
-            self.blue = blue
-        }
-    }
-
-    public let colors: [RGB]
-
-    public init(colors: [RGB]) {
-        self.colors = colors
-    }
+    public let colors: [RGBColor]
 }
 
 /// Finds a cover's palette in a small thumbnail of it. Pure CPU work: call it off the main actor.
@@ -65,7 +49,7 @@ public enum CoverPaletteExtractor {
             sources[next] = shade
             next = (next + 1) % sources.count
         }
-        return CoverPalette(colors: picked.map { CoverPalette.RGB(red: $0.x, green: $0.y, blue: $0.z) })
+        return CoverPalette(colors: picked.map { RGBColor(red: $0.x, green: $0.y, blue: $0.z) })
     }
 
     /// The mean colour of each occupied histogram bucket, most common first. Ties keep bucket

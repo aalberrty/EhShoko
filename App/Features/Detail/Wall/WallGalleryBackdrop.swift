@@ -1,4 +1,5 @@
 import EhCore
+import EhModels
 import SwiftUI
 
 /// What the card stands on: the ground, and over its top a still mesh of
@@ -44,7 +45,7 @@ struct WallGalleryBackdrop: View, Equatable {
             + middle.map { color($0, opacity: 0) }
     }
 
-    private static func color(_ rgb: CoverPalette.RGB, opacity: Double) -> Color {
+    private static func color(_ rgb: RGBColor, opacity: Double) -> Color {
         Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: opacity)
     }
 }

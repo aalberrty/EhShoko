@@ -48,64 +48,26 @@ public struct PageDrawing: Sendable, Equatable {
     /// One patch for each block that was drawn, in the order of the page's regions. Patches
     /// can overlap (two blocks in one balloon), so the order matters when they are shown.
     public var patches: [Patch]
-    public var timings: PageDrawingTimings
+    public var timings: RenderTimings
     /// Blocks on artwork that the repaint model repainted.
     public var repaintedBlocks: Int
     /// Blocks on artwork that the repaint model failed on and the fill erased instead.
     public var failedRepaints: Int
-    /// Blocks whose translation did not fit its area at the smallest size.
-    public var overflowingBlocks: Int
 
     public init(
-        patches: [Patch], timings: PageDrawingTimings = PageDrawingTimings(), repaintedBlocks: Int = 0,
-        failedRepaints: Int = 0, overflowingBlocks: Int = 0
+        patches: [Patch], timings: RenderTimings = RenderTimings(), repaintedBlocks: Int = 0,
+        failedRepaints: Int = 0
     ) {
         self.patches = patches
         self.timings = timings
         self.repaintedBlocks = repaintedBlocks
         self.failedRepaints = failedRepaints
-        self.overflowingBlocks = overflowingBlocks
     }
 
     init(_ render: PageRender) {
         self.init(
-            patches: render.patches, timings: PageDrawingTimings(render.timings),
-            repaintedBlocks: render.blocks.filter(\.isRepainted).count, failedRepaints: render.failedRepaints,
-            overflowingBlocks: render.blocks.filter(\.overflows).count
+            patches: render.patches, timings: render.timings,
+            repaintedBlocks: render.blocks.filter(\.isRepainted).count, failedRepaints: render.failedRepaints
         )
     }
-}
-
-/// The time each step of drawing a page took, summed over its blocks.
-public struct PageDrawingTimings: Sendable, Equatable {
-    /// Finding balloons, ink, columns and style.
-    public var analysis: Duration
-    /// The smooth fill.
-    public var filling: Duration
-    /// The repaint model, tiles and pasting included.
-    public var repainting: Duration
-    /// Fitting the translation to its area.
-    public var fitting: Duration
-    /// Drawing the glyphs and making the patches.
-    public var drawing: Duration
-
-    public init(
-        analysis: Duration = .zero, filling: Duration = .zero, repainting: Duration = .zero,
-        fitting: Duration = .zero, drawing: Duration = .zero
-    ) {
-        self.analysis = analysis
-        self.filling = filling
-        self.repainting = repainting
-        self.fitting = fitting
-        self.drawing = drawing
-    }
-
-    init(_ timings: RenderTimings) {
-        self.init(
-            analysis: timings.analysis, filling: timings.filling, repainting: timings.repainting,
-            fitting: timings.fitting, drawing: timings.drawing
-        )
-    }
-
-    public var total: Duration { analysis + filling + repainting + fitting + drawing }
 }

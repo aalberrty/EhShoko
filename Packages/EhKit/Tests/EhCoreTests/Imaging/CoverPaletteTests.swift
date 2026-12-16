@@ -1,10 +1,9 @@
 import CoreGraphics
+import EhModels
 import Testing
 @testable import EhCore
 
 @Suite struct CoverPaletteTests {
-    private typealias RGB = CoverPalette.RGB
-
     @Test func picksTheMostCommonColourFirstThenDistinctOnes() throws {
         let sand = Pixel(243, 217, 177), orange = Pixel(224, 122, 63), teal = Pixel(47, 122, 120)
         let pixels = Array(repeating: sand, count: 60) + Array(repeating: orange, count: 30)
@@ -75,8 +74,8 @@ import Testing
 
         let palette = try #require(CoverPaletteExtractor.palette(of: image))
 
-        #expect(palette.colors[0].isClose(to: RGB(red: 0.1, green: 0.2, blue: 0.8), tolerance: 0.03))
-        #expect(palette.colors[1].isClose(to: RGB(red: 0.9, green: 0.9, blue: 0.1), tolerance: 0.03))
+        #expect(palette.colors[0].isClose(to: RGBColor(red: 0.1, green: 0.2, blue: 0.8), tolerance: 0.03))
+        #expect(palette.colors[1].isClose(to: RGBColor(red: 0.9, green: 0.9, blue: 0.1), tolerance: 0.03))
     }
 
     // MARK: - Helpers
@@ -91,11 +90,11 @@ import Testing
             self.alpha = alpha
         }
 
-        var rgb: RGB { rgb(scaledBy: 1) }
+        var rgb: RGBColor { rgb(scaledBy: 1) }
 
-        func rgb(scaledBy factor: Double) -> RGB {
+        func rgb(scaledBy factor: Double) -> RGBColor {
             let scale = factor / 255
-            return RGB(red: Double(red) * scale, green: Double(green) * scale, blue: Double(blue) * scale)
+            return RGBColor(red: Double(red) * scale, green: Double(green) * scale, blue: Double(blue) * scale)
         }
     }
 
@@ -115,7 +114,7 @@ import Testing
     }
 }
 
-private extension CoverPalette.RGB {
+private extension RGBColor {
     func isClose(to other: Self, tolerance: Double = 0.005) -> Bool {
         abs(red - other.red) <= tolerance && abs(green - other.green) <= tolerance
             && abs(blue - other.blue) <= tolerance

@@ -118,9 +118,7 @@ actor HarnessFootprintLog {
 
     private func write(_ mark: String) {
         guard let handle else { return }
-        let moment = ContinuousClock.now
-        let seconds = Double((moment - origin).components.seconds)
-            + Double((moment - origin).components.attoseconds) / 1e18
+        let seconds = (ContinuousClock.now - origin) / .seconds(1)
         let time = Date.now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
         let line = String(format: "%.1f\t%@\t%.1f\t%@\n", seconds, time, Self.megabytes(), mark)
         try? handle.write(contentsOf: Data(line.utf8))

@@ -146,7 +146,7 @@ extension PageTranslationDeviceCheckEnvironment {
         let warmUp = try await CheckPageRun.run(page, pipeline: pipeline, inpainter: inpainter, maximumEditDistance: distance)
         let timed = try await CheckPageRun.run(page, pipeline: pipeline, inpainter: inpainter, maximumEditDistance: distance)
         (pipeline.translator as? LanguageModelTranslator)?.stop()
-        return CheckRuns(loadSeconds: loaded.seconds, warmUp: warmUp, timed: timed)
+        return CheckRuns(loadSeconds: loaded / .seconds(1), warmUp: warmUp, timed: timed)
     }
 
     /// A gap between two memory readings longer than this means the app was suspended.

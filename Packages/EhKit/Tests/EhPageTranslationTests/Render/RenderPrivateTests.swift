@@ -146,7 +146,7 @@ import Testing
             }
             results.append(TileResult(
                 tile: number, units: name,
-                seconds: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18,
+                seconds: elapsed / .seconds(1),
                 largestDifference: largest, farOff: farOff, psnr: psnr(squares, 512 * 512),
                 psnrInMask: psnr(squaresInMask, masked)
             ))
@@ -220,7 +220,7 @@ import Testing
             let image = try #require(render.composited(over: bitmap))
             try #require(PatchBuilder.pngData(of: image)).write(to: reports.appending(path: "pages/\(name).png"))
             func ms(_ duration: Duration) -> Double {
-                Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
+                duration / .milliseconds(1)
             }
             summaries.append(PageSummary(
                 page: name, blocks: blocks.count, drawn: render.blocks.count,
