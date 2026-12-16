@@ -27,8 +27,7 @@ struct ExhentaiRetryTests {
     }
 
     @Test func aPageLoadedWhereAskedKeepsItsAddress() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detail))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.detail))
 
         let response = try await harness.client.galleryDetail(gid: "3103480", galleryURL: Self.ehentaiURL)
 
@@ -40,23 +39,18 @@ struct ExhentaiRetryTests {
         harness.transport.on(.host("e-hentai.org"), reply: .html(SitePages.removalNotice, status: 404))
         harness.transport.on(.host("exhentai.org"), reply: .status(200))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.notOnEhentai) {
             try await harness.client.galleryDetail(gid: "3103480", galleryURL: Self.ehentaiURL)
         }
-
-        #expect(error as? AppError == .notOnEhentai)
         #expect(harness.requests.count == 2)
     }
 
     @Test func removalOnExhentaiIsARemoval() async {
-        let harness = signedInToExhentai()
-        harness.transport.on(.any, reply: .html(SitePages.removalNotice, status: 404))
+        let harness = signedInToExhentai(reply: .html(SitePages.removalNotice, status: 404))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.expunged("This gallery has been removed or is unavailable.")) {
             try await harness.client.galleryDetail(gid: "3103480", galleryURL: Self.ehentaiURL)
         }
-
-        #expect(error as? AppError == .expunged("This gallery has been removed or is unavailable."))
     }
 
     @Test func networkFailureOnExhentaiIsANetworkFailure() async {
@@ -64,11 +58,9 @@ struct ExhentaiRetryTests {
         harness.transport.on(.host("e-hentai.org"), reply: .html(SitePages.removalNotice, status: 404))
         harness.transport.on(.host("exhentai.org"), reply: .error(URLError(.notConnectedToInternet)))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.networkingFailed) {
             try await harness.client.galleryDetail(gid: "3103480", galleryURL: Self.ehentaiURL)
         }
-
-        #expect(error as? AppError == .networkingFailed)
     }
 
     @Test(arguments: [nil, CookieValueConstant.mystery])
@@ -81,11 +73,9 @@ struct ExhentaiRetryTests {
         }
         harness.transport.on(.any, reply: .html(SitePages.removalNotice, status: 404))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.notOnEhentai) {
             try await harness.client.galleryDetail(gid: "3103480", galleryURL: Self.ehentaiURL)
         }
-
-        #expect(error as? AppError == .notOnEhentai)
         #expect(harness.requests.count == 1)
         #expect(harness.failures.all.map(\.description) == [
             "galleryDetail(gid:galleryURL:) failed: notOnEhentai (removal notice from e-hentai.org); "
@@ -94,26 +84,20 @@ struct ExhentaiRetryTests {
     }
 
     @Test func copyrightClaimIsNeverRetried() async {
-        let harness = signedInToExhentai()
-        harness.transport.on(.any, reply: .html(SitePages.copyrightNotice, status: 404))
+        let harness = signedInToExhentai(reply: .html(SitePages.copyrightNotice, status: 404))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.copyrightClaim("Owner Inc")) {
             try await harness.client.galleryDetail(gid: "3103480", galleryURL: Self.ehentaiURL)
         }
-
-        #expect(error as? AppError == .copyrightClaim("Owner Inc"))
         #expect(harness.requests.count == 1)
     }
 
     @Test func noticeOnExhentaiItselfIsARemovalAndNotRetried() async {
-        let harness = signedInToExhentai()
-        harness.transport.on(.any, reply: .html(SitePages.removalNotice, status: 404))
+        let harness = signedInToExhentai(reply: .html(SitePages.removalNotice, status: 404))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.expunged("This gallery has been removed or is unavailable.")) {
             try await harness.client.galleryDetail(gid: "3103480", galleryURL: Self.exhentaiURL)
         }
-
-        #expect(error as? AppError == .expunged("This gallery has been removed or is unavailable."))
         #expect(harness.requests.count == 1)
     }
 
@@ -134,26 +118,20 @@ struct ExhentaiRetryTests {
     }
 
     @Test func previewPageWithoutAnExhentaiLoginIsNotOnEhentai() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html(SitePages.removalNotice, status: 404))
+        let harness = ClientHarness(reply: .html(SitePages.removalNotice, status: 404))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.notOnEhentai) {
             try await harness.client.previewPage(galleryURL: Self.ehentaiURL, pageNumber: 1)
         }
-
-        #expect(error as? AppError == .notOnEhentai)
         #expect(harness.requests.count == 1)
     }
 
     @Test func previewPageUnderACopyrightClaimIsNeverRetried() async {
-        let harness = signedInToExhentai()
-        harness.transport.on(.any, reply: .html(SitePages.copyrightNotice, status: 404))
+        let harness = signedInToExhentai(reply: .html(SitePages.copyrightNotice, status: 404))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.copyrightClaim("Owner Inc")) {
             try await harness.client.previewPage(galleryURL: Self.ehentaiURL, pageNumber: 1)
         }
-
-        #expect(error as? AppError == .copyrightClaim("Owner Inc"))
         #expect(harness.requests.count == 1)
     }
 
@@ -201,9 +179,9 @@ struct ExhentaiRetryTests {
         harness.transport.on(.host("e-hentai.org"), reply: .html(SitePages.removalNotice, status: 404))
         harness.transport.on(.host("exhentai.org"), reply: .status(200))
 
-        let error = await thrownError { try await harness.client.gallery(from: Self.ehentaiURL) }
-
-        #expect(error as? AppError == .notOnEhentai)
+        await #expect(throws: AppError.notOnEhentai) {
+            try await harness.client.gallery(from: Self.ehentaiURL)
+        }
         #expect(harness.requests.count == 2)
     }
 
@@ -212,25 +190,24 @@ struct ExhentaiRetryTests {
         harness.logIn(host: .ehentai)
         harness.transport.on(.any, reply: .html(SitePages.removalNotice, status: 404))
 
-        let error = await thrownError { try await harness.client.gallery(from: Self.ehentaiURL) }
-
-        #expect(error as? AppError == .notOnEhentai)
+        await #expect(throws: AppError.notOnEhentai) {
+            try await harness.client.gallery(from: Self.ehentaiURL)
+        }
         #expect(harness.requests.count == 1)
     }
 
     @Test func linkUnderACopyrightClaimIsNeverRetried() async {
-        let harness = signedInToExhentai()
-        harness.transport.on(.any, reply: .html(SitePages.copyrightNotice, status: 404))
+        let harness = signedInToExhentai(reply: .html(SitePages.copyrightNotice, status: 404))
 
-        let error = await thrownError { try await harness.client.gallery(from: Self.ehentaiURL) }
-
-        #expect(error as? AppError == .copyrightClaim("Owner Inc"))
+        await #expect(throws: AppError.copyrightClaim("Owner Inc")) {
+            try await harness.client.gallery(from: Self.ehentaiURL)
+        }
         #expect(harness.requests.count == 1)
     }
 
     /// Signed in on both sites, with a usable `igneous` on ExHentai.
-    private func signedInToExhentai() -> ClientHarness {
-        let harness = ClientHarness()
+    private func signedInToExhentai(reply: StubTransport.Reply? = nil) -> ClientHarness {
+        let harness = ClientHarness(reply: reply)
         harness.logIn(host: .ehentai)
         harness.logIn(host: .exhentai)
         harness.cookies.setOrEditCookie(for: GalleryHost.exhentai.url, name: CookieName.igneous, value: "ig")

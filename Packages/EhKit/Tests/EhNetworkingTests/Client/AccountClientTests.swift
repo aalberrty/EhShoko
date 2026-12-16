@@ -9,8 +9,9 @@ struct AccountClientTests {
         + "ipb_pass_hash=cafe; path=/; domain=.e-hentai.org"
 
     @Test func loginStoresCredentialsOnBothHosts() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .html("<html>Thanks</html>", headers: ["Set-Cookie": Self.loginCookies]))
+        let harness = ClientHarness(
+            host: .exhentai, reply: .html("<html>Thanks</html>", headers: ["Set-Cookie": Self.loginCookies])
+        )
 
         try await harness.client.login(username: "user", password: "pass")
 
@@ -24,22 +25,20 @@ struct AccountClientTests {
     }
 
     @Test func rejectedLoginThrowsAndStoresNothing() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html>Username or password incorrect</html>"))
+        let harness = ClientHarness(reply: .html("<html>Username or password incorrect</html>"))
 
-        let error = await thrownError { try await harness.client.login(username: "user", password: "wrong") }
-
-        #expect(error as? AppError == .loginNotAccepted)
+        await #expect(throws: AppError.loginNotAccepted) {
+            try await harness.client.login(username: "user", password: "wrong")
+        }
         #expect(!harness.cookies.didLogin)
     }
 
     @Test func loginThatFailsToConnect() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(.notConnectedToInternet)))
+        let harness = ClientHarness(reply: .error(URLError(.notConnectedToInternet)))
 
-        let error = await thrownError { try await harness.client.login(username: "user", password: "pass") }
-
-        #expect(error as? AppError == .networkingFailed)
+        await #expect(throws: AppError.networkingFailed) {
+            try await harness.client.login(username: "user", password: "pass")
+        }
     }
 
     @Test func fetchIgneousStoresItForExhentaiOnly() async throws {
@@ -56,8 +55,7 @@ struct AccountClientTests {
     }
 
     @Test func verifyEhProfile() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ehSetting))
+        let harness = ClientHarness(host: .exhentai, reply: .fixture(ClientFixture.ehSetting))
 
         let response = try await harness.client.verifyEhProfile()
 
@@ -66,8 +64,7 @@ struct AccountClientTests {
     }
 
     @Test func ehSetting() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ehSetting))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ehSetting))
 
         let setting = try await harness.client.ehSetting()
 
@@ -77,8 +74,7 @@ struct AccountClientTests {
     }
 
     @Test func ehProfilePostsTheActionAndParsesTheResultingSettings() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ehSetting))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ehSetting))
 
         let setting = try await harness.client.ehProfile(action: .create, name: "EhShoko")
 
@@ -89,8 +85,7 @@ struct AccountClientTests {
     }
 
     @Test func submitEhSetting() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ehSetting))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ehSetting))
         let current = try await harness.client.ehSetting()
         harness.transport.reset()
         harness.transport.on(.any, reply: .fixture(ClientFixture.ehSetting))
@@ -103,8 +98,7 @@ struct AccountClientTests {
     }
 
     @Test func favoriteCategories() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ehSetting))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ehSetting))
 
         let categories = try await harness.client.favoriteCategories()
 
@@ -113,8 +107,7 @@ struct AccountClientTests {
     }
 
     @Test func greetingIsAlwaysReadFromEhentaiNews() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detailWithGreeting))
+        let harness = ClientHarness(host: .exhentai, reply: .fixture(ClientFixture.detailWithGreeting))
 
         let greeting = try await harness.client.greeting()
 
@@ -124,11 +117,8 @@ struct AccountClientTests {
     }
 
     @Test func pageWithoutGreeting() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detail))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.detail))
 
-        let error = await thrownError { try await harness.client.greeting() }
-
-        #expect(error as? AppError == .parseFailed)
+        await #expect(throws: AppError.parseFailed) { try await harness.client.greeting() }
     }
 }

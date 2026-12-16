@@ -14,8 +14,7 @@ struct ReaderClientTests {
     private let reloadedPage = #"<div id="i3"><a><img id="img" src="https://other.example/1.jpg"></a></div>"#
 
     @Test func pageImageResolvesOneViewerPage() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.imagePage))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.imagePage))
 
         let image = try await harness.client.pageImage(pageLink: pageLink, index: 7)
 
@@ -68,16 +67,13 @@ struct ReaderClientTests {
     }
 
     @Test func refetchStopsWhenTheViewerPageDoesNotParse() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html><body>Nope</body></html>"))
+        let harness = ClientHarness(reply: .html("<html><body>Nope</body></html>"))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.parseFailed) {
             try await harness.client.refetchPageImage(
                 index: 1, pageLink: pageLink, storedImageURL: clientURL(fixtureImage)
             )
         }
-
-        #expect(error as? AppError == .parseFailed)
         #expect(harness.requests.count == 1)
     }
 
@@ -86,20 +82,17 @@ struct ReaderClientTests {
         harness.transport.on(.path("/s/abc123/3103480-1"), reply: .fixture(ClientFixture.imagePage))
         harness.transport.on(.query("nl"), reply: .error(URLError(.networkConnectionLost)))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.networkingFailed) {
             try await harness.client.refetchPageImage(
                 index: 1, pageLink: pageLink, storedImageURL: clientURL(fixtureImage)
             )
         }
-
-        #expect(error as? AppError == .networkingFailed)
         #expect(harness.requests.count == 2)
         #expect(harness.storage.cookies?.isEmpty == true)
     }
 
     @Test func mpvKeys() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.mpvKeys))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.mpvKeys))
         let mpvURL = clientURL("https://e-hentai.org/mpv/3103480/0000000000/")
 
         let keys = try await harness.client.mpvKeys(mpvURL: mpvURL)
@@ -110,8 +103,7 @@ struct ReaderClientTests {
     }
 
     @Test func mpvPageImageDispatchesOnTheCurrentHost() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .body(Data(
+        let harness = ClientHarness(host: .exhentai, reply: .body(Data(
             #"{"i":"https:\/\/h.example\/1.jpg","s":"123-456","lf":"fullimg\/1\/1\/abc\/1.jpg"}"#.utf8
         )))
 
@@ -140,11 +132,9 @@ struct ReaderClientTests {
     @Test func mpvPageImageWithNonNumericGIDSendsNothing() async throws {
         let harness = ClientHarness()
 
-        let error = await thrownError {
+        await #expect(throws: AppError.unknown) {
             try await harness.client.mpvPageImage(gid: "abc", index: 1, mpvKey: "m", imageKey: "i", mpvURL: nil)
         }
-
-        #expect(error as? AppError == .unknown)
         #expect(harness.requests.isEmpty)
     }
 }

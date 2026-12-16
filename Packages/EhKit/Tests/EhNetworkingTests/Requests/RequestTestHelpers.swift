@@ -21,21 +21,10 @@ enum RequestTesting {
         }
     }
 
-    static func url(_ string: String) -> URL {
-        guard let url = URL(string: string) else {
-            Issue.record("Invalid test URL \(string)")
-            return URL(fileURLWithPath: "/")
-        }
-        return url
-    }
+    static func url(_ string: String) -> URL { clientURL(string) }
 
     static func body(_ request: URLRequest) -> String? {
         request.httpBody.map { String(decoding: $0, as: UTF8.self) }
-    }
-
-    static func json(_ request: URLRequest) throws -> [String: Any] {
-        let data = try #require(request.httpBody)
-        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     static func expectGET(_ request: URLRequest, _ url: String, sourceLocation: SourceLocation = #_sourceLocation) {

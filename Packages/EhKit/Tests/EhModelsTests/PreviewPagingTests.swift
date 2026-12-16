@@ -26,10 +26,8 @@ import Testing
 
     @Test func learnsTheBatchSizeFromAShortFirstPreviewPage() {
         var paging = PreviewPaging(config: nil)
-        do {
-            let changed = paging.learn(listed: 1...20, onPreviewPage: 0, pageCount: 100)
-            #expect(changed)
-        }
+        let changed = paging.learn(listed: 1...20, onPreviewPage: 0, pageCount: 100)
+        #expect(changed)
         #expect(paging.batchSize == 20)
         #expect(paging.previewPage(for: 25) == 1)
     }
@@ -37,44 +35,28 @@ import Testing
     @Test func learnsTheBatchSizeFromWhereALaterPreviewPageStarts() {
         var paging = PreviewPaging(config: .large(rows: 4))
         // Asked for the second preview page expecting 21..., got 41...
-        do {
-            let changed = paging.learn(listed: 41...80, onPreviewPage: 1, pageCount: 200)
-            #expect(changed)
-        }
+        let changed = paging.learn(listed: 41...80, onPreviewPage: 1, pageCount: 200)
+        #expect(changed)
         #expect(paging.batchSize == 40)
 
         var other = PreviewPaging(config: .normal(rows: 4))
-        do {
-            let changed = other.learn(listed: 61...80, onPreviewPage: 3, pageCount: 200)
-            #expect(changed)
-        }
+        let otherChanged = other.learn(listed: 61...80, onPreviewPage: 3, pageCount: 200)
+        #expect(otherChanged)
         #expect(other.batchSize == 20)
     }
 
     @Test func keepsTheBatchSizeWhenTheResponseAgreesOrSaysNothing() {
         var paging = PreviewPaging(config: .normal(rows: 4))
-        do {
-            let changed = paging.learn(listed: 1...40, onPreviewPage: 0, pageCount: 100)
-            #expect(!changed)
-        }
-        do {
-            let changed = paging.learn(listed: 41...80, onPreviewPage: 1, pageCount: 100)
-            #expect(!changed)
-        }
-        // The whole gallery fits on the first preview page: nothing to learn.
-        do {
-            let changed = paging.learn(listed: 1...12, onPreviewPage: 0, pageCount: 12)
-            #expect(!changed)
-        }
-        do {
-            let changed = paging.learn(listed: [Int](), onPreviewPage: 0, pageCount: 100)
-            #expect(!changed)
-        }
-        // A later preview page that starts at 1 is not a later preview page.
-        do {
-            let changed = paging.learn(listed: 1...40, onPreviewPage: 2, pageCount: 100)
-            #expect(!changed)
-        }
+        let changes = [
+            paging.learn(listed: 1...40, onPreviewPage: 0, pageCount: 100),
+            paging.learn(listed: 41...80, onPreviewPage: 1, pageCount: 100),
+            // The whole gallery fits on the first preview page: nothing to learn.
+            paging.learn(listed: 1...12, onPreviewPage: 0, pageCount: 12),
+            paging.learn(listed: [Int](), onPreviewPage: 0, pageCount: 100),
+            // A later preview page that starts at 1 is not a later preview page.
+            paging.learn(listed: 1...40, onPreviewPage: 2, pageCount: 100)
+        ]
+        #expect(changes == [false, false, false, false, false])
         #expect(paging.batchSize == 40)
     }
 }

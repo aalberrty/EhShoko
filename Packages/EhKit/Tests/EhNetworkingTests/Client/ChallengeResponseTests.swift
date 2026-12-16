@@ -107,23 +107,23 @@ struct ChallengeClassifierTests {
 /// The sign-in form and the `igneous` fetch against those answers.
 struct ChallengeClientTests {
     @Test func signInAnsweredByTheChallengeThrowsChallenged() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html(SitePages.challenge, status: 403, headers: SitePages.challengeHeaders))
+        let harness = ClientHarness(
+            reply: .html(SitePages.challenge, status: 403, headers: SitePages.challengeHeaders)
+        )
 
-        let error = await thrownError { try await harness.client.login(username: "user", password: "pass") }
-
-        #expect(error as? AppError == .challenged)
+        await #expect(throws: AppError.challenged) {
+            try await harness.client.login(username: "user", password: "pass")
+        }
         #expect(!harness.cookies.didLogin)
         #expect(harness.failures.all.map(\.error) == [.challenged])
     }
 
     @Test func signInWithoutCookiesIsNotAccepted() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html>Wrong password</html>"))
+        let harness = ClientHarness(reply: .html("<html>Wrong password</html>"))
 
-        let error = await thrownError { try await harness.client.login(username: "user", password: "wrong") }
-
-        #expect(error as? AppError == .loginNotAccepted)
+        await #expect(throws: AppError.loginNotAccepted) {
+            try await harness.client.login(username: "user", password: "wrong")
+        }
     }
 
     @Test func igneousFromTheWayBackIsStored() async throws {
@@ -142,9 +142,7 @@ struct ChallengeClientTests {
         harness.cookies.setOrEditCookie(for: GalleryHost.exhentai.url, name: CookieName.yay, value: "louder")
         harness.transport.on(.any, reply: .status(200))
 
-        let error = await thrownError { try await harness.client.fetchIgneous() }
-
-        #expect(error as? AppError == .exhentaiAccessDenied)
+        await #expect(throws: AppError.exhentaiAccessDenied) { try await harness.client.fetchIgneous() }
         #expect(harness.cookies.cookie(named: CookieName.yay, for: GalleryHost.exhentai.url).rawValue.isEmpty)
     }
 
@@ -153,25 +151,15 @@ struct ChallengeClientTests {
         harness.logIn(host: .exhentai)
         harness.transport.on(.any, reply: .status(200, headers: ["Set-Cookie": "igneous=mystery; path=/"]))
 
-        let error = await thrownError { try await harness.client.fetchIgneous() }
-
-        #expect(error as? AppError == .exhentaiAccessDenied)
+        await #expect(throws: AppError.exhentaiAccessDenied) { try await harness.client.fetchIgneous() }
         #expect(!harness.cookies.hasExhentaiLogin)
     }
 
     @Test func challengedIgneousFetchThrowsChallenged() async {
         let harness = ClientHarness()
         harness.logIn(host: .exhentai)
-        harness.transport.on(.any, reply: .handler { _ in
-            let response = HTTPURLResponse(
-                url: URL(string: "https://forums.e-hentai.org/remoteapi.php?ex=abc")!, statusCode: 403,
-                httpVersion: "HTTP/1.1", headerFields: SitePages.challengeHeaders
-            )
-            return HTTPResponse(data: Data(SitePages.challenge.utf8), response: response!)
-        })
+        harness.transport.on(.any, reply: .forumChallenge)
 
-        let error = await thrownError { try await harness.client.fetchIgneous() }
-
-        #expect(error as? AppError == .challenged)
+        await #expect(throws: AppError.challenged) { try await harness.client.fetchIgneous() }
     }
 }

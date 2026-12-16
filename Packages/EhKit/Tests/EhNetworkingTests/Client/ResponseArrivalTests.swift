@@ -8,8 +8,7 @@ import Testing
 /// The client tells a bound observer when each request is answered, and nothing otherwise.
 struct ResponseArrivalTests {
     @Test func theObserverIsCalledOncePerAnsweredRequest() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FrontPageCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageCompactList")))
         let arrivals = Mutex(0)
 
         try await ResponseArrival.$observer.withValue({ arrivals.withLock { $0 += 1 } }) {
@@ -23,8 +22,7 @@ struct ResponseArrivalTests {
     }
 
     @Test func aRequestThatFailsIsNotAnArrival() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(.timedOut)))
+        let harness = ClientHarness(reply: .error(URLError(.timedOut)))
         let arrivals = Mutex(0)
 
         await #expect(throws: AppError.networkingFailed) {
@@ -38,8 +36,7 @@ struct ResponseArrivalTests {
 
     @Test func nothingIsBoundOutsideAnObservedOperation() async throws {
         #expect(ResponseArrival.observer == nil)
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FrontPageCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageCompactList")))
         let page = try await harness.client.frontpage(filter: Filter())
         #expect(!page.galleries.isEmpty)
     }

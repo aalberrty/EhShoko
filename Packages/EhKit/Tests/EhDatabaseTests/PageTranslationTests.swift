@@ -99,14 +99,11 @@ import Testing
         let marker = "UNIQUE-SETTINGS-CLEAR-MARKER-4D8E"
         try await database.savePageTranslations((1...10).map { Self.page(gid: "1", index: $0, translation: marker) })
         try await database.recordOpened(SampleData.gallery("1"))
-        #expect(try HistoryTests.filesHold(marker, in: directory))
+        #expect(try !HistoryTests.filesHolding(marker, in: directory).isEmpty)
 
         try await database.deleteAllPageTranslations()
 
-        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-            let data = try Data(contentsOf: file)
-            #expect(data.range(of: Data(marker.utf8)) == nil, "\(file.lastPathComponent) still holds a page's text")
-        }
+        #expect(try HistoryTests.filesHolding(marker, in: directory) == [], "a page's text is still on disk")
         // Only the translations go.
         #expect(try await database.rowCount("gallery") == 1)
     }

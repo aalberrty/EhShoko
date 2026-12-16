@@ -8,8 +8,7 @@ struct ListClientTests {
     private let filter = Filter()
 
     @Test func frontpageParsesGalleriesAndPagingFromOnePage() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FrontPageCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageCompactList")))
 
         let page = try await harness.client.frontpage(filter: filter)
 
@@ -23,8 +22,7 @@ struct ListClientTests {
     }
 
     @Test func frontpageContinuesAfterLastID() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FrontPageCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageCompactList")))
 
         _ = try await harness.client.frontpage(filter: filter, after: "2668517")
 
@@ -34,8 +32,7 @@ struct ListClientTests {
     }
 
     @Test func popular() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("PopularCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("PopularCompactList")))
 
         let galleries = try await harness.client.popularPage(filter: filter).galleries
 
@@ -46,8 +43,9 @@ struct ListClientTests {
     }
 
     @Test func watchedFirstAndNextPage() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("WatchedCompactList")))
+        let harness = ClientHarness(
+            host: .exhentai, reply: .fixture(ClientFixture.list("WatchedCompactList"))
+        )
 
         let first = try await harness.client.watched(filter: filter, keyword: "tag")
         _ = try await harness.client.watched(filter: filter, keyword: "tag", after: "2592671")
@@ -63,8 +61,7 @@ struct ListClientTests {
     }
 
     @Test func searchFirstAndNextPage() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FrontPageMinimalList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FrontPageMinimalList")))
 
         let page = try await harness.client.search(keyword: "mks", filter: filter)
         _ = try await harness.client.search(keyword: "mks", filter: filter, after: "1")
@@ -78,8 +75,7 @@ struct ListClientTests {
     }
 
     @Test func favoritesReadsSortOrderAndTimestampCursor() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FavoritesCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesCompactList")))
 
         let page = try await harness.client.favorites(category: 3, sortOrder: .lastUpdateTime)
 
@@ -94,8 +90,7 @@ struct ListClientTests {
     }
 
     @Test func favoritesSortOrderComesFromTheSamePage() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html(
+        let harness = ClientHarness(reply: .html(
             ##"<div class="ido"><div><div><a href="#">Use Posted</a></div></div></div>"##
         ))
 
@@ -106,8 +101,7 @@ struct ListClientTests {
     }
 
     @Test func moreFavorites() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FavoritesCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesCompactList")))
 
         let page = try await harness.client.moreFavorites(
             category: -1, keyword: "miku", lastID: "1452536", lastTimestamp: "1610434311"
@@ -122,8 +116,9 @@ struct ListClientTests {
     }
 
     @Test func toplistsStayOnEhentaiWhateverTheHost() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("ToplistsCompactList")))
+        let harness = ClientHarness(
+            host: .exhentai, reply: .fixture(ClientFixture.list("ToplistsCompactList"))
+        )
 
         let page = try await harness.client.toplists(type: .allTime, pageNumber: 2)
 
@@ -136,11 +131,10 @@ struct ListClientTests {
     }
 
     @Test func ipBannedListPage() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ipBanned))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
-        let error = await thrownError { try await harness.client.frontpage(filter: filter) }
-
-        #expect(error as? AppError == .ipBanned(.minutes(59, seconds: 48)))
+        await #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
+            try await harness.client.frontpage(filter: filter)
+        }
     }
 }

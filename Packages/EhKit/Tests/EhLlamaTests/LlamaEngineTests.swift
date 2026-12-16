@@ -234,7 +234,8 @@ import Testing
         }
     }
 
-    @Test func aStopFromAnotherThreadEndsGeneration() async throws {
+    @Test(arguments: [false, true])
+    func aStopFromOutsideEndsGeneration(cancelsTheTask: Bool) async throws {
         try await withTinyEngine { engine in
             let prompt = try await engine.tokenize("hello", addingSpecial: true)
             let stop = LlamaStopFlag()
@@ -242,34 +243,15 @@ import Testing
             let generation = Task {
                 try await engine.generate(
                     prompt: prompt, options: LlamaGenerationOptions(maxTokens: 100, ignoresEndOfGeneration: true),
-                    stop: stop
+                    stop: cancelsTheTask ? nil : stop
                 ) { generated in
                     if generated == 3 { gate.holdUntilReleased() }
                 }
             }
-            // The engine now waits inside its third token; the flag is set from here.
+            // The engine now waits inside its third token; it is stopped from here, by the
+            // flag another thread holds or by cancelling the task.
             await gate.held()
-            stop.stop()
-            gate.release()
-            let result = try await generation.value
-            #expect(result.finish == .stopped)
-            #expect(result.tokens.count == 3)
-        }
-    }
-
-    @Test func cancellingTheTaskEndsGeneration() async throws {
-        try await withTinyEngine { engine in
-            let prompt = try await engine.tokenize("hello", addingSpecial: true)
-            let gate = Gate()
-            let generation = Task {
-                try await engine.generate(
-                    prompt: prompt, options: LlamaGenerationOptions(maxTokens: 100, ignoresEndOfGeneration: true)
-                ) { generated in
-                    if generated == 3 { gate.holdUntilReleased() }
-                }
-            }
-            await gate.held()
-            generation.cancel()
+            if cancelsTheTask { generation.cancel() } else { stop.stop() }
             gate.release()
             let result = try await generation.value
             #expect(result.finish == .stopped)

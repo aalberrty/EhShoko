@@ -135,34 +135,22 @@ struct GalleryDetailParserTests {
 }
 
 struct GalleryDetailFailureTests {
-    @Test func copyrightClaim() throws {
-        let doc = try html(
-            #"<div class="d"><p>This gallery is unavailable due to a copyright claim by Owner Inc.Sorry about that.</p></div>"#
-        )
-        #expect(throws: AppError.copyrightClaim("Owner Inc")) {
-            try Parser.parseGalleryDetail(doc: doc, gid: "1")
-        }
-    }
-
-    @Test func expunged() throws {
-        let doc = try html(#"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#)
-        #expect(throws: AppError.expunged("This gallery has been removed or is unavailable.")) {
-            try Parser.parseGalleryDetail(doc: doc, gid: "1")
-        }
-    }
-
     /// A preview page (`?p=`) shows the same notice as the gallery page.
-    @Test func previewPageNotice() throws {
-        let removed = try html(#"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#)
-        #expect(throws: AppError.expunged("This gallery has been removed or is unavailable.")) {
-            try Parser.parsePreviewPage(doc: removed)
-        }
-        let claimed = try html(
-            #"<div class="d"><p>This gallery is unavailable due to a copyright claim by Owner Inc.Sorry about that.</p></div>"#
+    @Test(arguments: [
+        (
+            #"<div class="d"><p>This gallery is unavailable due to a copyright claim by "#
+                + #"Owner Inc.Sorry about that.</p></div>"#,
+            AppError.copyrightClaim("Owner Inc")
+        ),
+        (
+            #"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#,
+            AppError.expunged("This gallery has been removed or is unavailable.")
         )
-        #expect(throws: AppError.copyrightClaim("Owner Inc")) {
-            try Parser.parsePreviewPage(doc: claimed)
-        }
+    ])
+    func aNoticeIsThrownForTheGalleryAndItsPreviewPages(notice: String, error: AppError) throws {
+        let doc = try html(notice)
+        #expect(throws: error) { try Parser.parseGalleryDetail(doc: doc, gid: "1") }
+        #expect(throws: error) { try Parser.parsePreviewPage(doc: doc) }
     }
 
     @Test func ipBanned() throws {

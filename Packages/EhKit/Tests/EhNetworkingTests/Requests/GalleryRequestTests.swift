@@ -88,7 +88,7 @@ private typealias T = RequestTesting
             request, T.origin(host) + "/api.php",
             body: #"{"gid":2345678,"imgkey":"imgkey3","method":"imagedispatch","mpvkey":"mpvkey1","page":3}"#
         )
-        let json = try T.json(request)
+        let json = try jsonBody(request)
         #expect(json["gid"] as? Int == 2345678)
         #expect(json["page"] as? Int == 3)
         #expect(json["nl"] == nil)

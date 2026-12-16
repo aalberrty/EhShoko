@@ -9,8 +9,7 @@ struct FavoriteMarksClientTests {
     private let filter = Filter()
 
     @Test func favoritesPageCarriesFoldersAndMarks() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FavoritesMinimalList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesMinimalList")))
 
         let page = try await harness.client.favorites(category: 2)
 
@@ -23,8 +22,7 @@ struct FavoriteMarksClientTests {
     }
 
     @Test func moreFavoritesCarriesFoldersAndMarks() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FavoritesExtendedList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesExtendedList")))
 
         let page = try await harness.client.moreFavorites(category: -1, lastID: "1", lastTimestamp: "2")
 
@@ -49,8 +47,7 @@ struct FavoriteMarksClientTests {
     }
 
     @Test func popularPageIsPopular() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("PopularCompactList")))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("PopularCompactList")))
 
         let page = try await harness.client.popularPage(filter: filter)
 
