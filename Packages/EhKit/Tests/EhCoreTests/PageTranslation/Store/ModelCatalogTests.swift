@@ -102,9 +102,9 @@ import Testing
 
     /// The default detector comes first, and the one everyone may have before the last.
     @Test func detectorsFallBackInTheCatalogsOrder() {
-        let detectors = catalog.artifacts(for: .detector).map(\.id)
-        #expect(detectors.first == TextDetectorChoice.default.artifact)
-        let shareable = catalog.artifacts(for: .detector).filter { $0.sharing == .publicStore }.map(\.id)
+        let detectors = catalog.artifacts.filter { $0.role == .detector }
+        #expect(detectors.first?.id == TextDetectorChoice.default.artifact)
+        let shareable = detectors.filter { $0.sharing == .publicStore }.map(\.id)
         #expect(shareable.first == .v4s)
     }
 

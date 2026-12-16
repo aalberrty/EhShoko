@@ -142,7 +142,8 @@ import Testing
         #expect(router.selectedTab == .home)
         #expect(router.place == .start)
         // The sheets stay up.
-        #expect(router.settingsPath == [.settings(.design)])
+        #expect(router.isSettingsPresented)
+        #expect(router.settings.path == [.settings(.design)])
         #expect(router.presentedGallery == gallery)
     }
 
@@ -389,27 +390,27 @@ import Testing
 
     @Test func settingsOpensClosedAtTheRoot() {
         let router = AppRouter()
-        #expect(router.settingsPath == nil)
+        #expect(!router.isSettingsPresented)
 
         router.presentSettings()
-        #expect(router.settingsPath == [])
         #expect(router.isSettingsPresented)
+        #expect(router.settings.path.isEmpty)
 
         router.settings.push(.settings(.general))
-        #expect(router.settingsPath == [.settings(.general)])
+        #expect(router.settings.path == [.settings(.general)])
 
         router.dismissSettings()
-        #expect(router.settingsPath == nil)
+        #expect(!router.isSettingsPresented)
 
         router.presentSettings()
-        #expect(router.settingsPath == [])
+        #expect(router.settings.path.isEmpty)
     }
 
     @Test func settingsOpensAtAGivenPath() {
         let router = AppRouter()
         router.presentSettings([.settings(.account), .settings(.login)])
 
-        #expect(router.settingsPath == [.settings(.account), .settings(.login)])
+        #expect(router.isSettingsPresented)
         #expect(router.settings.path == [.settings(.account), .settings(.login)])
         // Settings is not a tab: nothing else moves.
         #expect(router.selectedTab == .home)

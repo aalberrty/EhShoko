@@ -253,19 +253,6 @@ import Testing
         #expect(await installer.survey(StoreSamples.artifact(.v4s)) == ModelArtifactSurvey())
     }
 
-    @Test func discardingADownloadKeepsWholeFiles() async throws {
-        let artifact = StoreSamples.artifact(.galTransl4B)
-        let file = artifact.files[0]
-        try copyIn(.galTransl4B, except: ["model.gguf"])
-        try Data(count: 2048).write(to: layout.partURL(of: file, in: .galTransl4B))
-        try Data(count: 1024).write(to: layout.chunkURL(of: file, in: .galTransl4B, index: 7))
-
-        await installer.discardPartialDownloads(of: artifact)
-
-        #expect(try FileManager.default.contentsOfDirectory(atPath: layout.folder(of: .galTransl4B).path(percentEncoded: false))
-            .sorted() == ["CREDITS.md", "LICENSE"])
-    }
-
     // MARK: What was asked for
 
     @Test func whatWasAskedForIsKeptOnDisk() async {

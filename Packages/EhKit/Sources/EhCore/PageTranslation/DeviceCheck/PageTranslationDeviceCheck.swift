@@ -133,9 +133,3 @@ extension PageTranslationDeviceCheckRecord {
         self.install == install && self.modelSetKey == modelSetKey && self.repaint == repaint
     }
 }
-
-extension PageTranslationCheckStart {
-    func holds(for install: PageTranslationInstall, modelSetKey: String, repaint: RepaintChoice) -> Bool {
-        self.install == install && self.modelSetKey == modelSetKey && self.repaint == repaint
-    }
-}

@@ -27,30 +27,12 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
     /// The blocks of the weight file, in the file's order.
     public var blobs: [Blob]
 
-    public init(
-        format: Int = ModelRecipe.supportedFormat, artifact: String, package: String, source: Source,
-        inline: [Inline] = [], blobs: [Blob]
-    ) {
-        self.format = format
-        self.artifact = artifact
-        self.package = package
-        self.source = source
-        self.inline = inline
-        self.blobs = blobs
-    }
-
     /// The author's file the recipe was made for.
     public struct Source: Sendable, Hashable, Codable {
         public var file: String
         public var bytes: Int64
         /// Lowercase hexadecimal.
         public var sha256: String
-
-        public init(file: String, bytes: Int64, sha256: String) {
-            self.file = file
-            self.bytes = bytes
-            self.sha256 = sha256
-        }
     }
 
     /// A whole tensor written into the description as 16-bit floats.
@@ -59,12 +41,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var offset: Int
         public var source: String
         public var count: Int
-
-        public init(offset: Int, source: String, count: Int) {
-            self.offset = offset
-            self.source = source
-            self.count = count
-        }
 
         enum CodingKeys: String, CodingKey {
             case offset = "at"
@@ -80,12 +56,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var rule: Rule
         /// In rising order of their index.
         public var corrections: [Correction]
-
-        public init(count: Int, rule: Rule, corrections: [Correction] = []) {
-            self.count = count
-            self.rule = rule
-            self.corrections = corrections
-        }
     }
 
     /// One value that the rule gives a few steps away from the package's.

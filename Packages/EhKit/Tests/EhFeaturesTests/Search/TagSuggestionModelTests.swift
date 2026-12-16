@@ -182,18 +182,6 @@ import Testing
         #expect(TagSuggestionModel.normalize("female：glasses   big  breasts") == "female:glasses big breasts")
         #expect(TagSuggestionModel.normalize("a b") == "a b")
     }
-
-    @Test func completionReplacesTheTypedFragment() {
-        let tag = TagTranslation(namespace: .female, key: "big breasts", value: "")
-        let suggestion = TagSuggestion(
-            tag: tag, weight: 1, keyRange: nil, valueRange: nil,
-            originalKeyword: "f:big bre", matchesNamespace: true
-        )
-
-        #expect(TagSuggestionModel.complete("l:english$ f:big bre", with: suggestion)
-            == "l:english$ f:\"big breasts$\" ")
-        #expect(TagSuggestionModel.complete("", with: suggestion) == "f:\"big breasts$\" ")
-    }
 }
 
 @Suite struct TagSuggestionServiceSourceTests {
@@ -222,7 +210,5 @@ import Testing
         #expect(results.items.count == 1)
         let first = try #require(results.items.first)
         #expect(first.displayValue == (first.suggestion.tag.key == "glasses" ? "眼镜" : "手套"))
-        #expect(TagSuggestionModel.complete("l:english$ f:gl", with: first.suggestion)
-            == "l:english$ \(first.suggestion.tag.searchKeyword) ")
     }
 }

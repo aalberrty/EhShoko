@@ -149,6 +149,23 @@ extension Fixture {
     }
 }
 
+extension GalleryListModel {
+    /// What the list area shows.
+    enum Phase: Equatable {
+        case notLoggedIn
+        case loading
+        /// The first page failed, or came back empty (`.notFound`).
+        case failed(AppError)
+        case content
+    }
+
+    var phase: Phase {
+        if needsLogin { return .notLoggedIn }
+        if let error = loadingState.failed { return .failed(error) }
+        return entries.isEmpty ? .loading : .content
+    }
+}
+
 extension Array where Element == GalleryEntry {
     /// The entries' galleries, for tests about which galleries a list holds.
     var galleries: [Gallery] { map(\.gallery) }

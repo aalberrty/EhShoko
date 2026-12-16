@@ -18,10 +18,6 @@ struct PreferenceStorage: @unchecked Sendable {
     static func ephemeral() -> PreferenceStorage {
         PreferenceStorage(InMemoryDefaults())
     }
-
-    func contains(_ key: String) -> Bool {
-        defaults.object(forKey: key) != nil
-    }
 }
 
 /// `UserDefaults` backed by a dictionary. The typed accessors (`set(_:Bool, forKey:)`,
@@ -66,12 +62,6 @@ final class JSONPreferenceWriter: Sendable {
                 // Only plain value types are written here; their encoding cannot fail.
                 assertionFailure("Failed to encode preference \(key): \(error)")
             }
-        }
-    }
-
-    func removeValue(forKey key: String) {
-        queue.async { [storage] in
-            storage.defaults.removeObject(forKey: key)
         }
     }
 

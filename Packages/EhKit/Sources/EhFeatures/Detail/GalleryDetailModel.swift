@@ -107,12 +107,6 @@ public final class GalleryDetailModel {
 
     // MARK: Derived
 
-    /// The Japanese title when preferred and present, else the title. Before the page has
-    /// loaded, the list's title.
-    public func title(prefersJapanese: Bool) -> String {
-        detail?.title(prefersJapanese: prefersJapanese) ?? gallery.title
-    }
-
     public var uploader: String? {
         detail?.uploader ?? gallery.uploader
     }

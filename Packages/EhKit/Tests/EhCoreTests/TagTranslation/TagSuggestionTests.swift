@@ -92,17 +92,4 @@ import Testing
         #expect(TagSuggestionEngine.keywords(of: "a b c") == ["a b c", "b c", "c"])
         #expect(TagSuggestionEngine.keywords(of: "a$ b c") == ["a$ b c", "b c", "c"])
     }
-
-    @Test func autoCompleteReplacesTheTypedKeyword() async throws {
-        let service = try await makeService()
-        let text = "search f:big b"
-        let suggestions = await service.suggestions(for: text)
-        let bigBreasts = try #require(suggestions.first {
-            $0.tag.key == "big breasts" && $0.originalKeyword == "f:big b"
-        })
-        #expect(TagSuggestionEngine.autoComplete(bigBreasts, in: text) == #"search f:"big breasts$" "#)
-
-        let chinese = try #require(await service.suggestions(for: "chi").first)
-        #expect(TagSuggestionEngine.autoComplete(chinese, in: "chi") == "l:chinese$ ")
-    }
 }

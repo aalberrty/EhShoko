@@ -133,10 +133,6 @@ final class ReaderPageResolver {
         images[page]
     }
 
-    func link(of page: Int) -> URL? {
-        links[page]
-    }
-
     func failure(of page: Int) -> AppError? {
         if case .failed(let error, _) = status(of: page) { error } else { nil }
     }

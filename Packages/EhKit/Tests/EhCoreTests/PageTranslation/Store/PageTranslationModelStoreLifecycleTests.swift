@@ -77,21 +77,6 @@ import Testing
             == StoreSamples.data("model.gguf", of: .galTransl4B))
     }
 
-    @Test func cancellingDeletesWhatADownloadLeft() async throws {
-        let harness = StoreHarness()
-        let store = await heldDownload(harness, after: 3).store
-
-        store.cancelDownloads()
-        await store.waitUntilIdle()
-
-        #expect(store.state(of: .galTransl4B) == .missing)
-        #expect(!store.isPaused)
-        // Whole files stay; the part file and the waiting ranges are gone.
-        #expect(harness.files(in: .galTransl4B) == ["CREDITS.md", "LICENSE"])
-        #expect(store.bytesToDownload(for: [.galTransl4B]) == 10_500)
-        #expect(!FileManager.default.fileExists(atPath: harness.root.appending(path: "downloads.json").path(percentEncoded: false)))
-    }
-
     /// The app is closed in the middle of a download and started again: the new store
     /// goes on by itself and fetches no range a second time.
     @Test func aDownloadGoesOnAfterTheAppWasClosed() async throws {
@@ -244,8 +229,7 @@ import Testing
         harness.connectivity.yield(true)
         await waitUntil("the store knows the network is back") { store.isConnected }
         if case .downloading = store.requiredModelsState {} else { Issue.record("\(store.requiredModelsState)") }
-        store.cancelDownloads()
-        await store.waitUntilIdle()
+        await store.deleteAll()
     }
 
     @Test func theTokenIsKeptAndOnlyItsPresenceIsShown() async throws {

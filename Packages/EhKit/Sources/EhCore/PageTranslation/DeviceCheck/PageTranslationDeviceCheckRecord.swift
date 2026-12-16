@@ -79,12 +79,6 @@ public enum PageTranslationDeviceRefusal: Sendable, Hashable {
     case chip(String)
     /// The check failed; one entry for each part of it that did, never empty.
     case check([PageTranslationCheckFailure])
-
-    /// The failure the reader's note names: the first.
-    public var firstFailure: PageTranslationCheckFailure? {
-        if case let .check(failures) = self { return failures.first }
-        return nil
-    }
 }
 
 /// What was measured in one check.

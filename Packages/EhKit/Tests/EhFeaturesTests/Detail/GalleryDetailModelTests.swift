@@ -133,16 +133,6 @@ import Testing
         await model.load()
         #expect(env.detailFetchCount == 1)
     }
-
-    @Test func titlePrefersJapaneseWhenAsked() async throws {
-        let env = try await DetailEnvironment()
-        let model = env.makeDetailModel()
-        #expect(model.title(prefersJapanese: true) == "List title")
-        env.serveDetail()
-        await model.load()
-        #expect(model.title(prefersJapanese: true) == "[アーティスト] mks")
-        #expect(model.title(prefersJapanese: false) == "[Artist] mks")
-    }
 }
 
 @MainActor

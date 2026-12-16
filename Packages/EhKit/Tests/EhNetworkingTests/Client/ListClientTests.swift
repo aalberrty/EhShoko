@@ -37,7 +37,7 @@ struct ListClientTests {
         let harness = ClientHarness()
         harness.transport.on(.any, reply: .fixture(ClientFixture.list("PopularCompactList")))
 
-        let galleries = try await harness.client.popular(filter: filter)
+        let galleries = try await harness.client.popularPage(filter: filter).galleries
 
         let request = try harness.onlyRequest()
         #expect(request.url == harness.builder.popularGalleries(filter: filter).url)

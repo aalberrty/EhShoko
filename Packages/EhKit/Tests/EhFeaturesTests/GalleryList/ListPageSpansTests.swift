@@ -13,7 +13,6 @@ import Testing
 
     @Test func aPageIsAsHighAsItsRows() {
         let spans = spans()
-        #expect(spans.count == 4)
         #expect(spans.height(ofPage: 0) == 900)
         // Ten entries in three columns: the fourth row holds one.
         #expect(spans.height(ofPage: 3) == 400)
@@ -23,24 +22,20 @@ import Testing
 
     @Test func everyLaterPageStandsUnderADivider() {
         let spans = spans()
-        #expect(spans.top(ofPage: 0) == 0)
-        #expect(spans.top(ofPage: 1) == 930)
-        #expect(spans.top(ofPage: 2) == 1_860)
-        #expect(spans.top(ofPage: 3) == 2_790)
+        #expect(spans.tops == [0, 930, 1_860, 2_790])
         #expect(spans.height == 3_190)
     }
 
     @Test func withoutDividersThePagesFollowEachOther() {
         let spans = spans([6, 6], divider: 0)
-        #expect(spans.top(ofPage: 1) == 200)
+        #expect(spans.tops == [0, 200])
         #expect(spans.height == 400)
     }
 
     @Test func anEmptyPageHasNoHeightButItsDivider() {
         let spans = spans([6, 0, 3])
         #expect(spans.height(ofPage: 1) == 0)
-        #expect(spans.top(ofPage: 1) == 230)
-        #expect(spans.top(ofPage: 2) == 260)
+        #expect(spans.tops == [0, 230, 260])
         #expect(spans.height == 360)
     }
 
@@ -49,16 +44,12 @@ import Testing
         #expect(spans.entries(inPage: -1) == 0)
         #expect(spans.entries(inPage: 4) == 0)
         #expect(spans.height(ofPage: 9) == 0)
-        // The nearest page's top.
-        #expect(spans.top(ofPage: -3) == 0)
-        #expect(spans.top(ofPage: 9) == 2_790)
     }
 
     @Test func noPagesHaveNoHeight() {
         let spans = spans([])
-        #expect(spans.count == 0)
+        #expect(spans.tops.isEmpty)
         #expect(spans.height == 0)
-        #expect(spans.top(ofPage: 0) == 0)
         #expect(spans.page(ofEntry: 0) == nil)
         #expect(spans.pages(near: 0...800, reach: 800).isEmpty)
     }
@@ -221,9 +212,9 @@ import Testing
         let screen: CGFloat = 640
         for top in stride(from: -300 as CGFloat, through: spans.height + 300, by: 7) {
             let near = spans.pages(near: top...(top + screen), reach: 50)
-            for page in 0..<spans.count {
-                let from = spans.top(ofPage: page) - (page > 0 ? spans.dividerHeight : 0)
-                let through = spans.top(ofPage: page) + spans.height(ofPage: page)
+            for page in spans.tops.indices {
+                let from = spans.tops[page] - (page > 0 ? spans.dividerHeight : 0)
+                let through = spans.tops[page] + spans.height(ofPage: page)
                 let isOnScreen = through >= top && from <= top + screen
                 if isOnScreen {
                     #expect(near.contains(page))

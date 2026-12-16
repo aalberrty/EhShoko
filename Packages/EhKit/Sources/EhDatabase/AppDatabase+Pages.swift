@@ -45,21 +45,6 @@ extension AppDatabase {
         }
     }
 
-    /// The stored pages of a gallery whose index is in `range`, by index.
-    public func pages(gid: String, in range: ClosedRange<Int>) async throws -> [GalleryPage] {
-        try await writer.read { db in
-            try Row.fetchAll(
-                db,
-                sql: """
-                SELECT * FROM \(Schema.galleryPage)
-                WHERE gid = ? AND pageIndex BETWEEN ? AND ? ORDER BY pageIndex
-                """,
-                arguments: [gid, range.lowerBound, range.upperBound]
-            )
-            .map(GalleryPage.init(row:))
-        }
-    }
-
     public func deletePages(gid: String) async throws {
         try await writer.write { db in
             try db.execute(sql: "DELETE FROM \(Schema.galleryPage) WHERE gid = ?", arguments: [gid])

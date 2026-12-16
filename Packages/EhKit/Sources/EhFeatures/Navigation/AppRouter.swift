@@ -123,9 +123,6 @@ public final class AppRouter {
 
     // MARK: Settings
 
-    /// The Settings sheet's path; `nil` when the sheet is closed.
-    public var settingsPath: [Route]? { isSettingsPresented ? settings.path : nil }
-
     /// Opens the Settings sheet showing `path` (empty: the Settings page itself).
     public func presentSettings(_ path: [Route] = []) {
         settings.path = path

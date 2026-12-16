@@ -68,15 +68,6 @@ public enum EhURL {
         return components[2]
     }
 
-    /// The gid and token of a gallery link (`/g/<gid>/<token>/`).
-    public static func galleryIdentifiers(of url: URL) -> (gid: String, token: String)? {
-        let components = url.pathComponents
-        guard components.count >= 4, components[1] == "g",
-              !components[2].isEmpty, !components[3].isEmpty
-        else { return nil }
-        return (components[2], components[3])
-    }
-
     /// Classifies a link the app can open; a link it cannot open is reported as a plain
     /// gallery link with no page or comment.
     public static func analyze(_ url: URL) -> EhLinkAnalysis {

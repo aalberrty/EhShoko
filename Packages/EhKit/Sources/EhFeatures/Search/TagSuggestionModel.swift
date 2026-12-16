@@ -74,9 +74,4 @@ public final class TagSuggestionModel {
     nonisolated public static func normalize(_ text: String) -> String {
         TagSuggestionEngine.normalizedSearchText(text)
     }
-
-    /// `text` with the fragment `suggestion` matched replaced by its tag keyword and a space.
-    nonisolated public static func complete(_ text: String, with suggestion: TagSuggestion) -> String {
-        TagSuggestionEngine.autoComplete(suggestion, in: text)
-    }
 }

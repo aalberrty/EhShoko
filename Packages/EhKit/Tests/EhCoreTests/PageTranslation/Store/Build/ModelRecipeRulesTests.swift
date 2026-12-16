@@ -254,11 +254,11 @@ import Testing
         #expect(recipe.source == .init(file: "model.safetensors", bytes: 0, sha256: ""))
         #expect(recipe.inline == [.init(offset: 4, source: "small", count: 3)])
         #expect(recipe.blobs.count == 10)
-        #expect(recipe.blobs[0] == .init(count: 24, rule: .cast(source: "table")))
+        #expect(recipe.blobs[0] == .init(count: 24, rule: .cast(source: "table"), corrections: []))
         #expect(recipe.blobs[2].rule == .columns(.init(source: "table", rows: 5, first: 1, count: 2)))
         #expect(recipe.blobs[4].rule == .positionTable(source: "positions", gridIn: 6, gridOut: 4))
         #expect(recipe.blobs[4].count == 51)
-        #expect(recipe.blobs[7] == .init(count: 10, rule: .sineDivisors(count: 10)))
+        #expect(recipe.blobs[7] == .init(count: 10, rule: .sineDivisors(count: 10), corrections: []))
         #expect(recipe.blobs[9].corrections == [
             .init(index: 0, steps: 1), .init(index: 7, steps: -2), .init(index: 15, steps: 3)
         ])
@@ -284,5 +284,13 @@ import Testing
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(ModelRecipe.Blob.self, from: Data(json.utf8))
         }
+    }
+}
+
+private extension ModelRecipeRules {
+    static func values(of rule: ModelRecipe.Rule, source: SafetensorsFile) throws -> [UInt16] {
+        var values: [UInt16] = []
+        try run(rule, source: source) { values += $0 }
+        return values
     }
 }

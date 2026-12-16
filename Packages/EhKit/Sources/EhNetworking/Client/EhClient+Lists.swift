@@ -12,10 +12,6 @@ extension EhClient {
         }
     }
 
-    public func popular(filter: Filter) async throws -> [Gallery] {
-        try await popularPage(filter: filter).galleries
-    }
-
     /// Popular as a page, with the favourite marks of its galleries. It has no further pages.
     public func popularPage(filter: Filter) async throws -> GalleryListPage {
         try await perform { builder in

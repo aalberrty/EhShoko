@@ -15,7 +15,7 @@ struct ResponseArrivalTests {
         try await ResponseArrival.$observer.withValue({ arrivals.withLock { $0 += 1 } }) {
             _ = try await harness.client.frontpage(filter: Filter())
             #expect(arrivals.withLock { $0 } == 1)
-            _ = try await harness.client.popular(filter: Filter())
+            _ = try await harness.client.popularPage(filter: Filter())
         }
 
         #expect(arrivals.withLock { $0 } == 2)

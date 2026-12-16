@@ -17,30 +17,6 @@ public struct CoverPalette: Hashable, Sendable {
             self.green = green
             self.blue = blue
         }
-
-        /// This colour moved toward `other` by `amount` (0 keeps it, 1 gives `other`).
-        public func mixed(with other: RGB, by amount: Double) -> RGB {
-            let amount = min(max(amount, 0), 1)
-            return RGB(
-                red: red + (other.red - red) * amount,
-                green: green + (other.green - green) * amount,
-                blue: blue + (other.blue - blue) * amount
-            )
-        }
-
-        /// Each component scaled by `factor`; below 1 darkens.
-        public func scaled(by factor: Double) -> RGB {
-            RGB(red: clamp(red * factor), green: clamp(green * factor), blue: clamp(blue * factor))
-        }
-
-        /// The HSB brightness: the largest component.
-        public var brightness: Double {
-            max(red, green, blue)
-        }
-
-        private func clamp(_ value: Double) -> Double {
-            min(max(value, 0), 1)
-        }
     }
 
     public let colors: [RGB]

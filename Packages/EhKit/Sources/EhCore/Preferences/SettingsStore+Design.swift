@@ -28,9 +28,6 @@ extension SettingsStore {
         }
     }
 
-    /// The preset the current choices match, or `nil` for "Custom". Derived, never stored.
-    public var designPreset: DesignStyle? { designChoices.preset }
-
     /// Sets all eight parts to `preset`. `designCustom` is kept, so the mix can come back.
     public func applyDesignPreset(_ preset: DesignStyle) {
         assign(DesignChoices(preset: preset))

@@ -34,7 +34,7 @@ import Testing
         #expect(resolver.mpvKeys?.mpvKey == "mpvkey0")
         #expect(resolver.mpvKeys?.imageKeys[50] == "imgkey50")
         // Multi-page-viewer links are not viewer pages: none is kept.
-        #expect(resolver.link(of: 50) == nil)
+        #expect(resolver.links[50] == nil)
     }
 
     @Test func onceTheKeysAreKnownNoPreviewPageIsNeeded() async {
@@ -120,7 +120,7 @@ import Testing
         await readerEventually { resolver.state(of: 7) == .image(site.mpvImage(7)) }
 
         #expect(Array(site.started.prefix(2)) == ["mpv", "dispatch:7"])
-        #expect(resolver.link(of: 7) == nil)
+        #expect(resolver.links[7] == nil)
     }
 }
 

@@ -17,9 +17,9 @@ enum StoreBuildSamples {
     /// builder writes the package the catalog lists.
     static let recipe: Data = {
         let recipe = ModelRecipe(
-            artifact: ModelArtifactID.k2xl.rawValue, package: package,
+            format: ModelRecipe.supportedFormat, artifact: ModelArtifactID.k2xl.rawValue, package: package,
             source: .init(file: "model.safetensors", bytes: Int64(source.count), sha256: StoreSamples.sha256(source)),
-            blobs: []
+            inline: [], blobs: []
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

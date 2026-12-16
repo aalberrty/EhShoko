@@ -200,7 +200,8 @@ import Testing
         #expect(!harness.router.isSettingsPresented)
 
         harness.model.didDismiss()
-        #expect(harness.router.settingsPath == [.settings(.designSetup(start: .wall))])
+        #expect(harness.router.isSettingsPresented)
+        #expect(harness.router.settings.path == [.settings(.designSetup(start: .wall))])
         #expect(!harness.model.isPresented)
         #expect(harness.defaults.total == 0)
 
@@ -215,7 +216,8 @@ import Testing
         harness.activate()
         harness.model.setUp()
         harness.model.didDismiss()
-        #expect(harness.router.settingsPath == [.settings(.designSetup(start: .shelf))])
+        #expect(harness.router.isSettingsPresented)
+        #expect(harness.router.settings.path == [.settings(.designSetup(start: .shelf))])
     }
 
     @Test func notNowWritesOnlyTheFlag() {

@@ -22,9 +22,6 @@ public struct CookieValue: Equatable, Sendable {
         self.rawValue = rawValue
         self.status = status
     }
-
-    /// A value is present but unusable.
-    public var isInvalid: Bool { status != .valid && !rawValue.isEmpty }
 }
 
 /// One editable cookie row.
@@ -59,6 +56,4 @@ public struct CookiesState: Equatable, Sendable {
         self.memberID = memberID
         self.passHash = passHash
     }
-
-    public var allCases: [CookieState] { [igneous, memberID, passHash] }
 }

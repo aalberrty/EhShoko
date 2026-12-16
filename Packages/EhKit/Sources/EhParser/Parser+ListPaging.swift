@@ -22,7 +22,7 @@ extension Parser {
                     timestamp = aLink["href"]
                         .flatMap(URLComponents.init(string:))?
                         .queryItems?
-                        .first(where: { $0.name == QueryKey.next })?
+                        .first(where: { $0.name == "next" })?
                         .value?
                         .split(separator: "-")
                         .last

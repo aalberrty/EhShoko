@@ -34,7 +34,7 @@ final class SafetensorsFile {
 
     /// The file's size in bytes.
     let size: UInt64
-    private let tensors: [String: Tensor]
+    let tensors: [String: Tensor]
     /// Tensors of another type than 32-bit floats, which a recipe cannot read.
     private let otherTypes: [String: String]
     private let handle: FileHandle
@@ -65,10 +65,6 @@ final class SafetensorsFile {
 
     deinit {
         try? handle.close()
-    }
-
-    var names: [String] {
-        Array(tensors.keys)
     }
 
     func tensor(named name: String) throws -> Tensor {

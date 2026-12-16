@@ -55,7 +55,7 @@ private final class ResolverHarness {
         ])
         #expect(harness.resolved == [8, 9, 7, 10, 6, 11, 5, 12, 4, 13, 3])
         #expect(harness.resolver.image(of: 8) == harness.site.pageImage(8))
-        #expect(harness.resolver.link(of: 3) == harness.site.link(3))
+        #expect(harness.resolver.links[3] == harness.site.link(3))
     }
 
     @Test func eachPageIsReportedAsItResolves() async {
@@ -166,7 +166,7 @@ private final class ResolverHarness {
         for page in 1...6 {
             #expect(harness.site.count(of: "page:\(page)") == 1)
         }
-        #expect(harness.resolver.link(of: 40) == harness.site.link(40))
+        #expect(harness.resolver.links[40] == harness.site.link(40))
     }
 
     // MARK: Cancellation
@@ -415,7 +415,7 @@ private final class ResolverHarness {
 
         #expect(harness.resolver.state(of: 1) == .pending)
         #expect(harness.resolver.image(of: 1) == nil)
-        #expect(harness.resolver.link(of: 1) == nil)
+        #expect(harness.resolver.links[1] == nil)
         await readerEventually { harness.isResolved(1, 2) }
         #expect(harness.site.count(of: "links:0") == 2)
         #expect(harness.site.count(of: "page:1") == 2)

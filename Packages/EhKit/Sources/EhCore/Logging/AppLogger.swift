@@ -84,15 +84,6 @@ public struct AppLogger: Sendable {
         )
     }
 
-    public func debug(
-        _ message: @autoclosure () -> String,
-        category: String = defaultCategory,
-        fileID: StaticString = #fileID,
-        line: UInt = #line
-    ) {
-        log(.debug, message(), category: category, fileID: fileID, line: line)
-    }
-
     public func info(
         _ message: @autoclosure () -> String,
         category: String = defaultCategory,
@@ -143,10 +134,6 @@ extension AppLogger {
 
     public func delete(_ file: LogFile) async {
         await sink?.delete(file)
-    }
-
-    public func deleteAllLogFiles() async {
-        await sink?.deleteAll()
     }
 
     /// Waits until every message logged so far has been written.

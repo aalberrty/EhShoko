@@ -24,15 +24,6 @@ struct GalleryImageURLParserTests {
         #expect(url.absoluteString == "https://e-hentai.org/g/0000000/898683e1d1/")
     }
 
-    @Test func renewedThumbnailURLCarriesSkipServerIdentifier() throws {
-        let thumbnailURL = try #require(URL(string: "https://e-hentai.org/s/abc/0000000-1"))
-        let (renewed, imageURL) = try Parser.parseRenewedThumbnailURL(
-            doc: parserFixture("Gallery/GalleryNormalImageURL.html"), thumbnailURL: thumbnailURL, index: 1
-        )
-        #expect(renewed.absoluteString == "https://e-hentai.org/s/abc/0000000-1?nl=00000-000000")
-        #expect(imageURL.absoluteString.hasSuffix("/87052610_5090394_0.jpg"))
-    }
-
     @Test func refetchedImageURLSkipsTheStoredOne() throws {
         let stored = try #require(URL(string: "https://a.example/1.jpg"))
         let other = try #require(URL(string: "https://b.example/1.jpg"))

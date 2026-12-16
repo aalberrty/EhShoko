@@ -87,12 +87,4 @@ public enum TagSuggestionEngine {
             result.append(suggestion)
         }
     }
-
-    /// Legacy `autoComplete`: replaces the typed keyword at the end of `text` with the
-    /// suggestion's exact search keyword and a trailing space.
-    public static func autoComplete(_ suggestion: TagSuggestion, in text: String) -> String {
-        let text = normalizedSearchText(text)
-        let dropCount = min(suggestion.originalKeyword.count, text.count)
-        return String(text.dropLast(dropCount)) + suggestion.tag.searchKeyword + " "
-    }
 }

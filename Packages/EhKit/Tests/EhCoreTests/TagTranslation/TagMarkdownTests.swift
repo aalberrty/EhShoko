@@ -58,9 +58,9 @@ import Testing
 
     @Test(arguments: valueCases)
     func valueDisplayMatchesLegacy(_ testCase: ValueCase) {
-        let display = TagTranslationPreparation.display(of: translation(value: testCase.value))
-        #expect(display.displayValue == testCase.display)
-        #expect(display.valueImageURL?.absoluteString == testCase.image)
+        let display = TagMarkdown.display(of: testCase.value)
+        #expect(display.text == testCase.display)
+        #expect(display.imageURL?.absoluteString == testCase.image)
     }
 
     @Test func fastPathAgreesWithParser() {
@@ -73,22 +73,21 @@ import Testing
         #expect(TagMarkdown.plainParagraphText("a!") == nil)
     }
 
-    @Test func descriptionWithBackticksAndImage() {
-        let translation = translation(
-            value: "x",
+    @Test func descriptionWithBackticksAndImage() throws {
+        let detail = try #require(made(
             description: "西方的这类是`misc`类别。![分类流程图](https://ehwiki.org/images/b/be/flowchartChinese.png)",
             links: #"[维基百科](https://zh.wikipedia.org/wiki/三国演义_%28动画%29) (\*)"#
-        )
-        #expect(TagTranslationPreparation.descriptionPlainText(of: translation) == "西方的这类是 misc 类别。")
-        #expect(TagTranslationPreparation.descriptionImageURLs(of: translation).map(\.absoluteString)
+        ))
+        #expect(detail.description == "西方的这类是 misc 类别。")
+        #expect(detail.imageURLs.map(\.absoluteString)
             == ["https://ehwiki.org/images/b/be/flowchartChinese.png"])
         // Legacy's `URL(string:)` percent-encodes the existing escapes again; kept as is.
-        #expect(TagTranslationPreparation.links(of: translation).map(\.absoluteString) == [
+        #expect(detail.links.map(\.absoluteString) == [
             "https://zh.wikipedia.org/wiki/%E4%B8%89%E5%9B%BD%E6%BC%94%E4%B9%89_%2528%E5%8A%A8%E7%94%BB%2529"
         ])
     }
 
-    @Test func descriptionSkipsQuotesAndEmphasisAndJoinsLines() {
+    @Test func descriptionSkipsQuotesAndEmphasisAndJoinsLines() throws {
         let description = """
             打扮为一般普通护士或女佣等，而不是特定角色的**不**算。
             第二行`lolicon`
@@ -98,44 +97,37 @@ import Testing
 
             ![图](# "https://ehgt.org/b5/24/b524.jpg")![图](https://ehgt.org/12/6e/126e.jpg)
             """
-        let translation = translation(
-            value: "x", description: description,
+        let detail = try #require(made(
+            description: description,
             links: "[Twitter](https://twitter.com/miku7zu7) [pixiv](https://www.pixiv.net/users/2405344)"
-        )
-        #expect(TagTranslationPreparation.descriptionPlainText(of: translation)
+        ))
+        #expect(detail.description
             == "打扮为一般普通护士或女佣等，而不是特定角色的算。第二行 lolicon")
         // The image after the quote is a lazy continuation of it, so it is skipped.
-        #expect(TagTranslationPreparation.descriptionImageURLs(of: translation).map(\.absoluteString)
+        #expect(detail.imageURLs.map(\.absoluteString)
             == ["https://ehgt.org/b5/24/b524.jpg", "https://ehgt.org/12/6e/126e.jpg"])
-        #expect(TagTranslationPreparation.links(of: translation).map(\.absoluteString)
+        #expect(detail.links.map(\.absoluteString)
             == ["https://twitter.com/miku7zu7", "https://www.pixiv.net/users/2405344"])
     }
 
-    @Test func emptyAndMissingDescription() {
-        let empty = translation(value: "x", description: "", links: "")
-        #expect(TagTranslationPreparation.descriptionPlainText(of: empty) == "")
-        #expect(TagTranslationPreparation.descriptionImageURLs(of: empty).isEmpty)
-        #expect(TagTranslationPreparation.links(of: empty).isEmpty)
-        #expect(TagTranslationPreparation.descriptionPlainText(of: translation(value: "x")) == nil)
+    @Test(arguments: [nil, "", "![图](https://ehgt.org/a.jpg)"])
+    func noDetailWithoutDescriptionText(description: String?) {
+        #expect(made(description: description, links: "[a](https://a.b/)") == nil)
     }
 
-    @Test func detailRequiresDescriptionText() {
-        func stored(_ description: String?) -> StoredTagTranslation {
-            StoredTagTranslation(
-                key: "femalex",
-                translation: translation(value: "叉", description: description, links: "[a](https://a.b/)"),
-                displayValue: "叉", valueImageURL: nil
-            )
-        }
-        #expect(TagTranslationPreparation.detail(of: stored(nil)) == nil)
-        #expect(TagTranslationPreparation.detail(of: stored("![图](https://ehgt.org/a.jpg)")) == nil)
-        #expect(TagTranslationPreparation.detail(of: stored("说明![图](https://ehgt.org/a.jpg)")) == TagDetail(
+    @Test func detailOfADescriptionWithAnImage() {
+        #expect(made(description: "说明![图](https://ehgt.org/a.jpg)", links: "[a](https://a.b/)") == TagDetail(
             title: "叉", description: "说明",
             imageURLs: [URL(string: "https://ehgt.org/a.jpg")!], links: [URL(string: "https://a.b/")!]
         ))
     }
 
-    private func translation(value: String, description: String? = nil, links: String? = nil) -> TagTranslation {
-        TagTranslation(namespace: .female, key: "x", value: value, description: description, linksString: links)
+    private func made(description: String?, links: String?) -> TagDetail? {
+        let translation = TagTranslation(
+            namespace: .female, key: "x", value: "叉", description: description, linksString: links
+        )
+        return TagTranslationPreparation.detail(of: StoredTagTranslation(
+            key: "femalex", translation: translation, displayValue: "叉", valueImageURL: nil
+        ))
     }
 }

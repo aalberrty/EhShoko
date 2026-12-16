@@ -176,11 +176,11 @@ import Testing
     @Test func theModelNamesItsDraft() {
         let (store, _) = Self.store()
         let model = Self.model(store)
-        #expect(model.draftState == .preset(.shelf))
+        #expect(DesignSetupModel.state(of: model.draft) == .preset(.shelf))
         model.select(.style(.wall), for: .look)
-        #expect(model.draftState == .presetWithLook(.shelf, look: .wall))
+        #expect(DesignSetupModel.state(of: model.draft) == .presetWithLook(.shelf, look: .wall))
         model.select(.style(.ledger), for: .list)
-        #expect(model.draftState == .custom(changed: [.list, .look], from: .shelf))
+        #expect(DesignSetupModel.state(of: model.draft) == .custom(changed: [.list, .look], from: .shelf))
     }
 
     // MARK: Applying

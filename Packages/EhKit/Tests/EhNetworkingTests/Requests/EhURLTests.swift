@@ -91,14 +91,6 @@ private typealias T = RequestTesting
         #expect(EhURL.galleryID(of: T.url("https://e-hentai.org/g/2345678")) == nil)
     }
 
-    @Test func galleryIdentifiers() throws {
-        let ids = try #require(EhURL.galleryIdentifiers(of: T.url("https://exhentai.org/g/2345678/0a1b2c3d4e/")))
-        #expect(ids.gid == "2345678")
-        #expect(ids.token == "0a1b2c3d4e")
-        #expect(EhURL.galleryIdentifiers(of: T.url("https://exhentai.org/s/abcdef1234/2345678-3")) == nil)
-        #expect(EhURL.galleryIdentifiers(of: T.url("https://exhentai.org/g/2345678/")) == nil)
-    }
-
     // MARK: Analysis
 
     @Test(arguments: [

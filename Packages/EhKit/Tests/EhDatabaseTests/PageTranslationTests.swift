@@ -86,17 +86,9 @@ import Testing
         #expect(try await database.pageTranslation(gid: "1", pageIndex: 1, modelSetKey: Self.modelSet) == nil)
     }
 
-    @Test func deletesOneGalleryOrAll() async throws {
+    @Test func deletesEveryGallery() async throws {
         let database = try await TestDatabase.inMemory()
-        try await database.savePageTranslations([
-            Self.page(gid: "1", index: 1), Self.page(gid: "1", index: 2, modelSet: Self.otherModelSet),
-            Self.page(gid: "2", index: 1)
-        ])
-        try await database.deletePageTranslations(gid: "1")
-        #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.modelSet) == 0)
-        #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.otherModelSet) == 0)
-        #expect(try await database.pageTranslationCount(gid: "2", modelSetKey: Self.modelSet) == 1)
-
+        try await database.savePageTranslations([Self.page(gid: "1", index: 1), Self.page(gid: "2", index: 1)])
         try await database.deleteAllPageTranslations()
         #expect(try await database.rowCount("pageTranslation") == 0)
     }

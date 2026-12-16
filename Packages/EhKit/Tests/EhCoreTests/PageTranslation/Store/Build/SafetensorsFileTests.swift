@@ -36,7 +36,7 @@ import Testing
         defer { scratch.remove() }
         let file = try file(SafetensorsSample.data(MadeUpTensors.small))
 
-        #expect(Set(file.names) == Set(MadeUpTensors.small.map(\.name)))
+        #expect(Set(file.tensors.keys) == Set(MadeUpTensors.small.map(\.name)))
         for sample in MadeUpTensors.small {
             let tensor = try file.tensor(named: sample.name)
             #expect(tensor.shape == sample.shape)
@@ -100,8 +100,8 @@ import Testing
         let steps: [String: Any] = ["steps": ["dtype": "I64", "shape": [2], "data_offsets": [0, 16]]]
         let file = try file(SafetensorsSample.data(MadeUpTensors.small, otherEntries: steps))
 
-        #expect(!file.names.contains("__metadata__"))
-        #expect(!file.names.contains("steps"))
+        #expect(file.tensors["__metadata__"] == nil)
+        #expect(file.tensors["steps"] == nil)
         #expect(throws: ModelBuildError.wrongSource("steps holds I64, not 32-bit floats")) {
             try file.tensor(named: "steps")
         }

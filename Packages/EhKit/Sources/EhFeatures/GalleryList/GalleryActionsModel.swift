@@ -69,11 +69,6 @@ public final class GalleryActionsModel {
         add(gallery, to: settings.lastFavoriteFolder, kind: .quick)
     }
 
-    /// A folder chosen in the folder menu. It becomes the folder a one-tap Favourite uses.
-    public func favorite(_ gallery: Gallery, folder: Int) {
-        add(gallery, to: folder, kind: .chosen)
-    }
-
     /// Moves a favourite to another folder: the site's add replaces the folder.
     public func move(_ gallery: Gallery, to folder: Int) {
         add(gallery, to: folder, kind: .moved)
@@ -101,9 +96,6 @@ public final class GalleryActionsModel {
             try await client.addFavorite(gid: gid, token: token, category: folder, galleryURL: galleryURL)
         } onSuccess: { model in
             model.favoriteChanges[gid] = .added(folder: folder)
-            if kind == .chosen, model.settings.lastFavoriteFolder != folder {
-                model.settings.lastFavoriteFolder = folder
-            }
             model.favoriteReport = model.reportCounter.next(gid: gid, folder: folder, kind: kind)
         }
     }
@@ -158,8 +150,6 @@ nonisolated public struct FavoriteReport: Equatable, Sendable, Identifiable {
     public let gid: String
     public let folder: Int
     public let kind: Kind
-
-    public var isQuick: Bool { kind == .quick }
 
     public init(id: Int, gid: String, folder: Int, kind: Kind) {
         self.id = id

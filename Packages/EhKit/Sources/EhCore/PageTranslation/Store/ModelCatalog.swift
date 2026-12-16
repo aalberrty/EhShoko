@@ -28,10 +28,6 @@ public struct ModelCatalog: Sendable, Hashable, Codable {
     public func artifact(_ id: ModelArtifactID) -> ModelArtifact? {
         artifacts.first { $0.id == id }
     }
-
-    public func artifacts(for role: ModelRole) -> [ModelArtifact] {
-        artifacts.filter { $0.role == role }
-    }
 }
 
 /// One model with the files it needs.

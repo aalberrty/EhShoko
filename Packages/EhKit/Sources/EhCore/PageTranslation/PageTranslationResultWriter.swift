@@ -104,13 +104,6 @@ public actor PageTranslationResultWriter {
         }
     }
 
-    /// Forgets a gallery's queued results and deletes its stored pages.
-    public func deleteTranslations(gid: String) {
-        pending = pending.filter { $0.key.gid != gid }
-        inFlight = inFlight.filter { $0.key.gid != gid }
-        enqueueDelete { database in try await database.deletePageTranslations(gid: gid) }
-    }
-
     /// Forgets every result not yet written and returns when no save of one is running, so a late
     /// batch cannot write rows back after the caller deletes them. Saves queued before it do not
     /// run; results added after it are written as usual.
@@ -178,16 +171,6 @@ public actor PageTranslationResultWriter {
         let unwritten = unwrittenPages(gid: gid, modelSetKey: modelSetKey)
         let stored = try await database.translatedPageIndices(gid: gid, modelSetKey: modelSetKey)
         return unwritten.isEmpty ? stored : Set(stored).union(unwritten).sorted()
-    }
-
-    /// How many pages of a gallery have a result for `modelSetKey`, including those not yet
-    /// written: one count query when nothing of the gallery is waiting.
-    public func translatedPageCount(gid: String, modelSetKey: String) async throws -> Int {
-        await waitForQueuedDeletes()
-        guard unwrittenPages(gid: gid, modelSetKey: modelSetKey).isEmpty else {
-            return try await translatedPageIndices(gid: gid, modelSetKey: modelSetKey).count
-        }
-        return try await database.pageTranslationCount(gid: gid, modelSetKey: modelSetKey)
     }
 
     // MARK: - The queue

@@ -51,19 +51,10 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
         height = y
     }
 
-    /// How many pages there are.
-    public var count: Int { starts.count }
-
     /// How many entries `page` holds.
     public func entries(inPage page: Int) -> Int {
         guard starts.indices.contains(page) else { return 0 }
         return (page + 1 < starts.count ? starts[page + 1] : entryCount) - starts[page]
-    }
-
-    /// The top edge of `page`'s first row.
-    public func top(ofPage page: Int) -> CGFloat {
-        guard !tops.isEmpty else { return 0 }
-        return tops[min(max(page, 0), tops.count - 1)]
     }
 
     /// How high `page`'s rows are together, without its divider.

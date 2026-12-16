@@ -62,7 +62,7 @@ import Testing
         await harness.service.fetchUpdates()
 
         #expect(harness.service.translations.keys.sorted() == ["maleyaoi"])
-        #expect(harness.service.updatedDate == later)
+        #expect(harness.service.metadata.updatedDate == later)
         #expect(try await harness.database.tagTranslationCount() == 1)
     }
 
@@ -78,7 +78,7 @@ import Testing
 
         await harness.service.fetchUpdates()
 
-        #expect(harness.service.language == .japanese)
+        #expect(harness.service.metadata.language == .japanese)
         #expect(harness.service.translations.keys.sorted() == ["femalebig breasts"])
         #expect(harness.service.display(forKey: "femalebig breasts")?.displayValue == "巨乳（日）")
         // The date check started over from the distant past for the new language.
@@ -116,7 +116,7 @@ import Testing
         await harness.service.fetchUpdates()
 
         #expect(harness.service.loadingState == .failed(.networkingFailed))
-        #expect(harness.service.updatedDate == Samples.releaseDate)
+        #expect(harness.service.metadata.updatedDate == Samples.releaseDate)
         #expect(harness.service.translations.count == 3)
         #expect(try await harness.database.tagTranslationCount() == 3)
     }
@@ -126,7 +126,7 @@ import Testing
         harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: [:])
         await harness.service.fetchUpdates()
         #expect(harness.service.loadingState == .failed(.parseFailed))
-        #expect(harness.service.updatedDate == .distantPast)
+        #expect(harness.service.metadata.updatedDate == .distantPast)
     }
 
     @Test func concurrentCallsShareOneDownload() async throws {

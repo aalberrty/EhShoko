@@ -235,18 +235,6 @@ extension CookieStore {
 // MARK: Writing
 
 extension CookieStore {
-    /// Writes the edited login cookies to every URL of the state's host.
-    public func setCookies(state: CookiesState, trimsSpaces: Bool = true) {
-        for cookieState in state.allCases {
-            let value = trimsSpaces
-                ? cookieState.editingText.trimmingCharacters(in: .whitespaces)
-                : cookieState.editingText
-            for url in state.host.cookieURLs {
-                setOrEditCookie(for: url, name: cookieState.key, value: value)
-            }
-        }
-    }
-
     /// Stores a sign-in cookie on the domain the site gave it, so that `.e-hentai.org` reaches
     /// the forum too, after removing every cookie of that name its host would receive. Lasts
     /// a year, as the site's sign-in cookies do.

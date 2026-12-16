@@ -38,11 +38,6 @@ public final class SearchRootModel {
             .filter { seen.insert($0).inserted }
     }
 
-    /// Recently searched keywords, newest first.
-    public var historySearchKeywords: [SearchKeyword] {
-        historyKeywords.map { SearchKeyword(keyword: $0, title: $0) }
-    }
-
     /// Keeps the three lists current until the calling task is cancelled.
     public func observe() async {
         await withDiscardingTaskGroup { group in
@@ -75,17 +70,6 @@ public final class SearchRootModel {
     }
 
     // MARK: Actions
-
-    public func submit(on stack: StackRouter) {
-        search(keyword, on: stack)
-    }
-
-    /// Pushes the results screen for `keyword` as `Route.typedSearch`, whose results screen
-    /// records the search history.
-    public func search(_ keyword: String, on stack: StackRouter) {
-        self.keyword = keyword
-        stack.push(.typedSearch(keyword: keyword))
-    }
 
     public func removeHistoryKeyword(_ keyword: String) async {
         try? await database.removeSearchKeyword(keyword)

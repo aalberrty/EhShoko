@@ -59,7 +59,7 @@ import Testing
         #expect(model.translatedPagesBytes == 0)
         #expect(!model.isClearingTranslatedPages)
         #expect(!FileManager.default.fileExists(atPath: patch.path(percentEncoded: false)))
-        #expect(try await writer.translatedPageCount(gid: "1", modelSetKey: key) == 0)
+        #expect(try await writer.translatedPageIndices(gid: "1", modelSetKey: key).isEmpty)
     }
 
     // MARK: The private model source

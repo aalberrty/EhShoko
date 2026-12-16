@@ -20,6 +20,14 @@ private final class Flag: Sendable {
 }
 
 extension PreferenceStorage {
+    func contains(_ key: String) -> Bool {
+        defaults.object(forKey: key) != nil
+    }
+
+    func contains(_ key: SettingKey) -> Bool {
+        contains(key.name)
+    }
+
     /// The setting keys that have a stored value.
     var storedSettingKeys: Set<SettingKey> {
         Set(SettingKey.allCases.filter(contains))

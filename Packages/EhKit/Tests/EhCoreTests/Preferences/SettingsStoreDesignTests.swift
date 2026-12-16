@@ -12,7 +12,7 @@ import Testing
     @Test func defaultsAreTheShelfPreset() {
         let store = SettingsStore(storage: .ephemeral())
         #expect(store.designChoices == DesignChoices(preset: .shelf))
-        #expect(store.designPreset == .shelf)
+        #expect(store.designChoices.preset == .shelf)
         #expect(store.designCustom == nil)
         #expect(store.look == .shelf)
         #expect(store.lastPlace == nil)
@@ -24,10 +24,10 @@ import Testing
         let storage = PreferenceStorage.ephemeral()
         let store = SettingsStore(storage: storage)
         store.applyDesignPreset(style)
-        #expect(store.designPreset == style)
+        #expect(store.designChoices.preset == style)
         #expect(store.designChoices == DesignChoices(preset: style))
         #expect(store.designCustom == nil)
-        #expect(SettingsStore(storage: storage).designPreset == style)
+        #expect(SettingsStore(storage: storage).designChoices.preset == style)
     }
 
     @Test func changingOnePartMakesACustomMix() {
@@ -35,7 +35,7 @@ import Testing
         let store = SettingsStore(storage: storage)
         store.applyDesignPreset(.wall)
         store.setDesign(.style(.ledger), for: .list)
-        #expect(store.designPreset == nil)
+        #expect(store.designChoices.preset == nil)
         #expect(store.designList == .ledger)
         var expected = DesignChoices(preset: .wall)
         expected.list = .ledger
@@ -48,7 +48,7 @@ import Testing
         store.setDesign(.bar(.command), for: .bar)
         let mix = store.designChoices
         store.setDesign(.bar(.tabs), for: .bar)
-        #expect(store.designPreset == .shelf)
+        #expect(store.designChoices.preset == .shelf)
         #expect(store.designCustom == mix)
     }
 
@@ -66,7 +66,7 @@ import Testing
         let storage = PreferenceStorage.ephemeral()
         let store = SettingsStore(storage: storage)
         store.restoreCustomDesign()
-        #expect(store.designPreset == .shelf)
+        #expect(store.designChoices.preset == .shelf)
         #expect(storage.storedSettingKeys.isEmpty)
     }
 

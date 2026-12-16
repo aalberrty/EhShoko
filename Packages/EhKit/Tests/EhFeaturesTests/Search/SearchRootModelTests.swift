@@ -74,34 +74,6 @@ import Testing
         ])
     }
 
-    @Test func submittingPushesATypedSearch() {
-        let model = SearchRootModel()
-        let stack = StackRouter()
-        model.keyword = "language:english"
-
-        model.submit(on: stack)
-
-        #expect(stack.path == [.typedSearch(keyword: "language:english")])
-    }
-
-    @Test func pickingAKeywordPushesATypedSearchAndFillsTheField() {
-        let model = SearchRootModel()
-        let stack = StackRouter()
-
-        model.search("f:glasses$", on: stack)
-
-        #expect(model.keyword == "f:glasses$")
-        #expect(stack.path == [.typedSearch(keyword: "f:glasses$")])
-    }
-
-    @Test func searchingTheSameKeywordTwicePushesTwoScreens() {
-        let model = SearchRootModel()
-        let stack = StackRouter()
-        model.search("a", on: stack)
-        model.search("a", on: stack)
-        #expect(stack.path == [.typedSearch(keyword: "a"), .typedSearch(keyword: "a")])
-    }
-
     @Test func aQuickSearchPickIsTakenOnceForTheSurface() {
         let model = SearchRootModel()
         model.showQuickSearch()

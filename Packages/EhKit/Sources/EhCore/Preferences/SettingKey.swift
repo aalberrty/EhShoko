@@ -160,8 +160,4 @@ extension PreferenceStorage {
             defaults.removeObject(forKey: key.name)
         }
     }
-
-    func contains(_ key: SettingKey) -> Bool {
-        contains(key.name)
-    }
 }

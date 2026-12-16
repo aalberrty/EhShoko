@@ -44,40 +44,18 @@ public enum TagTranslationPreparation {
         }
     }
 
-    /// Legacy `displayValue` and `valueImageURL` of one translation.
-    public static func display(of translation: TagTranslation) -> TagTranslationDisplay {
-        let (text, imageURL) = TagMarkdown.display(of: translation.value)
-        return TagTranslationDisplay(displayValue: text, valueImageURL: imageURL)
-    }
-
-    /// What the tag detail sheet shows, or `nil` when the translation has no description text
-    /// (legacy offered the detail only then).
+    /// What the tag detail sheet shows, or `nil` when the translation has no description text.
     public static func detail(of stored: StoredTagTranslation) -> TagDetail? {
-        guard let description = descriptionPlainText(of: stored.translation), !description.isEmpty else {
-            return nil
-        }
+        guard let markdown = stored.translation.description else { return nil }
+        // Tag names are written as code, which is not text: without the back-ticks they are.
+        let description = TagMarkdown.texts(markdown.replacingOccurrences(of: "`", with: " ")).joined()
+        guard !description.isEmpty else { return nil }
         return TagDetail(
             title: stored.displayValue,
             description: description,
-            imageURLs: stored.translation.description.map { TagMarkdown.images($0) } ?? [],
+            imageURLs: TagMarkdown.images(markdown),
             links: stored.translation.linksString.map(TagMarkdown.links) ?? []
         )
-    }
-
-    /// Legacy `descriptionPlainText`: back-ticks become spaces so that tag names written as
-    /// code stay in the text, then every top-level text node is joined without separators.
-    public static func descriptionPlainText(of translation: TagTranslation) -> String? {
-        translation.description.map { TagMarkdown.texts($0.replacingOccurrences(of: "`", with: " ")).joined() }
-    }
-
-    /// Legacy `descriptionImageURLs`.
-    public static func descriptionImageURLs(of translation: TagTranslation) -> [URL] {
-        translation.description.map { TagMarkdown.images($0) } ?? []
-    }
-
-    /// Legacy `links`.
-    public static func links(of translation: TagTranslation) -> [URL] {
-        translation.linksString.map(TagMarkdown.links) ?? []
     }
 }
 
@@ -113,17 +91,5 @@ extension TagTranslationPreparation {
             namespace: translation.namespace, key: translation.key, value: value,
             description: translation.description, linksString: translation.linksString
         )
-    }
-
-    /// Legacy `chtConverted`: converts each translation's value (not its description or links)
-    /// from the Simplified Chinese database. Returns `translations` unchanged when there is no
-    /// preferred language or the converter cannot be created.
-    public static func traditionalChineseConverted(
-        _ translations: [String: TagTranslation], preferredLanguages: [String]
-    ) -> [String: TagTranslation] {
-        guard let converter = traditionalChineseConverter(preferredLanguages: preferredLanguages) else {
-            return translations
-        }
-        return translations.mapValues { traditionalChineseConverted($0, with: converter) }
     }
 }

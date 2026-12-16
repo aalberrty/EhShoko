@@ -174,11 +174,7 @@ import Testing
             store.requiredModelsState == .downloading(ModelTransferProgress(completedBytes: total - 2048, totalBytes: total))
         }
 
-        harness.transport.release(harness.address(of: "LaMa.mlpackage/Data/com.apple.CoreML/weights/weight.bin", in: .lamaManga))
-        store.cancelDownloads()
-        await store.waitUntilIdle()
-        // Three are installed and the fourth's whole files stay on disk.
-        #expect(store.requiredModelsState == .missing(bytes: 2048))
+        await store.deleteAll()
     }
 
     @Test func theSetIsPreparingWhileModelsAreCheckedAndCompiled() async throws {

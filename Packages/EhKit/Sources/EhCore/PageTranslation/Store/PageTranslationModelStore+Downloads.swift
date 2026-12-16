@@ -195,32 +195,6 @@ extension PageTranslationModelStore {
         download([])
     }
 
-    /// Stops every download and deletes what they left. Installed models stay.
-    public func cancelDownloads() {
-        let ids = catalog.artifacts.map(\.id).filter {
-            switch state(of: $0) {
-            case .waiting, .downloading, .paused: true
-            default: intent.artifacts.contains($0)
-            }
-        }
-        isPaused = false
-        intent = ModelDownloadIntent()
-        writeIntent()
-        for id in ids {
-            stop(id)
-            guard let artifact = catalog.artifact(id) else { continue }
-            run(for: id) { store in
-                guard store.records[id] == nil else { return }
-                await store.installer.discardPartialDownloads(of: artifact)
-                // A store is asked first again the next time.
-                store.storesWithout.remove(id)
-                let survey = await store.installer.survey(artifact)
-                store.bytesOnDisk[id] = survey.fetchedBytes(built: store.isBuiltOnDevice(id))
-                store.states[id] = .missing
-            }
-        }
-    }
-
     // MARK: Deleting
 
     /// Deletes models from the device. Whoever has one loaded is told first.

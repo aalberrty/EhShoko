@@ -91,8 +91,6 @@ public final class DesignSetupModel {
         }
     }
 
-    public var draftState: DraftState { Self.state(of: draft) }
-
     /// Whether choosing on step 1 would replace choices made in later steps: the draft is no
     /// longer what the starting point set it to. A line under the tiles says so.
     public var replacesLaterChoices: Bool { draft != startingChoices }

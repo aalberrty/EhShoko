@@ -103,12 +103,4 @@ private typealias T = RequestTesting
             body: #"{"gid":1,"imgkey":"i","method":"imagedispatch","mpvkey":"m","nl":"41234-55","page":10}"#
         )
     }
-
-    @Test(arguments: GalleryHost.allCases)
-    func mpvOriginalImageURLIsRelativeToTheHost(host: GalleryHost) {
-        #expect(
-            T.builder(host).mpvOriginalImageURL(path: "fullimg/2345678/3/abcdef/03.jpg").absoluteString
-                == T.origin(host) + "/fullimg/2345678/3/abcdef/03.jpg"
-        )
-    }
 }

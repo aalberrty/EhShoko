@@ -182,11 +182,6 @@ import Testing
         #expect(decoded == record)
     }
 
-    @Test func theRefusalsFirstFailureIsWhatTheNoteNames() {
-        #expect(PageTranslationDeviceRefusal.chip("A12X").firstFailure == nil)
-        #expect(PageTranslationDeviceRefusal.check([.interrupted, .modelsFailed]).firstFailure == .interrupted)
-    }
-
     // MARK: The memory readings
 
     @Test func theSamplerReadsTheFootprintAndItsPeak() throws {

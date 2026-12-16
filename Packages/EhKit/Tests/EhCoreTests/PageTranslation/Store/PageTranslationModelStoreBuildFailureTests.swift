@@ -96,39 +96,6 @@ import Testing
 
     // MARK: A build that is stopped
 
-    /// Cancelled while it builds: nothing is installed, the downloads stay, and asking
-    /// again builds without fetching anything a second time.
-    @Test func aCancelledBuildKeepsWhatWasDownloaded() async throws {
-        let harness = publicUser()
-        let gate = harness.builder.hold()
-        let store = harness.store
-        await store.refresh()
-        store.download([.k2xl])
-        await waitUntil("the build has started") { harness.builder.calls.count == 1 }
-        // No state of its own: a build is a part of installing.
-        #expect(store.state(of: .k2xl) == .installing)
-
-        store.cancelDownloads()
-        await store.waitUntilIdle()
-
-        #expect(store.state(of: .k2xl) == .missing)
-        #expect(store.records[.k2xl] == nil)
-        #expect(harness.exists("source/model.safetensors", in: .k2xl))
-        #expect(harness.leftInBuildFolder().isEmpty)
-        #expect(store.bytesToDownload(for: [.k2xl]) == 0)
-        gate.finish()
-        harness.builder.stopHolding()
-        harness.transport.clearRequests()
-
-        store.download([.k2xl])
-        await store.waitUntilIdle()
-
-        #expect(store.state(of: .k2xl) == .installed)
-        #expect(harness.transport.requests.isEmpty)
-        #expect(harness.builder.calls.count == 2)
-        #expect(harness.files(in: .k2xl) == StoreBuildSamples.installedFiles)
-    }
-
     /// Deleted while it builds: everything of it goes.
     @Test func deletingWhileItBuildsRemovesEverything() async throws {
         let harness = publicUser()

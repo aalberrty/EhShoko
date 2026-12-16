@@ -138,12 +138,6 @@ public actor PageTranslationPatchStore {
         evictIfNeeded()
     }
 
-    /// Removes one gallery's patch files.
-    public func removeGallery(gid: String) {
-        try? fileManager.removeItem(at: galleryFolder(gid))
-        knownSize = nil
-    }
-
     /// Removes every patch file (Settings' Clear).
     public func removeAll() {
         try? fileManager.removeItem(at: directory)

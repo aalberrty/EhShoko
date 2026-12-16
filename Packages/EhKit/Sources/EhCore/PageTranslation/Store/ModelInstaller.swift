@@ -234,13 +234,6 @@ actor ModelInstaller {
         ModelFiles.remove(layout.folder(of: artifact))
     }
 
-    /// Removes what unfinished downloads of `artifact` left, keeping files that are whole.
-    func discardPartialDownloads(of artifact: ModelArtifact) {
-        for file in artifact.files + (artifact.build?.files ?? []) {
-            downloader.discard(ModelFileJob(artifact: artifact.id, file: file, sources: []))
-        }
-    }
-
     // MARK: What was asked for
 
     func intent() -> ModelDownloadIntent {

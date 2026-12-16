@@ -37,12 +37,6 @@ extension EhRequestBuilder {
             imgkey: mpvImageKey, mpvkey: mpvKey, nl: skipServerIdentifier
         ))
     }
-
-    /// The original image URL from an `imagedispatch` response's `lf` path, which is
-    /// relative to the selected host.
-    public func mpvOriginalImageURL(path: String) -> URL {
-        hostURL.appendingPathComponent(path)
-    }
 }
 
 private struct MPVImageDispatchBody: Encodable {

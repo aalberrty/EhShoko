@@ -22,16 +22,6 @@ import Observation
 ///   lands while the end is still visible, and after `retryLoadMore()`.
 @Observable
 public final class GalleryListModel {
-    /// What the list area shows.
-    public enum Phase: Equatable, Sendable {
-        /// The source requires login and the user is not logged in; nothing was requested.
-        case notLoggedIn
-        case loading
-        /// The first page failed, or came back empty (`.notFound`).
-        case failed(AppError)
-        case content
-    }
-
     /// The row after the last gallery.
     public enum FooterPhase: Equatable, Sendable {
         /// More pages follow.
@@ -98,12 +88,6 @@ public final class GalleryListModel {
     }
 
     // MARK: Derived state
-
-    public var phase: Phase {
-        if needsLogin { return .notLoggedIn }
-        if let error = loadingState.failed { return .failed(error) }
-        return entries.isEmpty ? .loading : .content
-    }
 
     public var footerPhase: FooterPhase {
         switch footerState {
