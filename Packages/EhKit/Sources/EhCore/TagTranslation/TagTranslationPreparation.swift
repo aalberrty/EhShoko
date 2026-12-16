@@ -48,13 +48,13 @@ public enum TagTranslationPreparation {
     public static func detail(of stored: StoredTagTranslation) -> TagDetail? {
         guard let markdown = stored.translation.description else { return nil }
         // Tag names are written as code, which is not text: without the back-ticks they are.
-        let description = TagMarkdown.texts(markdown.replacingOccurrences(of: "`", with: " ")).joined()
+        let description = TagMarkdown(markdown.replacingOccurrences(of: "`", with: " ")).texts.joined()
         guard !description.isEmpty else { return nil }
         return TagDetail(
             title: stored.displayValue,
             description: description,
-            imageURLs: TagMarkdown.images(markdown),
-            links: stored.translation.linksString.map(TagMarkdown.links) ?? []
+            imageURLs: TagMarkdown(markdown).images,
+            links: stored.translation.linksString.map { TagMarkdown($0).links } ?? []
         )
     }
 }

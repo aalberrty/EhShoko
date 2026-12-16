@@ -65,7 +65,7 @@ import Testing
 
     @Test func fastPathAgreesWithParser() {
         for value in ["巨乳", "  巨乳  ", "Big Breasts", "1号", "#tag", "- x", "Ｆｕｌｌ　ｃｏｌｏｒ"] {
-            let parsed = TagMarkdown.texts(value).first ?? value
+            let parsed = TagMarkdown(value).texts.first ?? value
             #expect(TagMarkdown.display(of: value).text == parsed, "\(value)")
         }
         #expect(TagMarkdown.plainParagraphText("  巨乳 ") == "巨乳")
@@ -108,6 +108,13 @@ import Testing
             == ["https://ehgt.org/b5/24/b524.jpg", "https://ehgt.org/12/6e/126e.jpg"])
         #expect(detail.links.map(\.absoluteString)
             == ["https://twitter.com/miku7zu7", "https://www.pixiv.net/users/2405344"])
+    }
+
+    @Test func tildesAndAddressesInTheTextStayText() throws {
+        let description = "《大叔成为剑圣~弟子们不肯放过我~》\nhttps://a.example/b someone@mail.example"
+        let detail = try #require(made(description: description, links: "https://a.example/b"))
+        #expect(detail.description == "《大叔成为剑圣~弟子们不肯放过我~》https://a.example/b someone@mail.example")
+        #expect(detail.links.isEmpty)
     }
 
     @Test(arguments: [nil, "", "![图](https://ehgt.org/a.jpg)"])
