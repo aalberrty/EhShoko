@@ -6,7 +6,6 @@ import EhTestSupport
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct GalleryDetailLoadingTests {
     @Test func initDoesNoWork() async throws {
         let env = try await DetailEnvironment()
@@ -18,12 +17,7 @@ import Testing
 
     @Test func showsStoredContentThenTheFreshPage() async throws {
         let env = try await DetailEnvironment()
-        let stored = GalleryDetail(
-            gid: DetailEnvironment.gid, title: "Stored title", isFavorited: false, visibility: .yes, rating: 3,
-            userRating: 2.5, ratingCount: 1, category: .nonH, language: .japanese, uploader: "Stored uploader",
-            postedDate: .now, coverURL: nil, favoritedCount: 1, pageCount: 156, sizeCount: 1, sizeType: "MiB",
-            torrentCount: 0
-        )
+        let stored = DetailEnvironment.storedDetail(title: "Stored title")
         try await env.database.saveDetail(stored, state: GalleryState(gid: DetailEnvironment.gid, tags: [
             GalleryTag(rawNamespace: "female", contents: [
                 .init(rawNamespace: "female", text: "stored", isVotedUp: false, isVotedDown: false, backgroundColor: nil)
@@ -153,7 +147,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailGreetingTests {
     @Test func greetingIsStoredAndAnnouncedWhenEnabled() async throws {
         let env = try await DetailEnvironment()
@@ -182,7 +175,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailIntentTests {
     @Test func readIntentOpensTheReaderAtThePage() async throws {
         let env = try await DetailEnvironment()
@@ -215,7 +207,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailTagTranslationTests {
     private func seedTranslation(_ env: DetailEnvironment) async throws {
         let translation = TagTranslation(

@@ -8,11 +8,7 @@ import Testing
 @Suite struct ReaderTranslationOverlayTests {
     /// A reader at page 5 with Translate on, page 5 translated, and the log cleared.
     private func translatedModel(_ harness: ReaderTranslationHarness) async throws -> ReaderModel {
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
-        model.toggleTranslation()
-        await eventually { model.translation.isOn }
+        let model = try await harness.translatingModel(initialPage: 5)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
         await eventually { model.translation.status == .translated }
         harness.clearLog()

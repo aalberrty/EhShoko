@@ -5,13 +5,12 @@ import Foundation
 import Testing
 
 /// A favourites folder drops the galleries removed or moved away from this list.
-@MainActor
 @Suite struct GalleryListFavoritesTests {
     private func loadedFolder(_ folder: Int) async throws -> (ListTestEnvironment, GalleryListModel) {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.favorites))
-        let model = env.make { GalleryListModel(source: .favorites(category: folder, keyword: "", sortOrder: nil)) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList(
+            .favorites(category: folder, keyword: "", sortOrder: nil), serving: ListFixture.favorites
+        )
         #expect(model.entries.count > 3)
         return (env, model)
     }
@@ -52,9 +51,7 @@ import Testing
 
     @Test func otherListsKeepTheirRows() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         let ids = model.entries.map(\.id)
 
         model.applyFavoriteChanges([ids[0]: .removed])

@@ -127,7 +127,6 @@ nonisolated enum AppFixture {
 }
 
 /// Polls `condition` on the main actor until it holds, failing after `timeout`.
-@MainActor
 func shellWaitUntil(
     timeout: Duration = .seconds(60), sourceLocation: SourceLocation = #_sourceLocation,
     _ condition: () -> Bool
@@ -140,24 +139,5 @@ func shellWaitUntil(
             return
         }
         try? await Task.sleep(for: .milliseconds(5))
-    }
-}
-
-/// A clock whose sleeps return at once (unless cancelled). `ImmediateClock` yields through
-/// background-priority tasks, which a busy machine can starve for seconds.
-nonisolated struct ShellInstantClock: Clock {
-    struct Instant: InstantProtocol {
-        var offset: Duration = .zero
-
-        func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
-        func duration(to other: Instant) -> Duration { other.offset - offset }
-        static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
-    }
-
-    var now: Instant { Instant() }
-    var minimumResolution: Duration { .zero }
-
-    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
-        try Task.checkCancellation()
     }
 }

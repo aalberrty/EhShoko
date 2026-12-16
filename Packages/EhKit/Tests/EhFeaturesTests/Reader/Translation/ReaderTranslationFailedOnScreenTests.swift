@@ -6,18 +6,9 @@ import Testing
 /// `failedPagesOnScreen` and the status it gives: Ledger's warning mark, every design's line
 /// with Try again for a failure of any page on screen, and what Try again asks for.
 @Suite struct ReaderTranslationFailedOnScreenTests {
-    private func translatingModel(_ harness: ReaderTranslationHarness, page: Int) async throws -> ReaderModel {
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: page)
-        model.toggleTranslation()
-        await eventually { model.translation.isOn }
-        return model
-    }
-
     @Test func aFailedCurrentPageIsMarkedUntilRetryTranslatesIt() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 5)
+        let model = try await harness.translatingModel(initialPage: 5)
         #expect(model.translation.failedPageOnScreen == nil)
 
         harness.service.yield(5, .failed(.pipelineFailed))
@@ -33,7 +24,7 @@ import Testing
 
     @Test func theOtherPageOfASpreadIsMarkedAndLeavingItClearsTheMark() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
 
         harness.service.yield(4, .translated(ReaderTranslationHarness.overlay(4)))
@@ -55,7 +46,7 @@ import Testing
 
     @Test func theNearestFailedPageIsNamed() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
 
         harness.service.yield(5, .failed(.pipelineFailed))
@@ -66,7 +57,7 @@ import Testing
 
     @Test func turningTranslateOffClearsTheMark() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 5)
+        let model = try await harness.translatingModel(initialPage: 5)
         harness.service.yield(5, .failed(.pipelineFailed))
         await eventually { model.translation.failedPageOnScreen == 5 }
 
@@ -77,7 +68,7 @@ import Testing
 
     @Test func aPageWhoseOverlayCannotBeShownIsMarked() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 5)
+        let model = try await harness.translatingModel(initialPage: 5)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
         await eventually { model.translationOverlay(at: 5) != nil }
 
@@ -91,7 +82,7 @@ import Testing
 
     @Test func theOtherPagesFailureWaitsWhileTheCurrentPageHasSomethingToSay() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
 
         harness.service.yield(4, .translating)
@@ -113,7 +104,7 @@ import Testing
 
     @Test func aSkippedCurrentPageGivesTheLineToTheOtherPage() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
 
         harness.service.yield(4, .skipped)
@@ -123,7 +114,7 @@ import Testing
 
     @Test func tryAgainAsksForEveryFailedPageOnScreen() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
         harness.service.yield(4, .failed(.pipelineFailed))
         harness.service.yield(5, .failed(.pipelineFailed))
@@ -137,7 +128,7 @@ import Testing
 
     @Test func tryAgainAsksForTheOtherPageAlone() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
         harness.service.yield(4, .translated(ReaderTranslationHarness.overlay(4)))
         harness.service.yield(5, .failed(.pipelineFailed))
@@ -152,7 +143,7 @@ import Testing
 
     @Test func tryAgainIncludesAnOtherPageWhoseOverlayCannotBeShown() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
         harness.service.yield(4, .translated(ReaderTranslationHarness.overlay(4)))
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
@@ -170,7 +161,7 @@ import Testing
 
     @Test func aTurnAndTranslateOffClearTheOtherPagesFailure() async throws {
         let harness = try ReaderTranslationHarness()
-        let model = try await translatingModel(harness, page: 4)
+        let model = try await harness.translatingModel(initialPage: 4)
         model.pagesOnScreenDidChange([4, 5])
         harness.service.yield(4, .translated(ReaderTranslationHarness.overlay(4)))
         harness.service.yield(5, .failed(.pipelineFailed))

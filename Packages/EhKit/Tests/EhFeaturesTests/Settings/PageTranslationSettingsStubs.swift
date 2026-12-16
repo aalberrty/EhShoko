@@ -173,7 +173,6 @@ nonisolated final class TranslationStubTransport: ModelTransport {
 
 /// The store, its folder and its transport, with the private store set up unless told
 /// otherwise.
-@MainActor
 final class TranslationStoreHarness {
     let root = TranslationSamples.temporaryFolder()
     let transport = TranslationStubTransport()
@@ -272,6 +271,15 @@ final class TranslationStoreHarness {
         await eventually("the models copied in are installed") {
             self.copied.allSatisfy { self.store.state(of: $0) == .installed }
         }
+    }
+
+    /// The default set installed, the downloads of `held` kept from arriving, and a loaded model.
+    func loadedModel(holding held: ModelArtifactID...) async throws -> PageTranslationSettingsModel {
+        try await installDefaultSet()
+        for id in held { hold(id) }
+        let model = makeModel()
+        await model.load()
+        return model
     }
 
     /// The Translation screen's model over this store and settings, with the page cache's

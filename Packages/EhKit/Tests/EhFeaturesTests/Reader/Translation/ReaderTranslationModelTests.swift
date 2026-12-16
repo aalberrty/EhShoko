@@ -10,9 +10,7 @@ import Testing
 @Suite struct ReaderTranslationModelTests {
     @Test func aNewReaderIsOffAndAsksTheServiceForNothing() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 3)
+        let model = try await harness.readyModel(initialPage: 3)
         model.currentPageDidChange(4)
         await readerSettle()
 
@@ -65,11 +63,7 @@ import Testing
 
     @Test func aSecondReaderOfTheSameGalleryIsOffAgainAndShowsTheCount() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let first = await harness.openedModel()
-        first.toggleTranslation()
-        await eventually { first.translation.isOn }
+        let first = try await harness.translatingModel()
         try await harness.storeTranslations(of: [1, 2])
         first.close()
 
@@ -81,9 +75,7 @@ import Testing
 
     @Test func aPressTurnsTranslateOnAndAsksForThePagesAroundTheCurrentOne() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
+        let model = try await harness.readyModel(initialPage: 5)
 
         model.toggleTranslation()
         await eventually { model.translation.isOn }
@@ -100,9 +92,7 @@ import Testing
 
     @Test func storedPagesAreShownBeforeTheModelsHaveLoaded() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
+        let model = try await harness.readyModel(initialPage: 5)
         model.toggleTranslation()
         await eventually { harness.service.lastWindow != nil }
         harness.clearLog()
@@ -164,9 +154,7 @@ import Testing
 
     @Test func nothingIsAskedOnTheClosingPage() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 10)
+        let model = try await harness.readyModel(initialPage: 10)
         model.toggleTranslation()
         await eventually { harness.service.lastWindow != nil }
         harness.service.yield(10, .translating)
@@ -185,9 +173,7 @@ import Testing
 
     @Test func closeCancelsEverything() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
+        let model = try await harness.readyModel(initialPage: 5)
         model.toggleTranslation()
         await eventually { harness.service.lastWindow != nil }
         harness.clearLog()

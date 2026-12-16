@@ -4,7 +4,6 @@ import EhNetworking
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct CommentsModelTests {
     private func makeModel(
         _ env: DetailEnvironment, scrollTo commentID: String? = nil
@@ -206,10 +205,13 @@ import Testing
         #expect(env.requests("GET", path: "/g/31338/cafe/").count == 1)
     }
 
-    @Test func redirectMovesAnUnknownGalleryLinkToTheSelectedHost() async throws {
+    @Test(arguments: [(true, "exhentai.org"), (false, "e-hentai.org")])
+    func anUnknownGalleryLinkMovesToTheSelectedHostOnlyWhenRedirecting(
+        redirects: Bool, host: String
+    ) async throws {
         let env = try await DetailEnvironment()
         env.settings.galleryHost = .exhentai
-        env.settings.redirectsLinksToSelectedHost = true
+        env.settings.redirectsLinksToSelectedHost = redirects
         let (_, model) = await makeModel(env)
         env.transport.on(.path("/g/31338/cafe/"), reply: .fixture("Parser/Gallery/GalleryDetail.html"))
         let requestsBefore = env.transport.requests.count
@@ -219,7 +221,7 @@ import Testing
         await eventually { !stack.isAtRoot }
 
         let resolved = env.transport.requests.dropFirst(requestsBefore).compactMap(\.url)
-        #expect(resolved.map { $0.host() } == ["exhentai.org"])
+        #expect(resolved.map { $0.host() } == [host])
     }
 
     @Test func redirectMovesAStoredGalleryToTheSelectedHost() async throws {
@@ -238,21 +240,6 @@ import Testing
             return
         }
         #expect(gallery.galleryURL?.absoluteString == "https://exhentai.org/g/999/tok/")
-    }
-
-    @Test func redirectOffKeepsTheLinkedHost() async throws {
-        let env = try await DetailEnvironment()
-        env.settings.galleryHost = .exhentai
-        let (_, model) = await makeModel(env)
-        env.transport.on(.path("/g/31338/cafe/"), reply: .fixture("Parser/Gallery/GalleryDetail.html"))
-        let requestsBefore = env.transport.requests.count
-
-        let stack = StackRouter()
-        model.openLink(URL(string: "https://e-hentai.org/g/31338/cafe/")!, on: stack)
-        await eventually { !stack.isAtRoot }
-
-        let resolved = env.transport.requests.dropFirst(requestsBefore).compactMap(\.url)
-        #expect(resolved.map { $0.host() } == ["e-hentai.org"])
     }
 
     @Test func resolutionFailureShowsTheError() async throws {

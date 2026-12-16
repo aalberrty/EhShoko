@@ -26,10 +26,7 @@ import Testing
 
     @Test func choosingAMissingModelDownloadsItAndAppliesOnceInstalled() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .galTransl4B)
 
         await model.choose(.translator(.galTransl4B))
 
@@ -110,10 +107,7 @@ import Testing
 
     @Test func choosingTheCurrentModelAgainGivesUpTheOneThatWaited() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .galTransl4B)
         await model.choose(.translator(.galTransl4B))
         await eventually("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
 
@@ -127,11 +121,7 @@ import Testing
 
     @Test func choosingAnotherMissingModelGivesUpTheFirst() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.v4s)
-        harness.hold(.yolo26s)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .v4s, .yolo26s)
         await model.choose(.detector(.v4s))
         await eventually("the first detector is being fetched") { harness.isWaiting(.v4s) }
 

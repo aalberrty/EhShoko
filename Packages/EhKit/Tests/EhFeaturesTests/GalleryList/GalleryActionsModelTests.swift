@@ -6,7 +6,6 @@ import EhNetworking
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct GalleryActionsModelTests {
     private let settings = SettingsStore(defaults: UserDefaults(suiteName: "F5Tests-\(UUID().uuidString)")!)
 

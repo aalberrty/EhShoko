@@ -19,7 +19,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct PreviewsModelTests {
     private func makeModel(
         _ env: DetailEnvironment, pageCount: Int = 156, known: [Int: URL] = [:]

@@ -101,9 +101,7 @@ import Testing
     /// A reader on page 1 with Translate on, whose page waits for the models.
     private func gettingReady() async throws -> (ReaderTranslationHarness, ReaderModel) {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel()
+        let model = try await harness.readyModel()
         model.toggleTranslation()
         await eventually { harness.service.lastWindow != nil }
         harness.service.yield(1, .loadingModels)
@@ -122,7 +120,6 @@ import Testing
 
 /// Waits for `condition`, letting the test clock wake sleeps that are due without moving it:
 /// a sleep that starts after the clock reached its deadline waits for the clock's next turn.
-@MainActor
 private func clockEventually(
     _ clock: TestClock<Duration>,
     sourceLocation: SourceLocation = #_sourceLocation,

@@ -2,7 +2,6 @@
 import Observation
 import Testing
 
-@MainActor
 struct ObservedValuesTests {
     @Observable
     final class Counter {

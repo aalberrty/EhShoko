@@ -5,7 +5,6 @@ import Foundation
 import Testing
 
 /// What opened the reader, for the zoom that grows out of it.
-@MainActor
 @Suite struct GalleryDetailReaderOriginTests {
     @Test func readOpensFromTheReadButton() async throws {
         let env = try await DetailEnvironment()

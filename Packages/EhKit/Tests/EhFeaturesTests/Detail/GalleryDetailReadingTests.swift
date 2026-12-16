@@ -20,7 +20,6 @@ import Testing
 }
 
 /// Unread, in progress or finished, and what the Read button opens.
-@MainActor
 @Suite struct GalleryDetailReadingTests {
     private func model(progress: Int?, _ env: DetailEnvironment) async throws -> GalleryDetailModel {
         if let progress {
@@ -91,7 +90,6 @@ import Testing
 }
 
 /// The one-tap Favourite and the folder menu on the gallery page.
-@MainActor
 @Suite struct GalleryDetailFavoriteTests {
     private func loggedInModel(_ env: DetailEnvironment, reply: StubTransport.Reply = .status(200)) async
         -> GalleryDetailModel {
@@ -145,7 +143,6 @@ import Testing
 }
 
 /// What the figures bar and the More menu ask of the model.
-@MainActor
 @Suite struct GalleryDetailDerivedTests {
     @Test func favoritedFollowsTheLoadedPage() async throws {
         let env = try await DetailEnvironment()

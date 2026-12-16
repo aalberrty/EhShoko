@@ -8,17 +8,7 @@ import Testing
 
 /// Opening a gallery: what the screen waits for, what it writes, and which answer wins when
 /// two are on their way.
-@MainActor
 @Suite struct GalleryDetailOpeningTests {
-    private func storedDetail(title: String) -> GalleryDetail {
-        GalleryDetail(
-            gid: DetailEnvironment.gid, title: title, isFavorited: false, visibility: .yes, rating: 3,
-            userRating: 2.5, ratingCount: 1, category: .nonH, language: .japanese, uploader: "Stored uploader",
-            postedDate: .now, coverURL: nil, favoritedCount: 1, pageCount: 156, sizeCount: 1, sizeType: "MiB",
-            torrentCount: 0
-        )
-    }
-
     /// The detail fixture with its second comment repeated `count` times, each under its own id.
     private func pageWithManyComments(_ count: Int) throws -> Data {
         let fixture = try Fixture.string("Parser/Gallery/GalleryDetail.html")
@@ -34,7 +24,7 @@ import Testing
     @Test func theRequestGoesOutWithoutWaitingForWhatIsStored() async throws {
         let env = try await DetailEnvironment()
         try await env.database.saveDetail(
-            storedDetail(title: "Stored title"), state: GalleryState(gid: DetailEnvironment.gid)
+            DetailEnvironment.storedDetail(title: "Stored title"), state: GalleryState(gid: DetailEnvironment.gid)
         )
         env.serveDetail()
         let model = env.makeDetailModel()

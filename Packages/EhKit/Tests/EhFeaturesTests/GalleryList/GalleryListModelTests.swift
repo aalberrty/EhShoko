@@ -9,8 +9,7 @@ import Testing
 @Suite struct GalleryListModelTests {
     @Test func firstLoadShowsTheFirstPage() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
+        let model = env.list()
         #expect(model.phase == .loading)
 
         await model.loadIfNeeded()
@@ -50,9 +49,7 @@ import Testing
 
     @Test func appendedDuplicatesAreDropped() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         let galleries = model.entries.galleries
 
         await model.loadMore()
@@ -192,9 +189,7 @@ import Testing
 
     @Test func aCallerCancelledBeforeLoadingMoreStartsNothing() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
 
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -316,10 +311,7 @@ import Testing
 
     @Test func listsThatNeedLoginRequestNothingUntilLoggedIn() async throws {
         let env = try ListTestEnvironment(loggedIn: false)
-        env.transport.on(.any, reply: .fixture(ListFixture.watched))
-        let model = env.make { GalleryListModel(source: .watched(keyword: "")) }
-
-        await model.loadIfNeeded()
+        let model = await env.loadedList(.watched(keyword: ""), serving: ListFixture.watched)
         await model.refresh()
         #expect(model.phase == .notLoggedIn)
         #expect(env.transport.requests.isEmpty)
@@ -331,9 +323,7 @@ import Testing
 
     @Test func titleFilterNarrowsVisibleGalleries() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         let title = try #require(model.entries.galleries.first?.title)
 
         model.titleFilter = title.uppercased()
@@ -345,9 +335,7 @@ import Testing
 
     @Test func resetSwitchesSourceAndLoadsAgain() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.watched))
-        let model = env.make { GalleryListModel(source: .watched(keyword: "")) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList(.watched(keyword: ""), serving: ListFixture.watched)
         let request = model.loadRequest
 
         model.reset(to: .watched(keyword: "language:english"))

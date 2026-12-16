@@ -25,7 +25,7 @@ import Testing
             $0.settings = settings
             $0.clipboardClient = clipboard
             $0.clipboardChangeCountStore = changeCounts
-            $0.continuousClock = ShellInstantClock()
+            $0.continuousClock = InstantClock()
         } operation: {
             DeepLinkModel(router: router)
         }

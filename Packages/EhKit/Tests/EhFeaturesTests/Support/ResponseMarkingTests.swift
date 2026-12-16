@@ -11,7 +11,6 @@ import Testing
 /// The loads whose signposts mark the response's arrival run their requests where the client
 /// can tell them: with `ResponseArrival.observer` bound. (What the observer records is a
 /// signpost, which a test cannot read; `PerformanceSignpostsTests` covers that half.)
-@MainActor
 @Suite struct ResponseMarkingTests {
     /// Answers every request with `fixture` and notes whether an observer was bound when it
     /// was asked.

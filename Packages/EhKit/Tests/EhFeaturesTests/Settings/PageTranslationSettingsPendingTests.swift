@@ -11,10 +11,7 @@ import Testing
 
     @Test func aPendingChoiceIsKeptUntilItsInstallAppliesIt() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .galTransl4B)
 
         await model.choose(.translator(.galTransl4B))
 
@@ -27,10 +24,7 @@ import Testing
 
     @Test func choosingTheCurrentModelAgainForgetsTheKeptChoice() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .galTransl4B)
         await model.choose(.translator(.galTransl4B))
 
         await model.choose(.translator(.jmtFast1))
@@ -40,11 +34,7 @@ import Testing
 
     @Test func choosingAnotherMissingModelReplacesTheKeptChoice() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.v4s)
-        harness.hold(.yolo26s)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .v4s, .yolo26s)
         await model.choose(.detector(.v4s))
         #expect(harness.settings.pageTranslationPendingDetector == .v4s)
 
@@ -57,10 +47,7 @@ import Testing
 
     @Test func aDownloadThatEndsWithoutAnInstallForgetsTheKeptChoice() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .galTransl4B)
         await model.choose(.translator(.galTransl4B))
         await eventually("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
 

@@ -11,7 +11,6 @@ import Synchronization
 import Testing
 
 /// An `AppModel` whose launch steps are stubs that log what they see.
-@MainActor
 final class LaunchHarness {
     enum StubError: Error { case cannotOpen, cannotDrop }
 
@@ -58,7 +57,7 @@ final class LaunchHarness {
             }
             $0.settings = settings
             $0.date = clock.generator
-            $0.continuousClock = ShellInstantClock()
+            $0.continuousClock = InstantClock()
             $0.applicationClient = AppFixture.application(isPad: isPad, alternateIconName: alternateIconName, events: events)
             $0.domainFronting = AppFixture.domainFronting(events: events)
             $0.biometricsClient = biometrics

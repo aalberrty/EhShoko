@@ -8,7 +8,6 @@ import EhTestSupport
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct SearchSurfaceModelTests {
     let settings = SettingsStore(defaults: UserDefaults(suiteName: "F5Tests-\(UUID().uuidString)")!)
     let cookies = CookieStore(storage: InMemoryCookieStorage())

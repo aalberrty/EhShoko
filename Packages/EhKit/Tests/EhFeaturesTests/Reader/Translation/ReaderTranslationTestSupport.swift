@@ -99,6 +99,21 @@ final class ReaderTranslationHarness {
         return model
     }
 
+    /// A started reader with the default set installed and every image address stored.
+    func readyModel(initialPage: Int? = nil) async throws -> ReaderModel {
+        try await models.installDefaultSet()
+        try await storeImageURLs()
+        return await openedModel(initialPage: initialPage)
+    }
+
+    /// The same, with Translate on.
+    func translatingModel(initialPage: Int? = nil) async throws -> ReaderModel {
+        let model = try await readyModel(initialPage: initialPage)
+        model.toggleTranslation()
+        await eventually { model.translation.isOn }
+        return model
+    }
+
     /// Stored text for `pages` under the key of the models the store resolves to.
     func storeTranslations(of pages: [Int]) async throws {
         let key = try #require(models.store.resolvedModelSet?.key)

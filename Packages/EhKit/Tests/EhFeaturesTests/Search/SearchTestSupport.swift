@@ -39,13 +39,7 @@ nonisolated struct NoWaitClock: Clock {
 
 /// A clock that only moves when the test calls `advance(by:)`.
 nonisolated final class ManualClock: Clock, Sendable {
-    struct Instant: InstantProtocol {
-        var offset: Duration
-
-        func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
-        func duration(to other: Instant) -> Duration { other.offset - offset }
-        static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
-    }
+    typealias Instant = InstantClock.Instant
 
     private struct Sleeper {
         let deadline: Instant

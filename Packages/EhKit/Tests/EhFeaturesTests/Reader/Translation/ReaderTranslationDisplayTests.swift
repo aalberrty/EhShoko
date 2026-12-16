@@ -68,9 +68,7 @@ import Testing
 
     @Test func thePagesOnScreenAreKeptFromBeforeThePress() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 2)
+        let model = try await harness.readyModel(initialPage: 2)
         // Off: the engine says what it shows, and nothing is asked of anyone.
         model.pagesOnScreenDidChange([2, 3])
         await readerSettle()

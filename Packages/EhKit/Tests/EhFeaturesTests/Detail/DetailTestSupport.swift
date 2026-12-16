@@ -11,7 +11,6 @@ import Testing
 
 /// Everything a detail-feature model reads, faked: a stub transport serving fixtures, an
 /// in-memory database, in-memory cookies, private preference stores and an immediate clock.
-@MainActor
 struct DetailEnvironment {
     static let gid = "2725078"
     static let token = "abcdef0123"
@@ -40,6 +39,16 @@ struct DetailEnvironment {
     )
 
     static let exhentaiGallery = gallery.moved(to: URL(string: "https://exhentai.org/g/2725078/abcdef0123/")!)
+
+    /// The gallery's detail as an earlier visit stored it.
+    static func storedDetail(title: String, jpnTitle: String? = nil, userRating: Float = 2.5) -> GalleryDetail {
+        GalleryDetail(
+            gid: gid, title: title, jpnTitle: jpnTitle, isFavorited: false, visibility: .yes, rating: 3,
+            userRating: userRating, ratingCount: 1, category: .nonH, language: .japanese,
+            uploader: "Stored uploader", postedDate: .now, coverURL: nil, favoritedCount: 1, pageCount: 156,
+            sizeCount: 1, sizeType: "MiB", torrentCount: 0
+        )
+    }
 
     /// Runs `body` with this environment's dependencies; models created inside keep them.
     func with<R>(_ body: () throws -> R) rethrows -> R {
@@ -115,21 +124,13 @@ struct DetailEnvironment {
 
 /// A clock whose sleeps end at once. `ImmediateClock` yields through background-priority tasks,
 /// which starve while the machine is busy; this one only checks for cancellation.
-struct InstantClock: Clock {
+nonisolated struct InstantClock: Clock {
     struct Instant: InstantProtocol {
         var offset: Duration
 
-        func advanced(by duration: Duration) -> Instant {
-            Instant(offset: offset + duration)
-        }
-
-        func duration(to other: Instant) -> Duration {
-            other.offset - offset
-        }
-
-        static func < (lhs: Instant, rhs: Instant) -> Bool {
-            lhs.offset < rhs.offset
-        }
+        func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
+        func duration(to other: Instant) -> Duration { other.offset - offset }
+        static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
     }
 
     var now: Instant { Instant(offset: .zero) }

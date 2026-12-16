@@ -3,7 +3,6 @@ import EhModels
 import Testing
 
 /// Which row the Index's iPad column shows as chosen for the stack's first entry.
-@MainActor
 @Suite struct LedgerIndexPlaceTests {
     @Test func anEmptyPathChoosesFrontPage() {
         #expect(LedgerIndexPlace(base: nil) == .list(.frontpage))

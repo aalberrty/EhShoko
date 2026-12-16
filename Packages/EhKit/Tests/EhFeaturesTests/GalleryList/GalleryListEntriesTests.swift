@@ -9,10 +9,7 @@ import Testing
 @Suite struct GalleryListEntriesTests {
     @Test func entriesCarryParsedTitlesAndLanguageCodes() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
 
         let entry = try #require(model.entries.first { $0.gallery.title == "[ROM宅 (ROM)] せめぱん3 (ドラゴンボールGT) [DL版]" })
         #expect(entry.title.core == "せめぱん3")
@@ -120,9 +117,7 @@ import Testing
 
     @Test func cursorListsPublishNoPageStarts() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         #expect(model.pageStarts.isEmpty)
     }
 

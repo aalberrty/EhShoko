@@ -5,7 +5,6 @@ import Foundation
 import Testing
 
 /// Entries carry the stored reading progress of their gallery, read once per page mapped.
-@MainActor
 @Suite struct ReadingProgressEntriesTests {
     @Test func aListPageCarriesTheProgressOfItsGalleries() async throws {
         let env = try ListTestEnvironment()
@@ -26,9 +25,7 @@ import Testing
     /// mapped afterwards reads the progress as it is then.
     @Test func progressIsReadWhenThePageIsMapped() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         let before = model.entries
         #expect(before.allSatisfy { $0.readingProgress == nil })
 

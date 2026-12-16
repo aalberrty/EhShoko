@@ -312,7 +312,6 @@ import Testing
 
 // MARK: - Support
 
-@MainActor
 private struct OfferHarness {
     let defaults: CountingDefaults
     let store: SettingsStore

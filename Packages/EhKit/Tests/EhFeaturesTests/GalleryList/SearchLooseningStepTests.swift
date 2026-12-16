@@ -4,7 +4,6 @@ import Foundation
 import Testing
 @testable import EhFeatures
 
-@MainActor
 @Suite struct SearchLooseningStepTests {
     private func store(_ configure: (inout Filter) -> Void) -> FilterStore {
         let store = FilterStore(defaults: UserDefaults(suiteName: "Loosening-\(UUID().uuidString)")!)

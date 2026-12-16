@@ -2,7 +2,6 @@ import EhFeatures
 import EhTestSupport
 import Testing
 
-@MainActor
 @Suite struct CommentItemUploaderTests {
     /// The site gives the uploader's comment the id "0".
     @Test func theUploadersCommentIsMarked() async throws {

@@ -5,11 +5,7 @@ import Testing
 
 @Suite struct AppRouterTests {
     private func makeGallery(gid: String = "1") -> Gallery {
-        Gallery(
-            gid: gid, token: "t", title: "Title", rating: 4, tags: [], category: .doujinshi,
-            uploader: nil, pageCount: 1, postedDate: Date(timeIntervalSince1970: 0),
-            coverURL: nil, galleryURL: nil
-        )
+        .stub(gid)
     }
 
     @Test func selectingAnotherTabOnlySwitches() {

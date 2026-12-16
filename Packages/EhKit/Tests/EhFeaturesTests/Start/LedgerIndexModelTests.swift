@@ -6,7 +6,6 @@ import EhModels
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct LedgerIndexModelTests {
     let database: AppDatabase
     /// What the clipboard's pattern detection answers, what it holds, and how often it was read.

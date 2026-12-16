@@ -4,7 +4,6 @@ import EhNetworking
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct GalleryDetailOperationTests {
     /// A logged-in model that has loaded the fixture, with the site accepting every POST.
     private func loggedInModel(_ env: DetailEnvironment) async -> GalleryDetailModel {
@@ -130,7 +129,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailLoginGatingTests {
     @Test func loggedOutUserCannotOperate() async throws {
         let env = try await DetailEnvironment()
@@ -183,7 +181,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailDestinationTests {
     @Test func previewTapStoresTheReadingProgressAndOpensTheReader() async throws {
         let env = try await DetailEnvironment()

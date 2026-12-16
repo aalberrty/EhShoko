@@ -16,7 +16,6 @@ private let archiverTable = """
 """
 private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
 
-@MainActor
 @Suite struct ArchivesModelTests {
     private func makeModel(_ env: DetailEnvironment) -> ArchivesModel {
         env.with { ArchivesModel(gallery: DetailEnvironment.gallery, archiveURL: archiveURL) }
@@ -121,7 +120,6 @@ private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
     }
 }
 
-@MainActor
 @Suite struct TorrentsModelTests {
     private let torrentPage = """
     <form method="post"><table>
@@ -174,7 +172,6 @@ private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
     }
 }
 
-@MainActor
 @Suite struct GalleryInfosModelTests {
     @Test func copiesValues() async throws {
         let env = try await DetailEnvironment()

@@ -10,7 +10,6 @@ import Synchronization
 
 /// Dependencies for list tests: a client on a `StubTransport`, its own cookies (logged in unless
 /// asked otherwise), its own filter store and an in-memory database.
-@MainActor
 final class ListTestEnvironment {
     let transport = StubTransport()
     /// One for every model of a test, as in the app.
@@ -46,6 +45,23 @@ final class ListTestEnvironment {
         } operation: {
             build()
         }
+    }
+
+    /// A model of `source`, with every request answered by the fixture at `path`.
+    func list(
+        _ source: GalleryListSource = .frontpage, serving path: String = ListFixture.frontpage
+    ) -> GalleryListModel {
+        transport.on(.any, reply: .fixture(path))
+        return make { GalleryListModel(source: source) }
+    }
+
+    /// The same, once its first page has loaded.
+    func loadedList(
+        _ source: GalleryListSource = .frontpage, serving path: String = ListFixture.frontpage
+    ) async -> GalleryListModel {
+        let model = list(source, serving: path)
+        await model.loadIfNeeded()
+        return model
     }
 
     func query(_ name: String, ofRequest index: Int) -> String? {
@@ -104,7 +120,6 @@ extension Gallery {
 /// like SwiftUI, it runs the load when first rendered and again only when the id changed. Tests
 /// that switch lists render through it instead of calling `loadIfNeeded()`, so a switch the view
 /// would not notice leaves the new list unloaded here too.
-@MainActor
 struct ListScreenTask {
     private var lastTrigger: GalleryListModel.LoadTrigger?
 
