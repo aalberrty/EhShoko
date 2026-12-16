@@ -7,8 +7,6 @@ import EhModels
 /// A reader holds its loaded models and nothing that changes, so it is `Sendable`: the
 /// pipeline keeps one and calls it from its actor, and the work runs off that actor.
 public protocol TextReader: Sendable {
-    var choice: TextReaderChoice { get }
-
     /// The text in `crop`, an image of one block. Empty when the model reads nothing.
     func read(_ crop: CGImage) async throws -> String
 }

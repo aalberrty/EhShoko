@@ -5,7 +5,6 @@ import Foundation
 /// Koharu YOLO26s-seg: the page letterboxed into a 1024 × 1024 input, centred on grey 114, with
 /// OpenCV's bilinear filter as Ultralytics trains it; blocks of text with their masks.
 public struct KoharuYOLODetector: TextDetector {
-    public var choice: TextDetectorChoice { .yolo26s }
     let network: DetectorNetwork
     let decoder = KoharuYOLODecoder()
 

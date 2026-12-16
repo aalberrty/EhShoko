@@ -8,7 +8,7 @@ public struct ChineseDetokenizer: Sendable {
         case normal = 1, unknown = 2, control = 3, userDefined = 4, unused = 5, byte = 6
     }
 
-    private let pieces: [[UInt8]]
+    let pieces: [[UInt8]]
     private let types: [PieceType]
     /// The byte a `<0xNN>` piece stands for, or -1.
     private let byteValues: [Int16]
@@ -71,9 +71,6 @@ public struct ChineseDetokenizer: Sendable {
         }
         return (piece, type)
     }
-
-    /// The number of SentencePiece pieces.
-    public var pieceCount: Int { pieces.count }
 
     /// `sp.decode([dat_ids[i] for i in ids if dat_ids[i] >= 4])`, as the release's Python
     /// does it.

@@ -39,12 +39,6 @@ public struct PatchFile: Sendable {
         self.atlas = atlas
     }
 
-    /// Where `placement` goes, as fractions of the page, so it stays right at any size the page
-    /// is shown at.
-    public func fractionalRect(of placement: Placement) -> FractionalRect {
-        placement.pageRect.fractional(imageWidth: imageWidth, imageHeight: imageHeight)
-    }
-
     /// The pixels of `placement` as an image that shares the atlas's memory. An overlay draws
     /// each patch from its own image rather than from a part of the atlas, so that scaling
     /// never blends in a neighbour's edge.

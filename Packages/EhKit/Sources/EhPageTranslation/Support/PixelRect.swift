@@ -66,14 +66,6 @@ public struct PixelRect: Hashable, Sendable {
     public func clamped(width: Int, height: Int) -> PixelRect {
         intersection(PixelRect(x0: 0, y0: 0, x1: width, y1: height))
     }
-
-    /// This rectangle as fractions of an image of the given size.
-    public func fractional(imageWidth: Int, imageHeight: Int) -> FractionalRect {
-        FractionalRect(
-            pixelX: Double(x0), y: Double(y0), width: Double(width), height: Double(height),
-            imageWidth: imageWidth, imageHeight: imageHeight
-        )
-    }
 }
 
 /// A binary mask cut to `rect`: one byte per pixel of `rect`, row by row, non-zero where set.

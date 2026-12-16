@@ -6,7 +6,6 @@ import Foundation
 /// Engine): the page letterboxed into a 1024 × 1024 input at the top left, on grey 114, with
 /// Core Graphics; lines of text grouped into blocks with the balloon masks.
 public struct RTMDetDetector: TextDetector {
-    public var choice: TextDetectorChoice { .rtmdet2 }
     let network: DetectorNetwork
     let decoder: RTMDetDecoder
 

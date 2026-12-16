@@ -187,10 +187,9 @@ import Testing
         #expect(on.readsSoundEffectsInBalloons == PipelineRules.readsSoundEffectsInBalloonsByDefault)
         // A detector without a sound-effect class reads text only, switch or not.
         #expect(PipelineRules(PageTranslationModelSet(detector: .v4s, translatesSoundEffects: true)) == PipelineRules())
-        // Which blocks the rules read, as the pipeline decides it.
         let inBalloon = TextBlock.stub(.soundEffect, x: 100, y: 100, width: 24, height: 44, inBalloon: true)
-        #expect(PipelineRules().kind(of: inBalloon) == .dialogue && PipelineRules().reads(inBalloon))
-        #expect(!PipelineRules().reads(Self.effect) && on.reads(Self.effect))
+        #expect(PipelineRules().kind(of: inBalloon) == .dialogue)
+        #expect(!PipelineRules().kindsRead.contains(.soundEffect))
         #expect(on.kind(of: Self.effect) == .soundEffect)
     }
 

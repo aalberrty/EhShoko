@@ -154,8 +154,6 @@ nonisolated struct TimedDetector: TextDetector {
     let inner: any TextDetector
     let calls: TranslationHarnessCalls
 
-    var choice: TextDetectorChoice { inner.choice }
-
     @concurrent
     func detect(_ page: PageBitmap, in region: PixelRect) async throws -> DetectedText {
         let found = try await calls.measure(.detect) { try await inner.detect(page, in: region) }
@@ -167,8 +165,6 @@ nonisolated struct TimedDetector: TextDetector {
 nonisolated struct TimedReader: TextReader {
     let inner: any TextReader
     let calls: TranslationHarnessCalls
-
-    var choice: TextReaderChoice { inner.choice }
 
     @concurrent
     func read(_ crop: CGImage) async throws -> String {

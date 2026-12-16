@@ -160,11 +160,6 @@ public struct PipelineRules: Sendable, Equatable {
         readsSoundEffectsInBalloons && block.kind == .soundEffect && block.balloon != nil ? .dialogue : block.kind
     }
 
-    /// Whether a block the detector found is read and translated.
-    public func reads(_ block: TextBlock) -> Bool {
-        kindsRead.contains(kind(of: block))
-    }
-
     /// Whether the balloon rule is on. It is kept because it gains lines and loses none:
     /// on the test pages, with the default detector, 4 more lines are read exactly with CPT
     /// v2 (5 with nar-small) and none fewer. The opt-in tier (`PipelinePrivateTests`) scores

@@ -11,7 +11,6 @@ public struct CPTReader: TextReader {
     public static let startToken = 2
     public static let endToken = 3
 
-    public var choice: TextReaderChoice { .cpt2 }
     let encoder: CoreMLModel
     let decoder: CoreMLModel
     let text: CPTText

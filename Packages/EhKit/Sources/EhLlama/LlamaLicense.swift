@@ -5,7 +5,6 @@ public enum LlamaLicense {
     /// The release the bundled library was built from.
     public static let version = "v1.0.0 (b12359)"
     public static let source = "https://github.com/ggml-org/llama.cpp"
-    public static let licence = "MIT"
 
     public static let notice = """
     MIT License

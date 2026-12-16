@@ -337,7 +337,6 @@ final class TranslationWorld: Sendable {
 
 private struct WorldDetector: TextDetector {
     let world: TranslationWorld
-    var choice: TextDetectorChoice { .k2xl }
 
     func detect(_ page: PageBitmap, in region: PixelRect) async throws -> DetectedText {
         let index = page.width - 40
@@ -362,7 +361,6 @@ private struct WorldDetector: TextDetector {
 
 private struct WorldReader: TextReader {
     let world: TranslationWorld
-    var choice: TextReaderChoice { .cpt2 }
 
     func read(_ crop: CGImage) async throws -> String {
         world.enterText()

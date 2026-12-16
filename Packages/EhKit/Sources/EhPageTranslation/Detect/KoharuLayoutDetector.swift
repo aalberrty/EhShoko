@@ -5,7 +5,6 @@ import Foundation
 /// KoharuLayout RF-DETR-Seg-2XL at a 768 × 768 input, the default detector: the page stretched
 /// to the input with Core Graphics, blocks of text with their classes and masks.
 public struct KoharuLayoutDetector: TextDetector {
-    public var choice: TextDetectorChoice { .k2xl }
     let network: DetectorNetwork
     let decoder = KoharuLayoutDecoder()
 

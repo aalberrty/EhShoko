@@ -7,8 +7,6 @@ import EhModels
 /// A detector holds its loaded model and nothing that changes, so it is `Sendable`: the
 /// pipeline keeps one and calls it from its actor, and the work runs off that actor.
 public protocol TextDetector: Sendable {
-    var choice: TextDetectorChoice { get }
-
     /// The blocks of text in `region` of `page`, in page-bitmap pixels. A tall page's tiles are
     /// regions of it.
     func detect(_ page: PageBitmap, in region: PixelRect) async throws -> DetectedText

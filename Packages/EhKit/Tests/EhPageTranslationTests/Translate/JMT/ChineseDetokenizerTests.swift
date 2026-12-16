@@ -12,7 +12,7 @@ import Testing
     }
 
     @Test func readsEveryPieceOfTheModel() {
-        #expect(detokenizer.pieceCount == JMTFixtures.targetPieces.count)
+        #expect(detokenizer.pieces.count == JMTFixtures.targetPieces.count)
     }
 
     @Test func dropsTheLeadingSpaceAndKeepsTheOthers() {

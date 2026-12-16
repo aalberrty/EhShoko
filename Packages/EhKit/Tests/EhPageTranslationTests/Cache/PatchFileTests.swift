@@ -37,7 +37,7 @@ import Testing
         )
         let file = try PatchFile.decode(data)
         let placement = try #require(file.placements.first)
-        #expect(file.fractionalRect(of: placement) == FractionalRect(x: 0.25, y: 0.25, width: 0.125, height: 0.125))
+        #expect(placement.pageRect == rect)
         let image = try #require(file.image(of: placement))
         #expect(image.width == 50 && image.height == 75)
     }

@@ -52,7 +52,6 @@ struct OgkaluDecoder: Sendable {
 /// Graphics; blocks of text and balloon boxes, no masks. The one detector under a licence that
 /// lets everyone have it (Apache-2.0); it runs on the CPU.
 public struct OgkaluDetector: TextDetector {
-    public var choice: TextDetectorChoice { .v4s }
     let network: DetectorNetwork
     let decoder = OgkaluDecoder()
 
