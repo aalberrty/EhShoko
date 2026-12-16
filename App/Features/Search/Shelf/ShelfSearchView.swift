@@ -20,7 +20,7 @@ struct ShelfSearchView: View {
 
     var body: some View {
         ShelfSearchList(model: model, isTyping: isTyping)
-            .background { ShelfSearchTypingProbe(model: model, isTyping: $isTyping) }
+            .background { SearchTypingProbe(model: model, isTyping: $isTyping) }
             .background(look.background)
             .navigationTitle(L10n.Localizable.SearchView.Title.search)
             .navigationBarTitleDisplayMode(.inline)
@@ -34,7 +34,9 @@ struct ShelfSearchView: View {
             .searchFieldBar {
                 SearchFiltersButton(model: model)
                 SearchFieldCapsule {
-                    SearchFieldMagnifier()
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(look.secondaryLabel)
+                        .accessibilityHidden(true)
                 } field: {
                     // The clear circle beside the capsule clears; the field's own button would
                     // double it while typing.
@@ -48,24 +50,6 @@ struct ShelfSearchView: View {
             #if DEBUG || HARNESS
             .searchDesignHarness(model: model)
             #endif
-    }
-}
-
-/// Turns the typed text into "something is typed", for the screen to hold.
-///
-/// Besides `SearchTitlesButton`, the only view that reads `model.text`, so a keystroke
-/// re-evaluates these two small bodies and nothing else; the screen around them changes only
-/// when typing starts or stops.
-private struct ShelfSearchTypingProbe: View {
-    let model: SearchSurfaceModel
-    @Binding var isTyping: Bool
-
-    var body: some View {
-        let typing = !model.text.trimmingCharacters(in: .whitespaces).isEmpty
-        Color.clear
-            .onChange(of: typing, initial: true) { _, typing in
-                if isTyping != typing { isTyping = typing }
-            }
     }
 }
 

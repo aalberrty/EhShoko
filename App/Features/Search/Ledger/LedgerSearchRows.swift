@@ -2,8 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// The rows of Ledger's search list. Each takes a value worked out by its group, so its body
-// formats nothing, and each is one element for VoiceOver.
+// The rows of Ledger's search list, each one element for VoiceOver.
 
 /// A tag: the namespace in small capitals in its colour in a 74 pt column, the tag with the
 /// typed part bold, and its translated name trailing. At accessibility sizes the namespace goes
@@ -12,7 +11,6 @@ struct LedgerTagSuggestionRow: View {
     let row: TagSuggestionRowContent
 
     @ScaledMetric(relativeTo: .caption2) private var column: CGFloat = 74
-    @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -20,13 +18,13 @@ struct LedgerTagSuggestionRow: View {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 2) {
                     namespace
-                    words
+                    TagSuggestionWords(row: row)
                 }
                 .padding(.vertical, 6)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     namespace.frame(width: column, alignment: .leading)
-                    words
+                    TagSuggestionWords(row: row)
                 }
             }
         }
@@ -41,21 +39,6 @@ struct LedgerTagSuggestionRow: View {
         Text(verbatim: row.namespace.rawValue)
             .ledgerSmallCaps(row.namespace.markColor)
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-    }
-
-    private var words: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(row.tag)
-                .foregroundStyle(look.label)
-                .layoutPriority(1)
-            Spacer(minLength: 0)
-            // The dictionary has no name for the tag: the row would say it twice.
-            if !row.translation.characters.elementsEqual(row.tag.characters) {
-                Text(row.translation)
-                    .font(.subheadline)
-                    .foregroundStyle(look.secondaryLabel)
-            }
-        }
     }
 }
 
@@ -136,41 +119,25 @@ struct LedgerSearchWordRow: View {
     }
 }
 
-/// A gallery in "Recently viewed": what its row shows, worked out once by the group.
-nonisolated struct LedgerSeenGallery: Identifiable, Equatable {
-    let gallery: Gallery
-    let category: String
-    let categoryColor: Color
-    let title: String
-
-    var id: String { gallery.gid }
-
-    @MainActor
-    init(_ gallery: Gallery) {
-        self.gallery = gallery
-        category = gallery.category.localizedName
-        categoryColor = gallery.category.markColor
-        title = gallery.trimmedTitle
-    }
-}
-
 /// A cover 34 pt wide, the category in small capitals in its colour and the title in the
 /// look's title face, on two lines.
 struct LedgerSeenGalleryRow: View {
-    let row: LedgerSeenGallery
+    let gallery: Gallery
 
     @Environment(\.look) private var look
 
     var body: some View {
+        let category = gallery.category.localizedName
+        let title = gallery.trimmedTitle
         HStack(spacing: 12) {
-            CoverImage(url: row.gallery.coverURL, size: CGSize(width: 34, height: 49), cornerRadius: 5)
-                .galleryZoomSource(row.gallery.gid, from: .recentlySeen)
+            CoverImage(url: gallery.coverURL, size: CGSize(width: 34, height: 49), cornerRadius: 5)
+                .galleryZoomSource(gallery.gid, from: .recentlySeen)
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.category)
-                    .ledgerSmallCaps(row.categoryColor)
+                Text(category)
+                    .ledgerSmallCaps(gallery.category.markColor)
                     .lineLimit(1)
-                Text(row.title)
+                Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lookTitleDesign()
                     .foregroundStyle(look.label)
@@ -182,7 +149,7 @@ struct LedgerSeenGalleryRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.title)
-        .accessibilityValue(row.category)
+        .accessibilityLabel(title)
+        .accessibilityValue(category)
     }
 }

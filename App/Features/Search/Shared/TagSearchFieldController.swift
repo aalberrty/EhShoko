@@ -49,12 +49,6 @@ final class TagSearchFieldController {
 
     // MARK: Focus
 
-    /// Whether the surface is an overlay that can be closed (under `command`), rather than the
-    /// Search tab's root.
-    var canClose: Bool { presentation.canClose }
-
-    var isFocused: Bool { coordinator?.isFocused ?? false }
-
     /// Focuses the field now, or as soon as it is in a window.
     func focus() {
         if let coordinator {

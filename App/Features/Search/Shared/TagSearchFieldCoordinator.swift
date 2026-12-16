@@ -19,8 +19,6 @@ final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
         self.model = model
     }
 
-    var isFocused: Bool { field?.isFirstResponder ?? false }
-
     func focus() {
         guard let field else { return }
         field.wantsFocus = true

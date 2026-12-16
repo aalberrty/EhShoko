@@ -51,9 +51,10 @@ struct LedgerSearchTypedGroups: View {
         LedgerRecentSearches(model: model, words: recent)
         if typed.isEmpty {
             let seen = model.root.recentGalleries
-            LedgerRecentlySeen(rows: seen.map(LedgerSeenGallery.init))
+            LedgerRecentlySeen(galleries: seen)
             if saved.isEmpty, recent.isEmpty, seen.isEmpty {
-                LedgerSearchHint()
+                SearchHint()
+                    .ledgerSearchRow()
             }
         }
     }
@@ -114,35 +115,19 @@ private struct LedgerRecentSearches: View {
 /// "Recently viewed" as rows: the last galleries opened, each with a small cover it zooms out
 /// of.
 private struct LedgerRecentlySeen: View {
-    let rows: [LedgerSeenGallery]
+    let galleries: [Gallery]
 
     @Environment(\.openGallery) private var openGallery
 
     var body: some View {
-        if !rows.isEmpty {
+        if !galleries.isEmpty {
             LedgerSearchHeading(title: L10n.Localizable.SearchView.Section.Title.recentlySeen)
-            ForEach(rows) { row in
-                Button { openGallery(row.gallery, from: .recentlySeen) } label: {
-                    LedgerSeenGalleryRow(row: row)
+            ForEach(galleries) { gallery in
+                Button { openGallery(gallery, from: .recentlySeen) } label: {
+                    LedgerSeenGalleryRow(gallery: gallery)
                 }
-                .ledgerSearchRow(separator: .row(isLast: row.id == rows.last?.id))
+                .ledgerSearchRow(separator: .row(isLast: gallery.id == galleries.last?.id))
             }
         }
-    }
-}
-
-/// With no saved search, no recent search and nothing viewed: one line saying what the field
-/// takes.
-private struct LedgerSearchHint: View {
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Text(L10n.Localizable.Search.hint)
-            .font(.subheadline)
-            .foregroundStyle(look.secondaryLabel)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 40)
-            .ledgerSearchRow()
     }
 }

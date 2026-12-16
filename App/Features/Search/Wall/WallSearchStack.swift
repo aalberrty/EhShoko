@@ -44,93 +44,40 @@ nonisolated enum WallSearchMetrics {
     static let rowHeight: CGFloat = 48
     /// The leading column of a row: the namespace, or a symbol. Scaled with the caption.
     static let leadWidth: CGFloat = 70
-    static let columnSpacing: CGFloat = 12
 }
 
 /// A group's label in Wall's label style (13 pt bold, uppercase, tracked, secondary) in every
 /// look, with a link trailing ("Edit", "Clear"): a group's label above the field, not a page's
 /// section heading, as Shelf's and Ledger's searches keep their own labels in every look. The
-/// line is 44 pt high when it has a link, the link's target. At accessibility sizes the link
-/// goes under the label, so neither is cut short.
+/// line is 44 pt high when it has a link, the link's target.
 struct WallSearchHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder var link: Trailing
 
     @Environment(\.look) private var look
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var hasLink: Bool { Trailing.self != EmptyView.self }
 
     var body: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
-                    label
-                    styledLink
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    label
-                    Spacer(minLength: 0)
-                    styledLink
-                }
-            }
+        SearchHeadingLine {
+            Text(title)
+                .font(.footnote.bold())
+                .tracking(0.5)
+                .textCase(.uppercase)
+                .foregroundStyle(look.secondaryLabel)
+        } link: {
+            link.font(.footnote.weight(.semibold))
         }
         .frame(maxWidth: .infinity, minHeight: hasLink ? 44 : 30, alignment: .bottomLeading)
         .padding(.horizontal, WallSearchMetrics.rowInset)
         .padding(.top, hasLink ? 6 : 14)
         .padding(.bottom, hasLink ? 0 : 8)
     }
-
-    private var label: some View {
-        Text(title)
-            .font(.footnote.bold())
-            .tracking(0.5)
-            .textCase(.uppercase)
-            .foregroundStyle(look.secondaryLabel)
-            .accessibilityAddTraits(.isHeader)
-            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-    }
-
-    private var styledLink: some View {
-        link
-            .font(.footnote.weight(.semibold))
-            .buttonStyle(.borderless)
-    }
 }
 
 extension WallSearchHeading where Trailing == EmptyView {
     init(title: String) {
         self.init(title: title) { EmptyView() }
-    }
-}
-
-/// A row's two columns: the leading column, its content trailing (a namespace or a symbol),
-/// and the rest. At accessibility sizes the column goes above the rest, so the words keep the
-/// row's width and wrap rather than lose their middle.
-struct WallSearchColumns<Lead: View, Main: View>: View {
-    @ViewBuilder var lead: Lead
-    @ViewBuilder var main: Main
-
-    @ScaledMetric(relativeTo: .caption) private var leadWidth = WallSearchMetrics.leadWidth
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 2) {
-                    lead
-                    main
-                }
-                .padding(.vertical, 6)
-            } else {
-                HStack(spacing: WallSearchMetrics.columnSpacing) {
-                    lead.frame(width: leadWidth, alignment: .trailing)
-                    main
-                }
-            }
-        }
-        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
     }
 }
 

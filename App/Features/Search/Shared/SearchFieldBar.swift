@@ -37,14 +37,9 @@ private enum SearchFieldControl {
 
 /// The glass capsule that holds the field, with the scope menu or a magnifier before it.
 struct SearchFieldCapsule<Leading: View, Field: View>: View {
-    private let leading: Leading
-    private let field: Field
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let field: Field
     @ScaledMetric(relativeTo: .body) private var height = SearchFieldControl.height
-
-    init(@ViewBuilder leading: () -> Leading, @ViewBuilder field: () -> Field) {
-        self.leading = leading()
-        self.field = field()
-    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -59,18 +54,6 @@ struct SearchFieldCapsule<Leading: View, Field: View>: View {
         // Interactive: on iOS 26 the glass answers the touch while the field under it still
         // takes the tap and places the caret.
         .glassSurface(in: .capsule, isInteractive: true)
-    }
-}
-
-/// The capsule's leading symbol where the scope is chosen elsewhere (Shelf's segmented
-/// control).
-struct SearchFieldMagnifier: View {
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Image(systemName: "magnifyingglass")
-            .foregroundStyle(look.secondaryLabel)
-            .accessibilityHidden(true)
     }
 }
 

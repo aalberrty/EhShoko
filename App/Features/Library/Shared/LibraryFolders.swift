@@ -22,6 +22,12 @@ extension UserStore {
         }
     }
 
+    /// "All" and the ten folders, in the site's order, as the libraries' chips and piles show
+    /// them.
+    var shortLibraryFolders: [LibraryFolder] {
+        [LibraryFolder(index: -1, name: L10n.Localizable.Library.all, count: favoriteTotalCount)] + libraryFolders
+    }
+
     /// The folder's name: the user's own, the site's "Favorites n" when it has none, and
     /// "All Favorites" for every folder (`-1`). The one name every screen uses for a folder;
     /// the libraries' chips and piles shorten every folder to "All" (`Library.all`).

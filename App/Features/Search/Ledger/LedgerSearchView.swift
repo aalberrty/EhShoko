@@ -20,10 +20,6 @@ struct LedgerSearchView: View {
     var body: some View {
         LedgerSearchList(model: model)
             .background(look.background)
-            // For the app switcher and VoiceOver's screen name; the list draws the title in the
-            // look's title face, and the bar shows it once that has scrolled away.
-            .navigationTitle(L10n.Localizable.SearchView.Title.search)
-            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 // Under `tabs` the surface is the tab's root: there is nothing to cancel, and
                 // the keyboard goes away with a drag of the list or with Search.

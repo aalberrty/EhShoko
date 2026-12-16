@@ -53,24 +53,9 @@ private struct ShelfLibraryHeader: View {
 
     var body: some View {
         if accountSession.isLoggedIn {
-            ShelfLibraryFolderChips(chips: chips, selection: model.category) { model.select(category: $0) }
+            ShelfLibraryFolderChips(folders: userStore.shortLibraryFolders, selection: model.category) {
+                model.select(category: $0)
+            }
         }
     }
-
-    /// "All" and the ten folders, in the site's order. Counts are absent until a favourites
-    /// page has been loaded this session; names are the site's until renamed there.
-    private var chips: [ShelfLibraryChip] {
-        let counts = userStore.favoriteFolderCounts
-        let all = ShelfLibraryChip(
-            folder: -1, name: L10n.Localizable.Library.all, count: userStore.favoriteTotalCount?.formatted()
-        )
-        return [all] + (0..<Self.folderCount).map { folder in
-            ShelfLibraryChip(
-                folder: folder, name: userStore.favoriteFolderName(folder), count: counts[folder]?.formatted()
-            )
-        }
-    }
-
-    /// The site has ten folders, 0 to 9.
-    private static let folderCount = 10
 }

@@ -27,28 +27,21 @@ struct WallLibraryPage: View {
     @State private var width: CGFloat = 0
 
     var body: some View {
-        let phase = WallLibraryPhase(list)
+        let hasEntries = list?.entries.isEmpty == false
+        let error = list?.loadingState.failed
         // One branch for the placeholders and the piles, so the page arriving keeps the
-        // scroll view and fills the same piles.
-        if case .failed(let error) = phase {
+        // scroll view and fills the same piles. A page with no favourites at all comes back
+        // as "not found" and is shown as piles with nothing in them.
+        if let error, !hasEntries, error != .notFound {
             ListFailedState(error: error) { list?.retry() }
         } else {
-            piles(phase)
+            piles(isLoaded: hasEntries || error != nil, isOffline: hasEntries && error?.isNetworkError == true)
         }
     }
 
-    private func piles(_ phase: WallLibraryPhase) -> some View {
-        let isLoaded: Bool
-        let stale: AppError?
-        switch phase {
-        case .loaded(let error):
-            isLoaded = true
-            stale = error
-        case .waiting, .failed:
-            isLoaded = false
-            stale = nil
-        }
-        let covers = WallPileCovers.covers(in: isLoaded ? list?.entries ?? [] : [], folders: folders)
+    /// `isOffline`: a reload failed while the earlier page is still shown.
+    private func piles(isLoaded: Bool, isOffline: Bool) -> some View {
+        let covers = WallPileCovers.covers(in: list?.entries ?? [], folders: folders)
         let columns = columnCount
         let metrics = WallPileMetrics(
             columnWidth: columnWidth(columns), nameLines: typeSize.isAccessibilitySize ? 2 : 1
@@ -60,7 +53,7 @@ struct WallLibraryPage: View {
                         .padding(.horizontal, 20)
                         .padding(.bottom, 4)
                 }
-                if let stale, stale.isNetworkError {
+                if isOffline {
                     ListOfflineBanner(form: .card) { list?.retry() }
                         .padding(.horizontal, Self.margin)
                         .padding(.vertical, 8)
@@ -91,18 +84,12 @@ struct WallLibraryPage: View {
     /// A cover in two piles (All's newest are also their folders' newest) is loaded and
     /// decoded once: `CoverImage` joins the two views' requests.
     private func pileValues(_ covers: [Int: [URL]], isLoaded: Bool) -> [WallPile] {
-        let counts = userStore.favoriteFolderCounts
-        func cards(_ folder: Int) -> [WallPile.Card] {
-            WallPileCovers.cards(covers[folder] ?? [], isLoaded: isLoaded || folders[folder] != nil)
-        }
-        let all = WallPile(
-            folder: WallPile.allFolders, name: L10n.Localizable.Library.all,
-            count: userStore.favoriteTotalCount?.formatted(), cards: cards(WallPile.allFolders)
-        )
-        return [all] + (0..<WallPile.folderCount).map { folder in
+        userStore.shortLibraryFolders.map { folder in
             WallPile(
-                folder: folder, name: userStore.favoriteFolderName(folder), count: counts[folder]?.formatted(),
-                cards: cards(folder)
+                folder: folder.index, name: folder.name, count: folder.count?.formatted(),
+                cards: WallPileCovers.cards(
+                    covers[folder.index] ?? [], isLoaded: isLoaded || folders[folder.index] != nil
+                )
             )
         }
     }
@@ -136,35 +123,6 @@ struct WallLibraryPage: View {
     private static let columnSpacing: CGFloat = 4
     /// Five piles of the drawn size and their gaps.
     private static let wideWidth: CGFloat = 600
-}
-
-/// What the page shows for the list's state.
-private enum WallLibraryPhase: Equatable {
-    /// No page yet: placeholder piles.
-    case waiting
-    /// The page is here: piles with its covers. `stale` is a reload's failure while the
-    /// earlier page is still shown. A page with no favourites at all comes back as "not
-    /// found" and is shown as piles with nothing in them, not as an error.
-    case loaded(stale: AppError?)
-    /// The first page failed: the shared error view.
-    case failed(AppError)
-
-    init(_ list: GalleryListModel?) {
-        guard let list else {
-            self = .waiting
-            return
-        }
-        let error = list.loadingState.failed
-        if !list.entries.isEmpty {
-            self = .loaded(stale: error)
-        } else if error == .notFound {
-            self = .loaded(stale: nil)
-        } else if let error {
-            self = .failed(error)
-        } else {
-            self = .waiting
-        }
-    }
 }
 
 /// "1,284 galleries in 10 folders", 14 pt secondary, under the bar's large title. A line of

@@ -13,67 +13,16 @@ struct LedgerSearchList: View {
 
     var body: some View {
         List {
-            LedgerSearchTitle()
+            LedgerTitle(L10n.Localizable.SearchView.Title.search, size: 30)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .ledgerSearchRow(insets: EdgeInsets(top: 0, leading: 20, bottom: 2, trailing: 20))
             LedgerCopiedLinkCard(model: model)
             LedgerTagSuggestions(model: model)
             LedgerSearchTypedGroups(model: model)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .ledgerSearchBarTitle()
-    }
-}
-
-/// "Search", 30 pt bold in the look's title face, as the list's first row.
-private struct LedgerSearchTitle: View {
-    @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 30
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Text(L10n.Localizable.SearchView.Title.search)
-            .font(.system(size: size, weight: .bold))
-            .lookTitleDesign()
-            .foregroundStyle(look.label)
-            .lineLimit(1)
-            .accessibilityAddTraits(.isHeader)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .ledgerSearchRow(insets: EdgeInsets(top: 0, leading: 20, bottom: 2, trailing: 20))
-    }
-}
-
-extension View {
-    /// The bar's own title stays empty while the list's title is in view, and shows the same
-    /// word in the look's title face once that has scrolled under the bar (as the Index does).
-    fileprivate func ledgerSearchBarTitle() -> some View {
-        modifier(LedgerSearchBarTitle())
-    }
-}
-
-private struct LedgerSearchBarTitle: ViewModifier {
-    @State private var isShown = false
-    @Environment(\.look) private var look
-
-    /// About the height of the list's title.
-    private static let scrollDistance: CGFloat = 36
-
-    func body(content: Content) -> some View {
-        content
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top > Self.scrollDistance
-            } action: { _, isPast in
-                isShown = isPast
-            }
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(L10n.Localizable.SearchView.Title.search)
-                        .font(.headline)
-                        .lookTitleDesign()
-                        .foregroundStyle(look.label)
-                        .opacity(isShown ? 1 : 0)
-                        .animation(.easeInOut(duration: 0.15), value: isShown)
-                        .accessibilityHidden(!isShown)
-                }
-            }
+        .ledgerBarTitle(L10n.Localizable.SearchView.Title.search, titleHeight: 36)
     }
 }
 
@@ -151,46 +100,20 @@ private struct LedgerCopiedLinkLabel: View {
 // MARK: Headings and rows
 
 /// A group's heading in Ledger's small capitals, with a link in the tint trailing ("Clear").
-/// At accessibility sizes the link goes under the heading, so neither is cut short.
 struct LedgerSearchHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder var link: Trailing
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     var body: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 4) {
-                    label
-                    styledLink
-                }
-            } else {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    label
-                    Spacer(minLength: 0)
-                    styledLink
-                }
-            }
+        SearchHeadingLine {
+            Text(title).ledgerSmallCaps()
+        } link: {
+            link.font(.subheadline.weight(.medium))
         }
         // The list's 44 pt row, with the words at its foot, next to the group they head.
         .padding(.bottom, 3)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .bottomLeading)
         .ledgerSearchRow()
-    }
-
-    private var label: some View {
-        Text(title)
-            .ledgerSmallCaps()
-            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    private var styledLink: some View {
-        link
-            .font(.subheadline.weight(.medium))
-            // In a list row only the link takes the tap, not the whole row.
-            .buttonStyle(.borderless)
     }
 }
 
@@ -200,30 +123,12 @@ extension LedgerSearchHeading where Trailing == EmptyView {
     }
 }
 
-/// Where a row of the list has a separator. A plain list hides the line between two rows when
-/// either of them hides its edge, so a row in a group sets only its bottom edge and leaves the
-/// line above it to the row before.
-nonisolated enum LedgerSearchSeparator {
-    /// The title, the card, a heading or the hint: no line above or below.
-    case none
-    /// A row with another row of its group below it.
-    case below
-    /// The last row of a group: the line above it, none below.
-    case last
-
-    static func row(isLast: Bool) -> Self { isLast ? .last : .below }
-}
-
-nonisolated enum LedgerSearchMetrics {
-    /// Rows run from 20 pt to 20 pt, as drawn.
-    static let rowInsets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
-}
-
 extension View {
-    /// A row of Ledger's search list: on the look's ground, with hairlines in the look's
-    /// separator colour only between the rows of one group.
+    /// A row of Ledger's search list, 20 pt from both edges, its lines in the look's separator
+    /// colour.
     func ledgerSearchRow(
-        insets: EdgeInsets = LedgerSearchMetrics.rowInsets, separator: LedgerSearchSeparator = .none
+        insets: EdgeInsets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20),
+        separator: SearchRowSeparator = .none
     ) -> some View {
         modifier(LedgerSearchRow(insets: insets, separator: separator))
     }
@@ -231,16 +136,13 @@ extension View {
 
 private struct LedgerSearchRow: ViewModifier {
     let insets: EdgeInsets
-    let separator: LedgerSearchSeparator
+    let separator: SearchRowSeparator
 
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
         content
-            .listRowInsets(insets)
-            .listRowBackground(Color.clear)
+            .searchListRow(insets: insets, separator: separator)
             .listRowSeparatorTint(look.separator)
-            .listRowSeparator(separator == .none ? .hidden : .automatic, edges: .top)
-            .listRowSeparator(separator == .below ? .automatic : .hidden, edges: .bottom)
     }
 }

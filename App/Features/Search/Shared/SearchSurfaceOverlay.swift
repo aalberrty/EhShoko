@@ -39,8 +39,6 @@ struct SearchSurfaceOverlay: View {
     let router: StackRouter
     let close: @MainActor @Sendable () -> Void
 
-    @Environment(\.look) private var look
-
     var body: some View {
         NavigationStack {
             SearchSurface(scope: scope, keyword: Self.keyword(of: router.path.last))

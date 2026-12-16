@@ -1,21 +1,10 @@
 import SwiftUI
 
-/// One chip of the folder row: "All 1,284", or a folder's colour dot, name and count.
-nonisolated struct ShelfLibraryChip: Identifiable, Equatable, Sendable {
-    /// 0 to 9, or -1 for every folder.
-    let folder: Int
-    let name: String
-    /// Formatted; `nil` while the count is unknown.
-    let count: String?
-
-    var id: Int { folder }
-}
-
 /// The scrolling row of folder chips at the top of Shelf's library (`shelf.md` section 7),
 /// 34 pt high, the chosen one filled with the tint. It scrolls with the list, so it is drawn
 /// with the look's fills and nothing in it is glass (`Design/designs/README.md` section 13).
 struct ShelfLibraryFolderChips: View {
-    let chips: [ShelfLibraryChip]
+    let folders: [LibraryFolder]
     let selection: Int
     let select: (Int) -> Void
 
@@ -23,9 +12,9 @@ struct ShelfLibraryFolderChips: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    ForEach(chips) { chip in
-                        ShelfLibraryChipButton(chip: chip, isSelected: chip.folder == selection) {
-                            select(chip.folder)
+                    ForEach(folders) { folder in
+                        ShelfLibraryChipButton(folder: folder, isSelected: folder.index == selection) {
+                            select(folder.index)
                         }
                     }
                 }
@@ -34,7 +23,7 @@ struct ShelfLibraryFolderChips: View {
             .scrollIndicators(.hidden)
             .onAppear {
                 // A folder chosen earlier may lie past the screen's edge.
-                if selection != chips.first?.folder { proxy.scrollTo(selection, anchor: .center) }
+                if selection != folders.first?.index { proxy.scrollTo(selection, anchor: .center) }
             }
             .onChange(of: selection) { _, selection in
                 withAnimation { proxy.scrollTo(selection, anchor: .center) }
@@ -46,7 +35,7 @@ struct ShelfLibraryFolderChips: View {
 }
 
 private struct ShelfLibraryChipButton: View {
-    let chip: ShelfLibraryChip
+    let folder: LibraryFolder
     let isSelected: Bool
     let action: () -> Void
 
@@ -56,16 +45,16 @@ private struct ShelfLibraryChipButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                if chip.folder >= 0 {
+                if folder.index >= 0 {
                     Circle()
-                        .fill(FolderColor.color(forFolder: chip.folder))
+                        .fill(FolderColor.color(forFolder: folder.index))
                         .frame(width: 9, height: 9)
                 }
-                Text(chip.name)
+                Text(folder.name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(isSelected ? onTint : look.label)
-                if let count = chip.count {
-                    Text(count)
+                if let count = folder.count {
+                    Text(count.formatted())
                         .font(.footnote)
                         .monospacedDigit()
                         .foregroundStyle(isSelected ? onTint.opacity(0.8) : look.secondaryLabel)

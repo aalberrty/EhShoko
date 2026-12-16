@@ -25,7 +25,7 @@ struct WallSearchView: View {
 
     var body: some View {
         WallSearchStack(model: model, isTyping: isTyping)
-            .background { WallSearchTypingProbe(model: model, isTyping: $isTyping) }
+            .background { SearchTypingProbe(model: model, isTyping: $isTyping) }
             // An inline title keeps the system bar, whose scroll edge effect takes the rows
             // that scroll up past the top; without it they run under the status bar.
             .navigationTitle(L10n.Localizable.SearchView.Title.search)
@@ -61,22 +61,5 @@ struct WallSearchView: View {
     private var backdrop: AnyShapeStyle {
         guard presentation.canClose else { return AnyShapeStyle(look.background) }
         return reducesTransparency ? AnyShapeStyle(look.surface) : AnyShapeStyle(.ultraThinMaterial)
-    }
-}
-
-/// Turns the typed text into "something is typed", for the screen to hold.
-///
-/// The only view of Wall's search that reads `model.text`, so a keystroke re-evaluates this
-/// small body and nothing else; the screen around it changes only when typing starts or stops.
-private struct WallSearchTypingProbe: View {
-    let model: SearchSurfaceModel
-    @Binding var isTyping: Bool
-
-    var body: some View {
-        let typing = !model.text.trimmingCharacters(in: .whitespaces).isEmpty
-        Color.clear
-            .onChange(of: typing, initial: true) { _, typing in
-                if isTyping != typing { isTyping = typing }
-            }
     }
 }
