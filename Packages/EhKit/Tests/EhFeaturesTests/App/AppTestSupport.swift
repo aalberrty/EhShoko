@@ -105,11 +105,10 @@ nonisolated enum AppFixture {
     }
 
     static func application(
-        isPad: Bool = false, alternateIconName: String? = nil, events: ShellEventLog = ShellEventLog()
+        isPad: Bool = false, events: ShellEventLog = ShellEventLog()
     ) -> ApplicationClient {
         ApplicationClient(
             isPad: { isPad }, openURL: { _ in true }, openSettings: {},
-            alternateIconName: { alternateIconName }, setAlternateIconName: { _ in true },
             setOrientationLock: { events.record("orientation \($0)") }
         )
     }

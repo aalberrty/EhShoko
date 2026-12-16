@@ -27,7 +27,6 @@ public struct Setting: Sendable, Equatable {
     // Appearance
     public var preferredColorScheme: PreferredColorScheme = .automatic
     public var accentColor: RGBColor = .systemBlue
-    public var appIconType: AppIconType = .default
     public var showsTagsInList = false
     public var listTagsNumberMaximum = 0
     public var displaysJapaneseTitle = true

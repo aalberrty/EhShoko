@@ -124,7 +124,6 @@ extension AppModel {
     }
 
     private func runPostLaunchWork(database: AppDatabase) async {
-        syncAppIcon()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.expirePages(in: database) }
             group.addTask { await self.account.refresh() }
@@ -147,15 +146,6 @@ extension AppModel {
         await tagTranslations.load()
         if settings.enablesTagsExtension {
             await tagTranslations.fetchUpdates()
-        }
-    }
-
-    /// The stored choice can disagree with the icon the system actually shows (after a switch
-    /// that failed); the system wins. The primary icon reads as `.default`.
-    func syncAppIcon() {
-        let icon = AppIconType(alternateIconName: application.alternateIconName())
-        if settings.appIconType != icon {
-            settings.appIconType = icon
         }
     }
 

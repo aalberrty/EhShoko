@@ -71,7 +71,7 @@ struct DetailEnvironment {
             $0.applicationClient = ApplicationClient(
                 isPad: { false },
                 openURL: { [openedURLs] in openedURLs.record($0); return true },
-                openSettings: {}, alternateIconName: { nil }, setAlternateIconName: { _ in true },
+                openSettings: {},
                 setOrientationLock: { _ in }
             )
         } operation: {

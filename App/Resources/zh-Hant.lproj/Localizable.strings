@@ -209,17 +209,11 @@
 "appearance_setting_view.title.shows_tags_in_list" = "列表中顯示標籤";
 "appearance_setting_view.title.maximum_number_of_tags" = "顯示的標籤數";
 "appearance_setting_view.title.displays_japanese_title" = "優先顯示日文標題";
-"appearance_setting_view.button.app_icon" = "App 圖示";
 "appearance_setting_view.menu.title.infite" = "不限";
 // PreferredColorScheme
 "enum.preferred_color_scheme.value.automatic" = "自動";
 "enum.preferred_color_scheme.value.light" = "淺色";
 "enum.preferred_color_scheme.value.dark" = "深色";
-// AppIconType
-"enum.app_icon_type.value.default" = "預設";
-
-// MARK: AppIconView
-"app_icon_view.title.app_icon" = "App 圖示";
 
 // MARK: reading_settingView
 "reading_setting_view.title.reading" = "閱讀";

@@ -7,8 +7,6 @@ nonisolated public enum SettingsRoute: Hashable, Sendable {
     case login
     case ehSetting
     case general
-    /// General › App icon.
-    case appIcon
     /// Experience: the presets and one row per page.
     case design
     /// Experience › one page's options.

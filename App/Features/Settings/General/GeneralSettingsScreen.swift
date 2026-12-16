@@ -14,10 +14,6 @@ struct GeneralSettingsScreen: View {
         Form {
             Section {
                 languageRow
-                // Hidden while the app has one icon.
-                if AppIconModel.offersChoice {
-                    appIconRow
-                }
                 NavigationLink(value: Route.settings(.logs)) {
                     Text(L10n.Localizable.GeneralSettingView.Button.logs).foregroundStyle(look.label)
                 }
@@ -48,16 +44,6 @@ struct GeneralSettingsScreen: View {
         .settingsFormStyle()
         .navigationTitle(L10n.Localizable.GeneralSettingView.Title.general)
         .task { await model.onAppear() }
-    }
-
-    private var appIconRow: some View {
-        NavigationLink(value: Route.settings(.appIcon)) {
-            LabeledContent {
-                Text(settings.appIconType.localizedName)
-            } label: {
-                Text(L10n.Localizable.AppearanceSettingView.Button.appIcon).foregroundStyle(look.label)
-            }
-        }
     }
 
     private var languageRow: some View {

@@ -209,17 +209,11 @@
 "appearance_setting_view.title.shows_tags_in_list" = "リストにタグを表示";
 "appearance_setting_view.title.maximum_number_of_tags" = "表示するタグの数";
 "appearance_setting_view.title.displays_japanese_title" = "日本語のタイトルを優先";
-"appearance_setting_view.button.app_icon" = "Appアイコン";
 "appearance_setting_view.menu.title.infite" = "制限なし";
 // PreferredColorScheme
 "enum.preferred_color_scheme.value.automatic" = "自動";
 "enum.preferred_color_scheme.value.light" = "ライト";
 "enum.preferred_color_scheme.value.dark" = "ダーク";
-// AppIconType
-"enum.app_icon_type.value.default" = "デフォルト";
-
-// MARK: AppIconView
-"app_icon_view.title.app_icon" = "Appアイコン";
 
 // MARK: reading_settingView
 "reading_setting_view.title.reading" = "リーダー";

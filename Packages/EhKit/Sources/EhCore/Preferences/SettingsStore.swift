@@ -117,7 +117,6 @@ extension SettingField {
         // Appearance
         .init(.preferredColorScheme, \.preferredColorScheme),
         .init(.accentColor, \.accentColor),
-        .init(.appIconType, \.appIconType),
         .init(.showsTagsInList, \.showsTagsInList),
         .init(.listTagsNumberMaximum, \.listTagsNumberMaximum),
         .init(.displaysJapaneseTitle, \.displaysJapaneseTitle),

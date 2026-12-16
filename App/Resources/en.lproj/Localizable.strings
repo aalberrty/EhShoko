@@ -209,17 +209,11 @@
 "appearance_setting_view.title.shows_tags_in_list" = "Show tags in lists";
 "appearance_setting_view.title.maximum_number_of_tags" = "Tags to show";
 "appearance_setting_view.title.displays_japanese_title" = "Prefer Japanese titles";
-"appearance_setting_view.button.app_icon" = "App icon";
 "appearance_setting_view.menu.title.infite" = "No limit";
 // PreferredColorScheme
 "enum.preferred_color_scheme.value.automatic" = "Automatic";
 "enum.preferred_color_scheme.value.light" = "Light";
 "enum.preferred_color_scheme.value.dark" = "Dark";
-// AppIconType
-"enum.app_icon_type.value.default" = "Default";
-
-// MARK: AppIconView
-"app_icon_view.title.app_icon" = "App icon";
 
 // MARK: reading_settingView
 "reading_setting_view.title.reading" = "Reading";

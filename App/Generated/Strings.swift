@@ -84,15 +84,7 @@ internal enum L10n {
         internal static let showsNewDawnGreeting = L10n.tr("Localizable", "account_setting_view.title.shows_new_dawn_greeting", fallback: "Show the daily reward")
       }
     }
-    internal enum AppIconView {
-      internal enum Title {
-        internal static let appIcon = L10n.tr("Localizable", "app_icon_view.title.app_icon", fallback: "App icon")
-      }
-    }
     internal enum AppearanceSettingView {
-      internal enum Button {
-        internal static let appIcon = L10n.tr("Localizable", "appearance_setting_view.button.app_icon", fallback: "App icon")
-      }
       internal enum Menu {
         internal enum Title {
           internal static let infite = L10n.tr("Localizable", "appearance_setting_view.menu.title.infite", fallback: "No limit")
@@ -310,11 +302,6 @@ internal enum L10n {
       }
     }
     internal enum Enum {
-      internal enum AppIconType {
-        internal enum Value {
-          internal static let `default` = L10n.tr("Localizable", "enum.app_icon_type.value.default", fallback: "Default")
-        }
-      }
       internal enum ArchiveResolution {
         internal enum Value {
           internal static let original = L10n.tr("Localizable", "enum.archive_resolution.value.original", fallback: "Original")

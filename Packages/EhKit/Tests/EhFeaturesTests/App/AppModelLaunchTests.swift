@@ -25,7 +25,7 @@ final class LaunchHarness {
     ///   - expireGate: holds the post-launch page expiry until opened.
     init(
         openFailures: Int = 0, dropFails: Bool = false, isPad: Bool = false,
-        alternateIconName: String? = nil, biometrics: BiometricsClient = AppFixture.biometrics(),
+        biometrics: BiometricsClient = AppFixture.biometrics(),
         clipboard: ClipboardClient = AppFixture.clipboard(), expireGate: ShellGate? = nil,
         tagTranslationRemote: TagTranslationRemote? = nil, cookieStorage: HTTPCookieStorage? = nil
     ) {
@@ -58,7 +58,7 @@ final class LaunchHarness {
             $0.settings = settings
             $0.date = clock.generator
             $0.continuousClock = InstantClock()
-            $0.applicationClient = AppFixture.application(isPad: isPad, alternateIconName: alternateIconName, events: events)
+            $0.applicationClient = AppFixture.application(isPad: isPad, events: events)
             $0.domainFronting = AppFixture.domainFronting(events: events)
             $0.biometricsClient = biometrics
             $0.clipboardClient = clipboard
@@ -282,16 +282,6 @@ final class LaunchHarness {
         await harness.launch()
 
         #expect(harness.model.launchState == .ready)
-    }
-
-    /// The primary icon, and an alternate that is no longer in the app, are the default.
-    @Test(arguments: [nil, "AppIcon_Ukiyoe"] as [String?])
-    func syncsTheAppIconFromTheSystem(shown: String?) async {
-        let harness = LaunchHarness(alternateIconName: shown)
-
-        await harness.launch()
-
-        #expect(harness.settings.appIconType == .default)
     }
 
     @Test func locksAtLaunchWhenAutoLockIsOn() async {

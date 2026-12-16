@@ -12,7 +12,6 @@ struct SettingsDestination: View {
         case .login: LoginScreen()
         case .ehSetting: EhSettingScreen()
         case .general: GeneralSettingsScreen()
-        case .appIcon: AppIconScreen()
         case .design: DesignScreen()
         case .designPart(let part): DesignOptionsScreen(part: part)
         case .designSetup(let start): DesignSetupScreen(startingPoint: start)

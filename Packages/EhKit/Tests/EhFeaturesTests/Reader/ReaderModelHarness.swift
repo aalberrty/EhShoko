@@ -87,8 +87,6 @@ final class ReaderModelHarness {
             isPad: { [weak self] in self?.isPad ?? false },
             openURL: { _ in false },
             openSettings: {},
-            alternateIconName: { nil },
-            setAlternateIconName: { _ in false },
             setOrientationLock: { [weak self] in self?.orientationLocks.append($0) }
         )
     }
