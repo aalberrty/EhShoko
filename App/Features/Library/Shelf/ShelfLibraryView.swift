@@ -3,8 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Shelf's library (`shelf.md` section 7): the chosen folder's galleries, drawn by the list
-/// part in place, under a scrolling row of folder chips.
+/// Shelf's library: the chosen folder's galleries, drawn by the list part in place, under a
+/// scrolling row of folder chips.
 ///
 /// The list follows `LibraryScreen`'s model, which keeps each folder's list, so choosing a
 /// chip shows what that folder already loaded and asks only for a folder not loaded yet. The
@@ -23,11 +23,10 @@ struct ShelfLibraryView: View {
         }
     }
 
-    /// Under `command` the screen is "Favorites", the list's own title. Under `tabs` the
-    /// Library tab draws the title "Library" over its Favourites / History switch, and a title
-    /// the list set would win over it, so the list draws none and keeps its sort line. Its
-    /// title is still the screen's, for Back and for a list design whose title is its heading
-    /// (Ledger's).
+    /// Under `command` the screen is "Favorites", the list's own title. Under `tabs` the Library
+    /// tab draws the title "Library" over its switch, and a title the list set would win over it,
+    /// so the list draws none and keeps its sort line. Its title is still the screen's, for Back
+    /// and for a list design whose title is its heading (Ledger's).
     private var title: String {
         switch chrome.bar {
         case .tabs: L10n.Localizable.Shell.Tab.library

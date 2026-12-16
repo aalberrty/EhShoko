@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Continue on Wall's Front Page (`wall.md` section 2): the gallery read last, as the list's
+/// Continue on Wall's Front Page: the gallery read last, as the list's
 /// first item. The whole banner opens the reader at the page where reading stopped; the shell
 /// presents it, zooming out of the banner's cover. Absent when nothing is in progress.
 ///

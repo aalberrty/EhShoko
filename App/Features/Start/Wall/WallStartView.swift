@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Wall's first screen (`wall.md` section 2): the current place's list, whatever place that
+/// Wall's first screen: the current place's list, whatever place that
 /// is. On Front Page the list has no title and the Continue banner is its header when Continue
 /// is not in the bar's chrome. Other places are their list as it is anywhere else, with its own
 /// title.

@@ -3,9 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// How the favourites folders are shown and chosen (`Design/designs/README.md` sections 4
-/// and 5.7): the Library tab's Favourites, the Favourites place, `Route.galleryList(.favorites)`.
-/// The library part's switch point: the one place that reads `designLibrary`.
+/// How the favourites folders are shown and chosen: the Library tab's Favourites, the Favourites
+/// place, `Route.galleryList(.favorites)`. The library part's switch point: the one place that
+/// reads `designLibrary`.
 ///
 /// It holds the shared model, which keeps each folder's list, so a change of design keeps what
 /// is loaded. The galleries of a folder are always a `GalleryListScreen`: the list part draws

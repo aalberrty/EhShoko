@@ -2,9 +2,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Everything above the Front Page's rows (`shelf.md` section 2): the date over "Home", the
-/// Continue shelf, the Popular shelf and the Front Page's heading. It draws no background, so
-/// it sits on whatever ground the list part gives its rows.
+/// Everything above the Front Page's rows: the date over "Home", the Continue shelf, the Popular
+/// shelf and the Front Page's heading. It draws no background, so it sits on whatever ground the
+/// list part gives its rows.
 ///
 /// Each section reads only the model properties it renders, so a page turned in the reader
 /// redraws the Continue shelf and nothing else.
@@ -93,9 +93,9 @@ private nonisolated struct ShelfMidnightSchedule: TimelineSchedule {
 
 // MARK: Headings
 
-/// "Front Page" with the filter summary pill trailing, where the bar does not hold the filter
-/// (`shelf.md` section 2, item 4): the list's wrapper hands the header the list's control. It
-/// opens Filters on the Front Page's set.
+/// "Front Page" with the filter summary pill trailing, where the bar does not hold the filter:
+/// the list's wrapper hands the header the list's control. It opens Filters on the Front Page's
+/// set.
 private struct ShelfFrontPageHeading: View {
     let margins: ShelfHomeMargins
 

@@ -5,7 +5,7 @@ import UIKit
 /// scroll view itself, added by a view placed in the scrolling content's background, which
 /// looks up its ancestors for the `UIScrollView` (Wall's lists, Wall's previews).
 ///
-/// It is the one arrangement that works (`spikes/S1.md`). At that level UIKit's default
+/// It is the one arrangement that works. At that level UIKit's default
 /// holds: the pinch and the scroll view's pan never run together, so whichever recognises
 /// first owns the touches. A pinch does not scroll, a two-finger scroll does not change the
 /// density, and when the pinch recognises UIKit cancels the touches in the content, so the

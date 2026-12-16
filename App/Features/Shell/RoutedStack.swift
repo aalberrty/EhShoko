@@ -1,9 +1,9 @@
 import EhFeatures
 import SwiftUI
 
-/// A `NavigationStack` bound to a `StackRouter`, with what every stack needs
-/// (`Design/designs/README.md` section 6): the route destination map, the router in every
-/// screen's environment, and each screen stamped for the bottom chrome's host.
+/// A `NavigationStack` bound to a `StackRouter`, with what every stack needs: the route
+/// destination map, the router in every screen's environment, and each screen stamped for the
+/// bottom chrome's host.
 ///
 /// It is not the host: `BottomChrome` goes around it, or around the split view that holds it,
 /// and the side pane around that (`StackHost`).
@@ -25,7 +25,7 @@ struct RoutedStack<Root: View>: View {
     }
 }
 
-/// The list column of Ledger's split view (`spikes/S5.md` section 4): the same router as
+/// The list column of Ledger's split view: the same router as
 /// under any other first screen, drawn differently. The Index is the split view's sidebar, so
 /// the first route's screen (a place's list) is this stack's root and only the routes after it
 /// are pushed. Collapsed, the system shows this stack over the Index, and the screens are in
@@ -128,8 +128,8 @@ private extension View {
     }
 
     /// The tab bar is hidden from the stack's root, according to the top route, never by the
-    /// destination: the bar and its accessory then come back in the same frame after Back
-    /// (`spikes/S3.md` section 3). Under `command` there is no tab bar and this does nothing.
+    /// destination: the bar and its accessory then come back in the same frame after Back.
+    /// Under `command` there is no tab bar and this does nothing.
     func hidesTabBarOnGalleries(_ router: StackRouter) -> some View {
         toolbarVisibility(router.hidesBrowseChrome ? .hidden : .automatic, for: .tabBar)
     }

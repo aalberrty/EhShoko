@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The size of the piles on one screen, worked out once from the grid's width: the drawn
-/// size (`wall.md` section 7, covers 76 pt wide) wherever a column holds the whole fan, and
-/// smaller in a narrower column, so neighbouring fans never overlap.
+/// The size of the piles on one screen, worked out once from the grid's width: the drawn size
+/// (covers 76 pt wide) wherever a column holds the whole fan, and smaller in a narrower column,
+/// so neighbouring fans never overlap.
 nonisolated struct WallPileMetrics: Equatable, Sendable {
     let scale: CGFloat
 
-    /// A pile's cover, 7:10 (`Design/designs/README.md` section 9.3).
+    /// A pile's cover, 7:10.
     static let coverSize = CGSize(width: 76, height: 109)
     /// From the top of the fan to the name.
     static let stackHeight: CGFloat = 122
@@ -41,9 +41,8 @@ nonisolated struct WallPileMetrics: Equatable, Sendable {
 }
 
 /// One pile: three cards fanned, each with a hairline edge and no shadow, then the folder's
-/// colour dot and name on one line (two at accessibility sizes) and its count beneath. It sits in scrolling content, so
-/// nothing in it is glass, material or shadow; it takes values only and its body formats
-/// nothing.
+/// colour dot and name on one line (two at accessibility sizes) and its count beneath. It sits
+/// in scrolling content, so nothing in it is glass, material or shadow.
 struct WallPileView: View, Equatable {
     let pile: WallPile
     let metrics: WallPileMetrics
@@ -145,7 +144,6 @@ private struct WallPileCard: View {
         .overlay { shape.strokeBorder(look.separator, lineWidth: 0.5) }
     }
 
-    /// The folder's colour; the look's neutral fill for All, which has none.
     private var tileColor: Color {
         folder == WallPile.allFolders ? look.fill : FolderColor.color(forFolder: folder)
     }

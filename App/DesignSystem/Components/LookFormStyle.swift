@@ -2,8 +2,8 @@ import SwiftUI
 
 // The grouped form of the shared sheets (Settings, Filters, quick searches) on the look's
 // tokens: the look's surface as the ground, its raised colour for the cards, its separator,
-// its labels. The sheets are the system's (`Design/designs/README.md` section 13): nothing here
-// sets `presentationBackground`, and no row is glass.
+// its labels. The sheets are the system's: nothing here sets `presentationBackground`, and no
+// row is glass.
 
 extension View {
     /// The form's ground: the look's surface in place of the system's grouped background.

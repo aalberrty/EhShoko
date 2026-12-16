@@ -1,7 +1,6 @@
-// What a gallery page, and each of its child screens, declares as its bottom actions
-// (`Design/designs/README.md` section 5.4, `spikes/S2.md` section 8). A part builds a
-// `DockContent` value and hands it to the shell with `.dock(_:perform:)`; it never draws the
-// dock. `ActionDock` (App/DesignSystem/Controls) draws it, under either bar.
+// What a gallery page, and each of its child screens, declares as its bottom actions. A part
+// builds a `DockContent` value and hands it to the shell with `.dock(_:perform:)`; it never
+// draws the dock. `ActionDock` (App/DesignSystem/Controls) draws it, under either bar.
 //
 // Everything here is a plain value, so the shell's dock entry stays `Equatable`: a change of
 // content ("Read" becoming "Continue · page 1 of 48", Favourite filled) is a new value, and the
@@ -17,7 +16,7 @@ nonisolated struct DockContent: Equatable, Sendable {
     var primary: DockItem
     /// What follows the pill: Comments (Shelf, Ledger), More (Wall).
     var trailing: DockTrailing?
-    /// Whether the Favourite tip points at `leading` (`README.md` section 5.4). The gallery
+    /// Whether the Favourite tip points at `leading`. The gallery
     /// page sets it; a dock with only a pill has nothing to point at.
     var anchorsFavoriteTip: Bool = false
 

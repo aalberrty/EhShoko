@@ -1,10 +1,9 @@
 import EhModels
 import SwiftUI
 
-// The colours every look shares (`Design/designs/README.md` section 7): the site's ten
-// category hues and nine namespace hues, each with a variant for light and one for dark
-// grounds, and the site's ten favourites folder colours. They live in the asset catalog under
-// `Look/`; each is looked up once, here.
+// The colours every look shares: the site's ten category hues and nine namespace hues, each with
+// a variant for light and one for dark grounds, and the site's ten favourites folder colours.
+// They live in the asset catalog under `Look/`; each is looked up once, here.
 
 extension EhModels.Category {
     /// The category's hue for marks, dots and bars. Private galleries take Misc's.

@@ -2,15 +2,15 @@ import EhFeatures
 import SwiftUI
 import UIKit
 
-/// The host of the bottom chrome, once around each stack (`Design/designs/spikes/S2.md`
-/// section 8): it draws the browse bar or the top screen's dock over the stack, in one glass
-/// container, so the bar's three shapes turn into the dock's.
+/// The host of the bottom chrome, once around each stack: it draws the browse bar or the top
+/// screen's dock over the stack, in one glass container, so the bar's three shapes turn into the
+/// dock's.
 ///
 /// - Under `command` it has a bar. Under `tabs`, in the side pane and in the gallery sheet it
 ///   has none and draws only docks, where the tab bar was or at the pane's bottom.
 /// - Around Ledger's split view it is inset past the Index column (`leadingInset`), because a
 ///   split view takes over the stack in its detail column and a host on that stack never
-///   sees a pushed screen (`spikes/S5.md`).
+///   sees a pushed screen.
 /// - While something is drawn over the stack (`isCovered`: the command bar's search surface,
 ///   Ledger's Index laid over the list; or the side pane laid over it, which the pane says
 ///   through `\.isUnderSidePane`) the chrome fades out and the screens keep its room.

@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// A list screen's controls (`Design/designs/README.md` section 5.3, item 6). The shared
-// wrapper computes them once per change of its model and performs what is chosen; a list
-// design only places them, in the three standard places:
+// A list screen's controls. The shared wrapper computes them once per change of its model and
+// performs what is chosen; a list design only places them, in the three standard places:
 // - all of them, always, in the More menu of the screen's top bar (`ListMoreMenu` takes
 //   `menu` as it is, and the design adds its own form choices to it);
 // - the primary one where the bar puts it: the command bar's trailing circle, which the
@@ -32,7 +31,7 @@ nonisolated enum ListPrimaryControl: Equatable, Sendable {
     case sort(ListMenuPicker)
 }
 
-/// What a screen puts in the command bar's trailing circle (`wall.md` section 1).
+/// What a screen puts in the command bar's trailing circle.
 nonisolated enum BarControl: Equatable, Sendable {
     /// A button: the filter, with a dot and VoiceOver's value (what it narrows) when it is not
     /// the default; Ledger's paste button.

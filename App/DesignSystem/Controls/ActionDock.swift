@@ -1,15 +1,15 @@
 import SwiftUI
 
 /// A gallery page's bottom actions: a round Favourite button, the tinted pill, and what follows
-/// it (`Design/designs/README.md` section 5.4). It draws a `DockContent` and reports taps;
-/// the page that declared the content performs them.
+/// it. It draws a `DockContent` and reports taps; the page that declared the content performs
+/// them.
 ///
 /// The shell's bottom chrome places it, once per stack, in the bar's place: inside the same
 /// `GlassGroup` as the command bar, with each shape tagged by the bar's slot (`chromeShape`),
-/// so under `command` the bar's three shapes morph into these three (`spikes/S2.md`). It
-/// creates no container of its own: two containers could not morph into each other. On
-/// iOS 26 the round buttons are interactive glass and the pill the prominent glass in the
-/// tint; on iOS 18, material circles and a pill filled with the tint.
+/// so under `command` the bar's three shapes morph into these three. It creates no container of
+/// its own: two containers could not morph into each other. On iOS 26 the round buttons are
+/// interactive glass and the pill the prominent glass in the tint; on iOS 18, material circles
+/// and a pill filled with the tint.
 ///
 /// Nothing here observes anything but the Favourite tip's anchor, which reads the folder a tap
 /// saves to: the dock changes only when its content value does, so it adds no work while the
@@ -112,7 +112,7 @@ extension View {
         #endif
     }
 
-    /// The button the Favourite tip points at (`README.md` section 5.4): when `isAnchor`, the
+    /// The button the Favourite tip points at: when `isAnchor`, the
     /// tip's source view (`FavoriteTip`) is behind it, and TipKit's UIKit popover points here.
     fileprivate func favoriteTipAnchor(_ isAnchor: Bool) -> some View {
         accessibilityIdentifier(isAnchor ? "dock.favorite.tip-anchor" : "dock.favorite")
@@ -195,7 +195,7 @@ private struct DockSymbol: View {
 /// still reads both. A design that wants a shorter detail there passes one ("23 / 48").
 ///
 /// A pill that opens a reader marks its label as where the reader zooms out of; the marker
-/// goes inside the glass, where it takes effect (`spikes/S4.md`).
+/// goes inside the glass, where it takes effect.
 private struct DockPill: View {
     let item: DockItem
     let perform: (DockAction) -> Void

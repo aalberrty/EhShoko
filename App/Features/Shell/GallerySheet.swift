@@ -87,7 +87,7 @@ nonisolated struct ShellSheetOrder: Equatable, Sendable {
             self.settingsOverGallery
         } else {
             // Settings was asked for while the gallery sheet was up alone. A link arriving
-            // while Settings is up, or both at once, puts the gallery above, as before.
+            // while Settings is up, or both at once, puts the gallery above.
             self.isGalleryUp && !self.isSettingsUp
         }
         return ShellSheetOrder(

@@ -1,16 +1,13 @@
 import SwiftUI
 
-// The rows Ledger's Index and Ledger's library are made of (`ledger.md` sections 2 and 7).
-// Sizes are the drawing's at the default text size; colours and faces are the look's, so the
-// same layout reads as paper and New York under the Ledger look and as SF on black under
-// Shelf's.
+// The rows Ledger's Index and Ledger's library are made of. Sizes are the drawing's at the
+// default text size; colours and faces are the look's, so the same layout reads as paper and New
+// York under the Ledger look and as SF on black under Shelf's.
 
 /// One line of the Index or the library: its mark, a name, a value, and on a phone a chevron.
 struct LedgerLine: View {
     enum Mark: Equatable {
-        /// A symbol in the tint.
         case symbol(String)
-        /// A favourites folder's colour.
         case folder(Int)
         /// Every folder: a neutral square.
         case allFolders
@@ -30,9 +27,7 @@ struct LedgerLine: View {
     /// The mark's column at the default text size; the column grows with the text up to the
     /// first accessibility size, where the marks stop growing so that names keep their room.
     static let markWidth: CGFloat = 24
-    /// The space between the mark's column and the name.
     static let markSpacing: CGFloat = 13
-    /// The largest text size the marks follow.
     static let largestMarkSize = DynamicTypeSize.accessibility1
 
     /// The mark's column for a scaled `markWidth`, held at the first accessibility size.
@@ -92,7 +87,6 @@ struct LedgerLine: View {
     }
 }
 
-/// A folder's colour as a 10 pt rounded square.
 struct LedgerFolderSwatch: View {
     let color: Color
 
@@ -128,7 +122,6 @@ struct LedgerRowButtonStyle: ButtonStyle {
     }
 }
 
-/// A folder in the Index's and the library's grids: its colour, its name and its count.
 struct LedgerFolderCell: View {
     let folder: LibraryFolder
     let open: () -> Void

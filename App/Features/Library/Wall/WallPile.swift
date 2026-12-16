@@ -5,9 +5,7 @@ import Foundation
 /// One pile of Wall's library: All or a folder, its name and count, and its three cards. Made
 /// once per change of the page, so a pile formats nothing.
 nonisolated struct WallPile: Identifiable, Equatable, Sendable {
-    /// One of the three places of a pile.
     enum Card: Equatable, Sendable {
-        /// One of the newest covers the app has for the folder.
         case cover(URL)
         /// A cover not known yet: the page is on its way. Drawn as a cover's placeholder.
         case pending
@@ -29,12 +27,11 @@ nonisolated struct WallPile: Identifiable, Equatable, Sendable {
 
     static let allFolders = -1
     static let coversPerPile = 3
-    /// The site has ten folders, 0 to 9.
     static let folderCount = 10
 }
 
 /// Which covers each pile shows: from the favourites the app has loaded, never a request of
-/// their own (`wall.md` section 7).
+/// their own.
 nonisolated enum WallPileCovers {
     /// The first three covers of all the entries, and the first three of each folder: from
     /// the folder's own galleries when it was opened this session (`folders`, 0 to 9), else
@@ -70,7 +67,6 @@ nonisolated enum WallPileCovers {
         }
     }
 
-    /// Adds `url` to `pile` unless it is full; returns whether that filled it.
     private static func add(_ url: URL, to pile: Int, in covers: inout [Int: [URL]]) -> Bool {
         var pileCovers = covers[pile, default: []]
         guard pileCovers.count < WallPile.coversPerPile else { return false }

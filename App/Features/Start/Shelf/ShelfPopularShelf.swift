@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// "Popular now" with "See all ›", over a shelf of covers (`shelf.md` section 2). Five
+/// "Popular now" with "See all ›", over a shelf of covers. Five
 /// placeholder covers while the first load is on its way; one line with Retry when it failed;
 /// what was loaded stays when a later reload fails (offline), and the rest of the page is
 /// unaffected either way.
@@ -81,8 +81,8 @@ struct ShelfPopularShelf: View {
 /// holds Latin, kana and Han, so that neither the cells a lazy stack has made, nor the script
 /// of their titles, nor the moment they arrive changes it. The shelf and its placeholders are
 /// laid over it at its height, so the header keeps its height when Popular loads, and a
-/// horizontal scroll view never sizes itself from its lazy content (`I28`: on an iPhone the
-/// shelf came out shorter than its cells and cut them).
+/// horizontal scroll view never sizes itself from its lazy content (on an iPhone the shelf came
+/// out shorter than its cells and cut them).
 private struct ShelfPopularFrame<Content: View>: View {
     @ViewBuilder var content: Content
 

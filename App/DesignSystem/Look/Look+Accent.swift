@@ -12,9 +12,8 @@ struct LookTint {
 }
 
 extension Look {
-    /// The user's accent colour if they chose one, otherwise the look's `defaultAccent`
-    /// (`Design/designs/README.md` section 7). "Chose one" means the stored colour is not any
-    /// variant of system blue, the old default.
+    /// The user's accent colour if they chose one, otherwise the look's `defaultAccent`. "Chose
+    /// one" means the stored colour is not any variant of system blue, the old default.
     ///
     /// On a chosen colour the label is black when the colour is light and white otherwise; on
     /// the look's own accent it is the look's `onAccent` (under Wall, the ground colour on a

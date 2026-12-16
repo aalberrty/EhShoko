@@ -136,7 +136,7 @@ struct SettingsSheet: View {
 extension AppRouter {
     /// Opens sign-in: the Settings sheet at Settings › Sign in, Back leading to the page with
     /// the account card. Every prompt for an account opens it this way and at once, without
-    /// asking first, as the old app's Login did.
+    /// asking first.
     func presentSignIn() {
         presentSettings([.settings(.login)])
     }

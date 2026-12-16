@@ -3,7 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A browse stack with what goes around it, in the order the spikes found: the stack, the
+/// A browse stack with what goes around it, in this order: the stack, the
 /// bottom chrome's host around it, the side pane around the host. `TabsShell` puts one in
 /// every tab, and the side pane around the tab view instead; `CommandShell` has one, with the
 /// command bar.
@@ -35,9 +35,9 @@ extension StackHost where Bar == EmptyView {
 /// The `home` stack, whose root is the first screen: under `tabs` the Home tab, under
 /// `command` the only stack.
 ///
-/// The first screen decides whether there is a leading column (`README.md` section 5.8,
-/// rule 2). Ledger's Index is the system sidebar of a split view, and then the chrome's host
-/// and the side pane go around the whole split view (`spikes/S5.md`). That host is the same
+/// The first screen decides whether there is a leading column. Ledger's Index is the system
+/// sidebar of a split view, and then the chrome's host and the side pane go around the whole
+/// split view. That host is the same
 /// in every container: where the columns have no room the split view is collapsed, the Index
 /// is the stack's root and the list is pushed over it, as on a phone. Which host it is never
 /// follows the size class: a host that is replaced when the width class changes takes every

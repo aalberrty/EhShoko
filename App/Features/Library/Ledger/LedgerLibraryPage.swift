@@ -9,7 +9,6 @@ struct LedgerLibraryPage: View {
     let showsTitle: Bool
     /// A folder's list; `-1` is every folder.
     let open: (Int) -> Void
-    /// Pull to refresh: the folders' counts again.
     let refresh: () async -> Void
 
     var body: some View {
@@ -36,9 +35,8 @@ struct LedgerLibraryPage: View {
 }
 
 /// Every folder at once: "All Favourites", and "1,284 in all" once the counts are known. A
-/// 44 pt row of the Index's kind, its mark the neutral square of every folder. At
-/// accessibility sizes the total moves under the name, as the Index's heading moves its
-/// total: beside it, it would take the whole line.
+/// 44 pt row of the Index's kind with a neutral square for a mark. At accessibility sizes the
+/// total moves under the name, since beside it, it would take the whole line.
 private struct LedgerLibraryAllRow: View {
     let action: () -> Void
 

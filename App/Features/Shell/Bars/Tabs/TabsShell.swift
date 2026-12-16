@@ -3,20 +3,18 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The `tabs` bar (`Design/designs/README.md` section 5.1, `shelf.md` section 1): the
-/// system's tab bar with Home, Watched, Top, Library and the search tab, each a stack of its
-/// own, and Continue as the bar's accessory.
+/// The `tabs` bar: the system's tab bar with Home, Watched, Top, Library and the search tab,
+/// each a stack of its own, and Continue as the bar's accessory.
 ///
 /// The bar itself, its glass and its minimising are the system's. What this folder adds: the
 /// accessory's content and when it is on (`TabsBarAccessoryHost`), the capsule that stands
 /// in for it on the older systems (`TabsBarLegacyAccessory`), the Library tab's switch
 /// (`TabsBarLibraryTab`), where the search tab's scope comes from, and what the bar does for
 /// each tab's stack (`TabsBarStack`): hiding itself on gallery routes and counting the
-/// re-selections for the list at the root. What the spikes found and must stay
-/// (`spikes/S3.md`, `spikes/S5.md`): one `StackHost` per tab; the bar hidden from the path,
-/// never by the destination; the style chosen from the settings alone; the accessory and the
-/// style never added, removed or changed with an `if`, which rebuilds every tab. The side pane
-/// goes around the tab view, never into a tab (`TabsBarSidePane`).
+/// re-selections for the list at the root. What must stay: one `StackHost` per tab; the bar
+/// hidden from the path, never by the destination; the style chosen from the settings alone;
+/// the accessory and the style never added, removed or changed with an `if`, which rebuilds
+/// every tab. The side pane goes around the tab view, never into a tab (`TabsBarSidePane`).
 struct TabsShell: View {
     let model: AppModel
 
@@ -114,7 +112,7 @@ private struct TabsBarSidePane: ViewModifier {
 /// The tab view's style, from the settings alone: changing it rebuilds every tab, so it
 /// never follows the width. On an iPad both styles float the bar at the top; the adaptable
 /// one can turn into the system's sidebar. With a leading column (Ledger's Index) the bar
-/// stays a bar, or there would be two sidebars side by side (`spikes/S5.md` section 3).
+/// stays a bar, or there would be two sidebars side by side.
 private struct TabsBarStyle: ViewModifier {
     let hasLeadingColumn: Bool
 

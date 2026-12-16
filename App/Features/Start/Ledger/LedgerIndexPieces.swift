@@ -2,11 +2,10 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// The pieces only the Index is made of, on a phone and in the iPad column (`ledger.md`
-// section 2). Its title, its lines, its folder cells and its small capitals are shared with
-// Ledger's other parts (`Library/Shared`). Sizes are the drawing's at the default text size; colours and faces
-// are the look's, so the same layout reads as paper and New York under the Ledger look and
-// as SF on black under Shelf's.
+// The pieces only the Index is made of, on a phone and in the iPad column. Its title, its lines,
+// its folder cells and its small capitals are shared with Ledger's other parts (`Library/Shared`).
+// Sizes are the drawing's at the default text size; colours and faces are the look's, so the same
+// layout reads as paper and New York under the Ledger look and as SF on black under Shelf's.
 
 /// A section's heading with an optional control trailing ("1,284 in all", Edit), or under it
 /// at accessibility text sizes, where the two would not fit on one line.

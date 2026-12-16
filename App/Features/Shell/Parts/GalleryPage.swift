@@ -3,10 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A gallery's page (`Design/designs/README.md` sections 4 and 5.4): pushed for
-/// `Route.detail`, the root of the side pane, the root of the gallery sheet opened from a
-/// link. The gallery part's switch point: with `GalleryChildScreen`, the place that reads
-/// `designGallery` to decide what a gallery page is.
+/// A gallery's page: pushed for `Route.detail`, the root of the side pane, the root of the
+/// gallery sheet opened from a link. The gallery part's switch point: with `GalleryChildScreen`,
+/// the place that reads `designGallery` to decide what a gallery page is.
 ///
 /// Above the switch it owns the page's model and what every gallery design shares, so that a
 /// change of design keeps what is loaded: the load, the child screens the page pushes, its

@@ -55,9 +55,9 @@ private struct ShimmerModifier: ViewModifier {
 }
 
 /// The sweep runs on a keyframe timeline of its own, which animates this view alone. An endless
-/// `withAnimation` from `onAppear` did not: its transaction also took whatever else changed in
-/// the same update, and a scroll view whose first layout held placeholders (Shelf's grid on an
-/// iPad) then slid its top inset, and its content with it, up and down for good.
+/// `withAnimation` from `onAppear` would carry whatever else changes in the same update: a
+/// scroll view whose first layout held placeholders (Shelf's grid on an iPad) then slid its top
+/// inset, and its content with it, up and down for good.
 private struct ShimmerHighlight: View {
     var body: some View {
         LinearGradient(

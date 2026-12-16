@@ -3,9 +3,9 @@ import EhModels
 import SwiftUI
 
 /// Continue on Home: "Continue" with "History ›", over a shelf of up to ten cards, one per
-/// gallery in progress (`shelf.md` section 2). Three placeholder cards until the database first
-/// answers; no section at all when nothing is in progress. Shown under either bar: the tab
-/// bar's accessory shows only the latest gallery, the shelf shows them all.
+/// gallery in progress. Three placeholder cards until the database first answers; no section at
+/// all when nothing is in progress. Shown under either bar: the tab bar's accessory shows only the
+/// latest gallery, the shelf shows them all.
 struct ShelfContinueSection: View {
     let margins: ShelfHomeMargins
     let open: (ContinueItem) -> Void
@@ -58,7 +58,7 @@ struct ShelfContinueShelf: View {
         .scrollTargetBehavior(.viewAligned)
         .contentMargins(.horizontal, margins.leading, for: .scrollContent)
         // A horizontal scroll view takes any height it is offered: in a list row the header's
-        // stack shared its height out between the two shelves (I28). The cards' own height.
+        // stack shared its height out between the two shelves. The cards' own height.
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 1)
     }
@@ -139,7 +139,7 @@ private struct ShelfContinuePlaceholders: View {
         .padding(.top, 1)
         // As wide as the shelf it stands for, whose scroll view takes the width it is given:
         // without the zero minimum the cards' 900 pt would widen the header, and a list
-        // centres a row wider than itself (`ShelfPopularPlaceholders` the same).
+        // centres a row wider than itself.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .clipped()
         .shimmering()

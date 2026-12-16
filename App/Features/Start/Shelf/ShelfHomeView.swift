@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Shelf's first screen, Home (`shelf.md` section 2): the date and the title, the Continue and
+/// Shelf's first screen, Home: the date and the title, the Continue and
 /// Popular shelves and the Front Page's heading, as the header of the Front Page list. The page
 /// is one lazy scroll: the header is the list's first item, and the rows are whatever the list
 /// part draws.
@@ -59,7 +59,7 @@ struct ShelfHomeView: View {
     }
 
     /// History is the Library tab's History segment under `tabs` and the History place under
-    /// `command` (`shelf.md` section 2).
+    /// `command`.
     private func openHistory() {
         switch chrome.bar {
         case .command:

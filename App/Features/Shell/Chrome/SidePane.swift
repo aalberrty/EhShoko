@@ -2,8 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The trailing side pane of the browse stacks (`Design/designs/README.md` section 5.8,
-/// rule 3; `spikes/S5.md` sections 1, 2 and 6): an `inspector` holding the gallery a stack's
+/// The trailing side pane of the browse stacks: an `inspector` holding the gallery a stack's
 /// router opened beside its list, with a stack and a bottom chrome host of its own.
 ///
 /// It goes around the container of the stacks it serves, never on a stack inside it, and

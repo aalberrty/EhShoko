@@ -1,8 +1,5 @@
 import SwiftUI
 
-// The title of Ledger's own screens: large in the look's title face at the top of the page, and
-// in the bar once that has scrolled under it.
-
 /// A Ledger screen's own title: bold in the look's title face, 28 pt when compact (the Index's
 /// iPad column).
 struct LedgerTitle: View {

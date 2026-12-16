@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The scrolling row of folder chips at the top of Shelf's library (`shelf.md` section 7),
-/// 34 pt high, the chosen one filled with the tint. It scrolls with the list, so it is drawn
-/// with the look's fills and nothing in it is glass (`Design/designs/README.md` section 13).
+/// The scrolling row of folder chips at the top of Shelf's library, 34 pt high, the chosen one
+/// filled with the tint. It scrolls with the list, so it is drawn with the look's fills and
+/// nothing in it is glass.
 struct ShelfLibraryFolderChips: View {
     let folders: [LibraryFolder]
     let selection: Int

@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Continue in the tab bar's accessory (`shelf.md` section 1): the cover, the title and the
+/// Continue in the tab bar's accessory: the cover, the title and the
 /// page of the gallery read last, and how far through it the reader is; one tap opens the
 /// reader there.
 ///
@@ -77,8 +77,7 @@ private struct TabsBarAccessoryLabel: View {
         // Two lines fit the slot up to this size.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .contentShape(.rect)
-        // On the content, inside the accessory's glass: a marker around glass does nothing
-        // (`spikes/S4.md`).
+        // On the content, inside the accessory's glass: a marker around glass does nothing.
         .readerSource(.continueBar(gid: item.id))
     }
 }

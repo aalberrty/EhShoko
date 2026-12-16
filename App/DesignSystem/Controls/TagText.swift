@@ -2,8 +2,8 @@ import EhModels
 import SwiftUI
 
 /// One namespace of a gallery's tags as text: the namespace's name in its hue in a fixed
-/// column, then every tag as wrapping text separated by middle dots (Ledger's tag table,
-/// `ledger.md` section 4). It is one text layout, however many tags it holds.
+/// column, then every tag as wrapping text separated by middle dots (Ledger's tag table). It is
+/// one text layout, however many tags it holds.
 ///
 /// Under the Ledger look the name is set in small capitals; under Shelf and Wall in 12 pt
 /// semibold, right-aligned, as their gallery pages label namespaces. The column grows with the

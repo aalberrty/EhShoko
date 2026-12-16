@@ -1,10 +1,10 @@
 import EhFeatures
 import SwiftUI
 
-// How a screen tells the bottom chrome what to show (`Design/designs/spikes/S2.md`
-// sections 1 and 8). A screen declares values with `.dock(_:perform:)` and
-// `.barControl(_:perform:)`; the shell's wrapper stamps one entry per screen with the screen's
-// route; the host around the stack (`BottomChrome`) takes the top route's entry.
+// How a screen tells the bottom chrome what to show. A screen declares values with
+// `.dock(_:perform:)` and `.barControl(_:perform:)`; the shell's wrapper stamps one entry per
+// screen with the screen's route; the host around the stack (`BottomChrome`) takes the top
+// route's entry.
 
 /// The newest closure that performs a screen's dock actions. A reference, and not observable:
 /// the preference value must be `Equatable`, which a closure is not, and replacing the closure

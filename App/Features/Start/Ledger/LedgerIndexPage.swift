@@ -3,9 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The Index on a phone, and wherever it is the stack's root (`ledger.md` section 2,
-/// `01-index-light`): one scroll of the title, the Continue card, the lists, the folders and
-/// the saved searches. Each section reads only the stores it shows.
+/// The Index on a phone, and wherever it is the stack's root: one scroll of the title, the
+/// Continue card, the lists, the folders and the saved searches. Each section reads only the
+/// stores it shows.
 struct LedgerIndexPage: View {
     let model: LedgerIndexModel
     let navigation: LedgerIndexNavigation

@@ -2,8 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Which list a `GalleryListScreen` shows, and how it sits in its screen
-/// (`Design/designs/README.md` section 5.3). A list design must draw every one of these.
+/// Which list a `GalleryListScreen` shows, and how it sits in its screen. A list design must
+/// draw every one of these.
 nonisolated struct ListContext: Hashable, Sendable {
     var kind: ListKind
     /// The screen's title, localized by the caller.
@@ -24,7 +24,7 @@ nonisolated struct ListContext: Hashable, Sendable {
 }
 
 /// Who draws a list's title and its heading line, the line with the primary control where
-/// the bar does not hold it (`Design/designs/README.md` section 5.3).
+/// the bar does not hold it.
 nonisolated enum ListHeading: Hashable, Sendable {
     /// The list: a screen of its own.
     case list
@@ -114,7 +114,7 @@ extension GalleryListKind {
         }
     }
 
-    /// The place's symbol (`wall.md` section 1), in SF Symbols 6.
+    /// The place's symbol, in SF Symbols 6.
     var systemImage: String {
         switch self {
         case .frontpage: "house"

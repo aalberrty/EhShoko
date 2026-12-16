@@ -3,9 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Ledger's first screen, the Index (`ledger.md` section 2): Continue, the lists, the
-/// favourites folders and the saved searches, all local but the folders' counts, so it is
-/// whole in its first frame.
+/// Ledger's first screen, the Index: Continue, the lists, the favourites folders and the saved
+/// searches, all local but the folders' counts, so it is whole in its first frame.
 ///
 /// On a phone, and wherever it is the stack's root, it is one scroll (`LedgerIndexPage`) and
 /// its rows push over it. On regular width the shell shows it as the split view's sidebar

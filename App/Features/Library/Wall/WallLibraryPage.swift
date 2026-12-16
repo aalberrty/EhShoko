@@ -4,8 +4,7 @@ import EhModels
 import SwiftUI
 
 /// The signed-in library: "1,284 galleries in 10 folders" under the bar's title, then the
-/// eleven piles, three across on a phone and five on a wider screen
-/// (`wall.md` section 7, `mockups/wall/06-library-light`).
+/// eleven piles, three across on a phone and five on a wider screen.
 ///
 /// It draws the first page of All favourites that `list` holds, and the folders opened this
 /// session. Before the page is here the piles are placeholders, already named, since the
@@ -23,7 +22,6 @@ struct WallLibraryPage: View {
 
     @Environment(UserStore.self) private var userStore
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// The grid's width, which sets the number of columns and the piles' size.
     @State private var width: CGFloat = 0
 
     var body: some View {

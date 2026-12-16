@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The command bar's centre capsule: a magnifier and the prompt for where the search looks,
 /// or the keyword of the results on screen. It is a button: the search surface opens over
-/// the screen, on the field's scope (`wall.md` section 1).
+/// the screen, on the field's scope.
 struct CommandBarSearchField: View {
     let field: CommandBarField
     let open: () -> Void
