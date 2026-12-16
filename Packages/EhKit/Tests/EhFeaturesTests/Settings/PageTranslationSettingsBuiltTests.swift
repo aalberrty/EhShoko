@@ -1,5 +1,5 @@
 import EhCore
-import EhFeatures
+@testable import EhFeatures
 import EhModels
 import Foundation
 import Testing

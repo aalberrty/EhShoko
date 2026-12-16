@@ -1,6 +1,6 @@
 import CryptoKit
 import Dependencies
-import EhCore
+@testable import EhCore
 import EhFeatures
 import EhModels
 import Foundation

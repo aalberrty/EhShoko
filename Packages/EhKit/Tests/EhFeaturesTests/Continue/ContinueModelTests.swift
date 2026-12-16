@@ -1,5 +1,5 @@
 import Dependencies
-import EhDatabase
+@testable import EhDatabase
 @testable import EhFeatures
 import EhModels
 import Foundation

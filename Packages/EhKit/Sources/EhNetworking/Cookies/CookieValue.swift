@@ -17,11 +17,6 @@ public struct CookieValue: Equatable, Sendable {
 
     public let rawValue: String
     public let status: Status
-
-    public init(rawValue: String, status: Status) {
-        self.rawValue = rawValue
-        self.status = status
-    }
 }
 
 /// One editable cookie row.
@@ -30,13 +25,7 @@ public struct CookieState: Equatable, Sendable {
 
     public let key: String
     public var value: CookieValue
-    public var editingText: String
-
-    public init(key: String, value: CookieValue, editingText: String = "") {
-        self.key = key
-        self.value = value
-        self.editingText = editingText
-    }
+    public var editingText: String = ""
 }
 
 /// The login cookies of one host.
@@ -49,11 +38,4 @@ public struct CookiesState: Equatable, Sendable {
     public var igneous: CookieState
     public var memberID: CookieState
     public var passHash: CookieState
-
-    public init(host: GalleryHost, igneous: CookieState, memberID: CookieState, passHash: CookieState) {
-        self.host = host
-        self.igneous = igneous
-        self.memberID = memberID
-        self.passHash = passHash
-    }
 }

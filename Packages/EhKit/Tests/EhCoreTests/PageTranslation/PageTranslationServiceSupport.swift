@@ -2,7 +2,7 @@ import CoreGraphics
 import CoreML
 import EhDatabase
 import EhModels
-import EhPageTranslation
+@testable import EhPageTranslation
 import EhTestSupport
 import Foundation
 import ImageIO

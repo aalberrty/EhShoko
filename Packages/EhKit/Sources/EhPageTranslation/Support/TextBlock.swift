@@ -69,9 +69,4 @@ public struct TextBlock: Sendable, Equatable {
 public struct Balloon: Sendable, Equatable {
     public var box: CGRect
     public var mask: RegionMask?
-
-    public init(box: CGRect, mask: RegionMask? = nil) {
-        self.box = box
-        self.mask = mask
-    }
 }

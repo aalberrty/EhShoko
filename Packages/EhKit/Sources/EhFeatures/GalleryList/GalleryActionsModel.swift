@@ -144,13 +144,6 @@ nonisolated public struct FavoriteReport: Equatable, Sendable, Identifiable {
     public let folder: Int
     public let kind: Kind
 
-    public init(id: Int, gid: String, folder: Int, kind: Kind) {
-        self.id = id
-        self.gid = gid
-        self.folder = folder
-        self.kind = kind
-    }
-
     struct Counter {
         private var count = 0
 

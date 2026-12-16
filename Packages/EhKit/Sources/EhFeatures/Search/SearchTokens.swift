@@ -45,14 +45,9 @@ nonisolated public struct SearchToken: Hashable, Sendable, Identifiable {
 /// A search keyword as the search field shows it: the accepted tags as tokens, and the rest as
 /// text.
 nonisolated public struct SearchTokens: Hashable, Sendable {
-    public var tokens: [SearchToken]
+    public var tokens: [SearchToken] = []
     /// The terms that are not exact tags, in their order, separated by single spaces.
-    public var remainder: String
-
-    public init(tokens: [SearchToken] = [], remainder: String = "") {
-        self.tokens = tokens
-        self.remainder = remainder
-    }
+    public var remainder: String = ""
 
     /// Splits `keyword` into its exact tag terms, wherever they are, and the other terms.
     /// The site matches every term whatever their order, so moving the tags first keeps the

@@ -19,20 +19,6 @@ public struct LaunchClient: Sendable {
 
     /// Page URLs are kept for a week after a gallery was last opened.
     public static let pageLifetime: TimeInterval = 7 * 24 * 60 * 60
-
-    public init(
-        prepareCookies: @escaping @Sendable () async -> Void,
-        openDatabase: @escaping @Sendable () async throws -> AppDatabase,
-        dropDatabase: @escaping @Sendable () async throws -> Void,
-        installDatabase: @escaping @Sendable (AppDatabase) -> Void,
-        expirePages: @escaping @Sendable (AppDatabase) async throws -> Void
-    ) {
-        self.prepareCookies = prepareCookies
-        self.openDatabase = openDatabase
-        self.dropDatabase = dropDatabase
-        self.installDatabase = installDatabase
-        self.expirePages = expirePages
-    }
 }
 
 extension LaunchClient: DependencyKey {

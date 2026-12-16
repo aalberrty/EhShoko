@@ -121,11 +121,6 @@ nonisolated public struct MeasuredFigureGroup: Equatable, Sendable {
     public var basis: MeasuredFigure.Basis
     public var figures: [MeasuredFigure]
 
-    public init(basis: MeasuredFigure.Basis, figures: [MeasuredFigure]) {
-        self.basis = basis
-        self.figures = figures
-    }
-
     /// Consecutive figures with the same basis, keeping their order. A basis that comes back
     /// after another starts a group of its own, so the table's order is never changed.
     public static func grouping(_ figures: [MeasuredFigure]) -> [MeasuredFigureGroup] {

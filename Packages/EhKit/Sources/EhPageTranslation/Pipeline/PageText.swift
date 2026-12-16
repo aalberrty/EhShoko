@@ -12,14 +12,7 @@ public struct PageText: Sendable, Equatable {
     /// neither. A block that read as nothing, or that the translator gave nothing for, is not
     /// among them: nothing is erased for it.
     public var blocks: [TextBlock]
-    public var timings: PageTextTimings
-
-    public init(imageWidth: Int, imageHeight: Int, blocks: [TextBlock], timings: PageTextTimings = PageTextTimings()) {
-        self.imageWidth = imageWidth
-        self.imageHeight = imageHeight
-        self.blocks = blocks
-        self.timings = timings
-    }
+    public var timings: PageTextTimings = PageTextTimings()
 
     /// The page's text as it is stored: boxes as fractions of the page, no mask and no pixel.
     public func translation(gid: String, pageIndex: Int, modelSetKey: String, createdAt: Date) -> PageTranslation {

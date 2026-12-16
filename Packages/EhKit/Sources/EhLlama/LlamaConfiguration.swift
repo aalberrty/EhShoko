@@ -113,22 +113,6 @@ public struct LlamaGeneration: Sendable, Equatable {
     /// Evaluating the prompt, and everything after it.
     public var promptDuration: Duration
     public var generationDuration: Duration
-
-    public init(
-        text: String,
-        tokens: [LlamaToken],
-        promptTokenCount: Int,
-        finish: Finish,
-        promptDuration: Duration,
-        generationDuration: Duration
-    ) {
-        self.text = text
-        self.tokens = tokens
-        self.promptTokenCount = promptTokenCount
-        self.finish = finish
-        self.promptDuration = promptDuration
-        self.generationDuration = generationDuration
-    }
 }
 
 /// What llama.cpp says about a loaded model.

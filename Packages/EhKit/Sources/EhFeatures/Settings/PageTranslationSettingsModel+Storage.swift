@@ -34,12 +34,6 @@ nonisolated public struct LicenceText: Identifiable, Equatable, Sendable {
     /// The model's name, as its credit gives it.
     public var name: String
     public var text: String
-
-    public init(id: ModelArtifactID, name: String, text: String) {
-        self.id = id
-        self.name = name
-        self.text = text
-    }
 }
 
 extension PageTranslationSettingsModel {

@@ -1,6 +1,6 @@
 import Dependencies
-import EhCore
-import EhFeatures
+@testable import EhCore
+@testable import EhFeatures
 import EhModels
 import EhTestSupport
 import Foundation

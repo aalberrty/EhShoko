@@ -1,7 +1,7 @@
-import EhCore
+@testable import EhCore
 import EhFeatures
 import EhModels
-import EhPageTranslation
+@testable import EhPageTranslation
 import Foundation
 import Synchronization
 import Testing

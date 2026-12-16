@@ -55,14 +55,6 @@ public struct CheckPageTimes: Sendable, Hashable, Codable {
     public var translating: Double
     /// Erasing, repainting and lettering.
     public var drawing: Double
-
-    public init(total: Double, detection: Double, reading: Double, translating: Double, drawing: Double) {
-        self.total = total
-        self.detection = detection
-        self.reading = reading
-        self.translating = translating
-        self.drawing = drawing
-    }
 }
 
 /// Passes lines to a translator and keeps those it gave nothing for, giving their source back

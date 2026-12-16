@@ -105,13 +105,7 @@ public struct GalleryListPage: Sendable {
     public var galleries: [Gallery]
     public var pageNumber: PageNumber
     /// The favourited galleries among `galleries`, keyed by gid.
-    public var favoriteMarks: [String: FavoriteMark]
-
-    public init(galleries: [Gallery], pageNumber: PageNumber, favoriteMarks: [String: FavoriteMark] = [:]) {
-        self.galleries = galleries
-        self.pageNumber = pageNumber
-        self.favoriteMarks = favoriteMarks
-    }
+    public var favoriteMarks: [String: FavoriteMark] = [:]
 }
 
 /// One page of the favorites list. `sortOrder` is the order the server reports on the first page.
@@ -121,18 +115,7 @@ public struct FavoritesPage: Sendable {
     public var sortOrder: FavoritesSortOrder?
     /// The ten folders with their names and counts, as listed above the galleries. Every
     /// favourites page carries them, whichever folder it shows.
-    public var folders: [FavoriteFolder]
+    public var folders: [FavoriteFolder] = []
     /// The folder and favourited date of each of `galleries`, keyed by gid.
-    public var favoriteMarks: [String: FavoriteMark]
-
-    public init(
-        galleries: [Gallery], pageNumber: PageNumber, sortOrder: FavoritesSortOrder?,
-        folders: [FavoriteFolder] = [], favoriteMarks: [String: FavoriteMark] = [:]
-    ) {
-        self.galleries = galleries
-        self.pageNumber = pageNumber
-        self.sortOrder = sortOrder
-        self.folders = folders
-        self.favoriteMarks = favoriteMarks
-    }
+    public var favoriteMarks: [String: FavoriteMark] = [:]
 }

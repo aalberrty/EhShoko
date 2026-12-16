@@ -1,5 +1,5 @@
 import EhModels
-import EhPageTranslation
+@testable import EhPageTranslation
 import Foundation
 @testable import EhCore
 

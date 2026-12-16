@@ -9,12 +9,6 @@ public struct EhLinkAnalysis: Sendable, Equatable {
     public var pageIndex: Int?
     /// The comment a gallery link jumps to (`#c<id>`).
     public var commentID: String?
-
-    public init(isGalleryImageURL: Bool, pageIndex: Int? = nil, commentID: String? = nil) {
-        self.isGalleryImageURL = isGalleryImageURL
-        self.pageIndex = pageIndex
-        self.commentID = commentID
-    }
 }
 
 /// Pure helpers for recognising and rewriting the site's URLs, for deep links,

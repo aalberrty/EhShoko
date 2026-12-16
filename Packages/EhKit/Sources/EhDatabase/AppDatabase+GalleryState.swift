@@ -7,11 +7,6 @@ public struct ReadingState: Sendable, Equatable {
     /// The 1-based page last read, or 0.
     public var readingProgress: Int
     public var previewConfig: PreviewConfig?
-
-    public init(readingProgress: Int, previewConfig: PreviewConfig?) {
-        self.readingProgress = readingProgress
-        self.previewConfig = previewConfig
-    }
 }
 
 // MARK: - Detail

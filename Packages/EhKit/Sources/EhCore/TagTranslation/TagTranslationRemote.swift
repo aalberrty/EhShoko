@@ -13,14 +13,6 @@ public struct TagTranslationRemote: Sendable {
     /// Downloads and decodes the database for a language, keyed by namespace raw value + tag
     /// key (`EhTagTranslationDatabaseResponse.tagTranslations`).
     public var downloadDatabase: @Sendable (_ language: TranslatableLanguage) async throws -> [String: TagTranslation]
-
-    public init(
-        latestReleaseDate: @escaping @Sendable (TranslatableLanguage, Date) async throws -> Date,
-        downloadDatabase: @escaping @Sendable (TranslatableLanguage) async throws -> [String: TagTranslation]
-    ) {
-        self.latestReleaseDate = latestReleaseDate
-        self.downloadDatabase = downloadDatabase
-    }
 }
 
 extension TagTranslationRemote: TestDependencyKey {

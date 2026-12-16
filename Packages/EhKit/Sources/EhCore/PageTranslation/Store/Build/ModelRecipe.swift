@@ -67,11 +67,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var index: Int
         /// Added to the value's 16-bit pattern: +1 is the next number away from zero.
         public var steps: Int
-
-        public init(index: Int, steps: Int) {
-            self.index = index
-            self.steps = steps
-        }
     }
 
     /// How a block follows from the author's tensors. Each is `ModelRecipeRules`' to carry
@@ -102,13 +97,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var rows: Int
         public var first: Int
         public var count: Int
-
-        public init(source: String, rows: Int, first: Int, count: Int) {
-            self.source = source
-            self.rows = rows
-            self.first = first
-            self.count = count
-        }
     }
 
     public struct ValueProjection: Sendable, Hashable {
@@ -121,16 +109,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var part: Int
         public var of: Int
         public var heads: Int
-
-        public init(queries: String, rows: Int, weight: String, bias: String, part: Int, of: Int, heads: Int) {
-            self.queries = queries
-            self.rows = rows
-            self.weight = weight
-            self.bias = bias
-            self.part = part
-            self.of = of
-            self.heads = heads
-        }
     }
 }
 

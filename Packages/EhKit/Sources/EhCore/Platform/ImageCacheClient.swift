@@ -8,11 +8,6 @@ public struct ImageCacheLimits: Sendable, Equatable {
     /// Files kept on disk, in bytes.
     public var diskBytes: Int
 
-    public init(memoryBytes: Int, diskBytes: Int) {
-        self.memoryBytes = memoryBytes
-        self.diskBytes = diskBytes
-    }
-
     /// The app's limits on a device with `physicalMemory` bytes of RAM.
     ///
     /// - Memory: an eighth of the RAM and never more than 512 MB of bitmaps. The image

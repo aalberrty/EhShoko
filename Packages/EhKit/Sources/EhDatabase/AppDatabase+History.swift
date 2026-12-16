@@ -109,10 +109,4 @@ public struct HistoryPage: Sendable, Equatable {
     public let hasMore: Bool
     /// Whether the history holds no gallery at all, whatever the filter.
     public let isHistoryEmpty: Bool
-
-    public init(galleries: [Gallery], hasMore: Bool, isHistoryEmpty: Bool) {
-        self.galleries = galleries
-        self.hasMore = hasMore
-        self.isHistoryEmpty = isHistoryEmpty
-    }
 }

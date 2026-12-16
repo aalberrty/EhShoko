@@ -11,13 +11,6 @@ public struct CombinedPreviewURL: Sendable, Equatable {
     public var height: Int
     public var offset: Int
 
-    public init(plainURL: URL, width: Int, height: Int, offset: Int) {
-        self.plainURL = plainURL
-        self.width = width
-        self.height = height
-        self.offset = offset
-    }
-
     /// The sheet URL with `spriteWidth`, `spriteHeight` and `spriteOffset` appended, in
     /// that order. Takes strings because the parser reads them straight from the page's CSS.
     public static func url(plainURL: URL, width: String, height: String, offset: String) -> URL {

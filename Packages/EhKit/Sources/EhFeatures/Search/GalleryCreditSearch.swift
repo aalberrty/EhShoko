@@ -13,12 +13,6 @@ nonisolated public struct GalleryCreditSearch: Identifiable, Equatable, Sendable
 
     public var id: String { keyword }
 
-    public init(name: String, keyword: String, kind: Kind) {
-        self.name = name
-        self.keyword = keyword
-        self.kind = kind
-    }
-
     /// At most the circle and three artists. A name that matches one of the gallery's tags in
     /// the same namespace searches that tag exactly; otherwise the name in quotes.
     public static func targets(for entry: GalleryEntry) -> [GalleryCreditSearch] {

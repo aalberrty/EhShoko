@@ -12,11 +12,6 @@ public struct PageTranslationPolicy: Sendable, Equatable {
     /// Whether the page before is worked on.
     public var includesPageBehind: Bool
 
-    public init(pagesAhead: Int, includesPageBehind: Bool) {
-        self.pagesAhead = pagesAhead
-        self.includesPageBehind = includesPageBehind
-    }
-
     /// Only the pages on screen.
     public static let onScreenOnly = PageTranslationPolicy(pagesAhead: 0, includesPageBehind: false)
 

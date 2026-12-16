@@ -1,5 +1,5 @@
 import EhModels
-import EhNetworking
+@testable import EhNetworking
 import Foundation
 import Testing
 

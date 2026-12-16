@@ -4,11 +4,6 @@ public nonisolated struct RankedEntry: Identifiable, Equatable, Sendable {
     public let rank: Int?
 
     public var id: String { entry.id }
-
-    public init(entry: GalleryEntry, rank: Int?) {
-        self.entry = entry
-        self.rank = rank
-    }
 }
 
 /// Toplists' galleries by the page they came from: the first page's, then each later page with

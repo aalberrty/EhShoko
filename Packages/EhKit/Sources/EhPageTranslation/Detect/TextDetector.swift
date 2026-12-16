@@ -25,12 +25,7 @@ public struct DetectedText: Sendable, Equatable {
     /// bottom). A block in a balloon carries the balloon, with its mask when the detector gives
     /// masks; so does a sound effect whose centre is in a balloon.
     public var blocks: [TextBlock]
-    public var timings: DetectionTimings
-
-    public init(blocks: [TextBlock], timings: DetectionTimings = DetectionTimings()) {
-        self.blocks = blocks
-        self.timings = timings
-    }
+    public var timings: DetectionTimings = DetectionTimings()
 }
 
 /// Where a detector's time went on one page.

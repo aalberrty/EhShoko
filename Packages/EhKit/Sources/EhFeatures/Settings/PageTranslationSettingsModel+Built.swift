@@ -14,12 +14,6 @@ nonisolated public struct BuiltModelOffer: Identifiable, Equatable, Sendable {
     /// What the author says about the terms of the file, in the author's words.
     public var authorsTerms: String
 
-    public init(choice: PageTranslationChoice, bytes: Int64, authorsTerms: String) {
-        self.choice = choice
-        self.bytes = bytes
-        self.authorsTerms = authorsTerms
-    }
-
     public var id: PageTranslationChoice { choice }
 }
 

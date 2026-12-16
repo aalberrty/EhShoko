@@ -14,13 +14,6 @@ nonisolated public struct PageTranslationNotice: Identifiable, Equatable, Sendab
     public var copyright: String?
     public var text: String
 
-    public init(name: String, source: URL? = nil, copyright: String? = nil, text: String) {
-        self.name = name
-        self.source = source
-        self.copyright = copyright
-        self.text = text
-    }
-
     /// llama.cpp's MIT notice, which needs nothing read.
     public static let llama = PageTranslationNotice(
         name: "\(LlamaLicense.name) \(LlamaLicense.version)", source: URL(string: LlamaLicense.source),

@@ -16,11 +16,6 @@ public struct PatchFile: Sendable {
         public var pageRect: PixelRect
         /// In pixels of the atlas; the same size as `pageRect`.
         public var atlasRect: PixelRect
-
-        public init(pageRect: PixelRect, atlasRect: PixelRect) {
-            self.pageRect = pageRect
-            self.atlasRect = atlasRect
-        }
     }
 
     /// The size of the page bitmap the patches were made on; `pageRect`s are in its pixels.

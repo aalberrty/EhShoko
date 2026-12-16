@@ -17,21 +17,9 @@ public struct PageTranslationSetup: Sendable, Equatable {
     public var pipeline: PipelineConfiguration?
     /// The repaint model's compiled file; `nil` when `repaint` is `.off`.
     public var repaintModel: URL?
-    public var repaintUnits: MLComputeUnits
+    public var repaintUnits: MLComputeUnits = .cpuAndGPU
     /// The artifacts the setup loads, so they can be let go before their files are deleted.
-    public var artifacts: Set<ModelArtifactID>
-
-    public init(
-        modelSet: PageTranslationModelSet, repaint: RepaintChoice, pipeline: PipelineConfiguration?,
-        repaintModel: URL? = nil, repaintUnits: MLComputeUnits = .cpuAndGPU, artifacts: Set<ModelArtifactID> = []
-    ) {
-        self.modelSet = modelSet
-        self.repaint = repaint
-        self.pipeline = pipeline
-        self.repaintModel = repaintModel
-        self.repaintUnits = repaintUnits
-        self.artifacts = artifacts
-    }
+    public var artifacts: Set<ModelArtifactID> = []
 
     /// Names the patch files drawn under this setup.
     public var variant: PageTranslationPatchVariant {

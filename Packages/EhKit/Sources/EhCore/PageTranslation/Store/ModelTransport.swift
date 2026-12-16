@@ -12,13 +12,6 @@ public struct ModelChunkRequest: Sendable, Hashable {
     /// Where the bytes are put: a file inside the model store's folder. It exists, with
     /// exactly `range.count` bytes, only once the whole range has arrived.
     public var destination: URL
-
-    public init(url: URL, range: Range<Int64>, token: String?, destination: URL) {
-        self.url = url
-        self.range = range
-        self.token = token
-        self.destination = destination
-    }
 }
 
 /// How a chunk request ended, when the source answered at all.

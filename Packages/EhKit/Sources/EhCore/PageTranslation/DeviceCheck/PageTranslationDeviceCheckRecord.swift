@@ -17,12 +17,6 @@ public struct PageTranslationInstall: Codable, Sendable, Hashable {
     /// The system's version and build ("18.5.0 (22F76)").
     public var system: String
 
-    public init(app: String, folder: String, system: String) {
-        self.app = app
-        self.folder = folder
-        self.system = system
-    }
-
     /// The running app and system.
     public static var current: PageTranslationInstall {
         let info = Bundle.main.infoDictionary ?? [:]
@@ -95,18 +89,6 @@ public struct PageTranslationCheckMeasurement: Codable, Sendable, Hashable {
     public var memoryAdded: Int64
     /// Whether the translator is a language model, whose memory the budget does not cover.
     public var translatorIsLanguageModel: Bool
-
-    public init(
-        grade: CheckPageGrade, warmUp: CheckPageTimes, timed: CheckPageTimes, loadSeconds: Double, memoryAdded: Int64,
-        translatorIsLanguageModel: Bool
-    ) {
-        self.grade = grade
-        self.warmUp = warmUp
-        self.timed = timed
-        self.loadSeconds = loadSeconds
-        self.memoryAdded = memoryAdded
-        self.translatorIsLanguageModel = translatorIsLanguageModel
-    }
 }
 
 /// The result of a device check, kept beside the models (`device-check.json`).

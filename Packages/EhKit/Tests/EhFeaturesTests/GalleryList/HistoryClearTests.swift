@@ -1,5 +1,5 @@
 import Dependencies
-import EhCore
+@testable import EhCore
 import EhDatabase
 import EhModels
 import EhTestSupport

@@ -1,4 +1,4 @@
-import EhModels
+@testable import EhModels
 import Foundation
 import Testing
 @testable import EhParser

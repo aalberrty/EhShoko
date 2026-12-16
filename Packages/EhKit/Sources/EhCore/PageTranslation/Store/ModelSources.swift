@@ -8,15 +8,7 @@ public struct ModelSourceConfiguration: Sendable, Hashable {
     /// The private store's token. It goes to that store and to no other source.
     public var token: String?
     /// The store anyone can read, when there is one.
-    public var publicStore: URL?
-
-    public init(
-        privateStore: URL? = nil, token: String? = nil, publicStore: URL? = ModelCatalog.publicStoreAddress
-    ) {
-        self.privateStore = privateStore
-        self.token = token
-        self.publicStore = publicStore
-    }
+    public var publicStore: URL? = ModelCatalog.publicStoreAddress
 
     /// The address a user typed, or `nil` when it cannot be a store: it needs a host and
     /// `https`. Plain `http` is taken for this device alone (a developer's own server), so a
@@ -100,10 +92,4 @@ public struct ModelFileSource: Sendable, Hashable {
     /// Sent to `url`'s host and never to another host it redirects to. Only a private
     /// store has one.
     public var token: String?
-
-    public init(kind: Kind, url: URL, token: String?) {
-        self.kind = kind
-        self.url = url
-        self.token = token
-    }
 }

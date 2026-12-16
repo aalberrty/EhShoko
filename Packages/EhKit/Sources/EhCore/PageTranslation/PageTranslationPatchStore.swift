@@ -10,12 +10,6 @@ public struct PageTranslationPatchVariant: Sendable, Hashable {
     /// The drawing rules' version, raised whenever they would draw a page differently.
     public var renderVersion: Int
 
-    public init(modelSet: PageTranslationModelSet, repaint: RepaintChoice, renderVersion: Int) {
-        self.modelSet = modelSet
-        self.repaint = repaint
-        self.renderVersion = renderVersion
-    }
-
     /// Such as `k2xl768.cpt2.jmt1.t1.lamamanga.r1`: letters, digits and dots only.
     public var folderName: String {
         "\(modelSet.key).\(repaint.key).r\(renderVersion)"

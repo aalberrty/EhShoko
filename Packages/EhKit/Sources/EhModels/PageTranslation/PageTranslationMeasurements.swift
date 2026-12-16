@@ -74,13 +74,6 @@ public struct MeasuredFigure: Sendable, Equatable {
     public var value: Value
     public var basis: Basis
     public var note: Note?
-
-    public init(kind: Kind, value: Value, basis: Basis, note: Note? = nil) {
-        self.kind = kind
-        self.value = value
-        self.basis = basis
-        self.note = note
-    }
 }
 
 /// What was measured for every choice of page translation (`PageTranslationChoices`), for the
