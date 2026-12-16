@@ -39,11 +39,7 @@ struct PostCommentSheet: View {
                 }
         }
         .presentationDetents([.medium, .large])
-        // The editor is focused once the sheet has finished appearing.
-        .task {
-            try? await Task.sleep(for: .milliseconds(750))
-            isFocused = true
-        }
+        .onAppear { isFocused = true }
     }
 
     private var title: String {
