@@ -46,7 +46,6 @@
 
 // MARK: TabItem
 "tab_item.title.home" = "Home";
-"tab_item.title.favorites" = "Favorites";
 
 // MARK: ToolbarItem
 "toolbar_item.button.filters" = "Filters";
@@ -60,7 +59,6 @@
 // MARK: AlertView
 "loading_view.title.loading" = "Loading…";
 "loading_view.title.preparing_database" = "Getting your data ready…";
-"not_login_view.title.need_login" = "Sign in with your E-Hentai account to see this.";
 "not_login_view.button.login" = "Sign in";
 "error_view.button.retry" = "Try again";
 "error_view.button.drop_database" = "Delete database";
@@ -100,7 +98,6 @@
 "confirmation_dialog.button.reset" = "Reset";
 
 // MARK: SubSection
-"sub_section.button.show_all" = "See all";
 
 // MARK: NewDawnView
 "new_dawn_view.title.first" = "A new day";

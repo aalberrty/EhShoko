@@ -46,7 +46,6 @@
 
 // MARK: TabItem
 "tab_item.title.home" = "首頁";
-"tab_item.title.favorites" = "收藏";
 
 // MARK: ToolbarItem
 "toolbar_item.button.filters" = "過濾";
@@ -60,7 +59,6 @@
 // MARK: AlertView
 "loading_view.title.loading" = "正在載入…";
 "loading_view.title.preparing_database" = "正在準備資料…";
-"not_login_view.title.need_login" = "登入 E-Hentai 帳號後即可查看。";
 "not_login_view.button.login" = "登入";
 "error_view.button.retry" = "再試一次";
 "error_view.button.drop_database" = "刪除資料庫";
@@ -100,7 +98,6 @@
 "confirmation_dialog.button.reset" = "重設";
 
 // MARK: SubSection
-"sub_section.button.show_all" = "查看全部";
 
 // MARK: NewDawnView
 "new_dawn_view.title.first" = "新的一天";

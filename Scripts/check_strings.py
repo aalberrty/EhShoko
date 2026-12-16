@@ -32,23 +32,11 @@ SPEC = re.compile(r"%(?:(\d+)\$)?[-+ #0]*\d*(?:\.\d+)?(hh|h|ll|l|q|L|z|t|j)?([@d
 
 
 def parse(path):
-    """Returns ([(key, value, comment)], [problems]) for one .strings file.
-
-    As in SwiftGen, a block comment belongs to the next entry; line comments are ignored."""
+    """Returns ([(key, value)], [problems]) for one .strings file."""
     entries, problems = [], []
     text = path.read_text(encoding="utf-8")
-    comments = {}
-
-    def hold(match):
-        line = text.count("\n", 0, match.start()) + 1
-        comments[line] = match.group(1).strip()
-        return "\n" * match.group(0).count("\n")
-
-    text = re.sub(r"/\*(.*?)\*/", hold, text, flags=re.S)
-    pending = None
+    text = re.sub(r"/\*.*?\*/", lambda match: "\n" * match.group(0).count("\n"), text, flags=re.S)
     for number, line in enumerate(text.split("\n"), 1):
-        if number in comments:
-            pending = comments[number]
         stripped = line.strip()
         if not stripped or stripped.startswith("//"):
             continue
@@ -56,8 +44,7 @@ def parse(path):
         if not match:
             problems.append(f"{path.relative_to(ROOT)}:{number}: unparsable line: {stripped[:80]}")
             continue
-        entries.append((match.group(1), match.group(2), pending))
-        pending = None
+        entries.append(match.groups())
     return entries, problems
 
 
@@ -102,9 +89,6 @@ def leaves_out_last(expected, actual):
             and all(expected.get(position) == kind for position, kind in actual.items()))
 
 
-COMMENTS = {}
-
-
 def check():
     problems = []
     files = sorted(RESOURCES.glob("*.lproj/Localizable.strings"))
@@ -114,12 +98,10 @@ def check():
         problems += parse_problems
         language = path.parent.name.removesuffix(".lproj")
         seen = {}
-        for key, value, comment in entries:
+        for key, value in entries:
             if key in seen:
                 problems.append(f"{language}: duplicate key {key}")
             seen[key] = value
-            if language == "en":
-                COMMENTS[key] = comment
         tables[language] = seen
     reference = tables["en"]
     for language, table in tables.items():
@@ -206,8 +188,6 @@ def render(tables):
         pad = " " * indent
         for leaf, key, value in sorted(node["strings"], key=lambda s: s[1].lower()):
             translation = unescape(value)
-            for line in (COMMENTS.get(key) or translation).split("\n"):
-                lines.append(f"{pad}/// {line}")
             literal = (translation.replace('"', '\\"').replace("\t", "\\t")
                        .replace("\n", "\\n"))
             name = escape_reserved(lower_first_word(pretty_identifier(leaf)))
