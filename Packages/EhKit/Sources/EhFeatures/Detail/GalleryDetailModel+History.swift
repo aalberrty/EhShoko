@@ -9,8 +9,7 @@ extension GalleryDetailModel {
     /// history ends with the latest address.
     func record(_ gallery: Gallery) {
         let previous = recording
-        let database = database
-        recording = Task {
+        recording = Task { [database] in
             await previous?.value
             try? await database.recordOpened(gallery)
         }

@@ -109,9 +109,9 @@ public final class PreviewsModel {
 
     /// Opens the reader at `index`, which also becomes the reading progress.
     private func openReader(at index: Int) {
-        let database = database
-        let gid = gallery.gid
-        Task { try? await database.updateReadingProgress(gid: gid, progress: index) }
+        Task { [database, gid = gallery.gid] in
+            try? await database.updateReadingProgress(gid: gid, progress: index)
+        }
         readerDestination = .reader(page: index)
     }
 
@@ -128,8 +128,7 @@ public final class PreviewsModel {
               let galleryURL = gallery.galleryURL
         else { return }
         loadingPages.insert(page)
-        let client = client
-        tasks.run(Self.taskKey(page)) { [weak self] in
+        tasks.run(Self.taskKey(page)) { [weak self, client] in
             let outcome = await Outcome.of { try await client.previewPage(galleryURL: galleryURL, pageNumber: page) }
             self?.finishPage(page, outcome)
         }
@@ -170,9 +169,8 @@ public final class PreviewsModel {
         if merged != thumbnails {
             thumbnails = merged
         }
-        let database = database
         let pages = GalleryPage.pages(gid: gallery.gid, listedOn: listed)
-        Task { try? await database.upsertPages(pages) }
+        Task { [database] in try? await database.upsertPages(pages) }
     }
 
     private static func taskKey(_ page: Int) -> String {

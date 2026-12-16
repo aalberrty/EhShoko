@@ -25,12 +25,11 @@ extension GalleryDetailModel {
 
     private func addFavorite(folder: Int, kind: FavoriteReport.Kind) {
         guard isLoggedIn, FavoriteReport.folders.contains(folder) else { return }
-        let client = client
         let gid = gallery.gid
-        let token = gallery.token
-        let galleryURL = gallery.galleryURL
-        perform("favorite") {
-            try await client.addFavorite(gid: gid, token: token, category: folder, galleryURL: galleryURL)
+        perform("favorite") { [client, gallery] in
+            try await client.addFavorite(
+                gid: gid, token: gallery.token, category: folder, galleryURL: gallery.galleryURL
+            )
         } onSuccess: { model in
             if kind == .chosen, model.settings.lastFavoriteFolder != folder {
                 model.settings.lastFavoriteFolder = folder
@@ -41,10 +40,9 @@ extension GalleryDetailModel {
 
     public func unfavorite() {
         guard isLoggedIn else { return }
-        let client = client
-        let gid = gallery.gid
-        let galleryURL = gallery.galleryURL
-        perform("favorite") { try await client.removeFavorite(gid: gid, galleryURL: galleryURL) }
+        perform("favorite") { [client, gallery] in
+            try await client.removeFavorite(gid: gallery.gid, galleryURL: gallery.galleryURL)
+        }
     }
 
     // MARK: Rating
@@ -66,13 +64,10 @@ extension GalleryDetailModel {
             self?.showsRatingControl = false
         }
         guard canUseAPI else { return }
-        let client = client
-        let gid = gallery.gid
-        let token = gallery.token
-        let apiKey = apiKey
-        let galleryURL = gallery.galleryURL
-        perform("rate") {
-            try await client.rate(gid: gid, token: token, apiKey: apiKey, rating: halfStars, galleryURL: galleryURL)
+        perform("rate") { [client, gallery, apiKey] in
+            try await client.rate(
+                gid: gallery.gid, token: gallery.token, apiKey: apiKey, rating: halfStars, galleryURL: gallery.galleryURL
+            )
         }
     }
 
@@ -81,27 +76,23 @@ extension GalleryDetailModel {
     /// Posts a new comment. Empty text is ignored, as the sheet's Confirm button is disabled.
     public func postComment(_ text: String) {
         guard isLoggedIn, !text.isEmpty, let galleryURL = gallery.galleryURL else { return }
-        let client = client
-        perform("comment") { try await client.postComment(text, galleryURL: galleryURL) }
+        perform("comment") { [client] in try await client.postComment(text, galleryURL: galleryURL) }
     }
 
     public func editComment(id commentID: String, text: String) {
         guard isLoggedIn, !text.isEmpty, let galleryURL = gallery.galleryURL else { return }
-        let client = client
-        perform("comment") { try await client.editComment(id: commentID, content: text, galleryURL: galleryURL) }
+        perform("comment") { [client] in
+            try await client.editComment(id: commentID, content: text, galleryURL: galleryURL)
+        }
     }
 
     /// `vote` is 1 (up) or -1 (down).
     public func voteComment(id commentID: String, vote: Int) {
         guard canUseAPI, Int(commentID) != nil else { return }
-        let client = client
-        let gid = gallery.gid
-        let token = gallery.token
-        let apiKey = apiKey
-        let galleryURL = gallery.galleryURL
-        perform("voteComment") {
+        perform("voteComment") { [client, gallery, apiKey] in
             try await client.voteComment(
-                gid: gid, token: token, commentID: commentID, apiKey: apiKey, vote: vote, galleryURL: galleryURL
+                gid: gallery.gid, token: gallery.token, commentID: commentID, apiKey: apiKey, vote: vote,
+                galleryURL: gallery.galleryURL
             )
         }
     }
@@ -111,15 +102,10 @@ extension GalleryDetailModel {
     /// `vote` is 1 (up) or -1 (down); withdrawing sends the opposite of the current vote.
     public func voteTag(_ chip: DetailTagChip, vote: Int) {
         guard isLoggedIn, canUseAPI else { return }
-        let client = client
-        let gid = gallery.gid
-        let token = gallery.token
-        let apiKey = apiKey
-        let tag = chip.voteKeyword
-        let galleryURL = gallery.galleryURL
-        perform("voteTag") {
+        perform("voteTag") { [client, gallery, apiKey] in
             try await client.voteTag(
-                gid: gid, token: token, tag: tag, apiKey: apiKey, vote: vote, galleryURL: galleryURL
+                gid: gallery.gid, token: gallery.token, tag: chip.voteKeyword, apiKey: apiKey, vote: vote,
+                galleryURL: gallery.galleryURL
             )
         }
     }
@@ -136,9 +122,9 @@ extension GalleryDetailModel {
     /// Opens the reader at `page` (`nil`: the stored progress) from the control `origin`.
     func openReader(page: Int?, from origin: ReaderOrigin) {
         if let page {
-            let database = database
-            let gid = gallery.gid
-            Task { try? await database.updateReadingProgress(gid: gid, progress: page) }
+            Task { [database, gid = gallery.gid] in
+                try? await database.updateReadingProgress(gid: gid, progress: page)
+            }
         }
         readerOrigin = origin
         destination = .reader(page: page)

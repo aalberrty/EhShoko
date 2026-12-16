@@ -76,11 +76,9 @@ public final class GalleryActionsModel {
 
     public func unfavorite(_ gallery: Gallery) {
         guard isLoggedIn else { return }
-        let client = client
         let gid = gallery.gid
-        let galleryURL = gallery.galleryURL
-        perform(gid) {
-            try await client.removeFavorite(gid: gid, galleryURL: galleryURL)
+        perform(gid) { [client] in
+            try await client.removeFavorite(gid: gid, galleryURL: gallery.galleryURL)
         } onSuccess: { model in
             model.favoriteChanges[gid] = .removed
         }
@@ -88,12 +86,11 @@ public final class GalleryActionsModel {
 
     private func add(_ gallery: Gallery, to folder: Int, kind: FavoriteReport.Kind) {
         guard isLoggedIn, FavoriteReport.folders.contains(folder) else { return }
-        let client = client
         let gid = gallery.gid
-        let token = gallery.token
-        let galleryURL = gallery.galleryURL
-        perform(gid) {
-            try await client.addFavorite(gid: gid, token: token, category: folder, galleryURL: galleryURL)
+        perform(gid) { [client] in
+            try await client.addFavorite(
+                gid: gid, token: gallery.token, category: folder, galleryURL: gallery.galleryURL
+            )
         } onSuccess: { model in
             model.favoriteChanges[gid] = .added(folder: folder)
             model.favoriteReport = model.reportCounter.next(gid: gid, folder: folder, kind: kind)

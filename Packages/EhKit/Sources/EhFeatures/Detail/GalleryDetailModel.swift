@@ -163,8 +163,7 @@ public final class GalleryDetailModel {
             openSignpost = PerformanceSignposts.begin(.galleryOpen)
             if settings.translatesTags {
                 // Reads the stored dictionary once per launch; later calls return at once.
-                let tagTranslations = tagTranslations
-                Task { await tagTranslations.load() }
+                Task { [tagTranslations] in await tagTranslations.load() }
             }
             followReadingProgress()
             record(gallery)
@@ -323,9 +322,7 @@ public final class GalleryDetailModel {
     /// viewer links as well as their thumbnails: the reader then starts at the viewer page
     /// instead of fetching this page again for the links.
     private func persist(_ response: GalleryDetailResponse) -> Task<Void, Never> {
-        let database = database
-        let logger = logger
-        return Task {
+        Task { [database, logger] in
             do {
                 try await database.saveDetail(response.detail, state: response.state)
             } catch {

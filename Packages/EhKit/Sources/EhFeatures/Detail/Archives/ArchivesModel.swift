@@ -62,9 +62,7 @@ public final class ArchivesModel {
     public func load() async {
         guard !loadingState.isLoading else { return }
         loadingState = .loading
-        let client = client
-        let archiveURL = archiveURL
-        let outcome = await Outcome.of { try await client.archive(archiveURL: archiveURL) }
+        let outcome = await Outcome.of { [client, archiveURL] in try await client.archive(archiveURL: archiveURL) }
         switch outcome {
         case .cancelled:
             loadingState = .idle
@@ -88,8 +86,7 @@ public final class ArchivesModel {
     }
 
     private func loadFunds(galleryURL: URL) async {
-        let client = client
-        let outcome = await Outcome.of { try await client.archiveFunds(galleryURL: galleryURL) }
+        let outcome = await Outcome.of { [client] in try await client.archiveFunds(galleryURL: galleryURL) }
         if case .success(let funds) = outcome {
             userStore.updateGalleryFunds(galleryPoints: funds.galleryPoints, credits: funds.credits)
         }
@@ -108,9 +105,7 @@ public final class ArchivesModel {
     public func sendDownloadCommand() {
         guard let resolution = selection, download != .communicating else { return }
         download = .communicating
-        let client = client
-        let archiveURL = archiveURL
-        tasks.run("download") { [weak self] in
+        tasks.run("download") { [weak self, client, archiveURL] in
             let outcome = await Outcome.of {
                 try await client.sendDownloadCommand(archiveURL: archiveURL, resolution: resolution)
             }

@@ -43,11 +43,9 @@ public final class TorrentsModel {
     public func load() async {
         guard !loadingState.isLoading else { return }
         loadingState = .loading
-        let client = client
-        let gid = gid
-        let token = token
-        let galleryURL = galleryURL
-        let outcome = await Outcome.of { try await client.torrents(gid: gid, token: token, galleryURL: galleryURL) }
+        let outcome = await Outcome.of { [client, gid, token, galleryURL] in
+            try await client.torrents(gid: gid, token: token, galleryURL: galleryURL)
+        }
         switch outcome {
         case .cancelled:
             loadingState = .idle
@@ -73,9 +71,7 @@ public final class TorrentsModel {
     /// Downloads the `.torrent` file as `<hash>.torrent` and offers it to share. A failed or
     /// empty download does nothing, as in legacy.
     public func shareFile(of torrent: GalleryTorrent) {
-        let client = client
-        let directory = directory
-        tasks.run("download") { [weak self] in
+        tasks.run("download") { [weak self, client, directory] in
             let outcome = await Outcome.of { try await client.data(from: torrent.torrentURL) }
             guard case .success(let data) = outcome, !data.isEmpty,
                   let url = try? await Self.save(data, hash: torrent.hash, in: directory)

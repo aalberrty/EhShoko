@@ -115,8 +115,7 @@ public final class CommentsModel {
     /// to the selected host" is on.
     public func openLink(_ link: URL, on stack: StackRouter) {
         guard EhURL.isHandleable(link), let gid = EhURL.galleryID(of: link) else {
-            let application = application
-            Task { _ = await application.openURL(link) }
+            Task { [application] in _ = await application.openURL(link) }
             return
         }
         let redirection = LinkRedirection(settings: settings)
@@ -154,8 +153,7 @@ public final class CommentsModel {
     private func open(_ gallery: Gallery, analysis: EhLinkAnalysis, on stack: StackRouter) {
         var intent: DetailIntent?
         if let page = analysis.pageIndex {
-            let database = database
-            Task { try? await database.updateReadingProgress(gid: gallery.gid, progress: page) }
+            Task { [database] in try? await database.updateReadingProgress(gid: gallery.gid, progress: page) }
             intent = .read(page: page)
         } else if let commentID = analysis.commentID {
             intent = .comments(scrollTo: commentID)
