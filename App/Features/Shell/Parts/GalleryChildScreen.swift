@@ -11,39 +11,97 @@ import SwiftUI
 /// A pushed child keeps the page's place in the chrome: it declares its own dock (Comments:
 /// one pill, "Write a comment") or none.
 struct GalleryChildScreen: View {
-    private enum Content {
-        case pushed(DetailChildRoute)
-        case sheet(DetailDestination, GalleryDetailModel)
-    }
-
-    private let content: Content
+    private let destination: DetailDestination
+    private let model: GalleryDetailModel
 
     @Environment(SettingsStore.self) private var settings
+    @Environment(\.look) private var look
 
     /// A pushed child screen.
     init(route: DetailChildRoute) {
-        content = .pushed(route)
+        self.init(sheet: route.destination, model: route.parent)
     }
 
-    /// The content of a sheet the page's shared host presents.
+    /// The content of a sheet the page's shared host presents. Each sets its own detents.
     init(sheet destination: DetailDestination, model: GalleryDetailModel) {
-        content = .sheet(destination, model)
+        self.destination = destination
+        self.model = model
     }
 
     var body: some View {
-        switch content {
-        case .pushed(let route):
-            switch settings.designGallery {
-            case .shelf: ShelfGalleryChildView(route: route)
-            case .wall: WallGalleryChildView(route: route)
-            case .ledger: LedgerGalleryChildView(route: route)
+        let design = settings.designGallery
+        switch destination {
+        case .comments(let commentID):
+            switch design {
+            case .shelf: ShelfCommentsScreen(detail: model, scrollTo: commentID)
+            case .wall: WallCommentsView(detail: model, scrollTo: commentID)
+            case .ledger: LedgerCommentsView(detail: model, scrollTo: commentID)
             }
-        case .sheet(let destination, let model):
-            switch settings.designGallery {
-            case .shelf: ShelfGallerySheet(destination: destination, model: model)
-            case .wall: WallGallerySheet(destination: destination, model: model)
-            case .ledger: LedgerGallerySheet(destination: destination, model: model)
+        case .previews:
+            switch design {
+            case .shelf: ShelfPreviewsScreen(detail: model)
+            case .wall: WallPreviewsWall(detail: model)
+            case .ledger: LedgerPreviewsGrid(detail: model)
             }
+        case .galleryInfos:
+            if let detail = model.detail {
+                switch design {
+                case .shelf, .wall: GalleryInfosScreen(gallery: model.gallery, detail: detail)
+                case .ledger: LedgerGalleryInfosView(gallery: model.gallery, detail: detail)
+                }
+            }
+        case .archives(let archiveURL):
+            archives(archiveURL, design: design)
+        case .torrents:
+            torrents(design: design)
+        case .tagDetail(let detail):
+            switch design {
+            case .shelf: TagDetailSheet(detail: detail)
+            case .wall: WallTagDetailSheet(detail: detail, model: model)
+            case .ledger: LedgerTagDetailSheet(detail: detail, model: model)
+            }
+        case .reader:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func archives(_ archiveURL: URL, design: DesignStyle) -> some View {
+        switch design {
+        case .shelf:
+            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL) {
+                ArchivesList(model: $0, ground: look.surface)
+            } failure: {
+                SheetFailure(error: $0, retry: $1)
+            }
+        case .wall:
+            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL) {
+                ArchivesList(model: $0, ground: look.fill2)
+            } failure: {
+                WallSheetFailure(error: $0, retry: $1)
+            }
+        case .ledger:
+            LedgerArchivesSheet(gallery: model.gallery, archiveURL: archiveURL)
+        }
+    }
+
+    @ViewBuilder
+    private func torrents(design: DesignStyle) -> some View {
+        switch design {
+        case .shelf:
+            TorrentsSheet(gallery: model.gallery) {
+                TorrentsList(model: $0, ground: look.surface)
+            } failure: {
+                SheetFailure(error: $0, retry: $1)
+            }
+        case .wall:
+            TorrentsSheet(gallery: model.gallery) {
+                TorrentsList(model: $0, ground: look.fill2)
+            } failure: {
+                WallSheetFailure(error: $0, retry: $1)
+            }
+        case .ledger:
+            LedgerTorrentsSheet(gallery: model.gallery)
         }
     }
 }

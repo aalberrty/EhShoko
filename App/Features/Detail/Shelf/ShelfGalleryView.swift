@@ -5,8 +5,7 @@ import SwiftUI
 
 // Shelf's gallery page and the screens opened from it.
 //
-// `GalleryPage` and `GalleryChildScreen` (Shell/Parts) call the three entry types:
-// `ShelfGalleryView`, `ShelfGalleryChildView` and `ShelfGallerySheet`. The load, the pushed
+// `GalleryPage` and `GalleryChildScreen` (Shell/Parts) choose them. The load, the pushed
 // children, the sheets and the reader are `GalleryPage`'s, around every design: this page draws
 // the model, declares its dock and sets `model.destination`; it presents nothing itself.
 
