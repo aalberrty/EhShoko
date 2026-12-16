@@ -22,6 +22,8 @@ struct Target: CustomStringConvertible, Sendable {
         /// text (the reader's page position, "Page * of 48": a label in two designs, the
         /// slider's value in the third).
         case says(String)
+        /// The accessibility value starts with this ("Translation off, 12 pages …").
+        case valuePrefix(String)
     }
 
     /// Where to look: the whole app, or only inside one kind of bar.
@@ -110,6 +112,7 @@ struct Target: CustomStringConvertible, Sendable {
             case .field(let text): "field \(text)…"
             case .value(let value): "value “\(value)”"
             case .says(let pattern): "“\(pattern)”"
+            case .valuePrefix(let value): "value “\(value)…”"
             }
         }
         return names.joined(separator: " or ")
@@ -204,6 +207,7 @@ struct Target: CustomStringConvertible, Sendable {
                 )
             case .value(let value): NSPredicate(format: "value == %@", value)
             case .says(let pattern): NSPredicate(format: "label LIKE %@ OR value LIKE %@", pattern, pattern)
+            case .valuePrefix(let value): NSPredicate(format: "value BEGINSWITH %@", value)
             }
         })
     }

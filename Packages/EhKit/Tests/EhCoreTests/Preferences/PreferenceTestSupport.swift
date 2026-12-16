@@ -80,6 +80,16 @@ extension Setting {
         setting.lastFavoriteFolder = 7
         setting.lastPlace = .watched
         setting.experienceOfferShown = true
+        setting.pageTranslationDetector = .rtmdet2
+        setting.pageTranslationReader = .narSmall
+        setting.pageTranslationTranslator = .hyMT2
+        setting.pageTranslationRepaint = .off
+        setting.pageTranslationTranslatesSoundEffects = true
+        setting.pageTranslationSourceAddress = "https://models.example/store"
+        setting.pageTranslationPendingDetector = .v4s
+        setting.pageTranslationPendingReader = .cpt2
+        setting.pageTranslationPendingTranslator = .qwen35_4B
+        setting.pageTranslationPendingRepaint = .bigLama
         return setting
     }()
 }

@@ -40,6 +40,7 @@ struct LedgerReaderControls: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(.smooth(duration: 0.3), value: isShown)
         .background { LedgerPageInsetDriver(model: model, viewport: viewport, sheet: sheet) }
+        .background { LedgerTranslationPresence(model: model, sheet: sheet) }
         .background { LedgerScreenDestinations(model: model) }
         // Closing needs nothing taken down first: the sheet leaves with the reader (spike S4).
         .sheet(isPresented: $model.showsPanel) {
@@ -57,7 +58,7 @@ final class LedgerSheetState {
     var isOpen = false
     /// The open height, above the safe area: what the open rows need. It starts at what they
     /// need at the default text size and follows them once they are laid out (a larger text
-    /// size, the two-page rows in landscape), up to the height that was drawn.
+    /// size, the two-page rows in landscape), up to `LedgerSheetHeights.maximumOpen`.
     private(set) var openHeight: CGFloat
     /// Whether the reader's screen is wider than tall. The sheet cannot see that itself.
     private(set) var isLandscape = false
@@ -68,29 +69,59 @@ final class LedgerSheetState {
     /// edge, where its own heights do not say what it covers.
     var top: CGFloat?
 
-    private let defaultOpenHeight: CGFloat
+    /// Whether the open rows hold the translation group: where the gallery offers Translate,
+    /// which most do (and every gallery until its language is known).
+    private(set) var showsTranslation = true
+
+    private let hasPages: Bool
+    /// The reader's screen's height, in portrait or landscape as it stands; 0 until measured.
+    @ObservationIgnored private var screenHeight: CGFloat = 0
+    @ObservationIgnored private var defaultOpenHeight: CGFloat
+    @ObservationIgnored private var maximumOpenHeight: CGFloat
     private let minimumOpenHeight: CGFloat
 
     init(hasPages: Bool) {
-        let heights = LedgerSheetHeights(hasPages: hasPages)
+        self.hasPages = hasPages
+        let heights = LedgerSheetHeights(hasPages: hasPages, showsTranslation: true)
         openHeight = heights.open
         defaultOpenHeight = heights.open
+        maximumOpenHeight = LedgerSheetHeights.maximumOpen(hasPages: hasPages, showsTranslation: true)
         // Always a pull above the resting height, so the two never meet.
         minimumOpenHeight = heights.rest + LedgerReaderMetrics.minimumPull
     }
 
-    /// The reader's screen turned. The open rows differ between the two (landscape adds the
-    /// two-page rows), so the open height starts over from what portrait needs and follows the
-    /// rows from there.
-    func screenDidTurn(isLandscape: Bool) {
-        guard isLandscape != self.isLandscape else { return }
+    /// The reader's screen turned or changed size. The open rows differ between portrait and
+    /// landscape (landscape adds the two-page rows), and in portrait the open sheet takes at
+    /// most a share of the screen, so the open height starts over from what portrait needs and
+    /// follows the rows from there.
+    func screenDidChange(isLandscape: Bool, height: CGFloat) {
+        guard isLandscape != self.isLandscape || height != screenHeight else { return }
         self.isLandscape = isLandscape
+        screenHeight = height
+        resetOpenHeight()
+    }
+
+    /// The translation group came or went (a gallery's language became known, `README` 8).
+    /// The open height starts over from what the rows need with or without it.
+    func translationDidChange(isShown: Bool) {
+        guard isShown != showsTranslation else { return }
+        showsTranslation = isShown
+        resetOpenHeight()
+    }
+
+    private func resetOpenHeight() {
+        maximumOpenHeight = LedgerSheetHeights.maximumOpen(
+            hasPages: hasPages, showsTranslation: showsTranslation,
+            screenHeight: screenHeight, isLandscape: isLandscape
+        )
+        let rows = LedgerSheetHeights(hasPages: hasPages, showsTranslation: showsTranslation).open
+        defaultOpenHeight = max(min(rows, maximumOpenHeight), minimumOpenHeight)
         openHeight = defaultOpenHeight
     }
 
     /// The open rows were laid out `height` tall.
     func openRowsDidLayOut(height: CGFloat) {
-        let fitted = min(max(height.rounded(.up), minimumOpenHeight), LedgerReaderMetrics.maximumOpenHeight)
+        let fitted = min(max(height.rounded(.up), minimumOpenHeight), maximumOpenHeight)
         if abs(fitted - openHeight) >= 1 {
             openHeight = fitted
         }
@@ -187,7 +218,7 @@ private struct LedgerPageInsetDriver: View {
             .accessibilityHidden(true)
             .onGeometryChange(for: LedgerScreenShape.self) { LedgerScreenShape($0) } action: { shape in
                 screen = shape
-                sheet.screenDidTurn(isLandscape: shape.isLandscape)
+                sheet.screenDidChange(isLandscape: shape.isLandscape, height: shape.height)
             }
             .onChange(of: inset, initial: true) { _, inset in
                 set(inset)
@@ -211,19 +242,22 @@ private struct LedgerPageInsetDriver: View {
 }
 
 /// What the controls take from the reader's screen: whether it is wider than tall, the safe
-/// area at its bottom, which is also under the sheet, and where its bottom edge is in the
-/// window. Changes only when the screen turns.
+/// area at its bottom, which is also under the sheet, where its bottom edge is in the window,
+/// and its height, safe areas included. Changes only when the screen turns or changes size.
 nonisolated struct LedgerScreenShape: Equatable {
     var isLandscape = false
     var safeAreaBottom: CGFloat = 0
     var bottom: CGFloat = 0
+    var height: CGFloat = 0
 
     init() {}
 
     init(_ geometry: GeometryProxy) {
         isLandscape = geometry.size.width > geometry.size.height
         safeAreaBottom = geometry.safeAreaInsets.bottom
-        bottom = (geometry.frame(in: .global).maxY + geometry.safeAreaInsets.bottom).rounded()
+        let frame = geometry.frame(in: .global)
+        bottom = (frame.maxY + geometry.safeAreaInsets.bottom).rounded()
+        height = (bottom - (frame.minY - geometry.safeAreaInsets.top)).rounded()
     }
 
     /// From a sheet's top edge, in the window, to the screen's bottom edge.

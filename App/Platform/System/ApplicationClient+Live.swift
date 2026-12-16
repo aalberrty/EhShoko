@@ -19,6 +19,19 @@ extension ApplicationClient: @retroactive DependencyKey {
                 return false
             }
         },
-        setOrientationLock: { lock in AppDelegate.setOrientationLock(lock) }
+        setOrientationLock: { lock in AppDelegate.setOrientationLock(lock) },
+        isInForeground: { UIApplication.shared.applicationState == .active },
+        foregroundChanges: {
+            AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+                let center = NotificationCenter.default
+                let names = [UIApplication.didBecomeActiveNotification, UIApplication.willResignActiveNotification]
+                let tasks = names.map { name in
+                    Task { @MainActor in
+                        for await _ in center.notifications(named: name) { continuation.yield() }
+                    }
+                }
+                continuation.onTermination = { _ in tasks.forEach { $0.cancel() } }
+            }
+        }
     )
 }
