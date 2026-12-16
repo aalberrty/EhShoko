@@ -5,7 +5,8 @@ import Foundation
 ///
 /// Pure: it reads no globals, cookies or user defaults. Anything an operation needs
 /// beyond the host (api key, member id, gallery id and token, cursors, …) is a parameter.
-/// A few endpoints only exist on one site and ignore the host; see `EhEndpoints`.
+/// A few endpoints only exist on one site and ignore the host; see `EhEndpoints`. A page that is
+/// only a GET of one address has no method here: `EhClient` asks for the address.
 public struct EhRequestBuilder: Sendable, Hashable {
     public let host: GalleryHost
 
@@ -30,6 +31,7 @@ extension EhRequestBuilder {
     }
 
     var apiURL: URL { hostURL.appendingPathComponent("api.php") }
+    /// The account's settings, with its profiles and the names of its favorites categories.
     var uConfigURL: URL { hostURL.appendingPathComponent("uconfig.php") }
     var galleryPopupsURL: URL { hostURL.appendingPathComponent("gallerypopups.php") }
     var popularURL: URL { hostURL.appendingPathComponent("popular") }
@@ -57,6 +59,17 @@ public enum EhEndpoints {
     /// Toplists exist only on e-hentai.org.
     public static let toplist = ehentai.appendingPathComponent("toplist.php")
 
-    static let github = URL(string: "https://github.com/")!
-    static let githubAPI = URL(string: "https://api.github.com/repos/")!
+    private static let github = URL(string: "https://github.com/")!
+    private static let githubAPI = URL(string: "https://api.github.com/repos/")!
+
+    /// GitHub's latest-release API for the language's tag translation database; its
+    /// `published_at` tells whether the local copy is out of date.
+    static func tagTranslatorRelease(language: TranslatableLanguage) -> URL {
+        githubAPI.appendingPathComponent("\(language.repoName)/releases/latest")
+    }
+
+    /// The database asset of the language's latest release.
+    static func tagTranslatorDownload(language: TranslatableLanguage) -> URL {
+        github.appendingPathComponent("\(language.repoName)/releases/latest/download/\(language.remoteFilename)")
+    }
 }

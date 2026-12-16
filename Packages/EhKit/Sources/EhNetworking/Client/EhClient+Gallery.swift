@@ -26,10 +26,10 @@ extension EhClient {
     /// is signed in (`onExhentaiWhenAbsent`); the gallery then carries its exhentai.org address.
     public func gallery(from url: URL) async throws -> Gallery {
         try await onExhentaiWhenAbsent(url) { link in
-            try await perform(function: "gallery(from:)") { builder in
+            try await perform(function: "gallery(from:)") { _ in
                 var galleryURL = link
                 if EhURL.analyze(link).isGalleryImageURL {
-                    let data = try await body(builder.galleryReverse(url: link))
+                    let data = try await body(link)
                     let document = try Parser.htmlDocument(data: data)
                     do {
                         galleryURL = try Parser.parseGalleryURL(doc: document)
@@ -37,7 +37,7 @@ extension EhClient {
                         throw Parser.parseGalleryNotice(doc: document) ?? error
                     }
                 }
-                let data = try await body(builder.galleryReverse(url: galleryURL))
+                let data = try await body(galleryURL)
                 let document = try Parser.htmlDocument(data: data)
                 guard let gallery = Parser.parseGallery(doc: document, galleryURL: galleryURL)
                 else { throw Parser.parseGalleryNotice(doc: document) ?? AppError.parseFailed }
@@ -80,8 +80,8 @@ extension EhClient {
     }
 
     public func archive(archiveURL: URL) async throws -> ArchiveInfo {
-        try await perform { builder in
-            let data = try await body(builder.galleryArchive(archiveURL: archiveURL))
+        try await perform { _ in
+            let data = try await body(archiveURL)
             let document = try Parser.htmlDocument(data: data)
             let response = try Parser.parseGalleryArchiveResponse(doc: document)
             let funds = response.galleryPoints.flatMap { galleryPoints in
@@ -104,7 +104,7 @@ extension EhClient {
             else { throw AppError.unknown }
             let archiveURL = try await archiveURL(detailRequest, gid: EhURL.galleryID(of: galleryURL) ?? "")
 
-            let data = try await body(builder.galleryArchive(archiveURL: archiveURL))
+            let data = try await body(archiveURL)
             let document = try Parser.htmlDocument(data: data)
             let (galleryPoints, credits) = try Parser.parseCurrentFunds(doc: document)
             return GalleryFunds(galleryPoints: galleryPoints, credits: credits)
@@ -154,8 +154,8 @@ extension EhClient {
 
     /// Raw bytes of a URL (torrent files). Not a page, so the response is not classified.
     public func data(from url: URL) async throws -> Data {
-        try await perform { builder in
-            try await send(builder.data(url: url)).data
+        try await perform { _ in
+            try await send(RequestEncoding.get(url)).data
         }
     }
 }

@@ -21,20 +21,6 @@ private typealias T = RequestTesting
         )
     }
 
-    @Test func reverseIsAPlainGET() {
-        let imagePage = T.url("https://exhentai.org/s/abcdef1234/2345678-3")
-        T.expectGET(T.eh.galleryReverse(url: imagePage), "https://exhentai.org/s/abcdef1234/2345678-3")
-        T.expectGET(T.eh.galleryReverse(url: ehGallery), "https://e-hentai.org/g/2345678/0a1b2c3d4e/")
-    }
-
-    @Test func archiveIsAPlainGET() {
-        let archive = T.url("https://exhentai.org/archiver.php?gid=2345678&token=0a1b2c3d4e")
-        T.expectGET(
-            T.ex.galleryArchive(archiveURL: archive),
-            "https://exhentai.org/archiver.php?gid=2345678&token=0a1b2c3d4e"
-        )
-    }
-
     @Test(arguments: GalleryHost.allCases)
     func archiveFundsAlwaysReadTheEHentaiGalleryPage(host: GalleryHost) throws {
         let fromEx = try #require(T.builder(host).galleryArchiveFunds(galleryURL: exGallery))
@@ -58,17 +44,6 @@ private typealias T = RequestTesting
 }
 
 @Suite struct ReaderRequestTests {
-    @Test func mpvKeysAndImagePagesArePlainGETs() {
-        T.expectGET(
-            T.eh.mpvKeys(mpvURL: T.url("https://exhentai.org/mpv/2345678/0a1b2c3d4e/")),
-            "https://exhentai.org/mpv/2345678/0a1b2c3d4e/"
-        )
-        T.expectGET(
-            T.eh.galleryNormalImageURL(thumbnailURL: T.url("https://e-hentai.org/s/abcdef1234/2345678-3")),
-            "https://e-hentai.org/s/abcdef1234/2345678-3"
-        )
-    }
-
     @Test func refetchAddsSkipServerIdentifier() {
         T.expectGET(
             T.ex.galleryNormalImageURLRefetch(

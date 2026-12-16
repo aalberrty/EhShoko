@@ -26,20 +26,6 @@ private typealias T = RequestTesting
     }
 
     @Test(arguments: GalleryHost.allCases)
-    func igneousAlwaysLoadsExHentai(host: GalleryHost) {
-        T.expectGET(T.builder(host).igneous(), "https://exhentai.org/")
-    }
-
-    @Test(arguments: GalleryHost.allCases)
-    func settingsPageReads(host: GalleryHost) {
-        let builder = T.builder(host)
-        let expected = T.origin(host) + "/uconfig.php"
-        T.expectGET(builder.favoriteCategories(), expected)
-        T.expectGET(builder.verifyEhProfile(), expected)
-        T.expectGET(builder.ehSetting(), expected)
-    }
-
-    @Test(arguments: GalleryHost.allCases)
     func profileWithoutFieldsPostsAnEmptyForm(host: GalleryHost) {
         T.expectFormPOST(T.builder(host).ehProfile(), T.origin(host) + "/uconfig.php", body: "")
     }

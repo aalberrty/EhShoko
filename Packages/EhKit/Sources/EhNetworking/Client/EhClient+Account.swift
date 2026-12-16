@@ -34,8 +34,9 @@ extension EhClient {
     /// `AppError.challenged` if the forum challenged the request, else
     /// `AppError.exhentaiAccessDenied` (no forum sign-in, or an account without ExHentai).
     public func fetchIgneous() async throws {
-        try await perform { builder in
-            let request = builder.igneous()
+        try await perform { _ in
+            // With e-hentai.org's cookies, ExHentai's front page makes the site issue `igneous`.
+            let request = RequestEncoding.get(EhEndpoints.exhentai)
             let response = try await send(request)
             cookies.setCredentials(response: response.response)
             guard !cookies.hasExhentaiLogin else { return }
@@ -48,7 +49,7 @@ extension EhClient {
     /// Whether the account has the app's own settings profile, and its index.
     public func verifyEhProfile() async throws -> VerifyEhProfileResponse {
         try await perform { builder in
-            let data = try await body(builder.verifyEhProfile())
+            let data = try await body(builder.uConfigURL)
             let document = try Parser.htmlDocument(data: data)
             return try Parser.parseProfileIndex(doc: document)
         }
@@ -66,7 +67,7 @@ extension EhClient {
 
     public func ehSetting() async throws -> EhSetting {
         try await perform { builder in
-            try await ehSetting(builder.ehSetting())
+            try await ehSetting(RequestEncoding.get(builder.uConfigURL))
         }
     }
 
@@ -79,16 +80,16 @@ extension EhClient {
     /// Names of the account's ten favorites categories, by index.
     public func favoriteCategories() async throws -> [Int: String] {
         try await perform { builder in
-            let data = try await body(builder.favoriteCategories())
+            let data = try await body(builder.uConfigURL)
             let document = try Parser.htmlDocument(data: data)
             return try Parser.parseFavoriteCategories(doc: document)
         }
     }
 
-    /// The daily "New Dawn" greeting from the news page.
+    /// The daily "New Dawn" greeting from e-hentai.org's news page, the only place that shows it.
     public func greeting() async throws -> Greeting {
-        try await perform { builder in
-            let data = try await body(builder.greeting())
+        try await perform { _ in
+            let data = try await body(EhEndpoints.news)
             let document = try Parser.htmlDocument(data: data)
             return try Parser.parseGreeting(doc: document)
         }

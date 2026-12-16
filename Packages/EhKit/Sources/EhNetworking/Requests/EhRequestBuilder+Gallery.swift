@@ -10,21 +10,9 @@ extension EhRequestBuilder {
         ]))
     }
 
-    /// Reverse lookup from a link. For an image-page link, first load the image page to
-    /// find its gallery URL; then load the gallery URL itself (plain, without `hc=1`).
-    /// Both steps are this plain GET.
-    public func galleryReverse(url: URL) -> URLRequest {
-        RequestEncoding.get(url)
-    }
-
-    /// The archive page (`archiver.php`); its URL comes from the parsed gallery detail.
-    public func galleryArchive(archiveURL: URL) -> URLRequest {
-        RequestEncoding.get(archiveURL)
-    }
-
     /// First step of reading the user's GP and credits: the gallery page on e-hentai.org,
     /// whatever the gallery URL's host.
-    /// Parse its archive URL and load that with `galleryArchive(archiveURL:)`.
+    /// Parse its archive URL and load that.
     /// Returns `nil` when the URL cannot be rewritten.
     public func galleryArchiveFunds(galleryURL: URL) -> URLRequest? {
         EhURL.replacingHost(of: galleryURL, with: .ehentai).map(RequestEncoding.get)

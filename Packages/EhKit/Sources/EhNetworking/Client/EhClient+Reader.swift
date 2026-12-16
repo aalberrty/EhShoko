@@ -5,8 +5,8 @@ import Foundation
 extension EhClient {
     /// Resolves one viewer page to its image.
     public func pageImage(pageLink: URL, index: Int) async throws -> PageImage {
-        try await perform { builder in
-            let data = try await body(builder.galleryNormalImageURL(thumbnailURL: pageLink))
+        try await perform { _ in
+            let data = try await body(pageLink)
             return try Self.pageImage(data: data, index: index)
         }
     }
@@ -21,7 +21,7 @@ extension EhClient {
     public func refetchPageImage(index: Int, pageLink link: URL, storedImageURL: URL) async throws -> PageImage {
         // The skip-server cookie belongs to the site the viewer page is on.
         try await perform(siteOf: link) { builder in
-            let first = try await viewerPage(builder.galleryNormalImageURL(thumbnailURL: link), index: index)
+            let first = try await viewerPage(link, index: index)
             let reloadRequest = builder.galleryNormalImageURLRefetch(
                 thumbnailURL: link, skipServerIdentifier: first.skipServerIdentifier
             )
@@ -38,8 +38,8 @@ extension EhClient {
     }
 
     public func mpvKeys(mpvURL: URL) async throws -> MPVKeys {
-        try await perform { builder in
-            let data = try await body(builder.mpvKeys(mpvURL: mpvURL))
+        try await perform { _ in
+            let data = try await body(mpvURL)
             let document = try Parser.htmlDocument(data: data)
             let (mpvKey, imageKeys) = try Parser.parseMPVKeys(doc: document)
             return MPVKeys(mpvKey: mpvKey, imageKeys: imageKeys)
@@ -71,9 +71,9 @@ extension EhClient {
 private extension EhClient {
     /// A viewer page's image and its "reload broken image" identifier.
     func viewerPage(
-        _ request: URLRequest, index: Int
+        _ link: URL, index: Int
     ) async throws -> (image: PageImage, skipServerIdentifier: String) {
-        let data = try await body(request)
+        let data = try await body(link)
         let document = try Parser.htmlDocument(data: data)
         let identifier = try Parser.parseSkipServerIdentifier(doc: document)
         let (_, imageURL, originalImageURL) = try Parser.parseGalleryNormalImageURL(doc: document, index: index)

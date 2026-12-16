@@ -59,6 +59,11 @@ extension EhClient {
         return response.data
     }
 
+    /// A page that is asked for by its address alone.
+    func body(_ url: URL) async throws -> Data {
+        try await body(RequestEncoding.get(url))
+    }
+
     /// Sends a request whose response is ignored (favourites, ratings, comments, votes).
     /// Only transport failures surface.
     func fire(_ request: URLRequest) async throws {

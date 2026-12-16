@@ -8,8 +8,8 @@ extension EhClient {
     public func tagTranslationReleaseDate(
         language: TranslatableLanguage, after updatedDate: Date
     ) async throws -> Date {
-        try await perform { builder in
-            let data = try await body(builder.tagTranslatorRelease(language: language))
+        try await perform { _ in
+            let data = try await body(EhEndpoints.tagTranslatorRelease(language: language))
             return try Parser.parseTagTranslatorReleaseDate(data: data, updatedDate: updatedDate)
         }
     }
@@ -21,8 +21,8 @@ extension EhClient {
     public func tagTranslations(
         language: TranslatableLanguage
     ) async throws -> [String: TagTranslation] {
-        try await perform { builder in
-            let data = try await body(builder.tagTranslatorDownload(language: language))
+        try await perform { _ in
+            let data = try await body(EhEndpoints.tagTranslatorDownload(language: language))
             return try Parser.parseTagTranslations(data: data)
         }
     }

@@ -15,26 +15,6 @@ extension EhRequestBuilder {
         ])
     }
 
-    /// Always exhentai.org: loading its front page with e-hentai cookies makes the site
-    /// issue the `igneous` cookie that unlocks it.
-    public func igneous() -> URLRequest {
-        RequestEncoding.get(EhEndpoints.exhentai)
-    }
-
-    /// The settings page, parsed for the favorites category names.
-    public func favoriteCategories() -> URLRequest {
-        RequestEncoding.get(uConfigURL)
-    }
-
-    /// The settings page, parsed for the app's own profile.
-    public func verifyEhProfile() -> URLRequest {
-        RequestEncoding.get(uConfigURL)
-    }
-
-    public func ehSetting() -> URLRequest {
-        RequestEncoding.get(uConfigURL)
-    }
-
     /// Creates, deletes, renames or selects a settings profile. Only the fields given are
     /// sent; `set` is the profile's value.
     public func ehProfile(action: EhProfileAction? = nil, name: String? = nil, set: Int? = nil) -> URLRequest {

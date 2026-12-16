@@ -1,21 +1,12 @@
 import EhModels
 import Foundation
 
-// Image URLs for the reader: normal image pages (`/s/…`) and the multi-page viewer (`/mpv/…`).
+// Image URLs for the reader. An image page (`/s/…`) and the multi-page viewer (`/mpv/…`) are asked
+// for by their address.
 extension EhRequestBuilder {
-    /// The multi-page viewer page, parsed for the MPV key and per-page image keys.
-    public func mpvKeys(mpvURL: URL) -> URLRequest {
-        RequestEncoding.get(mpvURL)
-    }
-
-    /// One image page (a thumbnail link), parsed for the image and original image URLs.
-    public func galleryNormalImageURL(thumbnailURL: URL) -> URLRequest {
-        RequestEncoding.get(thumbnailURL)
-    }
-
-    /// Refetching an image that failed to load takes two steps:
-    /// `galleryNormalImageURL(thumbnailURL:)` to read the skip-server identifier, then this,
-    /// which reloads the image page with `nl=<identifier>` so the site picks another server.
+    /// Refetching an image that failed to load takes two steps: the image page as it is, to read
+    /// the skip-server identifier, then this, which reloads the page with `nl=<identifier>` so the
+    /// site picks another server.
     public func galleryNormalImageURLRefetch(thumbnailURL: URL, skipServerIdentifier: String) -> URLRequest {
         RequestEncoding.get(thumbnailURL.appendingQueryItems([
             RequestEncoding.item(.skipServerIdentifier, skipServerIdentifier)
