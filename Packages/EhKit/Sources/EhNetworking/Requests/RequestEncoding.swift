@@ -57,11 +57,6 @@ enum RequestEncoding {
         URLQueryItem(name: key.rawValue, value: value)
     }
 
-    /// `url` with `items` appended; see `URL.appendingQueryItems(_:)`.
-    static func appending(_ items: [URLQueryItem], to url: URL) -> URL {
-        url.appendingQueryItems(items)
-    }
-
     /// Encodes a form body: `key=value` pairs joined with `&`, each key and value
     /// percent-escaped.
     ///

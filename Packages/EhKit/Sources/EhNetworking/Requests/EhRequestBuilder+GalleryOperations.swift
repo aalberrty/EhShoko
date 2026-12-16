@@ -7,11 +7,11 @@ import Foundation
 extension EhRequestBuilder {
     /// - Parameter favIndex: The favorites category, 0–9.
     public func favorGallery(gid: String, token: String, favIndex: Int) -> URLRequest {
-        let url = RequestEncoding.appending([
+        let url = galleryPopupsURL.appendingQueryItems([
             RequestEncoding.item(.gid, gid),
             RequestEncoding.item(.token, token),
             RequestEncoding.item(.act, RequestQueryValue.addFavAct)
-        ], to: galleryPopupsURL)
+        ])
         return RequestEncoding.postForm(url, fields: [
             ("favcat", String(favIndex)),
             ("favnote", ""),

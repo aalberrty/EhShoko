@@ -46,7 +46,7 @@ extension EhRequestBuilder {
                 ? RequestQueryValue.sortOrderByFavoritedTime : RequestQueryValue.sortOrderByUpdateTime
             items.append(item(.inlineSet, value))
         }
-        return RequestEncoding.get(RequestEncoding.appending(items, to: favoritesURL))
+        return RequestEncoding.get(favoritesURL.appendingQueryItems(items))
     }
 
     /// The favorites cursor pairs the last gallery with its sort timestamp: `next=<gid>-<timestamp>`.
@@ -55,7 +55,7 @@ extension EhRequestBuilder {
     ) -> URLRequest {
         let cursor = item(.next, [lastID, lastTimestamp].joined(separator: "-"))
         let items = [cursor] + favoritesItems(favIndex: favIndex, keyword: keyword)
-        return RequestEncoding.get(RequestEncoding.appending(items, to: favoritesURL))
+        return RequestEncoding.get(favoritesURL.appendingQueryItems(items))
     }
 
     /// Always e-hentai.org. A `nil` page sends no `p`, which the site treats as the first page.
@@ -64,7 +64,7 @@ extension EhRequestBuilder {
         if let pageNum {
             items.append(item(.letterP, String(pageNum)))
         }
-        return RequestEncoding.get(RequestEncoding.appending(items, to: EhEndpoints.toplist))
+        return RequestEncoding.get(EhEndpoints.toplist.appendingQueryItems(items))
     }
 }
 
@@ -74,7 +74,7 @@ private extension EhRequestBuilder {
     }
 
     func list(_ base: URL, _ items: [URLQueryItem], filter: Filter) -> URLRequest {
-        RequestEncoding.get(RequestEncoding.appending(items + FilterQuery.items(for: filter), to: base))
+        RequestEncoding.get(base.appendingQueryItems(items + FilterQuery.items(for: filter)))
     }
 
     func keywordItems(_ keyword: String) -> [URLQueryItem] {

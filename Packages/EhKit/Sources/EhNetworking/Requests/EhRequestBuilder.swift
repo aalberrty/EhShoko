@@ -23,10 +23,10 @@ extension EhRequestBuilder {
     public var myTagsURL: URL { hostURL.appendingPathComponent("mytags") }
     /// The torrents page of a gallery; also shown to the user as a copyable link.
     public func galleryTorrentsURL(gid: String, token: String) -> URL {
-        RequestEncoding.appending(
-            [RequestEncoding.item(.gid, gid), RequestEncoding.item(.token, token)],
-            to: galleryTorrentsPage
-        )
+        galleryTorrentsPage.appendingQueryItems([
+            RequestEncoding.item(.gid, gid),
+            RequestEncoding.item(.token, token)
+        ])
     }
 
     var apiURL: URL { hostURL.appendingPathComponent("api.php") }
@@ -46,15 +46,12 @@ public enum EhEndpoints {
     // Static URLs that are valid by construction.
     public static let forum = URL(string: "https://forums.e-hentai.org/index.php")!
     /// The forum login form; the site answers a successful login with cookies.
-    public static let login = RequestEncoding.appending(
-        [RequestEncoding.item(.act, RequestQueryValue.loginAct),
-         RequestEncoding.item(.code, RequestQueryValue.zeroOne)],
-        to: forum
-    )
+    public static let login = forum.appendingQueryItems([
+        RequestEncoding.item(.act, RequestQueryValue.loginAct),
+        RequestEncoding.item(.code, RequestQueryValue.zeroOne)
+    ])
     /// The forum login page opened in a web view.
-    public static let webLogin = RequestEncoding.appending(
-        [RequestEncoding.item(.act, RequestQueryValue.loginAct)], to: forum
-    )
+    public static let webLogin = forum.appendingQueryItems([RequestEncoding.item(.act, RequestQueryValue.loginAct)])
     /// News page: only e-hentai.org shows the daily greeting.
     public static let news = ehentai.appendingPathComponent("news.php")
     /// Toplists exist only on e-hentai.org.

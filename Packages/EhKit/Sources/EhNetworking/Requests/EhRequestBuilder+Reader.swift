@@ -17,9 +17,9 @@ extension EhRequestBuilder {
     /// `galleryNormalImageURL(thumbnailURL:)` to read the skip-server identifier, then this,
     /// which reloads the image page with `nl=<identifier>` so the site picks another server.
     public func galleryNormalImageURLRefetch(thumbnailURL: URL, skipServerIdentifier: String) -> URLRequest {
-        RequestEncoding.get(RequestEncoding.appending(
-            [RequestEncoding.item(.skipServerIdentifier, skipServerIdentifier)], to: thumbnailURL
-        ))
+        RequestEncoding.get(thumbnailURL.appendingQueryItems([
+            RequestEncoding.item(.skipServerIdentifier, skipServerIdentifier)
+        ]))
     }
 
     /// The `imagedispatch` API call that resolves one MPV page to an image URL.

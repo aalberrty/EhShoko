@@ -5,7 +5,9 @@ import Foundation
 extension EhRequestBuilder {
     /// `hc=1` asks the site to include every comment, not just the first few.
     public func galleryDetail(galleryURL: URL) -> URLRequest {
-        RequestEncoding.get(appending([RequestEncoding.item(.showComments, RequestQueryValue.one)], to: galleryURL))
+        RequestEncoding.get(galleryURL.appendingQueryItems([
+            RequestEncoding.item(.showComments, RequestQueryValue.one)
+        ]))
     }
 
     /// Reverse lookup from a link. For an image-page link, first load the image page to
@@ -35,10 +37,8 @@ extension EhRequestBuilder {
     /// A page of the gallery's preview grid, which lists each page's thumbnail and the link to
     /// its viewer page. `pageNum` is the site's 0-based `p`.
     public func galleryPreviewPage(galleryURL: URL, pageNum: Int) -> URLRequest {
-        RequestEncoding.get(appending([RequestEncoding.item(.letterP, String(pageNum))], to: galleryURL))
-    }
-
-    private func appending(_ items: [URLQueryItem], to url: URL) -> URL {
-        RequestEncoding.appending(items, to: url)
+        RequestEncoding.get(galleryURL.appendingQueryItems([
+            RequestEncoding.item(.letterP, String(pageNum))
+        ]))
     }
 }
