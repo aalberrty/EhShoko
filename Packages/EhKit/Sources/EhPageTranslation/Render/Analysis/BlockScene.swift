@@ -34,8 +34,8 @@ struct BlockScene: Sendable {
         luma = window.lumaPlane()
     }
 
-    /// The part of `scene` inside `rect`: the measures of the lettering need only the pixels
-    /// around the text, not the whole balloon.
+    /// The part of `scene` inside `rect`: the lettering's measures need only the pixels around
+    /// the text.
     init(cropping scene: BlockScene, to rect: PixelRect) {
         let window = PixelWindow(cropping: scene.window, to: rect)
         self.window = window

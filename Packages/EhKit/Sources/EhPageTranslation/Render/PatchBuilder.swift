@@ -73,7 +73,7 @@ enum PatchBuilder {
 
 extension PatchBuilder {
     /// `image` as a PNG file with its colour space embedded: for pictures of whole pages made
-    /// by checks. A page's patches are stored by the patch file, not by this.
+    /// by checks.
     static func pngData(of image: CGImage) -> Data? {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {

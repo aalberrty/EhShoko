@@ -9,8 +9,8 @@ import Foundation
 /// engine generates waits until that generation has ended. To end it sooner, set its stop
 /// flag or cancel its task.
 public actor LlamaEngine {
-    // llama.cpp computes for seconds at a time and waits for the GPU; on a queue of its own
-    // that never holds up a thread of Swift's shared pool.
+    // llama.cpp computes for seconds at a time and waits for the GPU; a queue of its own never
+    // holds up a thread of Swift's shared pool.
     private let queue = DispatchSerialQueue(label: "EhLlama.engine", qos: .userInitiated)
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 

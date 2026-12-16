@@ -6,9 +6,9 @@ import Foundation
 /// Core ML builds the models' programs again after either changes.
 ///
 /// Any install of the app counts, also of the same build: an install over models that were
-/// there makes their next load a first load (README section 12, measured four times on the
-/// phone). The system gives each install of an app a new folder, so the folder's name tells
-/// one install from the next.
+/// there makes their next load a first load (measured four times on the phone). The system
+/// gives each install of an app a new folder, so the folder's name tells one install from the
+/// next.
 public struct PageTranslationInstall: Codable, Sendable, Hashable {
     /// The app's version and build ("1.0 (42)").
     public var app: String

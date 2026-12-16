@@ -3,12 +3,12 @@ import Foundation
 
 /// The chips that are turned down before anything is downloaded: the A12 generation and older.
 ///
-/// On 2026-12-05 an iPad Pro 12.9-inch of 2018 (A12X) took 20.7 s a page on average and 1,325 MB
-/// above reading without translation, about nine times the iPhone 14 Pro Max's time and three
-/// times its memory (README section 12), and the owner judged it unusable. The devices iOS and
-/// iPadOS 18 still run on with an A10, A12, A12X or A12Z are listed here by model identifier;
-/// any identifier not listed (every newer device, and every future one) goes on to the check
-/// that translates a page (`PageTranslationModelStore`'s device check).
+/// An iPad Pro 12.9-inch of 2018 (A12X) took 20.7 s a page on average and 1,325 MB above
+/// reading without translation, about nine times the iPhone 14 Pro Max's time and three times
+/// its memory, and the owner judged it unusable. The devices iOS and iPadOS 18 still run on
+/// with an A10, A12, A12X or A12Z are listed here by model identifier; any identifier not
+/// listed (every newer device, and every future one) goes on to the check that translates a
+/// page (`PageTranslationModelStore`'s device check).
 public enum PageTranslationDeviceChip {
     /// Model identifier to chip. Names and identifiers as Xcode's device database has them
     /// (`Platforms/iPhoneOS.platform/usr/standalone/device_traits.db`, `ProductType` and

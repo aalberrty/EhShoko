@@ -131,16 +131,14 @@ extension PageTranslationService {
 extension PageTranslationService {
     /// Starts loading the repaint model ahead of the block that will ask for it, and does not
     /// wait: called when the detector has found text outside every balloon on a page that is
-    /// being read, and when a stored page with such text is about to be drawn. So the load
-    /// runs beside the reading and translating of that page and is no part of its first
-    /// repaint.
+    /// being read, and when a stored page with such text is about to be drawn. The load then
+    /// runs beside the reading and translating of that page.
     ///
-    /// A gallery whose text is all in balloons the detector saw never gets here, so it loads
-    /// no repaint model, as before. The detector's boxes are a sign and not the answer, which
-    /// the drawing takes from the page's pixels: text in a balloon the detector reported and
-    /// the pixels do not confirm still loads the model at its first tile, and the rare page
-    /// whose one note turns out to need no repainting has loaded it for the notes that
-    /// follow. After a memory warning nothing is loaded ahead until the reader moves.
+    /// A gallery whose text is all in balloons the detector saw loads no repaint model here. The
+    /// detector's boxes are a sign and not the answer, which the drawing takes from the page's
+    /// pixels: text in a balloon the detector reported and the pixels do not confirm still loads
+    /// the model at its first tile. After a memory warning nothing is loaded ahead until the
+    /// reader moves.
     func readyRepaintModel(token: Int) {
         guard token == modelToken, setup?.repaintModel != nil, case .unloaded = inpainterState,
               !sessions.values.contains(where: \.isUnderMemoryPressure)

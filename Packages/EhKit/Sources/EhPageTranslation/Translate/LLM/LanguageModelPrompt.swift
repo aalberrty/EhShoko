@@ -1,6 +1,6 @@
-/// The prompt each language model is given for a page: the words it was compared with in the
-/// blind comparison, inside the model's own chat template, written out here because there is
-/// no template interpreter on the phone.
+/// The prompt each language model is given for a page: the words of the blind comparison,
+/// inside the model's own chat template, written out because the phone has no template
+/// interpreter.
 ///
 /// Nothing in this file may change without judging the model again: the figures the Translate
 /// screen shows describe these prompts. The raw values are the names the model catalog uses.

@@ -12,8 +12,8 @@ public protocol PageTranslator: Sendable {
     func translate(_ lines: [String]) async throws -> [String?]
 
     /// Returns once everything the translator loads behind its first use is loaded: the Core ML
-    /// translator's longer input lengths. The device check waits for it, so a warm-up leaves no
-    /// part of the translator's first load for the reader to pay.
+    /// translator's longer input lengths. A warm-up waits for it, so the reader pays no part
+    /// of the first load.
     func finishLoading() async throws
 }
 
@@ -25,9 +25,8 @@ extension PageTranslator {
 /// How a `TranslatorChoice` becomes a translator.
 ///
 /// The Core ML translator is built here. The language models need a text-generation engine
-/// that this target does not have (it lives in `EhLlama`, which `EhCore` puts behind the
-/// pipeline), so whoever has one passes `languageModel`; without it those choices throw
-/// `PageTranslatorError.unavailable`.
+/// that this target does not have (it lives in `EhLlama`), so whoever has one passes
+/// `languageModel`; without it those choices throw `PageTranslatorError.unavailable`.
 public struct PageTranslatorLoader: Sendable {
     /// Builds a language-model translator from the choice and its installed file.
     public typealias LanguageModelLoader = @Sendable (TranslatorChoice, URL) async throws -> any PageTranslator

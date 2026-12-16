@@ -1,8 +1,8 @@
 import Foundation
 
 /// A copy of one rectangle of the page. Finding a balloon, measuring the lettering and erasing
-/// all work on such a window, so their cost follows the size of the text and not of the page,
-/// and the page itself is never written.
+/// all work on such a window, so their cost follows the size of the text, not of the page, and
+/// the page itself is never written.
 struct PixelWindow: Sendable {
     /// The rectangle in page pixels.
     let rect: PixelRect

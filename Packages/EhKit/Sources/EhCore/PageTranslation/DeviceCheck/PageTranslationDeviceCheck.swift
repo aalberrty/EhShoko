@@ -3,20 +3,17 @@ import EhModels
 import EhPageTranslation
 import Foundation
 
-/// The limits of the device check. Each one is the owner's or a measured figure; where it
-/// comes from is said beside it.
+/// The limits of the device check: the owner's choices and measured figures.
 public enum PageTranslationDeviceCheckLimits {
     /// The timed run may take at most this many times the iPhone 14 Pro Max's time for the
-    /// same page with the same models (`PageTranslationMeasurements.checkPageReference`).
-    /// Chosen by the owner on 2026-12-06 (MT36): the A12X iPad they judged unusable took
-    /// about nine times the iPhone's time a page (README section 12).
+    /// same page with the same models (`PageTranslationMeasurements.checkPageReference`). The
+    /// A12X iPad that the owner judged unusable took about nine times the iPhone's time a page.
     public static let speedFactor = 3
 
     /// What the check may add to the app's memory: the budget for reading with translation on
-    /// while the repaint model is loaded, 480 MB above reading without it (README section 12,
-    /// "Memory while reading with translation on"; accepted by the owner on 2026-12-05 after
-    /// 446 to 458 MB on the iPhone 14 Pro Max). A megabyte is 1,048,576 bytes, as in the
-    /// harnesses that measured it.
+    /// while the repaint model is loaded, 480 MB above reading without it (the iPhone 14 Pro
+    /// Max measured 446 to 458 MB). A megabyte is 1,048,576 bytes, as in the harnesses that
+    /// measured it.
     public static let memory: Int64 = 480 * 1_048_576
 
     /// How many characters a balloon's reading may differ from the text drawn in it (insertions,

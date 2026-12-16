@@ -30,8 +30,8 @@ struct DetectorNetwork: Sendable {
         let start = clock.now
         let region = region.clamped(width: page.width, height: page.height)
         guard !region.isEmpty else { throw TextDetectorError.emptyRegion }
-        // A new IOSurface-backed buffer for each page: it costs a fraction of a millisecond and
-        // keeps the detector free of shared mutable state.
+        // A new IOSurface-backed buffer per page costs a fraction of a millisecond and keeps the
+        // detector free of shared mutable state.
         let buffer = try ModelInputBuffer(width: inputWidth, height: inputHeight)
         let letterbox = try buffer.render(page, region: region, placement: placement, padding: padding, resampling: resampling)
         let networkStart = clock.now

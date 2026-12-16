@@ -5,8 +5,8 @@ import Foundation
 /// A translated page's patches, read and decoded: what the reader's engine lays over the
 /// page's image.
 ///
-/// The app reads an overlay through this type. The patch file's own code (`PatchFile`) is in
-/// `EhPageTranslation`, which the app does not import.
+/// The app does not import `EhPageTranslation`, where the patch file's own code (`PatchFile`)
+/// lives, so it reads an overlay through this type.
 public struct PageTranslationPatches: Sendable {
     /// One patch: an image and where it goes on the page.
     public struct Patch: Sendable {

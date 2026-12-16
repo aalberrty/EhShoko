@@ -4,9 +4,8 @@ import EhPageTranslation
 import Foundation
 import Synchronization
 
-// Page translation as a dependency. A reader's model reads `@Dependency(\.pageTranslation)`
-// when Translate is first pressed and opens a session; nothing is added at the root, and
-// nothing here is made before that first read: no service, no model store, no writer.
+// Page translation as a dependency. Nothing here is made before a reader's model first reads
+// `\.pageTranslation`, when Translate is first pressed.
 
 extension PageTranslationClient: DependencyKey {
     /// Sessions of the process's one service.
@@ -128,10 +127,8 @@ extension PageTranslationService {
 }
 
 extension PageTranslationEnvironment {
-    /// The app's: the model store's installed files, the image cache's bytes, the real models,
-    /// the process's one writer and one patch store. Their live values are taken directly, as
-    /// the writer takes the database, so an override that happens to be active when the
-    /// service is first reached cannot stick to it.
+    /// The app's. Live values are taken directly so that an override active when the service is
+    /// first reached cannot stick to it.
     static var live: PageTranslationEnvironment {
         let store = PageTranslationModelStore.liveValue
         let settings = SettingsStoreKey.liveValue

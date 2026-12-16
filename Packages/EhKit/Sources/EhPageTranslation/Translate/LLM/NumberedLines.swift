@@ -22,9 +22,8 @@ enum NumberedLines {
     /// These are the rules the compared outputs were read with, so the figures describe what
     /// the app shows. The models write the number in more than one way (`3: `, `3：`, `3. `,
     /// `(3)`), sometimes within one answer. A number's first line counts and a second one
-    /// does not; a line without a number, or with one the page does not have, belongs to no
-    /// block and is left out, whether it is a preface, a remark or the rest of a translation
-    /// the model broke in two.
+    /// does not; a line without a number, or with one the page does not have, is left out,
+    /// whether it is a preface, a remark or the rest of a translation the model broke in two.
     ///
     /// - Parameter isCutOff: The generation ran into a limit, so the last line may end in the
     ///   middle of a sentence. It is left out unless a line break follows it.

@@ -5,8 +5,7 @@ import Foundation
 /// How much of a reader's window the service works on.
 ///
 /// The pages on screen are always worked on. How far ahead it goes depends on what a page
-/// costs with the chosen translator and on the state of the phone. The rules are pure, so
-/// they are tested as a table.
+/// costs with the chosen translator and on the state of the phone.
 public struct PageTranslationPolicy: Sendable, Equatable {
     /// How many of the window's pages ahead are worked on.
     public var pagesAhead: Int

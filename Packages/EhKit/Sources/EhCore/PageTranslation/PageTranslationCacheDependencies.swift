@@ -2,14 +2,8 @@ import Dependencies
 import EhDatabase
 import Foundation
 
-// The page cache's two shared objects as dependencies: models read them with
-// `@Dependency(\.pageTranslationResultWriter)` and `@Dependency(\.pageTranslationPatchStore)`
-// and never make their own, so the process has one of each. Each is made the first time it is
-// read: by the translation service, Settings' Translation screen or Clear History, never at
-// launch. Nothing is added at the root.
-//
-// Settings shows `patchStore.size()` and clears with `writer.removeAll(patchStore:)`, which
-// Clear History also calls.
+// The page cache's two shared objects as dependencies. Models read them and never make their own,
+// so the process has one of each; each is made the first time it is read, never at launch.
 
 extension PageTranslationResultWriter: DependencyKey {
     /// The process's writer, on the app's database. Like `EhClient.liveValue` it reads no other

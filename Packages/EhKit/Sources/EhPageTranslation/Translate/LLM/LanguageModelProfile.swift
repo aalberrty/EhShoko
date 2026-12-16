@@ -4,8 +4,8 @@ import EhModels
 ///
 /// The prompt and the sampling are those of the run whose outputs were compared blind, so the
 /// figures the Translate screen shows describe what runs here. That run went through
-/// llama.cpp's server, which fills in what a request leaves out: top-k 40 and min-p 0.05.
-/// Those are written out below, because nothing fills them in here.
+/// llama.cpp's server, which fills in what a request leaves out (top-k 40, min-p 0.05); they
+/// are written out below because nothing fills them in here.
 public struct LanguageModelProfile: Sendable, Equatable {
     public var prompt: LanguageModelPrompt
     public var sampling: TextSampling
@@ -85,8 +85,8 @@ public struct LanguageModelProfile: Sendable, Equatable {
 
     /// The most tokens an answer to lines of `sourceTokens` tokens may have: twice its lines
     /// and a little, far more than any compared answer had. A model now and then repeats one
-    /// character until something ends it; without this a page of one short line would then
-    /// take `maxTokens`, half a minute on a phone, where it now takes a tenth of that.
+    /// character until something ends it; without this limit a page of one short line would
+    /// then take `maxTokens`, half a minute on a phone, instead of a tenth of that.
     public static func answerLimit(sourceTokens: Int) -> Int {
         2 * sourceTokens + 32
     }

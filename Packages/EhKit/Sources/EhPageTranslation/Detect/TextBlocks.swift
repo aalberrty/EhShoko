@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// Stage 2: a detector's boxes into the blocks the reader reads, as the accuracy test grouped
-/// them (`research/mt-det/scripts/blocks.py`).
+/// them.
 ///
 /// - Text and sound-effect boxes lose their duplicates first, whatever their class: an overlap
 ///   of 0.6 or more, the higher score kept.

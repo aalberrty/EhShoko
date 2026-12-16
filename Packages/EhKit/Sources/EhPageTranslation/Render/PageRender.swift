@@ -14,7 +14,7 @@ public struct PageRender: Sendable {
     public var patches: [Patch] { blocks.map(\.patch) }
 
     /// The page with its patches laid over it, as the reader shows it: for checks and
-    /// measurements, since the reader itself keeps the page and the patches apart.
+    /// measurements; the reader itself keeps the page and the patches apart.
     public func composited(over page: PageBitmap) -> CGImage? {
         PatchBuilder.composite(patches, over: page)
     }

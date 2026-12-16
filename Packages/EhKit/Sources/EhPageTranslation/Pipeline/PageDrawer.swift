@@ -4,10 +4,9 @@ import Foundation
 
 /// Stages 5 and 6 for one page: its stored text drawn into patches.
 ///
-/// Drawing always starts from the page's text as it is stored (`PageTranslation`: boxes as
-/// fractions, no masks), also the first time, right after the text was made. So a page drawn
-/// again later from the database, with no detector, reader or translator loaded, is drawn
-/// from exactly what the first drawing had and comes out the same.
+/// Drawing always starts from the page's text as stored (`PageTranslation`: boxes as
+/// fractions, no masks), also right after the text was made, so a page drawn again later
+/// comes out the same with no detector, reader or translator loaded.
 public enum PageDrawer {
     /// The blocks of a stored page in pixels of `page`, as the renderer takes them. A balloon
     /// carries its box alone: the renderer finds its interior from the page's pixels.
@@ -31,7 +30,7 @@ public enum PageDrawer {
     /// Erases and letters the translated blocks of `translation` on `page`.
     ///
     /// Text on artwork is repainted by `inpainter` when one is given and filled otherwise.
-    /// Runs off the caller's actor, looks for cancellation between blocks and between tiles,
+    /// Runs off the caller's actor, checks for cancellation between blocks and between tiles,
     /// and throws only `CancellationError`.
     public static func draw(
         _ translation: PageTranslation, on page: PageBitmap, inpainter: (any Inpainter)? = nil,
@@ -47,7 +46,7 @@ public enum PageDrawer {
 /// A page's patches with what drawing them took.
 public struct PageDrawing: Sendable, Equatable {
     /// One patch for each block that was drawn, in the order of the page's regions. Patches
-    /// can overlap (two blocks in one balloon), so the order is kept when they are shown.
+    /// can overlap (two blocks in one balloon), so the order matters when they are shown.
     public var patches: [Patch]
     public var timings: PageDrawingTimings
     /// Blocks on artwork that the repaint model repainted.

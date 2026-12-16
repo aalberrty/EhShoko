@@ -68,7 +68,7 @@ extension PagePipeline {
     ///
     /// The first load of a Core ML model builds its program for the Neural Engine and takes
     /// seconds (9.4, 6.7 and about 9 on the phone); later loads take tenths of a second. The
-    /// Core ML translator comes back once its shortest input length and its decoder are loaded
+    /// Core ML translator returns once its shortest input length and its decoder are loaded
     /// and loads the longer lengths behind. A language model is loaded through
     /// `languageModel`; without one such a choice throws `PageTranslatorError.unavailable`.
     ///

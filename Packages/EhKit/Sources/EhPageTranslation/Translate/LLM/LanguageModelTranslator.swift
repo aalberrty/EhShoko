@@ -5,9 +5,9 @@ import Foundation
 /// Qwen3.5 4B.
 ///
 /// The whole page goes to the model in one request, as numbered lines, and numbered lines
-/// come back; that is how these models were compared, and it lets a line be translated with
-/// the lines around it. A page too long for one request is asked for in two halves, each
-/// numbered from 1, and a half in halves again if it must be.
+/// come back; that is how these models were compared, and a line is translated with the lines
+/// around it. A page too long for one request is asked for in two halves, each numbered from
+/// 1, and a half in halves again if it must be.
 ///
 /// Calls may overlap, but an engine generates one answer at a time, so the second waits.
 public struct LanguageModelTranslator: PageTranslator {

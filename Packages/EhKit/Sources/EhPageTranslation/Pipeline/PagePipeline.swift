@@ -6,9 +6,8 @@ import Foundation
 /// translate what was read.
 ///
 /// The pipeline holds the three loaded models and nothing that changes. Each is `Sendable`
-/// and does its work off the actor that awaits it, so the pipeline is a value: whoever owns
-/// it (the translation service) decides how many pages run at once. Drawing is the other
-/// half, `PageDrawer`, and needs none of these models.
+/// and works off the actor that awaits it, so whoever owns the pipeline decides how many
+/// pages run at once. Drawing is `PageDrawer`, which needs none of these models.
 public struct PagePipeline: Sendable {
     public var detector: any TextDetector
     public var reader: any TextReader
@@ -29,10 +28,10 @@ public struct PagePipeline: Sendable {
 
     /// Finds, reads and translates the text of `page`.
     ///
-    /// Cancellation is looked for before each detector call, before each block is read and
-    /// before translating; the translators look for it between lines themselves. A model call
-    /// that is under way cannot be interrupted, so a cancelled page stops after at most one of
-    /// them and throws `CancellationError`.
+    /// Cancellation is checked before each detector call, before each block is read and
+    /// before translating; the translators check between lines themselves. A model call
+    /// under way cannot be interrupted, so a cancelled page stops after at most one of them
+    /// and throws `CancellationError`.
     ///
     /// - Parameter onStage: called as each stage ends, for signposts and tests.
     public func text(
@@ -118,8 +117,7 @@ public struct PagePipeline: Sendable {
 /// The pipeline's own rules: which blocks are read, and how a tall page is cut.
 public struct PipelineRules: Sendable, Equatable {
     /// The kinds of block that are read and translated. Every other block (sound effects,
-    /// unless the switch for them is on) is kept with the page's result, unread, so a later
-    /// layer can use its box.
+    /// unless their switch is on) is kept with the page's result, unread, for its box.
     public var kindsRead: Set<RegionKind>
     /// Reads a box the detector calls a sound effect as dialogue when its centre lies in a
     /// balloon. The default detector labels about a fifth of the dialogue it finds a sound
@@ -160,19 +158,18 @@ public struct PipelineRules: Sendable, Equatable {
         readsSoundEffectsInBalloons && block.kind == .soundEffect && block.balloon != nil ? .dialogue : block.kind
     }
 
-    /// Whether the balloon rule is on. It is kept because it gains lines and loses none:
-    /// on the test pages, with the default detector, 4 more lines are read exactly with CPT
-    /// v2 (5 with nar-small) and none fewer. The opt-in tier (`PipelinePrivateTests`) scores
-    /// it again and fails if that stops being true. Its cost: a drawn sound effect that
-    /// stands in a balloon is read and lettered like dialogue.
+    /// Whether the balloon rule is on. It gains lines and loses none: on the test pages, with
+    /// the default detector, 4 more lines are read exactly with CPT v2 (5 with nar-small) and
+    /// none fewer; `PipelinePrivateTests` fails if that stops being true. Its cost: a drawn
+    /// sound effect that stands in a balloon is read and lettered like dialogue.
     public static let readsSoundEffectsInBalloonsByDefault = true
 }
 
 /// A stage of `PagePipeline.text(of:)` that has just ended.
 public enum PipelineStage: Sendable, Equatable {
     /// Stages 1 and 2: `blocks` were found, sound effects among them. `outsideBalloons` of
-    /// those that will be read stand in no balloon the detector saw: the first sign, before
-    /// anything is read, that the page has text on artwork.
+    /// those that will be read stand in no balloon the detector saw: the first sign that the
+    /// page has text on artwork.
     case found(blocks: Int, outsideBalloons: Int)
     /// Stage 3: `blocks` have a reading.
     case read(blocks: Int)

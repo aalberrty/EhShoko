@@ -44,7 +44,7 @@ extension TextBlocks {
 
 /// The order a Japanese page is read in: right to left, top to bottom.
 ///
-/// Our own rule, not measured: the block whose top is highest starts a row; every block that
+/// Not measured: the block whose top is highest starts a row; every block that
 /// shares at least half of the shorter one's height with it joins that row; a row is read from
 /// its rightmost block to its leftmost, and rows from the top down.
 enum ReadingOrder {

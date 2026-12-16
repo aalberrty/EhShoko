@@ -28,8 +28,7 @@ import Foundation
 ///   (`PageTranslationPolicy`), stopped within a token when its page is cancelled, and freed
 ///   when the pipeline is let go. A page it was stopped on writes nothing.
 ///
-/// The process has one, reached through `\.pageTranslation`. Nothing here runs before a
-/// session is opened.
+/// Nothing here runs before a session is opened.
 public actor PageTranslationService {
     let environment: PageTranslationEnvironment
     let clock = ContinuousClock()

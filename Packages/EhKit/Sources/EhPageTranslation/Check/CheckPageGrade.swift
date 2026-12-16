@@ -17,8 +17,8 @@ import Foundation
 ///
 /// The note is not counted: notes standing on artwork are where the detectors differ most
 /// (`notesFound` in `PageTranslationMeasurements`; RTMDet scores this one as a sound effect,
-/// under its threshold), and a device is not to be turned down for what its chosen detector
-/// leaves out on every device. A patch on the note is not a stray.
+/// under its threshold), and a device is not to fail for what its chosen detector leaves out
+/// on every device. A patch on the note is not a stray.
 public struct CheckPageGrade: Sendable, Hashable, Codable {
     public var total: Int
     public var found: Int

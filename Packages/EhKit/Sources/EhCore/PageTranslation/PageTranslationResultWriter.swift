@@ -13,8 +13,6 @@ import Foundation
 /// Reads go through the writer rather than straight to the database: a result waiting for its
 /// batch, or in a write that has not committed, is still found, so a page is never translated
 /// twice because it came back into view within the delay.
-///
-/// The process has one writer, `\.pageTranslationResultWriter`.
 public actor PageTranslationResultWriter {
     /// How long results are collected before they are written: longer than a page takes, so a
     /// run of pages shares a transaction; short enough that little is lost if the app is killed.

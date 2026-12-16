@@ -4,8 +4,8 @@ import EhModels
 
 /// Finds the text on a page (stage 1 of the pipeline) and groups it into blocks (stage 2).
 ///
-/// A detector holds its loaded model and nothing that changes, so it is `Sendable`: the
-/// pipeline keeps one and calls it from its actor, and the work runs off that actor.
+/// A detector holds its loaded model and nothing that changes, so it is `Sendable`; its work
+/// runs off the actor that calls it.
 public protocol TextDetector: Sendable {
     /// The blocks of text in `region` of `page`, in page-bitmap pixels. A tall page's tiles are
     /// regions of it.

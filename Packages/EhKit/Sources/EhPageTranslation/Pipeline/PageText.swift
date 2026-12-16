@@ -7,10 +7,10 @@ public struct PageText: Sendable, Equatable {
     /// The size of the bitmap the blocks were found on.
     public var imageWidth: Int
     public var imageHeight: Int
-    /// In reading order: every block that was read and translated, with its Japanese and its
-    /// Chinese, and every block that is kept unread (sound effects, unless the switch for them
-    /// is on), with neither. A block that read as nothing, or that the translator gave nothing
-    /// for, is not among them: nothing is erased for it and the page keeps its lettering there.
+    /// In reading order: every block that was read and translated, with its Japanese and
+    /// Chinese, and every block kept unread (sound effects, unless their switch is on), with
+    /// neither. A block that read as nothing, or that the translator gave nothing for, is not
+    /// among them: nothing is erased for it.
     public var blocks: [TextBlock]
     public var timings: PageTextTimings
 

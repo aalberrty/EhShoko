@@ -1,9 +1,9 @@
 import CoreText
 import Foundation
 
-/// What the licence of a font the lettering embeds asks to go with every copy of the app:
-/// the font's name, its copyright and the SIL Open Font License, all from its files. The
-/// texts are the files' own English and are not translated.
+/// What the licence of an embedded font asks to go with every copy of the app: the font's
+/// name, its copyright and the SIL Open Font License, all from its files. The texts are the
+/// files' own English and are not translated.
 public struct BundledFontNotice: Sendable, Hashable {
     /// The family name the font file gives.
     public let name: String

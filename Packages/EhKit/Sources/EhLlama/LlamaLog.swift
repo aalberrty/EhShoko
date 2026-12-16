@@ -69,11 +69,8 @@ enum LlamaBackend {
         llama_backend_init()
     }()
 
-    /// Starts llama.cpp once for the process. It is never shut down: that would only matter
-    /// to a process that goes on without it.
-    ///
-    /// The first call can take long (see above), so it is only ever made on an engine's own
-    /// queue, never on the caller's thread.
+    /// Starts llama.cpp once for the process; it is never shut down. The first call can take
+    /// long (see above), so it is only made on an engine's own queue.
     static func start() {
         _ = started
     }

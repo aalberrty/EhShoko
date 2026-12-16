@@ -4,8 +4,8 @@ import EhModels
 
 /// Reads the Japanese in one block (stage 3 of the pipeline).
 ///
-/// A reader holds its loaded models and nothing that changes, so it is `Sendable`: the
-/// pipeline keeps one and calls it from its actor, and the work runs off that actor.
+/// A reader holds its loaded models and nothing that changes, so it is `Sendable`; its work
+/// runs off the actor that calls it.
 public protocol TextReader: Sendable {
     /// The text in `crop`, an image of one block. Empty when the model reads nothing.
     func read(_ crop: CGImage) async throws -> String

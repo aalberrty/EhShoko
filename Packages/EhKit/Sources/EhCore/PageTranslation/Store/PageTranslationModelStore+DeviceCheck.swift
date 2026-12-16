@@ -279,8 +279,8 @@ extension PageTranslationModelStore {
     // MARK: Forgetting
 
     /// Removes the kept result when one of `artifacts` is a model it was measured with: it says
-    /// nothing about the next download of that model, after which the check runs again (README
-    /// 5.8), and a failure the user means to mend by downloading again does not outlive it.
+    /// nothing about the next download of that model, after which the check runs again, and a
+    /// failure the user means to mend by downloading again does not outlive it.
     func forgetDeviceCheck(ofAny artifacts: [ModelArtifactID]) async {
         guard environment.deviceCheck != nil else { return }
         let kept = isLoaded ? deviceCheckRecord : await installer.deviceCheckRecord()

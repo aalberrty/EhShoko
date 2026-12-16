@@ -13,7 +13,7 @@ struct GridWindow: Equatable {
 /// prototype products, RTMDet's dynamic-convolution logits). A page pixel is set where the
 /// grid, sampled bilinearly with half-pixel centres at that pixel's centre in the input, passes
 /// the threshold. With the page as the input this is the research's upsampling exactly; for a
-/// real page it is one bilinear step from the grid to page pixels, never through the input's
+/// real page it is one bilinear step from the grid to page pixels, not through the input's
 /// pixels.
 struct MaskSampler {
     let letterbox: Letterbox

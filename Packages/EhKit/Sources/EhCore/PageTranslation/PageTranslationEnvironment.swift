@@ -74,14 +74,9 @@ public struct PageTranslationEnvironment: Sendable {
     public var returnFreedMemory: @Sendable () -> Void
     public var logger: AppLogger
 
-    /// A stage that is not given is the real one: the decoder, the repaint model on Core ML,
-    /// the renderer, the phone's own states.
-    ///
-    /// The real stages are set in the body, not written as default arguments. A closure that
-    /// is a default argument here and awaits a stage was miscompiled by Swift 6.2.3: the
-    /// decoder's came back with the wrong result, or crashed in the task's own memory, while
-    /// the same closure written anywhere else was sound. `PageTranslationEnvironmentTests`
-    /// runs each of them.
+    /// A stage that is not given is the real one. The real stages are set in the body, not as
+    /// default arguments: Swift 6.2.3 miscompiles an awaiting closure that is a default
+    /// argument (a wrong result or a crash). `PageTranslationEnvironmentTests` runs each.
     public init(
         prepare: (@Sendable () async -> Void)? = nil,
         setup: @escaping @Sendable () async -> PageTranslationSetup?,
@@ -114,8 +109,6 @@ public struct PageTranslationEnvironment: Sendable {
         self.logger = logger
     }
 
-    // The real stages, as functions with names.
-
     static func nothingToPrepare() async {}
 
     /// Decodes on the global executor: the decoder's own entry does that.
@@ -146,11 +139,10 @@ public struct PageTranslationEnvironment: Sendable {
     /// Asks the allocator to give the system the pages of everything that has been freed.
     ///
     /// The allocator keeps freed pages for the next allocation, and they count as the app's
-    /// memory until the system is short of it. After the models are let go that is most of
-    /// what is left: on a Mac, 55 to 64 MB stayed above the starting figure 35 s after the
-    /// reader's close without this, and 6 MB with it. It takes the allocator's locks one zone
-    /// at a time (30 to 50 ms the first time after a close on that Mac, about 1 ms when there
-    /// is nothing to give), so it is called off the actors, when no reader is open.
+    /// memory until the system is short of it; after the models are let go that is most of what
+    /// is left (on a Mac, 55 to 64 MB stayed 35 s after the reader's close, 6 MB with this). It
+    /// takes the allocator's locks one zone at a time (30 to 50 ms the first time after a close
+    /// on that Mac), so it is called off the actors, when no reader is open.
     static func returnFreedPages() {
         _ = malloc_zone_pressure_relief(nil, 0)
     }
