@@ -30,10 +30,6 @@ struct DeviceCheckAttempts {
     /// finish, which "Check again" runs anew.
     static let hotRunLimit = 3
 
-    init(reference: Double?) {
-        self.reference = reference
-    }
-
     /// What follows a run that ended with `outcome`, the conditions then asking for `wait`.
     mutating func next(after outcome: DeviceCheckOutcome, wait: PageTranslationCheckWait?) -> Next {
         switch outcome {

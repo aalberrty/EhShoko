@@ -47,12 +47,6 @@ nonisolated final class TranslationHarnessCalls: Sendable {
         var translations: [Translation] = []
     }
 
-    /// The call under way when `cancelled` was noted, and when the last call returned.
-    struct Cancel: Sendable, Codable, Equatable {
-        var stagesUnderWay: [Stage]
-        var msUntilIdle: Double
-    }
-
     private struct State {
         var tallies: [Stage: Tally] = [:]
         var text = Text()

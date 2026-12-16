@@ -42,9 +42,4 @@ nonisolated enum SearchSchematic {
         canvas.box(25, y, [26, 20, 30, 22][index % 4], 3.4, palette.label)
         canvas.box(74, y + 0.6, 20, 2.4, palette.tertiary)
     }
-
-    /// A field's typed token: the tint at a fifth.
-    static func token(_ canvas: SchematicCanvas, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) {
-        canvas.box(x, y, w, h, canvas.palette.accent.opacity(0.2), 2.5)
-    }
 }

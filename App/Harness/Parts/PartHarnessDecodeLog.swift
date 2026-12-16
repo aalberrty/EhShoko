@@ -4,7 +4,7 @@ import Foundation
 /// The covers decoded and served since launch, written to `Documents/harness-decodes.txt` for
 /// a script to read: a line whenever either count changed, checked once a second, as
 /// `<seconds since launch> decoded <n> served <m>`. `decoded` is `CoverDecodeCounter` (one per
-/// bitmap `CoverProcessor` made), `served` the covers the cover server answered (a download
+/// bitmap `DownsampleProcessor.cover` made), `served` the covers the cover server answered (a download
 /// that came from the disk cache is not served again). Runs in every launch of the part
 /// harness as the whole app, until the harness goes.
 enum PartHarnessDecodeLog {

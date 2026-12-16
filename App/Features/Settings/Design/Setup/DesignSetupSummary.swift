@@ -12,8 +12,6 @@ struct DesignSetupSummary: View {
     let model: DesignSetupModel
     let open: (DesignPart) -> Void
 
-    @Environment(\.look) private var look
-
     var body: some View {
         let draft = model.draft
         VStack(spacing: 0) {

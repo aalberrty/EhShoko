@@ -1,5 +1,4 @@
 import CoreGraphics
-import EhModels
 
 /// How a tall page is cut for the detector.
 ///

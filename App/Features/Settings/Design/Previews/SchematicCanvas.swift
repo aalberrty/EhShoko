@@ -14,13 +14,6 @@ nonisolated struct SchematicCanvas {
     /// Half a point, in grid units.
     let hairline: CGFloat
 
-    init(context: GraphicsContext, palette: SchematicPalette, height: CGFloat, hairline: CGFloat) {
-        self.context = context
-        self.palette = palette
-        self.height = height
-        self.hairline = hairline
-    }
-
     // MARK: Shapes
 
     /// A filled rounded rectangle; the generator's `r`.

@@ -6,7 +6,6 @@ import SwiftUI
 nonisolated enum SchematicRenderer {
     /// The grid's width and a preview's height, in grid units.
     static let gridWidth: CGFloat = 100
-    static let gridHeight: CGFloat = 160
     /// The preview's corner radius, in grid units.
     static let cornerRadius: CGFloat = 9
 

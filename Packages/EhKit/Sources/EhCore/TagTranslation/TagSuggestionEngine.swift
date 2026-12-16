@@ -1,4 +1,3 @@
-import EhDatabase
 import EhModels
 import Foundation
 

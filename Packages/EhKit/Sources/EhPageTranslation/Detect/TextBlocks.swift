@@ -1,5 +1,4 @@
 import CoreGraphics
-import EhModels
 
 /// Stage 2: a detector's boxes into the blocks the reader reads, as the accuracy test grouped
 /// them (`research/mt-det/scripts/blocks.py`).
