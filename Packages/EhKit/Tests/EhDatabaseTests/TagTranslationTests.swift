@@ -66,6 +66,15 @@ import Testing
         #expect(records.count == 1_200)
     }
 
+    @Test func listsANamespaceByKeyUpToTheLimit() async throws {
+        let database = try await TestDatabase.inMemory()
+        try await database.replaceTagTranslations(Self.samples)
+        let female = try await database.tagTranslations(in: .female, limit: 10)
+        #expect(female == [Self.samples[0], Self.samples[1]])
+        #expect(try await database.tagTranslations(in: .female, limit: 1) == [Self.samples[0]])
+        #expect(try await database.tagTranslations(in: .group, limit: 10).isEmpty)
+    }
+
     @Test func searchMatchesTagOrDisplayValue() async throws {
         let database = try await TestDatabase.inMemory()
         try await database.replaceTagTranslations(Self.samples)
