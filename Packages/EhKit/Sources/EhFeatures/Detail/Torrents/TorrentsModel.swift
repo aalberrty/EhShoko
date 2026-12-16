@@ -15,7 +15,7 @@ public final class TorrentsModel {
 
     public private(set) var torrents: [GalleryTorrent] = []
     public private(set) var loadingState: LoadingState = .idle
-    /// Counts copied magnet links, for the HUD and haptic.
+    /// Counts copies, for the HUD and haptic.
     public private(set) var copyCount = 0
     /// A downloaded `.torrent` file to hand to the share sheet.
     public var sharedFile: SharedFile?
@@ -31,7 +31,7 @@ public final class TorrentsModel {
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.clipboardClient) private var clipboard
 
-    /// - Parameter directory: Where downloaded `.torrent` files go; legacy used Caches.
+    /// `directory` is where downloaded `.torrent` files go.
     public init(gid: String, token: String, galleryURL: URL?, directory: URL = .cachesDirectory) {
         self.gid = gid
         self.token = token
@@ -69,7 +69,7 @@ public final class TorrentsModel {
     }
 
     /// Downloads the `.torrent` file as `<hash>.torrent` and offers it to share. A failed or
-    /// empty download does nothing, as in legacy.
+    /// empty download does nothing.
     public func shareFile(of torrent: GalleryTorrent) {
         tasks.run("download") { [weak self, client, directory] in
             let outcome = await Outcome.of { try await client.data(from: torrent.torrentURL) }

@@ -7,9 +7,6 @@ nonisolated public struct ReaderPageSummary: Equatable, Sendable {
     public var currentPageHasImage = false
 }
 
-// What the controls show of the page states: the failed-page count and whether the current
-// page has its image.
-//
 // The page states stay out of observation (a page that resolves touches that page's view and
 // nothing in SwiftUI); these two summaries are observable instead. Each is worked out again
 // after whatever can change it and written only when it changed, so pages resolving one after

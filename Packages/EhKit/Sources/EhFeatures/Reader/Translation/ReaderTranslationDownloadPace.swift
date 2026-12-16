@@ -1,7 +1,7 @@
 import EhCore
 
 /// The time left of a download, from how its bytes moved while the sheet watched: the store
-/// gives bytes, not a rate (`MT6`'s report, section 8).
+/// gives bytes, not a rate.
 ///
 /// The rate is the average since the bytes were first seen, measured up to the latest report.
 /// The background transport delivers ranges in bursts with quiet time between them; an

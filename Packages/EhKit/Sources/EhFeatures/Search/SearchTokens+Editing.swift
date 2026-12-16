@@ -16,8 +16,8 @@ nonisolated public struct TagSearchFieldEdit: Equatable, Sendable {
     public static let empty = TagSearchFieldEdit(tokens: [], text: "", beforeCaret: "")
 }
 
-/// The search field's small text rules (`spikes/S6.md` sections 2 to 4), kept apart from
-/// UIKit so they read, and are tested, as rules.
+/// The search field's small text rules, kept apart from UIKit so they read, and are tested,
+/// as rules.
 nonisolated extension SearchTokens {
     /// The marks a term may start with: `-` leaves the tag out, `~` makes it one of several.
     public static let marks: Set<Character> = ["-", "~"]
@@ -32,7 +32,6 @@ nonisolated extension SearchTokens {
         return text
     }
 
-    /// Where the last word of `text` starts with a mark, if it does.
     private static func lastWordMark(in text: String) -> String.Index? {
         let start = text.lastIndex(where: \.isWhitespace).map(text.index(after:)) ?? text.startIndex
         return start < text.endIndex && marks.contains(text[start]) ? start : nil

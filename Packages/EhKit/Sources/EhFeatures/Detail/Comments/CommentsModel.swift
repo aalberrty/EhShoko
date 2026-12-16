@@ -6,21 +6,17 @@ import EhNetworking
 import Foundation
 import Observation
 
-/// The full comments screen. The comments themselves belong to the gallery's detail model,
-/// which refreshes them after every operation; this model adds what only this screen does:
-/// composing and editing, votes, links, and scrolling to a linked comment.
+/// The full comments screen. The comments belong to the gallery's detail model, which refreshes
+/// them after every operation; this model adds composing and editing, votes, links, and
+/// scrolling to a linked comment.
 @Observable
 public final class CommentsModel {
     public let detail: GalleryDetailModel
 
-    /// The comment to bring to the top of the list.
     public private(set) var scrollTarget: String?
-    /// The comment being highlighted after a scroll, and its row's opacity.
     public private(set) var highlightedCommentID: String?
     public private(set) var highlightOpacity: Double = 1
-    /// Progress of opening a link to a gallery the app has not seen yet.
     public private(set) var linkState: LinkState?
-    /// The post / edit sheet.
     public var composer: CommentComposer?
 
     public enum LinkState: Equatable, Sendable {
@@ -37,7 +33,6 @@ public final class CommentsModel {
     @ObservationIgnored @Dependency(\.settings) private var settings
     @ObservationIgnored @Dependency(\.continuousClock) private var clock
 
-    /// - Parameter commentID: A comment to scroll to and highlight once it is in the list.
     public init(detail: GalleryDetailModel, scrollTo commentID: String? = nil) {
         self.detail = detail
         pendingScrollTarget = commentID
@@ -48,14 +43,14 @@ public final class CommentsModel {
 
     // MARK: Scrolling to a comment
 
-    /// Whether the comment to scroll to has arrived; the view runs `scrollToTarget()` when it has.
+    /// Whether the comment to scroll to has arrived; the view then runs `scrollToTarget()`.
     public var isScrollTargetReady: Bool {
         guard let pendingScrollTarget else { return false }
         return detail.comments.contains { $0.id == pendingScrollTarget }
     }
 
-    /// Legacy's sequence: after 0.75 s scroll the comment to the top and fade its row to 25 %,
-    /// bring it back at 1.25 s, and forget the target at 2 s.
+    /// After 0.75 s scrolls the comment to the top and fades its row to 25 %, brings it back at
+    /// 1.25 s, and forgets the target at 2 s.
     public func scrollToTarget() async {
         guard isScrollTargetReady, let target = pendingScrollTarget else { return }
         pendingScrollTarget = nil
@@ -81,14 +76,13 @@ public final class CommentsModel {
         composer = .new
     }
 
-    /// Opens the editor pre-filled with the comment's text and links.
     public func edit(_ item: CommentItem) {
         guard item.comment.editable else { return }
         composer = .edit(commentID: item.id, text: item.comment.plainTextContent)
     }
 
     /// Sends the composed text and closes the sheet at once; the result shows only as a haptic
-    /// and a refreshed list, as in legacy.
+    /// and a refreshed list.
     public func submit(_ text: String, for composer: CommentComposer) {
         switch composer {
         case .new:
@@ -135,7 +129,7 @@ public final class CommentsModel {
                 linkState = nil
                 open(gallery, analysis: analysis, on: stack)
             case .failure(let error):
-                // Legacy cleared the HUD before switching it to the error, so this never showed.
+                // The HUD is cleared before it switches to the error, so this may never show.
                 linkState = .failed(error)
             case .cancelled:
                 linkState = nil
@@ -143,7 +137,6 @@ public final class CommentsModel {
         }
     }
 
-    /// Called when the error HUD hides itself.
     public func dismissLinkState() {
         if case .failed = linkState {
             linkState = nil
@@ -162,14 +155,12 @@ public final class CommentsModel {
     }
 }
 
-/// What the post-comment sheet is for.
 public enum CommentComposer: Identifiable, Hashable, Sendable {
     case new
     case edit(commentID: String, text: String)
 
     public var id: Self { self }
 
-    /// The text the editor starts with.
     public var initialText: String {
         switch self {
         case .new: ""

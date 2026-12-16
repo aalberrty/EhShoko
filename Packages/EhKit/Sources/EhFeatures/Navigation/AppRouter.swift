@@ -1,7 +1,7 @@
 import EhModels
 import Observation
 
-/// App-level navigation state (`Design/designs/README.md` section 6): the selected tab and one
+/// App-level navigation state: the selected tab and one
 /// stack per tab for the `tabs` bar, the place for the `command` bar (which uses the `home`
 /// stack alone), the Settings sheet, the gallery sheet for links from outside the app, and
 /// what is presented over everything (the reader from Continue, the greeting, the offer).
@@ -39,8 +39,7 @@ public final class AppRouter {
     public private(set) var rootReselections: [AppTab: Int] = [:]
 
     /// The place of the `home` stack's root: `.start`, or under Wall's first screen, whose root
-    /// is itself a list, the list the place menu chose. It is the command bar's place when
-    /// the `home` stack does not say otherwise (see `place`).
+    /// is itself a list, the list the place menu chose. See `place`.
     public private(set) var rootPlace: Place = .start
 
     public init() {}
@@ -91,9 +90,9 @@ public final class AppRouter {
         home.path.first.flatMap(Place.init(baseRoute:)) ?? rootPlace
     }
 
-    /// Moves the command bar to `place`, as the first screen `start` wants it
-    /// (`Design/designs/README.md` section 5.1). Wall's root is the place itself and is
-    /// replaced in place; Shelf and Ledger keep their root and show the list over it.
+    /// Moves the command bar to `place`, as the first screen `start` wants it. Wall's root is
+    /// the place itself and is replaced in place; Shelf and Ledger keep their root and show the
+    /// list over it.
     public func go(to place: Place, start: DesignStyle) {
         home.closeSidePane()
         switch start {
@@ -136,10 +135,9 @@ public final class AppRouter {
 
     // MARK: The offer
 
-    /// The offer's queue rule: it waits until the app is unlocked and nothing else is
-    /// presented over the browsing UI: the greeting, the gallery sheet, the Settings sheet or
-    /// the reader opened from Continue. They are all presented from the same place, which can
-    /// show one at a time.
+    /// The offer waits until the app is unlocked and nothing else is presented over the browsing
+    /// UI (the greeting, the gallery sheet, the Settings sheet, the reader opened from Continue):
+    /// they are all presented from the same place, which can show one at a time.
     public func showsOffer(isUnlocked: Bool) -> Bool {
         offer && isUnlocked && presentedGreeting == nil && presentedGallery == nil
             && !isSettingsPresented && reading == nil

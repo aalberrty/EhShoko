@@ -201,10 +201,9 @@ public final class PageTranslationSettingsModel {
         choice.artifact.map { store.catalog.artifact($0) != nil } ?? true
     }
 
-    /// "Default" is the best model this user's sources offer (`README.md` section 15.4):
-    /// the settings' default when it can be had, else the first of its kind that can. A
-    /// model this user would build on the device is a choice and never the default, also
-    /// once it is installed.
+    /// "Default" is the best model this user's sources offer: the settings' default when it
+    /// can be had, else the first of its kind that can. A model this user would build on the
+    /// device is a choice and never the default, also once it is installed.
     private func resolvedDefault(_ role: ModelRole) -> PageTranslationChoice {
         let preferred = PageTranslationChoice.preferredDefault(for: role)
         if canBeDefault(preferred) { return preferred }

@@ -6,13 +6,9 @@ import Foundation
 import Observation
 
 /// The Search tab's root: the search field, quick-search words, recently searched keywords
-/// and recently seen galleries.
-///
-/// The three lists are live database observations, so they are current whenever the root
-/// becomes visible again (legacy reloaded them on every pop back to the root).
+/// and recently seen galleries, as live database observations.
 @Observable
 public final class SearchRootModel {
-    /// Legacy shows the 10 most recently opened galleries.
     public static let recentGalleryLimit = 10
 
     public var keyword = ""
@@ -23,14 +19,14 @@ public final class SearchRootModel {
     public var sheet: SearchSheet?
 
     // A quick-search word picked in the sheet is searched once the sheet has gone, so the
-    // push does not race the dismissal (legacy waited a fixed 0.5 s).
+    // push does not race the dismissal.
     @ObservationIgnored private var pendingSearch: String?
 
     @ObservationIgnored @Dependency(\.database) private var database
 
     public init() {}
 
-    /// Quick-search words as keywords, de-duplicated like legacy (same content and name).
+    /// De-duplicated by content and name.
     public var quickSearchKeywords: [SearchKeyword] {
         var seen = Set<SearchKeyword>()
         return quickSearchWords
@@ -38,7 +34,6 @@ public final class SearchRootModel {
             .filter { seen.insert($0).inserted }
     }
 
-    /// Keeps the three lists current until the calling task is cancelled.
     public func observe() async {
         await withDiscardingTaskGroup { group in
             group.addTask { await self.observeHistoryKeywords() }
@@ -83,22 +78,20 @@ public final class SearchRootModel {
         sheet = .quickSearch
     }
 
-    /// A word was picked in the Quick Search sheet: close it, then search once it is gone.
     public func selectQuickSearchWord(_ content: String) {
         keyword = content
         pendingSearch = content
         sheet = nil
     }
 
-    /// The word picked in the Quick Search sheet, once: the search surface searches it in its
-    /// own scope when the sheet has gone. `nil` when the sheet closed without a pick.
+    /// The word picked in the Quick Search sheet, once: the search surface searches it when the
+    /// sheet has gone. `nil` when the sheet closed without a pick.
     public func takePendingSearch() -> String? {
         defer { pendingSearch = nil }
         return pendingSearch
     }
 }
 
-/// A search keyword and the text shown for it.
 nonisolated public struct SearchKeyword: Hashable, Sendable {
     public let keyword: String
     public let title: String
@@ -109,7 +102,6 @@ nonisolated public struct SearchKeyword: Hashable, Sendable {
     }
 }
 
-/// Sheets shown by the search screens.
 nonisolated public enum SearchSheet: Hashable, Identifiable, Sendable {
     case filters
     case quickSearch

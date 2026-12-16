@@ -14,7 +14,6 @@ nonisolated public struct SearchToken: Hashable, Sendable, Identifiable {
 
     public var id: String { term }
 
-    /// `term` as a token, or `nil` when it is not an exact tag term.
     public init?(term: String) {
         var body = Substring(term)
         let isExcluded = body.first == "-"
@@ -71,12 +70,10 @@ nonisolated public struct SearchTokens: Hashable, Sendable {
         return SearchTokens(tokens: tokens, remainder: rest.joined(separator: " "))
     }
 
-    /// The keyword the site receives: the tokens' terms, then the remainder.
     public var keyword: String {
         (tokens.map(\.term) + [remainder]).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
-    /// The terms of `keyword`, split at whitespace outside double quotes.
     static func terms(of keyword: String) -> [String] {
         var terms = [String]()
         var current = ""

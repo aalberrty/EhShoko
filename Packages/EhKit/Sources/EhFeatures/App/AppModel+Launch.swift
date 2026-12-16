@@ -5,16 +5,13 @@ import EhModels
 import Foundation
 import Observation
 
-// The launch sequence (legacy `AppDelegateReducer.onLaunchFinish`, `MigrationReducer`,
-// `SettingReducer.loadUserSettings`).
-//
-// Only what the first screen depends on blocks it: the database (opened alongside the cookie
-// housekeeping) and the settings that change how requests are sent.
+// The launch sequence. Only what the first screen depends on blocks it: the database (opened
+// alongside the cookie housekeeping) and the settings that change how requests are sent.
 // Everything else runs concurrently once the tabs are up, as child tasks of `launch`, so it is
 // cancelled with the view's `.task`.
 
 extension AppModel {
-    /// Legacy waited this long after "Drop the database" before dropping, showing the loading state.
+    /// How long the loading state shows after "Drop the database" before the database is dropped.
     static let dropDelay: Duration = .milliseconds(500)
 
     /// Runs the launch sequence. Call from the root view's `.task(id: launchAttempt)`.
@@ -104,9 +101,8 @@ extension AppModel {
         _ = (filterStore, userStore, tagTranslationService, accountSession)
     }
 
-    /// Opens the database while the cookie housekeeping runs, as legacy did both at once, and
-    /// while the image cache gets its limits: all three are done before the first screen,
-    /// which shows images, exists.
+    /// Opens the database while the cookie housekeeping runs and the image cache gets its
+    /// limits: all three are done before the first screen, which shows images, exists.
     private func openDatabase() async throws -> AppDatabase {
         async let cookiesPrepared: Void = launchClient.prepareCookies()
         async let imageCacheConfigured: Void = configureImageCache()
@@ -116,8 +112,7 @@ extension AppModel {
         return database
     }
 
-    /// The memory budget used to be set by the reader's image pipeline, so it applied only
-    /// once the reader had been used, and the disk cache had no limit.
+    /// Sets the image cache's memory and disk limits.
     private func configureImageCache() async {
         guard !hasConfiguredImageCache else { return }
         hasConfiguredImageCache = true

@@ -7,17 +7,16 @@ public nonisolated struct CommentItem: Identifiable, Equatable, Sendable {
     public let comment: GalleryComment
     /// The author without the site's trailing no-break spaces.
     public let author: String
-    /// The body as legacy laid it out: one block per run, text runs carrying `link` attributes.
+    /// One block per run, text runs carrying `link` attributes.
     public let blocks: [CommentBlock]
-    /// The text and link-text runs in one string, for the detail screen's comments panel.
-    /// Without blank lines: the panel shows a few lines of each comment, and an empty line
-    /// between paragraphs would take one of them.
+    /// The text and link-text runs in one string, without blank lines: the detail screen's
+    /// comments panel shows a few lines of each comment, and an empty line would take one.
     public let summary: String
 
     public var id: String { comment.commentID }
 
-    /// Whether this is the uploader's comment, which the site gives the id "0" and lists
-    /// first. Designs set it apart ("UPLOADER") and it cannot be voted on.
+    /// The uploader's comment, which the site gives the id "0" and lists first. It cannot be
+    /// voted on.
     public var isUploaderComment: Bool { comment.commentID == Self.uploaderCommentID }
 
     static let uploaderCommentID = "0"
@@ -35,7 +34,6 @@ public nonisolated struct CommentItem: Identifiable, Equatable, Sendable {
             .joined(separator: "\n")
     }
 
-    /// Prepares every comment in one pass, off the caller's actor.
     @concurrent
     public static func make(from comments: [GalleryComment]) async -> [CommentItem] {
         let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
@@ -73,8 +71,7 @@ public nonisolated enum CommentBlock: Equatable, Sendable {
         }
     }
 
-    /// Legacy showed two images only when both URLs were present, and linked them only when
-    /// both links were.
+    /// Two images are shown only when both URLs are present, and linked only when both links are.
     private static func images(of content: CommentContent) -> [CommentImage]? {
         guard let first = content.imgURL else { return nil }
         if let second = content.secondImgURL {

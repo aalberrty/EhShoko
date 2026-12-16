@@ -1,14 +1,12 @@
 import EhModels
 import Foundation
 
-/// A screen the detail screen shows on top of itself. Only one is shown at a time.
-///
-/// Pushed destinations are not presented by the detail screen: its view hands them to the
-/// stack as `Route.detailChild`, so they are entries of the stack's path like every pushed screen.
+/// A screen the detail screen shows on top of itself. Only one is shown at a time. Pushed
+/// destinations are handed to the stack as `Route.detailChild`, not presented by the screen.
 nonisolated public enum DetailDestination: Hashable, Sendable {
     /// Pushed. `scrollTo` is a comment to scroll to and highlight once the list appears.
     case comments(scrollTo: String?)
-    /// Pushed: every page's preview.
+    /// Pushed.
     case previews
     /// Pushed.
     case galleryInfos
@@ -40,8 +38,7 @@ nonisolated extension DetailDestination: Identifiable {
     public var id: Self { self }
 }
 
-/// The control on a gallery page that opened the reader, so that the reader grows out of it
-/// and back into it.
+/// The control that opened the reader, so that the reader grows out of it and back into it.
 nonisolated public enum ReaderOrigin: Hashable, Sendable {
     /// Read, Continue or Read again: the dock's pill. Also what opens the reader for a link.
     case readButton
@@ -58,7 +55,6 @@ nonisolated public enum DetailIntent: Hashable, Sendable {
     /// opens them at the top).
     case comments(scrollTo: String?)
 
-    /// What a link that opened a gallery pointed at inside it.
     public init(_ target: GalleryLinkTarget) {
         switch target {
         case .page(let page): self = .read(page: page)
@@ -67,7 +63,7 @@ nonisolated public enum DetailIntent: Hashable, Sendable {
     }
 }
 
-/// The keywords the detail screen searches for, exactly as legacy built them.
+/// The keywords the detail screen searches for.
 public nonisolated enum DetailSearchKeyword {
     /// An exact tag match, e.g. `f:"big breasts$"`; `temp` tags have no namespace.
     public static func tag(_ content: GalleryTag.Content, in tag: GalleryTag) -> String {

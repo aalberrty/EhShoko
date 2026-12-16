@@ -8,7 +8,6 @@ import Foundation
 /// where it ended, so the cost of a page is the cost of its own rows. The view that draws the
 /// headings owns the value (`@State`): no other design pays for it.
 public nonisolated struct DaySections: Equatable, Sendable {
-    /// Which date of a gallery orders the list.
     public enum Order: Sendable {
         /// `postedDate`.
         case posted
@@ -23,7 +22,6 @@ public nonisolated struct DaySections: Equatable, Sendable {
         }
     }
 
-    /// One day's run of rows.
     public struct Section: Identifiable, Equatable, Sendable {
         /// The start of the day, in the calendar the sections were made with.
         public let day: Date
@@ -42,8 +40,7 @@ public nonisolated struct DaySections: Equatable, Sendable {
 
     public init() {}
 
-    /// The sections of `dates`, in list order: a new one starts wherever the day differs
-    /// from the row before.
+    /// A new section starts wherever the day differs from the row before.
     public static func group(_ dates: some Sequence<Date>, calendar: Calendar) -> DaySections {
         var sections = DaySections()
         sections.calendar = calendar
@@ -51,10 +48,8 @@ public nonisolated struct DaySections: Equatable, Sendable {
         return sections
     }
 
-    /// The number of rows grouped.
     public var count: Int { sections.last?.rows.upperBound ?? 0 }
 
-    /// Groups `dates` as the rows after the ones already grouped.
     public mutating func append(_ dates: some Sequence<Date>, calendar: Calendar) {
         var index = count
         for date in dates {

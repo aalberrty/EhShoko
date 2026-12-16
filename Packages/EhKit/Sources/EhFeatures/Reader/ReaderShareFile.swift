@@ -4,8 +4,7 @@ import Foundation
 ///
 /// The sheet is given the original bytes under a name with the right extension, so the
 /// receiving app gets the image as the site served it (an animated GIF stays animated) and
-/// the system can offer "Save Image". Legacy shared a decoded `UIImage`, or the GIF data
-/// without a type.
+/// the system can offer "Save Image".
 nonisolated enum ReaderShareFile {
     /// Writes `data` to a file in a folder of its own and returns the file's URL.
     @concurrent

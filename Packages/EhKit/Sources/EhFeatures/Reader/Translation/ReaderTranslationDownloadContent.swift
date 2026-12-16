@@ -1,8 +1,7 @@
 import EhCore
 
-/// What the reader's download sheet shows for where the required models stand (`MT6`'s table
-/// of `ModelSetState`): the bar, the line under it, what more there is to say and the two
-/// buttons. The app turns each case into its text and lays it out.
+/// What the reader's download sheet shows for where the required models stand: the bar, the line under it,
+/// what more there is to say and the two buttons. The app turns each case into its text and lays it out.
 nonisolated public struct ReaderTranslationDownloadContent: Hashable, Sendable {
     /// A button of the sheet.
     public enum Action: Hashable, Sendable {

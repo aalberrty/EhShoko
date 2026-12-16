@@ -36,7 +36,7 @@ public struct ReaderEngineCommands {
     }
 }
 
-/// The reader of one gallery (legacy `ReadingReducer` and the handlers of `ReadingView`).
+/// The reader of one gallery.
 ///
 /// It is the engine's host: it answers what each page is (`pageState(at:)`,
 /// `aspectRatio(at:)`), takes the engine's events (the `…Did…` methods), and tells the engine
@@ -91,7 +91,7 @@ public final class ReaderModel {
     public var translationNote: PageTranslationDeviceRefusal?
     public var destination: Destination? {
         didSet {
-            // Legacy: any sheet turns auto-play off.
+            // Any sheet turns auto-play off.
             if destination != nil { setAutoPlay(.off) }
         }
     }
@@ -112,7 +112,7 @@ public final class ReaderModel {
     ///
     /// Observable, unlike the page states it sums up, for the controls: it changes when a page
     /// fails or recovers, not as pages resolve one after another. The engine reads
-    /// `pageSummary` instead (`ReaderModel+PageSummary.swift`).
+    /// `pageSummary` instead.
     public internal(set) var failedPageCount = 0
     /// Whether the current page has its image, which Save, Copy and Share need. On the closing
     /// page, the last page's. It changes when the reader moves and when that page resolves.
@@ -123,7 +123,7 @@ public final class ReaderModel {
     /// The gallery's detail page, for its titles: the opener's, else what is stored. A list's
     /// gallery carries neither the detail's title nor its Japanese title.
     var detail: GalleryDetail?
-    /// Page translation in this reader (`ReaderModel+Translation.swift`).
+    /// Page translation in this reader.
     public let translation: ReaderTranslationModel
 
     // MARK: Engine
@@ -242,13 +242,13 @@ public final class ReaderModel {
         actionTasks = [:]
         writer.flush()
         removeSharedFile()
-        // Legacy: back to portrait on everything but the iPad.
+        // Back to portrait on everything but the iPad.
         if !application.isPad() {
             application.setOrientationLock(.portrait)
         }
     }
 
-    /// The landscape setting applies at once while reading (legacy `onChange` of the setting).
+    /// The landscape setting applies at once while reading.
     public func enablesLandscapeDidChange(_ isEnabled: Bool) {
         guard !isClosed, !application.isPad() else { return }
         application.setOrientationLock(isEnabled ? .unlocked : .portrait)
@@ -288,7 +288,7 @@ public final class ReaderModel {
         sliderPage = page
         resolver.setFocus(page)
         if requestedPage != nil, page != savedProgress {
-            // Opened on a chosen page (legacy saved it before presenting the reader).
+            // Opened on a chosen page.
             writer.setProgress(page)
         }
         refreshCurrentPageHasImage()
@@ -316,8 +316,8 @@ public final class ReaderModel {
         writer.setProgress(page)
         refreshCurrentPageHasImage()
         translation.currentPageDidChange()
-        // Legacy kept turning at the end; there is nowhere to go from the last page. With a
-        // closing page, auto-play stops there instead (`trailerVisibilityDidChange`).
+        // There is nowhere to go from the last page. With a closing page, auto-play stops there
+        // instead (`trailerVisibilityDidChange`).
         if autoPlay != .off, page >= pageCount, !hasTrailer {
             setAutoPlay(.off)
         }

@@ -10,11 +10,9 @@ import Observation
 /// the user paused on is ranked, and the ranking runs off the main actor in the source.
 @Observable
 public final class TagSuggestionModel {
-    /// Legacy lists at most 10 suggestions.
     public static let displayLimit = 10
     public static let debounce: Duration = .milliseconds(200)
 
-    /// The first ``displayLimit`` suggestions for the current text.
     public private(set) var suggestions: [SearchTagSuggestion] = []
     /// How many suggestions matched in total (the "N matches" header).
     public private(set) var matchCount = 0
@@ -26,7 +24,7 @@ public final class TagSuggestionModel {
 
     public init() {}
 
-    /// The settings that turn suggestions on. A missing dictionary is checked per lookup.
+    /// A missing dictionary is checked per lookup.
     public var isEnabled: Bool {
         settings.enablesTagsExtension && settings.showsTagsSearchSuggestion
     }
@@ -56,7 +54,6 @@ public final class TagSuggestionModel {
         }
     }
 
-    /// Stops the lookup in flight, e.g. when the field goes away.
     public func cancel() {
         lookup?.cancel()
         lookup = nil
@@ -69,8 +66,7 @@ public final class TagSuggestionModel {
 
     // MARK: Text
 
-    /// Legacy normalisation while typing: runs of spaces become one, and the full-width colon
-    /// that CJK keyboards type becomes `:`.
+    /// Runs of spaces become one, and the full-width colon that CJK keyboards type becomes `:`.
     nonisolated public static func normalize(_ text: String) -> String {
         TagSuggestionEngine.normalizedSearchText(text)
     }

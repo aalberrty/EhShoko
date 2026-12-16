@@ -8,17 +8,16 @@ import Observation
 /// What the galleries of a list do besides opening their page: Read straight from a list, and
 /// the favourite actions of the long-press menu and the swipe actions.
 ///
-/// One per list on screen, owned by the view that draws the galleries, shared by every list
-/// design. The reader is presented by that view from `readingRequest`.
+/// One per list on screen, owned by the view that draws the galleries, which also presents the
+/// reader from `readingRequest`.
 @Observable
 public final class GalleryActionsModel {
-    /// The reader to present over the list, as a binding target for `readerCover(item:)`.
     public var readingRequest: ReadingRequest?
     /// The favourites changed from this list, by gid, once the site accepted them. A list
     /// overlays them on its entries' marks (`favoriteFolder(of:)`) until it is reloaded.
     public private(set) var favoriteChanges: [String: FavoriteChange] = [:]
-    /// The last favourite made here, for the HUD that names its folder and for the tip about
-    /// the folder menu.
+    /// The last favourite made here, for the HUD that names its folder and the tip about the
+    /// folder menu.
     public private(set) var favoriteReport: FavoriteReport?
     /// The last operation's result, for the view's haptic.
     public private(set) var feedback: OperationFeedback?
@@ -37,7 +36,6 @@ public final class GalleryActionsModel {
 
     public init() {}
 
-    /// Favourites are offered to a signed-in user only.
     public var isLoggedIn: Bool { cookieStore.didLogin }
 
     /// The folder holding `entry`'s gallery: a change made here, else the mark its page came
@@ -52,8 +50,8 @@ public final class GalleryActionsModel {
 
     // MARK: Read
 
-    /// Opens the reader at the stored reading progress. The gallery is recorded as opened, as
-    /// its page records it, so History lists what was read from a list too.
+    /// Opens the reader at the stored reading progress. The gallery is recorded as opened, so
+    /// History lists what was read from a list too.
     public func read(_ gallery: Gallery) {
         readingRequest = ReadingRequest(gallery: gallery)
         // Not tied to the list: the write is short and should land even if the list goes away.
@@ -64,7 +62,7 @@ public final class GalleryActionsModel {
 
     // MARK: Favourites
 
-    /// A one-tap Favourite: into the folder used last.
+    /// Into the folder used last.
     public func favorite(_ gallery: Gallery) {
         add(gallery, to: settings.lastFavoriteFolder, kind: .quick)
     }
@@ -120,7 +118,6 @@ public final class GalleryActionsModel {
     }
 }
 
-/// A favourite changed from a list.
 nonisolated public enum FavoriteChange: Equatable, Sendable {
     case added(folder: Int)
     case removed
@@ -130,7 +127,6 @@ nonisolated public enum FavoriteChange: Equatable, Sendable {
 /// the site accepted it: the HUD names its folder, and the first quick one is the event the
 /// Favourite tip waits for.
 nonisolated public struct FavoriteReport: Equatable, Sendable, Identifiable {
-    /// The site's ten folders.
     public static let folders = 0...9
 
     public enum Kind: Equatable, Sendable {

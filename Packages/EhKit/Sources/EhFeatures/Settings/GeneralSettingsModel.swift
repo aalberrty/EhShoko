@@ -40,7 +40,7 @@ public final class GeneralSettingsModel {
     }
 
     /// Clears the image disk cache and forgets every stored image URL, so pages are resolved
-    /// again instead of pointing at images that are no longer cached (legacy `removeImageURLs`).
+    /// again instead of pointing at images that are no longer cached.
     public func clearImageCache() async {
         guard !isClearingImageCache else { return }
         isClearingImageCache = true

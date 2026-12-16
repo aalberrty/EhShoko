@@ -67,8 +67,7 @@ nonisolated public enum ReaderGeometry {
     /// Frames of the pages of one spread inside a viewport, in on-screen order.
     ///
     /// A single page is fitted and centred. Two pages are each fitted into their half and then
-    /// pushed together so that they meet in the middle like an open book, which is what the
-    /// legacy `HStack` of two `scaledToFit` images produced.
+    /// pushed together so that they meet in the middle like an open book.
     public static func spreadPageFrames(
         aspectRatios: [CGFloat?], in viewport: CGSize, displayScale: CGFloat
     ) -> [CGRect] {

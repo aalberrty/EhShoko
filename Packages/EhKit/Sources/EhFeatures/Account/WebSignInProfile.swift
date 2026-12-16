@@ -35,8 +35,7 @@ nonisolated public struct WebImage: Sendable, Equatable {
 }
 
 /// The web sign-in's profile step: once the forum has accepted the sign-in, its web view reads
-/// the user's name and picture from the forum's profile page (legacy `fetchUserInfo`, which
-/// asked with a plain request the forum now challenges).
+/// the user's name and picture from the forum's profile page.
 ///
 /// It is bounded by `timeLimit` and never fails the sign-in: a page that does not load, a
 /// challenge, a page without the name or a picture that cannot be had leaves what it could

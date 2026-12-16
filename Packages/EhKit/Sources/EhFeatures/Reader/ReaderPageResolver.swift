@@ -5,9 +5,7 @@ import Foundation
 /// Resolves the pages of a gallery to image URLs: a few requests at a time, and always the
 /// page nearest to where the reader is first.
 ///
-/// Legacy resolved a whole preview page of images (20 or 40) with as many requests at once,
-/// showed nothing until the last one had answered, and failed all of them when one failed.
-/// Here a page takes two steps, and each is reported the moment it is done:
+/// A page takes two steps, and each is reported the moment it is done:
 ///
 /// 1. its viewer-page link, read from the preview page that lists it. One request serves
 ///    every page on that preview page, however many of them are waiting. A link the detail
@@ -84,13 +82,13 @@ final class ReaderPageResolver {
 
     /// Set when a preview page links to the multi-page viewer; the keys come from this URL.
     var mpvURL: URL?
-    /// Memory only, as in legacy: the keys belong to the session.
+    /// Memory only: the keys belong to the session.
     var mpvKeys: MPVKeys?
     var skipServerIdentifiers: [Int: String] = [:]
 
     private var needed: Set<Int> = []
-    /// Pages resolved without being asked for (legacy fetched pages 1 to 3 of an MPV gallery
-    /// as soon as it had the keys). They come after every needed page.
+    /// Pages resolved without being asked for (pages 1 to 3 of an MPV gallery, as soon as it
+    /// has the keys). They come after every needed page.
     var eager: [Int] = []
     private var focus = 1
     private(set) var running: [Job: Running] = [:]
@@ -190,15 +188,15 @@ final class ReaderPageResolver {
     // MARK: Commands
 
     /// Tries a failed page again: through another image server when it had an image (its
-    /// refetch failed), from the start otherwise. Legacy did nothing in the second case.
+    /// refetch failed), from the start otherwise.
     func retry(_ page: Int) {
         guard isValid(page), case .failed = status(of: page) else { return }
         statuses[page] = images[page] == nil ? .unresolved : .refetching
         requestNow(page)
     }
 
-    /// Asks for the page's image through another image server (legacy "Reload", and the retry
-    /// of an image that failed to load). A page without an image is simply resolved.
+    /// Asks for the page's image through another image server ("Reload", and the retry of an
+    /// image that failed to load). A page without an image is simply resolved.
     func refetch(_ page: Int) {
         guard isValid(page) else { return }
         switch status(of: page) {
@@ -224,7 +222,7 @@ final class ReaderPageResolver {
         requestNow(page)
     }
 
-    /// Legacy "retry all failed images": every failed page goes back to idle. One that has an
+    /// "Retry all failed images": every failed page goes back to idle. One that has an
     /// image shows it again; the others resolve when they are needed.
     func retryAllFailed() {
         for (page, status) in statuses {
@@ -235,7 +233,7 @@ final class ReaderPageResolver {
         schedulePump()
     }
 
-    /// Legacy "reload all images": forgets every link, image and key. Needed pages stay
+    /// "Reload all images": forgets every link, image and key. Needed pages stay
     /// needed and resolve again. Sends no events; the caller reloads the reader as a whole.
     func reset() {
         cancelAll()

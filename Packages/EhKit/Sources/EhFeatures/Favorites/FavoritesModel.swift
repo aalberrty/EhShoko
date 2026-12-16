@@ -9,7 +9,6 @@ import Observation
 public final class FavoritesModel {
     /// `-1` (every folder) and the folders 0–9, in menu order.
     public static let categories = Array(-1...9)
-    /// The category of every folder at once.
     public static let allFolders = -1
 
     /// The selected folder; `-1` is every folder.
@@ -29,7 +28,6 @@ public final class FavoritesModel {
         lists = [-1: list]
     }
 
-    /// The order the server reported for the current folder.
     public var sortOrder: FavoritesSortOrder? { list.favoritesSortOrder }
 
     /// Shows `category`, reusing its list if it was loaded before.
@@ -39,8 +37,7 @@ public final class FavoritesModel {
         list = list(for: category)
     }
 
-    /// `folder`'s list, made the first time it is asked for, without choosing it: a folder
-    /// another screen loads or shows (All's first page, which brings the folders' counts).
+    /// `folder`'s list, made the first time it is asked for, without choosing it.
     public func list(for folder: Int) -> GalleryListModel {
         if let list = lists[folder] { return list }
         let list = makeList(category: folder)
@@ -48,9 +45,8 @@ public final class FavoritesModel {
         return list
     }
 
-    /// `folder`'s list if one was made, with whatever it has loaded, without making one: what
-    /// a view draws from the folders opened this session (Wall's piles), which must start no
-    /// list of its own. `nil` for a folder not opened since the lists were last dropped.
+    /// `folder`'s list if one was made, without making one, for views that must start no list of
+    /// their own. `nil` for a folder not opened since the lists were last dropped.
     public func loadedList(for folder: Int) -> GalleryListModel? {
         lists[folder]
     }
@@ -70,8 +66,7 @@ public final class FavoritesModel {
         }
     }
 
-    /// Re-selecting the tab at its root reloads the current folder (only when logged in, which
-    /// the list checks when it loads).
+    /// Reloads the current folder when the tab is re-selected at its root, only when logged in.
     public func reloadForTabReselection() {
         guard !list.needsLogin else { return }
         list.reload()

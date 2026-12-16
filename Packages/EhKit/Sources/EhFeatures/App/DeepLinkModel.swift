@@ -6,7 +6,7 @@ import Foundation
 import Observation
 
 /// Opens gallery links from outside the app: `ehshoko://` URLs (the share extension rewrites
-/// shared links to that scheme) and links found on the clipboard (legacy `AppRouteReducer`).
+/// shared links to that scheme) and links found on the clipboard.
 ///
 /// A link is resolved to its gallery, from the history when it was opened before, otherwise from
 /// the site behind a loading HUD, and the gallery is presented in the shell's gallery sheet. A
@@ -126,8 +126,6 @@ public final class DeepLinkModel {
         } catch is CancellationError {
             progress = nil
         } catch {
-            // Legacy cleared the HUD before switching it to the error style, so the error never
-            // showed; it is shown here.
             logger.info("Opening a gallery link failed: \(error)", category: Self.logCategory)
             progress = .failed
         }

@@ -8,15 +8,13 @@ import EhModels
 /// wall is arithmetic (`WallGridMap`). That is what lets a density change keep the row at the
 /// top in place without asking the lazy grid where anything is.
 nonisolated public struct WallGridLayout: Sendable, Equatable {
-    /// The wall's margin at each side.
     public static let margin: CGFloat = 6
-    /// A cover's width over its height.
     public static let coverAspect: CGFloat = 7 / 10
 
     public let density: WallDensity
     public let columns: Int
     public let columnSpacing: CGFloat
-    /// The space under each row. It is part of the cell, so the grid adds none of its own.
+    /// Part of the cell, so the grid adds none of its own.
     public let rowSpacing: CGFloat
     public let cellWidth: CGFloat
     /// The cover's height, on whole pixels, so that rows add up without rounding.
@@ -24,14 +22,9 @@ nonisolated public struct WallGridLayout: Sendable, Equatable {
     /// The caption's height under the cover; 0 where the density has no caption.
     public let captionHeight: CGFloat
 
-    /// From one row's top to the next row's.
     public var pitch: CGFloat { coverHeight + captionHeight + rowSpacing }
 
-    /// - Parameters:
-    ///   - width: the container's width.
-    ///   - captionHeight: the caption's height at the current text size.
-    ///   - usesLargeText: an accessibility text size, where captions need wider cells.
-    ///   - displayScale: pixels per point.
+    /// `usesLargeText` is an accessibility text size, where captions need wider cells.
     public init(
         width: CGFloat, density: WallDensity, captionHeight: CGFloat, usesLargeText: Bool = false,
         displayScale: CGFloat = 1
@@ -47,7 +40,6 @@ nonisolated public struct WallGridLayout: Sendable, Equatable {
         self.captionHeight = max(captionHeight, 0)
     }
 
-    /// The width a cell of `density` aims for.
     public static func targetWidth(for density: WallDensity) -> CGFloat {
         switch density {
         case .large: 200
@@ -56,10 +48,9 @@ nonisolated public struct WallGridLayout: Sendable, Equatable {
         }
     }
 
-    /// The columns of `density` in a container `width` wide: the width divided by the density's
-    /// target width, rounded to the nearest whole number, at least two. That is 2, 3 and 5 on
-    /// every phone. Where rounding would give two densities the same count (a container under
-    /// 340 pt), the denser one gets a column more, so the three stay three.
+    /// The width divided by the density's target width, rounded to the nearest whole number, at
+    /// least two: 2, 3 and 5 on every phone. Where rounding would give two densities the same
+    /// count (a container under 340 pt), the denser one gets a column more.
     ///
     /// At an accessibility text size Medium has Large's columns and Small has Medium's, so the
     /// captions keep a legible width: 2, 2 and 3 on a phone.
@@ -81,21 +72,17 @@ nonisolated public struct WallGridLayout: Sendable, Equatable {
 }
 
 /// Where the rows of a wall are, down its scrolling content: the cells start at `top` and run
-/// in sections (one, or one per page of a numbered list), each later section under a divider of
-/// a given height.
+/// in sections (one, or one per page of a numbered list), each later section under a divider.
 nonisolated public struct WallGridMap: Sendable, Equatable {
     public let layout: WallGridLayout
     /// The top edge of the first row, in the content's coordinates.
     public let top: CGFloat
-    /// The sections, from the first row's top edge.
     public let spans: ListPageSpans
 
     public var dividerHeight: CGFloat { spans.dividerHeight }
 
-    /// - Parameters:
-    ///   - sections: how many entries each section holds, in order.
-    ///   - top: where the first row starts.
-    ///   - dividerHeight: the height of what stands between two sections.
+    /// `sections` is how many entries each section holds, in order; `dividerHeight` is the
+    /// height of what stands between two sections.
     public init(layout: WallGridLayout, sections: [Int], top: CGFloat, dividerHeight: CGFloat = 0) {
         self.layout = layout
         self.top = top
@@ -104,16 +91,14 @@ nonisolated public struct WallGridMap: Sendable, Equatable {
         )
     }
 
-    /// The top edge of the row that holds the entry at `index`.
     public func rowTop(ofEntry index: Int) -> CGFloat {
         guard spans.entryCount > 0, let section = spans.page(ofEntry: index) else { return top }
         let local = min(max(index, 0), spans.entryCount - 1) - spans.starts[section]
         return top + spans.tops[section] + CGFloat(local / layout.columns) * layout.pitch
     }
 
-    /// The first entry of the row whose top edge is nearest `y`, or `nil` when `y` is above
-    /// the first row by more than half a row: what is above the cells is at the top then, and
-    /// there is no row to keep in place.
+    /// The first entry of the row whose top edge is nearest `y`, or `nil` when `y` is above the
+    /// first row by more than half a row: there is no row to keep in place then.
     public func anchor(at y: CGFloat) -> Int? {
         guard spans.entryCount > 0, layout.pitch > 0, y > top - layout.pitch / 2 else { return nil }
         // The last section that starts at or above `y`, counting its divider as its own.

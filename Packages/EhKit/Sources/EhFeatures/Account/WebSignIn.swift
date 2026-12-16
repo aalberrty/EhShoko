@@ -8,7 +8,7 @@ import Foundation
 ///    forum's Cloudflare challenge on its own).
 /// 2. Once the forum shows its signed-in page, the same web view loads exhentai.org. ExHentai
 ///    asks the forum about the user (`remoteapi.php`) and comes back with `igneous`, which
-///    only a browser carrying the forum's cookies receives now. The app covers the page.
+///    only a browser carrying the forum's cookies receives. The app covers the page.
 /// 3. It ends when `igneous` is in the web view's store, or when a load ends anywhere but on
 ///    the forum (an account without ExHentai ends on ExHentai's empty page), or when the user
 ///    closes the sheet; the cookies are then handed to `LoginModel.webLoginDidFinish`.

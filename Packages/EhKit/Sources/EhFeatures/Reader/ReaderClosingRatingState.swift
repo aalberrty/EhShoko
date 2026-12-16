@@ -1,7 +1,6 @@
 import EhModels
 
-/// What the closing page's rating shows (`closing-page.md`, item 4, and its states), from the
-/// gallery page's model: which line stands under the stars, and how the stars take touches.
+/// What the closing page's rating shows, from the gallery page's model: which line stands under the stars, and how the stars take touches.
 public nonisolated enum ReaderClosingRatingState: Equatable, Sendable {
     /// The detail is not known yet.
     case placeholder

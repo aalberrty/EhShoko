@@ -14,7 +14,6 @@ public nonisolated struct ContinueItem: Identifiable, Equatable, Sendable {
 
     public var id: String { gallery.gid }
 
-    /// How far through the gallery the reader is, from 0 to 1.
     public var fraction: Double {
         pageCount > 0 ? Double(page) / Double(pageCount) : 0
     }
@@ -28,23 +27,17 @@ public nonisolated struct ContinueItem: Identifiable, Equatable, Sendable {
     }
 }
 
-/// The galleries started and not finished, most recently opened first: what the Continue
-/// accessory, card, banner and shelf show. One model for every design, owned by the shell.
-///
-/// **Driving it from a view.** `.task { await model.observe() }` on the shell's root follows
-/// the database until the view goes away. Opening a gallery, turning a page and clearing the
-/// history all reach it through the database; nothing calls it to refresh.
+/// The galleries started and not finished, most recently opened first. One model for every
+/// design, owned by the shell: `.task { await model.observe() }` on the root follows the
+/// database, so nothing calls it to refresh.
 @Observable
 public final class ContinueModel {
-    /// Shelf's shelf shows up to ten.
     public static let defaultLimit = 10
 
-    /// At most `limit` galleries in progress, most recently opened first.
     public private(set) var items: [ContinueItem] = []
     /// The most recent of `items`. Stored on its own so a view that shows only this one is not
     /// invalidated when another item changes.
     public private(set) var first: ContinueItem?
-    /// `.loading` until the database first answers.
     public private(set) var loadingState: LoadingState = .loading
 
     @ObservationIgnored private let limit: Int
@@ -54,7 +47,6 @@ public final class ContinueModel {
         self.limit = limit
     }
 
-    /// Follows the reading list until the calling task is cancelled.
     public func observe() async {
         do {
             for try await rows in database.observeReadingList(limit: limit) {

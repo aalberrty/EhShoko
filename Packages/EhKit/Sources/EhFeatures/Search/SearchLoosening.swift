@@ -27,7 +27,6 @@ nonisolated public enum SearchLoosening: Hashable, Sendable {
         return actions
     }
 
-    /// The keyword and filter to search again with.
     public func applied(to keyword: String, filter: Filter) -> (keyword: String, filter: Filter) {
         var keyword = keyword
         var filter = filter

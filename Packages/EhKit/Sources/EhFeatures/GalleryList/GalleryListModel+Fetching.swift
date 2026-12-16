@@ -3,7 +3,7 @@ import EhModels
 import EhNetworking
 
 extension GalleryListModel {
-    /// One request to the client. Runs off the main actor: the client parses on its own.
+    /// Runs off the main actor: the client parses on its own.
     nonisolated static func fetch(
         _ request: PageRequest, of source: GalleryListSource, filter: Filter, client: EhClient
     ) async throws -> FetchedPage {
@@ -32,9 +32,9 @@ extension GalleryListModel {
 }
 
 extension GalleryListModel {
-    /// The entries of a fetched page, with the stored reading progress of its galleries read in
-    /// one query. Read once, when the page is mapped: a page turn in the reader does not rebuild
-    /// the list's entries. A failed read leaves the rows without progress, which is decoration.
+    /// The progress is read in one query, once, when the page is mapped: a page turn in the
+    /// reader does not rebuild the list's entries. A failed read leaves the rows without
+    /// progress, which is decoration.
     nonisolated static func entries(for page: FetchedPage, database: AppDatabase) async -> [GalleryEntry] {
         let entries = GalleryEntry.entries(for: page.galleries, marks: page.favoriteMarks)
         guard !entries.isEmpty else { return entries }
@@ -43,9 +43,8 @@ extension GalleryListModel {
     }
 }
 
-/// Where one page of a numbered list starts among its entries.
 public nonisolated struct PageStart: Hashable, Sendable, Identifiable {
-    /// The page, 1-based.
+    /// 1-based.
     public let page: Int
     /// The index in `entries` of its first row.
     public let index: Int

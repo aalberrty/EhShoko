@@ -5,10 +5,9 @@ import Synchronization
 /// The in-flight work of one model, keyed so that starting a key again replaces its old task.
 ///
 /// Operations started from taps (favourite, rate, vote, a link in a comment) must survive the
-/// screen being covered by a pushed child, so they cannot live in a view's `.task`. They live
-/// here instead and are cancelled when the model is released, that is when its screen is gone.
-/// For that to happen a task must not keep its model alive while it waits: capture what the
-/// request needs, await it, and only then reach the model through a weak reference.
+/// screen being covered by a pushed child, so they cannot live in a view's `.task`. They are
+/// cancelled when the model is released. For that a task must not keep its model alive while it
+/// waits: capture what the request needs, await it, and only then reach the model weakly.
 nonisolated final class ModelTasks: Sendable {
     private let tasks = Mutex<[String: Task<Void, Never>]>([:])
 
@@ -22,7 +21,7 @@ nonisolated final class ModelTasks: Sendable {
         }
     }
 
-    /// Starts `operation` on the main actor, cancelling a task still running under `key`.
+    /// Runs on the main actor, cancelling a task still running under `key`.
     @discardableResult
     func run(_ key: String, _ operation: @escaping @MainActor @Sendable () async -> Void) -> Task<Void, Never> {
         let task = Task { @MainActor in await operation() }
@@ -77,7 +76,6 @@ public struct OperationFeedback: Equatable, Sendable {
     public var isSuccess: Bool { kind == .success }
 }
 
-/// Hands out `OperationFeedback` values with increasing ids.
 struct FeedbackCounter {
     private var count = 0
 

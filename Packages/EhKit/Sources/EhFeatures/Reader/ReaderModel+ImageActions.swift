@@ -1,6 +1,6 @@
 import Foundation
 
-// The context menu of a page (legacy `ReadingView` context menu and `ImageAction`).
+// The context menu of a page.
 extension ReaderModel {
     /// What the menu of a page offers: "Reload" always, the rest once the page has an image,
     /// "Save original" only when the site offers one.

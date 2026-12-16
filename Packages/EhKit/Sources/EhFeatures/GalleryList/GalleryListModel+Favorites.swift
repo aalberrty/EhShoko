@@ -1,10 +1,9 @@
 extension GalleryListModel {
     /// Takes the favourites changed from this list (`GalleryActionsModel.favoriteChanges`): a
     /// favourites folder drops the galleries that were removed from favourites, or moved to
-    /// another folder, so the row goes at once in every design, whichever way it was changed
-    /// (the long-press menu, Ledger's swipe actions). All Favorites keeps a moved gallery,
-    /// which is still a favourite. Other lists keep their rows: their favourite marks follow
-    /// the change through `GalleryActionsModel.favoriteFolder(of:)`.
+    /// another folder, so the row goes at once. All Favorites keeps a moved gallery, which is
+    /// still a favourite. Other lists keep their rows: their favourite marks follow the change
+    /// through `GalleryActionsModel.favoriteFolder(of:)`.
     ///
     /// Pass the whole table each time it changes; a gallery dropped before is not there to
     /// drop again.
@@ -26,7 +25,7 @@ extension GalleryListModel {
         if entries.isEmpty { reload() }
     }
 
-    /// Whether `change` takes a gallery out of `folder` (`-1` is every folder).
+    /// `folder` `-1` is every folder.
     nonisolated static func leaves(_ folder: Int, by change: FavoriteChange) -> Bool {
         switch change {
         case .removed: true

@@ -5,7 +5,7 @@ import EhModels
 import Foundation
 import Observation
 
-/// Page translation in one reader (`README` 4.1, 4.2, 7.4, 7.5 and 8).
+/// Page translation in one reader.
 ///
 /// - **Off until pressed.** A new reader is off. It creates no service and loads nothing;
 ///   after the first page is on screen it reads once how many pages of the gallery were

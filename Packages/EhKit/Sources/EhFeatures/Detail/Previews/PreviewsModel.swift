@@ -9,21 +9,18 @@ import Observation
 /// The previews grid: one cell per page, its preview loaded with the preview page that holds it.
 ///
 /// A preview page (the site's `p`) is fetched when one of its cells appears without a preview,
-/// and cancelled if all of its cells leave the screen first, so the number of requests in flight
-/// is bounded by what is visible however fast the grid is flung.
+/// and cancelled if all of its cells leave the screen first, so the requests in flight are
+/// bounded by what is visible.
 ///
 /// A preview page is asked for once. One that failed stays failed until the user taps one of
 /// its cells: the site bans addresses for request volume, so a page that cannot be had (an
-/// outage, a ban page) must not be requested again for each of its 20 to 40 cells that scrolls
-/// into view.
+/// outage, a ban page) must not be requested again for each of its 20 to 40 cells.
 @Observable
 public final class PreviewsModel {
     public let gallery: Gallery
     public let pageCount: Int
 
-    /// Known previews by 1-based page.
     public private(set) var thumbnails: [Int: PreviewThumbnail] = [:]
-    /// The reader, when a preview was tapped.
     public var readerDestination: DetailDestination?
 
     /// Preview pages whose request failed. Their cells show the failure until one is tapped.
@@ -41,9 +38,7 @@ public final class PreviewsModel {
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.database) private var database
 
-    /// - Parameters:
-    ///   - config: The detail page's preview layout; legacy assumed four normal rows without one.
-    ///   - previewURLs: Previews the detail screen already knows.
+    /// `config` is the detail page's preview layout; without one, four normal rows are assumed.
     public init(gallery: Gallery, pageCount: Int, config: PreviewConfig?, previewURLs: [Int: URL]) {
         self.gallery = gallery
         self.pageCount = pageCount
@@ -107,7 +102,6 @@ public final class PreviewsModel {
         }
     }
 
-    /// Opens the reader at `index`, which also becomes the reading progress.
     private func openReader(at index: Int) {
         Task { [database, gid = gallery.gid] in
             try? await database.updateReadingProgress(gid: gid, progress: index)
@@ -143,7 +137,7 @@ public final class PreviewsModel {
             loadingPages.remove(page)
             failedPages.insert(page)
         case .success(let listed) where listed.previewURLs.isEmpty:
-            // Legacy: an empty list is "not found".
+            // An empty list counts as not found.
             loadingPages.remove(page)
             failedPages.insert(page)
         case .success(let listed):
@@ -159,8 +153,8 @@ public final class PreviewsModel {
         }
     }
 
-    /// New previews never replace known ones on screen, as in legacy. Everything the page
-    /// lists is stored, viewer links included: the reader opened from here starts from them.
+    /// New previews never replace known ones on screen. Everything the page lists is stored,
+    /// viewer links included: the reader opened from here starts from them.
     private func merge(_ listed: PreviewPage) {
         var merged = thumbnails
         for (index, url) in listed.previewURLs where merged[index] == nil {

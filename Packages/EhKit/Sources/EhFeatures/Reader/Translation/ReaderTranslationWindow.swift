@@ -1,8 +1,8 @@
 import EhCore
 import Foundation
 
-/// The pages a reader would like translated for its current page, in order of priority
-/// (`README` 4.2): the pages on screen, the next pages in reading order, the page before.
+/// The pages a reader would like translated for its current page, in order of priority:
+/// the pages on screen, the next pages in reading order, the page before.
 ///
 /// It always asks for the most the service may work on. How much of it is worked on (three
 /// pages ahead or one, by translator; less under heat, in Low Power Mode or after a memory

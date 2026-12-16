@@ -37,7 +37,7 @@ import Observation
 
     public var isSubmitDisabled: Bool { setting == nil || submittingState.isLoading }
 
-    /// Loads the page unless it is already loaded (legacy loaded on first appear only).
+    /// Loads the page unless it is already loaded.
     public func loadIfNeeded() async {
         guard setting == nil else { return }
         await load()
@@ -96,7 +96,7 @@ import Observation
     }
 
     /// Leaving the screen: the app keeps browsing with its own profile whatever was selected
-    /// here (legacy `setDefaultProfile` on disappear).
+    /// here.
     public func restoreAppProfile() {
         if let value = setting?.appProfile?.value {
             session.selectProfile(value)
@@ -122,8 +122,7 @@ import Observation
         }
     }
 
-    /// Legacy `setEhSetting`, without its force unwrap: a page with no selected profile
-    /// falls back to the first one.
+    /// A page with no selected profile falls back to the first one.
     func apply(_ setting: EhSetting) {
         let profile = setting.ehProfiles.first(where: \.isSelected) ?? setting.ehProfiles.first
         self.setting = setting

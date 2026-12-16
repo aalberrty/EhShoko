@@ -5,13 +5,9 @@ import EhNetworking
 import Foundation
 import Observation
 
-/// What Ledger's Index shows besides the shared stores (`ledger.md` section 2): the number
-/// of galleries in History, the saved quick searches, the favourites folders' counts, and
-/// the gallery link the bar's paste button opens.
-///
-/// Owned by `LedgerIndexView` with `@State`, so it goes when the Index goes (a change of the
-/// first screen releases it). `init` reads nothing; the view's `.task`s start the
-/// observations and cancel them when it disappears.
+/// What Ledger's Index shows besides the shared stores: the number of galleries in History,
+/// the saved quick searches, the favourites folders' counts, and the gallery link the bar's
+/// paste button opens. The view's `.task`s start the observations and cancel them.
 @Observable
 public final class LedgerIndexModel {
     /// How many galleries History holds; `nil` until the database first answers.
@@ -19,8 +15,6 @@ public final class LedgerIndexModel {
     /// The saved quick searches, in the user's order.
     public private(set) var quickSearches: [QuickSearchWord] = []
 
-    /// The favourites folders' counts, asked for while nobody has loaded a favourites page
-    /// this session; a pull to refresh asks again.
     public let folderCounts = FavoriteFolderCounts()
 
     @ObservationIgnored @Dependency(\.database) private var database
@@ -28,7 +22,6 @@ public final class LedgerIndexModel {
 
     public init() {}
 
-    /// Follows History's size until the calling task is cancelled.
     public func observeHistoryCount() async {
         do {
             for try await count in database.observeHistoryCount() where count != historyCount {
@@ -39,7 +32,6 @@ public final class LedgerIndexModel {
         }
     }
 
-    /// Follows the saved quick searches until the calling task is cancelled.
     public func observeQuickSearches() async {
         do {
             for try await words in database.observeQuickSearchWords() where words != quickSearches {

@@ -83,7 +83,7 @@ public final class AppModel {
 
     // MARK: Database failure
 
-    /// Drops the database and runs the launch sequence again (legacy "Drop the database").
+    /// Drops the database and runs the launch sequence again ("Drop the database").
     public func dropDatabase() {
         isConfirmingDatabaseDrop = false
         dropsDatabaseBeforeLaunch = true
@@ -93,8 +93,7 @@ public final class AppModel {
 
     // MARK: Scene phase
 
-    /// Feeds the scene phase to the lock. Ignored until the launch has decided the initial lock,
-    /// as legacy ignored it until the settings had loaded.
+    /// Feeds the scene phase to the lock. Ignored until the launch has decided the initial lock.
     public func scenePhaseChanged(to phase: ScenePhase) {
         scenePhase = phase
         guard launchState == .ready else { return }
@@ -138,9 +137,8 @@ public final class AppModel {
         activationRequest = ActivationRequest(id: activationCount, work: work)
     }
 
-    /// Legacy `AppReducer` `.appLock(.unlockApp)`: the greeting, then the clipboard. Then the
-    /// offer after install, so that it queues behind the greeting; a link being opened, from
-    /// the clipboard or from outside, goes first.
+    /// The greeting, then the clipboard. Then the offer after install, so that it queues
+    /// behind the greeting; a link being opened, from the clipboard or from outside, goes first.
     private func runUnlockFollowUps() async {
         links.checkClipboard()
         await greeting.fetchIfNeeded()
@@ -152,7 +150,7 @@ public final class AppModel {
 
     // MARK: Tabs
 
-    /// Selects a tab through the router and gives the legacy soft haptic on re-selection when
+    /// Selects a tab through the router and gives the soft haptic on re-selection when
     /// it acts: always for Home, Top and Search, which pop or reload; for Watched and Library
     /// when they pop or, signed in, reload (signed out their root only explains itself).
     public func selectTab(_ tab: AppTab) {

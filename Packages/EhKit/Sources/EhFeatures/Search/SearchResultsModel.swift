@@ -12,7 +12,6 @@ import Observation
 public final class SearchResultsModel {
     public let list: GalleryListModel
 
-    /// The keyword still to record in the search history.
     @ObservationIgnored private var unrecordedKeyword: String?
 
     @ObservationIgnored @Dependency(\.database) private var database
@@ -22,7 +21,7 @@ public final class SearchResultsModel {
         unrecordedKeyword = recordsHistory ? keyword : nil
     }
 
-    /// Records the search. Call from the view's `.task`; later calls do nothing.
+    /// Call from the view's `.task`; later calls do nothing.
     public func start() async {
         guard let keyword = unrecordedKeyword else { return }
         unrecordedKeyword = nil

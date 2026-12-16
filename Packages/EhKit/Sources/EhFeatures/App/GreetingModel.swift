@@ -5,8 +5,8 @@ import EhNetworking
 import Foundation
 import Observation
 
-/// Fetches the daily "New Dawn" greeting on launch and on every unlock (legacy
-/// `SettingReducer.fetchGreeting`) and hands one worth announcing to the shell.
+/// Fetches the daily "New Dawn" greeting on launch and on every unlock and hands one
+/// worth announcing to the shell.
 @Observable
 final class GreetingModel {
     private let router: AppRouter
@@ -49,8 +49,7 @@ final class GreetingModel {
     }
 
     /// Whether a new greeting may exist: there is no stored one, it has no date, or it is from
-    /// before the start of the current UTC day (legacy compared dates formatted `dd MMMM yyyy`
-    /// in UTC, which is the same day boundary).
+    /// before the start of the current UTC day.
     nonisolated static func isDue(lastUpdate greeting: Greeting?, now: Date) -> Bool {
         guard let updateTime = greeting?.updateTime else { return true }
         var calendar = Calendar(identifier: .gregorian)

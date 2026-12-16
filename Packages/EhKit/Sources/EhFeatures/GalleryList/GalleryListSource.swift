@@ -1,11 +1,8 @@
 import EhModels
 
-/// What a `GalleryListModel` loads.
 nonisolated public enum GalleryListSource: Hashable, Sendable {
     case frontpage
-    /// A single page, no pagination.
     case popular
-    /// The watched-tags list. Requires login.
     case watched(keyword: String)
     /// A favourites folder (`-1` is every folder). Requires login. A non-nil `sortOrder` asks the
     /// server to switch to that order, which changes the account's own setting.
@@ -14,9 +11,7 @@ nonisolated public enum GalleryListSource: Hashable, Sendable {
     case toplists(ToplistsType)
     case search(keyword: String)
 
-    /// How a list asks for its next page.
     public enum Paging: Hashable, Sendable {
-        /// One page only.
         case single
         /// `next=<last gid>` (favourites: `next=<last gid>-<last item timestamp>`).
         case cursor
@@ -34,7 +29,7 @@ nonisolated public enum GalleryListSource: Hashable, Sendable {
 
     public var supportsPageJump: Bool { paging == .numbered }
 
-    /// Whether the list comes from the site in use. Toplists are always e-hentai.org's.
+    /// Toplists are always e-hentai.org's, whichever site is in use.
     public var followsSite: Bool {
         if case .toplists = self { false } else { true }
     }

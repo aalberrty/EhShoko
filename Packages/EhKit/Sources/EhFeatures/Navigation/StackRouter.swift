@@ -5,7 +5,7 @@ import Observation
 /// so a view pushes onto the stack it lives in without knowing which tab or sheet that is.
 ///
 /// On regular width a stack can also show a gallery in its trailing side pane, which has a
-/// stack of its own for the gallery's child screens (`Design/designs/README.md` section 5.8).
+/// stack of its own for the gallery's child screens.
 @Observable
 public final class StackRouter {
     public var path: [Route] = []
@@ -77,7 +77,7 @@ public final class StackRouter {
 
     /// Moves the side pane's gallery and its child screens onto this stack, in order, and
     /// closes the pane. For a pane that lost its place: below 900 pt of width, or under a
-    /// gallery design that pushes (`Design/designs/spikes/S5.md` section 2).
+    /// gallery design that pushes.
     public func moveSidePaneOntoStack() {
         guard let gallery = sideGallery else { return }
         let children = sideStorage?.path ?? []
