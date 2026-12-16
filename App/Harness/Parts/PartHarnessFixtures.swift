@@ -72,7 +72,7 @@ final class PartHarnessList: ListFeedSource {
 
     func feedLoad() async {}
 
-    func feedLoadNextPage() async {
+    func feedLoadNextPage() {
         guard state == .content, loaded < all.count else { return }
         loaded = min(loaded + Self.pageSize, all.count)
     }

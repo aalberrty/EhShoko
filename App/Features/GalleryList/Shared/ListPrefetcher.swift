@@ -11,10 +11,13 @@ import SwiftUI
 /// At Wall's Small density a screenful is more covers than a batch and a fast scroll passes
 /// them quicker than five downloads at once deliver: a larger batch would not change that.
 ///
+/// A `List` asks for its next page the same way, when a row about a screen before the last
+/// appears (`loadsNextPageAhead(of:with:)`).
+///
 /// A list view owns one as `@State` (a plain class: nothing observes it), gives it the rows
 /// whenever they may have changed, reports rows from their `onAppear` and stops it when the
 /// list goes away.
-final class ListCoverPrefetcher {
+final class ListPrefetcher {
     static let batch = 24
     static let lead = 12
 
@@ -29,6 +32,10 @@ final class ListCoverPrefetcher {
     /// Covers before this index have been asked for.
     private var watermark = 0
     private var current: ImagePrefetcher?
+    /// How many rows had appeared before the list was scrolled: what a screen holds.
+    private var screenful = 0
+    /// `nil` until the list is scrolled.
+    private var loadNextPage: (() -> Void)?
 
     private static let options = CoverLoads.options + [.alsoPrefetchToMemory]
 
@@ -42,6 +49,8 @@ final class ListCoverPrefetcher {
         if !isSameList {
             stop()
             watermark = 0
+            screenful = 0
+            loadNextPage = nil
         }
         if !grew {
             urls.removeAll(keepingCapacity: true)
@@ -60,8 +69,17 @@ final class ListCoverPrefetcher {
         lastID = entries.last?.id
     }
 
+    /// The person scrolls the list, whose next page is asked for with `loadNextPage`.
+    func scrolled(loadNextPage: @escaping () -> Void) {
+        let isFirst = self.loadNextPage == nil
+        self.loadNextPage = loadNextPage
+        if isFirst { askAhead(from: screenful - 1) }
+    }
+
     func appeared(_ id: String) {
-        guard isEnabled, let index = indexByID[id], index + Self.lead >= watermark, watermark < urls.count else { return }
+        guard let index = indexByID[id] else { return }
+        askAhead(from: index)
+        guard isEnabled, index + Self.lead >= watermark, watermark < urls.count else { return }
         // After a jump the covers in between are their cells' own business.
         let start = max(watermark, index + 1)
         let end = min(start + Self.batch, urls.count)
@@ -74,6 +92,15 @@ final class ListCoverPrefetcher {
         let prefetcher = ImagePrefetcher(urls: batch, options: Self.options)
         current = prefetcher
         prefetcher.start()
+    }
+
+    /// Never further ahead than one of the site's pages, which hold 25 galleries.
+    private func askAhead(from index: Int) {
+        guard let loadNextPage else {
+            screenful = max(screenful, index + 1)
+            return
+        }
+        if index + min(screenful, Self.batch) >= urls.count - 1 { loadNextPage() }
     }
 
     func stop() {

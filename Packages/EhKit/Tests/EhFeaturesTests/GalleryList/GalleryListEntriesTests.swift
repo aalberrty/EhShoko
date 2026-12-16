@@ -78,8 +78,8 @@ import Testing
         #expect(perPage > 0)
         #expect(model.pageStarts == [PageStart(page: 1, index: 0)])
 
-        await model.loadMore()
-        await model.loadMore()
+        await model.loadMore()?.value
+        await model.loadMore()?.value
 
         #expect(model.pageStarts == [
             PageStart(page: 1, index: 0), PageStart(page: 2, index: perPage), PageStart(page: 3, index: 2 * perPage)
@@ -92,13 +92,13 @@ import Testing
         try serveToplists(on: env)
         let model = env.make { GalleryListModel(source: .toplists(.yesterday)) }
         await model.loadIfNeeded()
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.jumpToPage("5"))
         #expect(model.pageStarts.isEmpty)
         await model.loadIfNeeded()
         let perPage = model.entries.count
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.pageStarts == [PageStart(page: 5, index: 0), PageStart(page: 6, index: perPage)])
     }
@@ -110,7 +110,7 @@ import Testing
         let model = env.make { GalleryListModel(source: .toplists(.yesterday)) }
         await model.loadIfNeeded()
 
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.pageStarts == [PageStart(page: 1, index: 0)])
     }

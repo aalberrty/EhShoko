@@ -43,7 +43,7 @@ import Testing
         let model = env.make { GalleryListModel(source: .frontpage) }
 
         await model.loadIfNeeded()
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(env.transport.requests.count == 2)
         #expect(bound.withLock { $0 } == [true, true])

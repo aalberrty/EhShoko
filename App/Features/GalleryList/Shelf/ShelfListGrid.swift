@@ -21,7 +21,8 @@ struct ShelfListGrid<Header: View>: View {
     let style: ShelfRowStyle
     let columns: Int
     let headerLine: ListPrimaryControl?
-    let prefetcher: ListCoverPrefetcher
+    let prefetcher: ListPrefetcher
+    @State private var end = ListEndWatch()
 
     @Environment(\.openGallery) private var openGallery
     @Environment(\.look) private var look
@@ -42,6 +43,9 @@ struct ShelfListGrid<Header: View>: View {
         }
         .background(look.background)
         .refreshable { await feed.refresh() }
+        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
+            if end.isReached(geometry) { feed.loadNextPageAhead() }
+        }
         .onChange(of: ListEntriesKey(entries), initial: true) { prefetcher.update(entries) }
     }
 

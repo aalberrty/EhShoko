@@ -58,7 +58,7 @@ final class ListHarnessFeed: ListFeedSource {
     var feedLoadTrigger: ListFeedTrigger { .count(0) }
     var feedNextPageTrigger: ListFeedTrigger { .count(0) }
     func feedLoad() async {}
-    func feedLoadNextPage() async {}
+    func feedLoadNextPage() {}
     func feedRefresh() async {}
     func feedRetry() {}
     func feedRetryNextPage() {}

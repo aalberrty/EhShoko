@@ -32,6 +32,7 @@ final class WallListTracker {
     }
 
     private(set) var place = Place()
+    let end = ListEndWatch()
     var cellsTop: CGFloat = 0
     /// The wall has appeared and not disappeared since: not under a pushed screen, nor in a
     /// tab that is not shown.

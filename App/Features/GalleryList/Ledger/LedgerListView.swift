@@ -19,7 +19,7 @@ struct LedgerListView<Header: View>: View {
 
     @State private var words = LedgerListWords()
     @State private var layout = LedgerListLayout()
-    @State private var prefetcher = ListCoverPrefetcher()
+    @State private var prefetcher = ListPrefetcher()
     @State private var visits = LedgerListVisits()
     @Environment(SettingsStore.self) private var settings
     @Environment(FilterStore.self) private var filterStore
@@ -108,7 +108,7 @@ private struct LedgerListContent<Header: View>: View {
     let style: LedgerRowStyle
     let words: LedgerListWords
     let layout: LedgerListLayout
-    let prefetcher: ListCoverPrefetcher
+    let prefetcher: ListPrefetcher
 
     @State private var dialog: LedgerRowDialog?
     @Environment(\.openGallery) private var openGallery
@@ -185,6 +185,7 @@ private struct LedgerListContent<Header: View>: View {
         .scrollContentBackground(.hidden)
         .background { style.look.background.ignoresSafeArea() }
         .refreshable { await feed.refresh() }
+        .loadsNextPageAhead(of: feed, with: prefetcher)
         .ledgerRowDialogs($dialog, actions: input.actions)
         .onDisappear { prefetcher.stop() }
     }

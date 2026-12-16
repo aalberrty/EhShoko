@@ -17,7 +17,7 @@ import Testing
         #expect(model.list.hasNextPage)
         #expect(model.list.canJumpPage)
 
-        await model.list.loadMore()
+        await model.list.loadMore()?.value
         #expect(env.query("p", ofRequest: 1) == "1")
         #expect(env.transport.requests[1].url?.host == "e-hentai.org")
     }

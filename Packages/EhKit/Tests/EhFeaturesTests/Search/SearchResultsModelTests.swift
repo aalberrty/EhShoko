@@ -43,7 +43,7 @@ import Testing
         #expect(model.list.source == .search(keyword: "language:english"))
         #expect(env.query("f_search", ofRequest: 0) == "language:english")
         #expect(model.list.phase == .content)
-        await model.list.loadMore()
+        await model.list.loadMore()?.value
         #expect(env.query("next", ofRequest: 1) == ListFixture.frontpageLastID)
         #expect(env.query("f_search", ofRequest: 1) == "language:english")
     }

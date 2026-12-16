@@ -42,7 +42,7 @@ struct WallListGrid<Header: View>: View {
     let cue: WallDensityCue
     /// The gallery open in the side pane, whose cover is outlined.
     let selectedID: String?
-    let prefetcher: ListCoverPrefetcher
+    let prefetcher: ListPrefetcher
     let tracker: WallListTracker
     @Binding var position: ScrollPosition
     let step: (Int) -> Void
@@ -85,11 +85,12 @@ struct WallListGrid<Header: View>: View {
         // Only the scale and the fade move, and only here: no animation may reach what the
         // lazy grid lays out.
         .animation(.snappy(duration: 0.25)) { $0.scaleEffect(cue.scale).opacity(cue.opacity) }
-        .onScrollGeometryChange(for: WallListTracker.Place.self) { geometry in
-            WallListTracker.Place(geometry)
-        } action: { _, place in
-            tracker.moved(to: place)
-            guard let pages else { return }
+        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
+            tracker.moved(to: WallListTracker.Place(geometry))
+            guard let pages else {
+                if tracker.end.isReached(geometry) { feed.loadNextPageAhead() }
+                return
+            }
             let drawn = tracker.drawn(of: pages)
             if drawn != lastDrawn { lastDrawn = drawn }
         }

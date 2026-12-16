@@ -69,7 +69,7 @@ import Testing
         #expect(model.hasNextPage)
 
         env.settings.galleryHost = .exhentai
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(env.transport.requests.count == 1)
     }

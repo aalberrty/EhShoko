@@ -28,7 +28,7 @@ struct WallListPage: View, Equatable {
     let style: WallCellStyle
     let selectedID: String?
     let actions: GalleryActionsModel
-    let prefetcher: ListCoverPrefetcher
+    let prefetcher: ListPrefetcher
 
     @Environment(\.openGallery) private var openGallery
 

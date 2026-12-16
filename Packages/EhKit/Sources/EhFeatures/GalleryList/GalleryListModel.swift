@@ -16,9 +16,10 @@ import Observation
 ///   swaps in another list (a Toplists period, a Favorites folder), and from the start when
 ///   the app moves to the other site (`GalleryListModel+Triggers`);
 /// - `.refreshable { await model.refresh() }`;
-/// - the pagination footer runs `.task(id: model.paginationTrigger) { await model.loadMore() }`,
-///   so the next page loads when the end of the list comes into view, again after each page
-///   lands while the end is still visible, and after `retryLoadMore()`.
+/// - the list calls `loadMore()` about one screen before its end, and the pagination footer runs
+///   `.task(id: model.paginationTrigger) { model.loadMore() }`, so the next page loads when the
+///   end of the list comes into view all the same, again after each page lands while the end is
+///   still visible, and after `retryLoadMore()`.
 @Observable
 public final class GalleryListModel {
     public enum FooterPhase: Equatable, Sendable {
@@ -153,17 +154,15 @@ public final class GalleryListModel {
         return true
     }
 
-    /// Skips pages that come back empty. A caller cancelled before the load starts (a footer row
-    /// that scrolled away as the previous page landed) starts nothing; once started, the load
-    /// outlives the caller.
-    public func loadMore() async {
-        if let nextPageLoad {
-            await nextPageLoad.waitUnlessCancelled()
-            return
-        }
+    /// Asks for the next page, unless one is on its way, and returns its load. Skips pages that
+    /// come back empty. A caller cancelled before the load starts (a footer row that scrolled away
+    /// as the previous page landed) starts nothing; once started, the load outlives the caller.
+    @discardableResult
+    public func loadMore() -> Task<Void, Never>? {
+        if let nextPageLoad { return nextPageLoad }
         guard !Task.isCancelled, !needsLogin, !loadingState.isLoading, !entries.isEmpty,
               !isFromOtherSite, let request = nextRequest
-        else { return }
+        else { return nil }
         let token = generation
         let previous = footerState
         footerState = .loading
@@ -175,7 +174,7 @@ public final class GalleryListModel {
             signpost.end(outcome.signpostOutcome { "\($0.page.galleries.count) galleries" })
         }
         nextPageLoad = load
-        await load.waitUnlessCancelled()
+        return load
     }
 
     /// Reads the reading progress of the loaded galleries again, in one query. Rows read it when

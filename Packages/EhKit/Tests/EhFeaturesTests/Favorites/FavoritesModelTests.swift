@@ -16,7 +16,7 @@ import Testing
         #expect(env.query("inline_set", ofRequest: 0) == nil)
         #expect(model.sortOrder == .lastUpdateTime)
 
-        await model.list.loadMore()
+        await model.list.loadMore()?.value
         #expect(env.query("next", ofRequest: 1)
             == "\(ListFixture.favoritesLastID)-\(ListFixture.favoritesLastTimestamp)")
     }

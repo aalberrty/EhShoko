@@ -14,7 +14,7 @@ struct ShelfListRows<Header: View>: View {
     let header: Header
     let style: ShelfRowStyle
     let headerLine: ListPrimaryControl?
-    let prefetcher: ListCoverPrefetcher
+    let prefetcher: ListPrefetcher
 
     @Environment(\.openGallery) private var openGallery
     @Environment(\.look) private var look
@@ -70,6 +70,7 @@ struct ShelfListRows<Header: View>: View {
         .scrollContentBackground(.hidden)
         .background(look.background)
         .refreshable { await feed.refresh() }
+        .loadsNextPageAhead(of: feed, with: prefetcher)
         .onChange(of: ListEntriesKey(entries), initial: true) { prefetcher.update(entries) }
     }
 

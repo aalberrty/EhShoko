@@ -68,7 +68,7 @@ import Testing
         let after = model.entries.map(\.id)
 
         model.applyFavoriteChanges([removed: .removed])
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.entries.map(\.id).prefix(after.count) == after[...])
         #expect(!model.entries.map(\.id).contains(removed))

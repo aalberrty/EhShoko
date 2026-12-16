@@ -21,7 +21,7 @@ struct WallListView<Header: View>: View {
     @ViewBuilder var header: Header
 
     @State private var texts = WallCellTexts()
-    @State private var prefetcher = ListCoverPrefetcher()
+    @State private var prefetcher = ListPrefetcher()
     @State private var tracker = WallListTracker()
     @State private var position = ScrollPosition()
     /// The density this wall is laid out in: its own copy from its first appearance; until

@@ -17,7 +17,7 @@ struct ShelfListView<Header: View>: View {
     @ViewBuilder var header: Header
 
     @State private var texts = ShelfRowTexts()
-    @State private var prefetcher = ListCoverPrefetcher()
+    @State private var prefetcher = ListPrefetcher()
     /// The container's width, for the columns and the tags that fit; 0 until it is known.
     @State private var width: CGFloat = 0
     @State private var hasAppeared = false
