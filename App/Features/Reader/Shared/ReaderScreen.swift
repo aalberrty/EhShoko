@@ -45,7 +45,6 @@ struct ReaderScreen: View {
                 .accessibilitySortPriority(-1)
             ReaderControls(model: model, viewport: session.viewport)
         }
-        .accessibilityElement(children: .contain)
         .modifier(ReaderChrome(model: model))
         .background { ReaderTranslationAnnouncements(translation: model.translation) }
         // VoiceOver's escape gesture leaves as Close does, also while the controls are hidden
