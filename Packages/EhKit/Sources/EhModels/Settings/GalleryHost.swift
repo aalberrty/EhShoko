@@ -5,8 +5,6 @@ public enum GalleryHost: String, Codable, Sendable, Hashable, CaseIterable, Iden
     case ehentai = "E-Hentai"
     case exhentai = "ExHentai"
 
-    public var id: String { rawValue }
-
     public var url: URL {
         switch self {
         case .ehentai: URL(string: "https://e-hentai.org/")!

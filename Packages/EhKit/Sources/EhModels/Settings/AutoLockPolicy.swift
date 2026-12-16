@@ -10,6 +10,4 @@ public enum AutoLockPolicy: Int, Codable, Sendable, Hashable, CaseIterable, Iden
     case min5 = 300
     case min10 = 600
     case min30 = 1800
-
-    public var id: Int { rawValue }
 }

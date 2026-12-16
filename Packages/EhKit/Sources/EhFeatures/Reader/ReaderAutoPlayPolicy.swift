@@ -1,3 +1,5 @@
+import EhModels
+
 /// How often auto-play turns the page (legacy `AutoPlayPolicy`).
 nonisolated public enum ReaderAutoPlayPolicy: Int, Sendable, Hashable, CaseIterable, Identifiable {
     case off = -1
@@ -6,8 +8,6 @@ nonisolated public enum ReaderAutoPlayPolicy: Int, Sendable, Hashable, CaseItera
     case threeSeconds = 3
     case fourSeconds = 4
     case fiveSeconds = 5
-
-    public var id: Int { rawValue }
 
     /// Seconds between page turns, or `nil` when off.
     public var seconds: Int? { rawValue > 0 ? rawValue : nil }

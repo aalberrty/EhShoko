@@ -8,8 +8,6 @@ public enum AppIconType: Int, Codable, Sendable, Hashable, CaseIterable, Identif
     // Raw values 1 to 4 were icons that have been removed. A new icon takes 5 or later, so a
     // value stored for one of them never selects it.
 
-    public var id: Int { rawValue }
-
     /// The name `UIApplication.setAlternateIconName(_:)` takes and `alternateIconName`
     /// reports, which is also the icon's set in the asset catalog; `nil` for the primary icon.
     public var alternateIconName: String? {

@@ -258,8 +258,6 @@ extension EhSetting {
         case yemen = "YE"
         case zambia = "ZM"
         case zimbabwe = "ZW"
-
-        public var id: String { rawValue }
     }
 }
 

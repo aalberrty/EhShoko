@@ -50,7 +50,6 @@ struct LedgerGalleryFacts: View, Equatable {
 
     private enum Fact: Int, CaseIterable, Identifiable {
         case rating, favorited, pages, size, language, posted, uploader, parody
-        var id: Int { rawValue }
     }
 
     @ViewBuilder

@@ -105,8 +105,6 @@ extension PartHarnessOptions {
 
 nonisolated enum PartHarnessPart: String, CaseIterable, Identifiable, Sendable {
     case shell, list, gallery, start, search, library
-
-    var id: String { rawValue }
 }
 
 /// What a list in the part harness has above its rows.
@@ -117,8 +115,6 @@ nonisolated enum PartHarnessHeaderMode: String, CaseIterable, Identifiable, Send
     case empty
     /// Two shelves' worth of blocks, so the rows start below the fold on a small phone.
     case tall
-
-    var id: String { rawValue }
 
     init(argument: String?) {
         switch argument?.lowercased() {
@@ -131,26 +127,18 @@ nonisolated enum PartHarnessHeaderMode: String, CaseIterable, Identifiable, Send
 
 nonisolated enum PartHarnessListKind: String, CaseIterable, Identifiable, Sendable {
     case frontpage, popular, watched, toplists, history, folder, search, scoped
-
-    var id: String { rawValue }
 }
 
 nonisolated enum PartHarnessListState: String, CaseIterable, Identifiable, Sendable {
     case content, loading, empty, failed, signedOut, stale, nextLoading, nextFailed, end
-
-    var id: String { rawValue }
 }
 
 nonisolated enum PartHarnessPresentation: String, CaseIterable, Identifiable, Sendable {
     case pushed, pane, sheet
-
-    var id: String { rawValue }
 }
 
 nonisolated enum PartHarnessScheme: String, CaseIterable, Identifiable, Sendable {
     case system, light, dark
-
-    var id: String { rawValue }
 
     /// The harness's scheme is its settings' Theme, so Settings can change it.
     init(_ scheme: PreferredColorScheme) {

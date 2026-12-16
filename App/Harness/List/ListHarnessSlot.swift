@@ -28,8 +28,6 @@ nonisolated enum ListHarnessSlot: String, CaseIterable, Identifiable, Sendable {
     case ledger
     case ledgerTitles = "ledger-titles"
 
-    var id: String { rawValue }
-
     /// The design the slot's list belongs to, whose look it is drawn in unless `-HarnessLook`
     /// asks for another.
     var design: DesignStyle {

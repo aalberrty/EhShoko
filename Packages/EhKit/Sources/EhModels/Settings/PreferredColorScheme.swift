@@ -4,6 +4,4 @@ public enum PreferredColorScheme: Int, Codable, Sendable, Hashable, CaseIterable
     case automatic
     case light
     case dark
-
-    public var id: Int { rawValue }
 }
