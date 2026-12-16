@@ -70,6 +70,23 @@ import Testing
         #expect(world.value(\.inpainterLoads) == 0)
     }
 
+    @Test func onlyWhatThePageOnScreenWaitsForRunsAtAHighPriorityAndNoRepaintingDoes() async throws {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+            $0.pagesWithNotes = [1]
+        }
+
+        await service.show(session, onScreen: [1, 2], ahead: [3])
+        try await eventually("page 3 to be translated") { session.events.isTranslated(3) }
+        try await settled(service)
+
+        #expect(world.value(\.priorities) == [
+            "load": .userInitiated,
+            "text 1": .userInitiated, "draw 1": .utility,
+            "text 2": .userInitiated, "draw 2": .userInitiated,
+            "text 3": .utility, "draw 3": .utility
+        ])
+    }
+
     /// The repaint model is the first thing to go on a memory warning; it comes back with the
     /// block that needs it, not ahead of it, until the reader moves.
     @Test func afterAMemoryWarningNothingIsLoadedAheadUntilTheReaderMoves() async throws {

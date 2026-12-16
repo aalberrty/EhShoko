@@ -56,6 +56,8 @@ final class TranslationWorld: Sendable {
         var isLowPower = false
         /// "text 5" when page 5's detector call begins, "draw 5" when its drawing does.
         var log: [String] = []
+        /// The priority each stage in `log` ran at, and the models' load.
+        var priorities: [String: TaskPriority] = [:]
         var pipelineLoads: [PipelineConfiguration] = []
         var inpainterLoads = 0
         /// How often freed memory was handed back to the system.
@@ -286,6 +288,7 @@ final class TranslationWorld: Sendable {
                 let choice = configuration.modelSet.translator
                 let (fails, error, languageModels, file) = state.withLock { state -> (Bool, (any Error)?, LanguageModelLedger?, URL?) in
                     state.pipelineLoads.append(configuration)
+                    state.priorities["load"] = Task.currentPriority
                     return (state.failsToLoadModels, state.modelLoadError, state.languageModels, state.languageModelFile)
                 }
                 if let error { throw error }
@@ -338,6 +341,7 @@ final class TranslationWorld: Sendable {
         let page = translation.pageIndex
         let (asksForRepaint, failedRepaints, ignoresCancellation) = state.withLock { state -> (Bool, Int, Bool) in
             state.log.append("draw \(page)")
+            state.priorities["draw \(page)"] = Task.currentPriority
             state.inDrawing += 1
             state.mostInDrawing = max(state.mostInDrawing, state.inDrawing)
             if state.inText > 0 { state.bothHalvesWereBusy = true }
@@ -362,7 +366,10 @@ private struct WorldDetector: TextDetector {
 
     func detect(_ page: PageBitmap, in region: PixelRect) async throws -> DetectedText {
         let index = page.width - 40
-        world.set { $0.log.append("text \(index)") }
+        world.set {
+            $0.log.append("text \(index)")
+            $0.priorities["text \(index)"] = Task.currentPriority
+        }
         world.enterText()
         defer { world.leaveText() }
         // A model call cannot be interrupted: it returns when the gate lets it, cancelled or not.

@@ -190,8 +190,11 @@ extension PageTranslationService {
             // fetched and looked at.
             let inpainter: (any Inpainter)? = setup.repaintModel == nil
                 ? nil : LazyInpainter { try await self.repaintModel(token: token) }
-            if translation.hasTranslatedTextOutsideBalloons { readyRepaintModel(token: token) }
-            let task = Task(priority: priority(of: key)) { [environment] in
+            let repaints = inpainter != nil && translation.hasTranslatedTextOutsideBalloons
+            if repaints { readyRepaintModel(token: token) }
+            // Painting over notes is seconds of the GPU's work: a higher priority does not
+            // shorten it and only warms the device.
+            let task = Task(priority: repaints ? .utility : priority(of: key)) { [environment] in
                 let outcome = await Self.draw(
                     page, translation: translation, bitmap: bitmap, inpainter: inpainter, environment: environment
                 )
