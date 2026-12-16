@@ -47,11 +47,6 @@ nonisolated struct ListMenuPicker: Equatable, Sendable {
     struct Option: Equatable, Sendable, Identifiable {
         let id: Int
         let title: String
-
-        init(id: Int, title: String) {
-            self.id = id
-            self.title = title
-        }
     }
 
     var title: String
@@ -59,12 +54,7 @@ nonisolated struct ListMenuPicker: Equatable, Sendable {
     var options: [Option]
     var selection: Int?
 
-    init(title: String, systemImage: String, options: [Option], selection: Int?) {
-        self.title = title
-        self.systemImage = systemImage
-        self.options = options
-        self.selection = selection
-    }
+    var selectedTitle: String? { options.first { $0.id == selection }?.title }
 }
 
 /// Where a paged list (Toplists) is: "Yesterday · page 1 of 200", Next, Previous, Jump.
@@ -73,12 +63,6 @@ nonisolated struct ListMenuPage: Equatable, Sendable {
     var title: String
     var current: Int
     var maximum: Int
-
-    init(title: String, current: Int, maximum: Int) {
-        self.title = title
-        self.current = current
-        self.maximum = maximum
-    }
 }
 
 nonisolated enum ListMenuAction: Hashable, Sendable {
@@ -101,17 +85,9 @@ nonisolated enum ListMenuAction: Hashable, Sendable {
 ///
 /// The menu's entries are built when it opens.
 struct ListMoreMenu<Form: View>: View {
-    private let controls: ListMenuControls
-    private let perform: (ListMenuAction) -> Void
-    private let form: Form
-
-    init(
-        controls: ListMenuControls, perform: @escaping (ListMenuAction) -> Void, @ViewBuilder form: () -> Form
-    ) {
-        self.controls = controls
-        self.perform = perform
-        self.form = form()
-    }
+    let controls: ListMenuControls
+    let perform: (ListMenuAction) -> Void
+    @ViewBuilder let form: Form
 
     var body: some View {
         Menu {
@@ -122,9 +98,29 @@ struct ListMoreMenu<Form: View>: View {
     }
 }
 
-extension ListMoreMenu where Form == EmptyView {
-    init(controls: ListMenuControls, perform: @escaping (ListMenuAction) -> Void) {
-        self.init(controls: controls, perform: perform) { EmptyView() }
+/// Next, Previous and Jump to page, for a numbered list: in the More menu and in the menu of
+/// the line that says which page is shown.
+struct ListPageEntries: View {
+    let page: ListMenuPage
+    var isTitled = true
+    let perform: (ListMenuAction) -> Void
+
+    var body: some View {
+        if isTitled {
+            Section(L10n.Localizable.List.Page.menu(page.title, page.current, page.maximum)) { entries }
+        } else {
+            entries
+        }
+    }
+
+    @ViewBuilder
+    private var entries: some View {
+        Button(L10n.Localizable.List.Page.next, systemImage: "chevron.forward") { perform(.nextPage) }
+            .disabled(page.current >= page.maximum)
+        Button(L10n.Localizable.List.Page.previous, systemImage: "chevron.backward") { perform(.previousPage) }
+            .disabled(page.current <= 1)
+        Button(L10n.Localizable.List.Page.jump, systemImage: "arrowshape.bounce.forward") { perform(.jumpToPage) }
+            .disabled(page.maximum <= 1)
     }
 }
 
@@ -144,21 +140,14 @@ private struct ListMoreMenuContent<Form: View>: View {
                 }
             }
             if let sort = controls.sort {
-                picker(sort, action: ListMenuAction.sort)
+                picker(sort) { perform(.sort($0)) }
             }
             if let period = controls.period {
-                picker(period, action: ListMenuAction.period)
+                picker(period) { perform(.period($0)) }
             }
         }
         if let page = controls.page {
-            Section(L10n.Localizable.List.Page.menu(page.title, page.current, page.maximum)) {
-                Button(L10n.Localizable.List.Page.next, systemImage: "chevron.forward") { perform(.nextPage) }
-                    .disabled(page.current >= page.maximum)
-                Button(L10n.Localizable.List.Page.previous, systemImage: "chevron.backward") { perform(.previousPage) }
-                    .disabled(page.current <= 1)
-                Button(L10n.Localizable.List.Page.jump, systemImage: "arrowshape.bounce.forward") { perform(.jumpToPage) }
-                    .disabled(page.maximum <= 1)
-            }
+            ListPageEntries(page: page, perform: perform)
         }
         Section { form }
         Section {
@@ -186,19 +175,13 @@ private struct ListMoreMenuContent<Form: View>: View {
         }
     }
 
-    private func picker(_ picker: ListMenuPicker, action: @escaping (Int) -> ListMenuAction) -> some View {
+    private func picker(_ picker: ListMenuPicker, choose: @escaping (Int) -> Void) -> some View {
         Menu {
-            ForEach(picker.options) { option in
-                Toggle(
-                    isOn: Binding(get: { option.id == picker.selection }, set: { _ in perform(action(option.id)) })
-                ) {
-                    Text(option.title)
-                }
-            }
+            ListPickerToggles(picker: picker, choose: choose)
         } label: {
             Text(picker.title)
-            if let selected = picker.options.first(where: { $0.id == picker.selection }) {
-                Text(selected.title)
+            if let selected = picker.selectedTitle {
+                Text(selected)
             }
             Image(systemName: picker.systemImage)
         }

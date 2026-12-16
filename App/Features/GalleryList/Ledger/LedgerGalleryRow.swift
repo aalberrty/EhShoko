@@ -31,7 +31,6 @@ struct LedgerGalleryRow: View, Equatable {
     let style: LedgerRowStyle
 
     static let coverSize = CGSize(width: 54, height: 77)
-    static let barWidth: CGFloat = 3
     /// Where the cover starts: the bar and its gap.
     static let coverLeading: CGFloat = 17
     static let textSpacing: CGFloat = 12

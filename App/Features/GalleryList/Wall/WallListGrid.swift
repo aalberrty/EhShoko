@@ -259,7 +259,7 @@ struct WallListGrid<Header: View>: View {
     /// The least the footer of a phase is high.
     private static func footerMinimum(_ phase: ListFeed.Phase) -> CGFloat {
         switch phase {
-        case .content: WallListFooter.minimumHeight
+        case .content: ListFooter.minimumHeight
         case .signedOut, .empty, .failed: stateHeight
         case .loading: 0
         }
@@ -269,8 +269,7 @@ struct WallListGrid<Header: View>: View {
     private func footer(_ phase: ListFeed.Phase) -> some View {
         switch phase {
         case .content:
-            WallListFooter(footer: input.feed.footer, retry: input.feed.retryNextPage)
-                .loadsNextPage(of: input.feed)
+            ListFooter(feed: input.feed, showsProgress: false)
         case .signedOut, .empty, .failed:
             // Under a header: the state below it. In the scroll view, so its buttons are
             // filled, not glass.

@@ -14,32 +14,7 @@ struct WallListState: View {
     @Environment(StackRouter.self) private var stack
 
     var body: some View {
-        switch input.feed.phase {
-        case .signedOut(let kind):
-            ListSignInState(kind: kind)
-        case .empty:
-            ListEmptyState(filters: filters)
-        case .failed(let error):
-            ListFailedState(error: error, retry: { input.feed.retry() }, openHistory: openHistory)
-        case .loading, .content:
-            EmptyView()
-        }
-    }
-
-    /// The states that take the list's place, under its header if it has one: everything but
-    /// covers and their placeholders.
-    static func replacesList(_ phase: ListFeed.Phase) -> Bool {
-        switch phase {
-        case .signedOut, .empty, .failed: true
-        case .loading, .content: false
-        }
-    }
-
-    /// "Filters" when the list's filter narrows something.
-    private var filters: (() -> Void)? {
-        guard let summary = input.controls.menu.filterSummary, !summary.isDefault else { return nil }
-        let perform = input.perform
-        return { perform(.filters) }
+        ListPhaseState(input: input, openHistory: openHistory)
     }
 
     /// History is pushed on the list's own stack, which works under either bar.
@@ -125,14 +100,10 @@ private struct WallListPickerMenu: View {
 
     var body: some View {
         Menu {
-            ForEach(picker.options) { option in
-                Toggle(isOn: Binding(get: { option.id == picker.selection }, set: { _ in choose(option.id) })) {
-                    Text(option.title)
-                }
-            }
+            ListPickerToggles(picker: picker, choose: choose)
         } label: {
             WallListPill {
-                Text(picker.options.first { $0.id == picker.selection }?.title ?? picker.title)
+                Text(picker.selectedTitle ?? picker.title)
                 Image(systemName: "chevron.down")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(look.secondaryLabel)
@@ -153,14 +124,7 @@ private struct WallListPageMenu: View {
 
     var body: some View {
         Menu {
-            Section(L10n.Localizable.List.Page.menu(page.title, page.current, page.maximum)) {
-                Button(L10n.Localizable.List.Page.next, systemImage: "chevron.forward") { perform(.nextPage) }
-                    .disabled(page.current >= page.maximum)
-                Button(L10n.Localizable.List.Page.previous, systemImage: "chevron.backward") { perform(.previousPage) }
-                    .disabled(page.current <= 1)
-                Button(L10n.Localizable.List.Page.jump, systemImage: "arrowshape.bounce.forward") { perform(.jumpToPage) }
-                    .disabled(page.maximum <= 1)
-            }
+            ListPageEntries(page: page, perform: perform)
         } label: {
             WallListPill {
                 Text(L10n.Localizable.List.Page.divider(page.current))
@@ -192,58 +156,4 @@ private struct WallListFilterPill: View {
         .accessibilityLabel(L10n.Localizable.FiltersView.Title.filters)
         .accessibilityValue(summary.shortText)
     }
-}
-
-/// "Page 2" between the pages of a numbered list, across the columns, at a given height.
-struct WallListPageDivider: View {
-    let page: Int
-    let height: CGFloat
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(L10n.Localizable.List.Page.divider(page))
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(look.secondaryLabel)
-                .fixedSize()
-            Rectangle()
-                .fill(look.separator)
-                .frame(height: 1)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 6)
-        .frame(height: height)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// What follows the last cover: nothing while more may follow (it asks for the next page when
-/// it appears; the placeholder tiles above it stand for a page on its way), "Couldn't load
-/// more · Retry", and at the end a short rule.
-struct WallListFooter: View {
-    let footer: ListFeed.Footer
-    let retry: () -> Void
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        ZStack {
-            switch footer {
-            case .more, .loading:
-                Color.clear
-            case .failed:
-                ListLoadMoreFailedRow(retry: retry)
-            case .end:
-                Capsule()
-                    .fill(look.separator)
-                    .frame(width: 36, height: 3)
-                    .accessibilityHidden(true)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: Self.minimumHeight)
-    }
-
-    /// The footer is this high at least, whatever it shows.
-    static let minimumHeight: CGFloat = 50
 }

@@ -20,7 +20,7 @@ struct ShelfListChrome: ViewModifier {
     func body(content: Content) -> some View {
         let menu = input.controls.menu
         content
-            .listFindBar(isPresented: isFinding, text: findText)
+            .listFindBar(input)
             // Above the find field: the period control belongs to the title.
             .topBar(isPresented: menu.period != nil, spacing: 0) {
                 if let period = menu.period {
@@ -53,20 +53,6 @@ struct ShelfListChrome: ViewModifier {
     /// At accessibility sizes or under 380 pt, five segments do not fit: a row of chips.
     private var usesChips: Bool {
         typeSize.isAccessibilitySize || (width > 0 && width < 380)
-    }
-
-    private var isFinding: Binding<Bool> {
-        Binding(
-            get: { input.controls.isFinding },
-            set: { isFinding in
-                // The list toggles it, and clears the text when it closes.
-                if isFinding != input.controls.isFinding { input.perform(.find) }
-            }
-        )
-    }
-
-    private var findText: Binding<String> {
-        Binding(get: { input.feed.findText }, set: { input.feed.findText = $0 })
     }
 }
 
@@ -161,14 +147,7 @@ struct ShelfListPageMenu: View {
 
     var body: some View {
         Menu {
-            Section(L10n.Localizable.List.Page.menu(page.title, page.current, page.maximum)) {
-                Button(L10n.Localizable.List.Page.next, systemImage: "chevron.forward") { perform(.nextPage) }
-                    .disabled(page.current >= page.maximum)
-                Button(L10n.Localizable.List.Page.previous, systemImage: "chevron.backward") { perform(.previousPage) }
-                    .disabled(page.current <= 1)
-                Button(L10n.Localizable.List.Page.jump, systemImage: "arrowshape.bounce.forward") { perform(.jumpToPage) }
-                    .disabled(page.maximum <= 1)
-            }
+            ListPageEntries(page: page, perform: perform)
         } label: {
             HStack(spacing: 4) {
                 Text(L10n.Localizable.List.Page.divider(page.current))

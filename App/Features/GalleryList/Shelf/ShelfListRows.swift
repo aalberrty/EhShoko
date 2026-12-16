@@ -54,14 +54,13 @@ struct ShelfListRows<Header: View>: View {
                 } else {
                     rows(entries[...])
                 }
-                ShelfListFooterRow(footer: feed.footer, retry: feed.retryNextPage)
-                    .loadsNextPage(of: feed)
+                ListFooter(feed: feed)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             case .signedOut, .empty, .failed:
                 // Under a header: the state below it, as `shelf.md` asks for Home. In the
                 // list, so its buttons are filled, not glass.
-                ShelfListState(input: input)
+                ListPhaseState(input: input)
                     .statusActionForm(.filled)
                     .frame(minHeight: ShelfListLayout.stateHeight)
                     .listRowSeparator(.hidden)
@@ -98,7 +97,7 @@ struct ShelfListRows<Header: View>: View {
     private func rankedRows(_ pages: RankedPages) -> some View {
         rankedRows(pages.first)
         ForEach(pages.later) { page in
-            ShelfListPageDivider(page: page.number)
+            ListPageDivider(page: page.number)
                 .listRowInsets(ShelfListLayout.dividerInsets)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)

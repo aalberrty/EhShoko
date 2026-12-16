@@ -46,7 +46,9 @@ struct WallListPage: View, Equatable {
         if isNear {
             VStack(alignment: .leading, spacing: 0) {
                 if let number {
-                    WallListPageDivider(page: number, height: dividerHeight)
+                    ListPageDivider(page: number)
+                        .padding(.horizontal, 6)
+                        .frame(height: dividerHeight)
                         .spokenOnlyOnScreen()
                 }
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {

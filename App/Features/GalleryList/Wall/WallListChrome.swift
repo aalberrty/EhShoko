@@ -19,7 +19,7 @@ struct WallListChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .listFindBar(isPresented: isFinding, text: findText)
+            .listFindBar(input)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ListMoreMenu(controls: input.controls.menu, perform: input.perform) {
@@ -28,20 +28,6 @@ struct WallListChrome: ViewModifier {
                 }
             }
             .modifier(WallListTitle(context: input.context, ownFolder: ownFolder))
-    }
-
-    private var isFinding: Binding<Bool> {
-        Binding(
-            get: { input.controls.isFinding },
-            set: { isFinding in
-                // The list toggles it, and clears the text when it closes.
-                if isFinding != input.controls.isFinding { input.perform(.find) }
-            }
-        )
-    }
-
-    private var findText: Binding<String> {
-        Binding(get: { input.feed.findText }, set: { input.feed.findText = $0 })
     }
 }
 

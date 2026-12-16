@@ -5,31 +5,6 @@ import SwiftUI
 // What Shelf's list draws besides its rows (`shelf.md` section 3, "States" and "List
 // controls"). Everything here scrolls with the rows, so nothing in it is glass.
 
-/// Signed out, empty or failed: the shared state views, in place of the rows.
-struct ShelfListState: View {
-    let input: ListDesignInput
-
-    var body: some View {
-        switch input.feed.phase {
-        case .signedOut(let kind):
-            ListSignInState(kind: kind)
-        case .empty:
-            ListEmptyState(filters: filters)
-        case .failed(let error):
-            ListFailedState(error: error) { input.feed.retry() }
-        case .loading, .content:
-            EmptyView()
-        }
-    }
-
-    /// "Filters" when the list's filter narrows something.
-    private var filters: (() -> Void)? {
-        guard let summary = input.controls.menu.filterSummary, !summary.isDefault else { return nil }
-        let perform = input.perform
-        return { perform(.filters) }
-    }
-}
-
 /// A row while the first page loads: a cover block and three bars that shimmer.
 struct ShelfListPlaceholderRow: View {
     static let count = 8
@@ -62,60 +37,6 @@ struct ShelfListPlaceholderRow: View {
     }
 }
 
-/// The row after the last gallery: nothing while more may follow (it asks for the next page
-/// when it appears), a spinner while a page loads, "Couldn't load more · Retry", and at the end
-/// a short rule.
-struct ShelfListFooterRow: View {
-    let footer: ListFeed.Footer
-    let retry: () -> Void
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        ZStack {
-            switch footer {
-            case .more:
-                Color.clear
-            case .loading:
-                ProgressView()
-                    .accessibilityLabel(L10n.Localizable.LoadingView.Title.loading)
-            case .failed:
-                ListLoadMoreFailedRow(retry: retry)
-            case .end:
-                Capsule()
-                    .fill(look.separator)
-                    .frame(width: 36, height: 3)
-                    .accessibilityHidden(true)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: Self.minimumHeight)
-    }
-
-    /// The footer is this high at least, whatever it shows.
-    static let minimumHeight: CGFloat = 50
-}
-
-/// "Page 2" between Toplists' pages.
-struct ShelfListPageDivider: View {
-    let page: Int
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(L10n.Localizable.List.Page.divider(page))
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(look.secondaryLabel)
-                .fixedSize()
-            Rectangle()
-                .fill(look.separator)
-                .frame(height: 1)
-                .accessibilityHidden(true)
-        }
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
 /// The list's primary control where the bar does not hold it: the filter summary as a pill
 /// ("8 of 10 · ★ 3+") that opens Filters, or in a favourites folder the line "Sorted by date
 /// favorited" with "Sort", a menu of the orders the site has.
@@ -138,13 +59,7 @@ struct ShelfListHeaderLine: View {
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 Menu {
-                    ForEach(picker.options) { option in
-                        Toggle(isOn: Binding(
-                            get: { option.id == picker.selection }, set: { _ in perform(.sort(option.id)) }
-                        )) {
-                            Text(option.title)
-                        }
-                    }
+                    ListPickerToggles(picker: picker) { perform(.sort($0)) }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.up.arrow.down")

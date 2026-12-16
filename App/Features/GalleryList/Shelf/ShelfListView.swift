@@ -56,9 +56,9 @@ struct ShelfListView<Header: View>: View {
     @ViewBuilder
     private var content: some View {
         let phase = input.feed.phase
-        if ShelfListLayout.isFullScreen(phase), !hasHeader {
+        if phase.replacesList, !hasHeader {
             // Nothing to scroll: the state takes the screen, where its buttons may be glass.
-            ShelfListState(input: input)
+            ListPhaseState(input: input)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(look.background)
         } else if usesGrid {
@@ -159,14 +159,5 @@ enum ShelfListLayout {
 
     static func insets(isRanked: Bool) -> EdgeInsets {
         isRanked ? rankedInsets : rowInsets
-    }
-
-    /// The states that take the list's place, under its header if it has one: everything but
-    /// rows and their placeholders.
-    static func isFullScreen(_ phase: ListFeed.Phase) -> Bool {
-        switch phase {
-        case .signedOut, .empty, .failed: true
-        case .loading, .content: false
-        }
     }
 }

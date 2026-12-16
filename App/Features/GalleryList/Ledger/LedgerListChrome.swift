@@ -41,27 +41,11 @@ struct LedgerListChrome: ViewModifier {
                     .tint(look.label)
                 }
             }
-            .listFindBar(isPresented: isFinding, text: findText)
+            .listFindBar(input)
     }
 
     private var coversTitle: String {
         showsCovers ? L10n.Localizable.List.Covers.hide : L10n.Localizable.List.Covers.show
-    }
-
-    private var isFinding: Binding<Bool> {
-        let input = input
-        return Binding(
-            get: { input.controls.isFinding },
-            set: { isShown in
-                // `.find` toggles; the wrapper clears the text when it closes.
-                if isShown != input.controls.isFinding { input.perform(.find) }
-            }
-        )
-    }
-
-    private var findText: Binding<String> {
-        let feed = input.feed
-        return Binding(get: { feed.findText }, set: { feed.findText = $0 })
     }
 }
 
@@ -180,7 +164,7 @@ private struct LedgerListTitle: View {
     private var titleLine: some View {
         if let period = controls.menu.period {
             Menu {
-                choices(period, action: ListMenuAction.period)
+                ListPickerToggles(picker: period) { perform(.period($0)) }
             } label: {
                 HStack(spacing: 4) {
                     Text(Self.joined(title, period.selectedTitle))
@@ -219,12 +203,7 @@ private struct LedgerListTitle: View {
     private var subtitleLine: some View {
         if let page = controls.menu.page {
             Menu {
-                Button(L10n.Localizable.List.Page.next, systemImage: "chevron.forward") { perform(.nextPage) }
-                    .disabled(page.current >= page.maximum)
-                Button(L10n.Localizable.List.Page.previous, systemImage: "chevron.backward") { perform(.previousPage) }
-                    .disabled(page.current <= 1)
-                Button(L10n.Localizable.List.Page.jump, systemImage: "arrowshape.bounce.forward") { perform(.jumpToPage) }
-                    .disabled(page.maximum <= 1)
+                ListPageEntries(page: page, isTitled: false, perform: perform)
             } label: {
                 HStack(spacing: 3) {
                     Text(L10n.Localizable.List.Page.divider(page.current))
@@ -239,7 +218,7 @@ private struct LedgerListTitle: View {
             .buttonStyle(.plain)
         } else if !barHoldsPrimaryControl, case .sort(let sort) = controls.primary {
             Menu {
-                choices(sort, action: ListMenuAction.sort)
+                ListPickerToggles(picker: sort) { perform(.sort($0)) }
             } label: {
                 HStack(spacing: 3) {
                     Text(subtitle ?? sort.title)
@@ -252,22 +231,8 @@ private struct LedgerListTitle: View {
         }
     }
 
-    private func choices(_ picker: ListMenuPicker, action: @escaping (Int) -> ListMenuAction) -> some View {
-        ForEach(picker.options) { option in
-            Toggle(isOn: Binding(get: { option.id == picker.selection }, set: { _ in perform(action(option.id)) })) {
-                Text(option.title)
-            }
-        }
-    }
-
     private static func joined(_ title: String, _ choice: String?) -> String {
         guard let choice, choice != title else { return title }
         return title + " · " + choice
-    }
-}
-
-private extension ListMenuPicker {
-    var selectedTitle: String? {
-        options.first { $0.id == selection }?.title
     }
 }

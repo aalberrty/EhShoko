@@ -98,7 +98,7 @@ struct WallListView<Header: View>: View {
 
     @ViewBuilder
     private func content(_ density: WallDensity) -> some View {
-        if WallListState.replacesList(input.feed.phase), !hasHeader {
+        if input.feed.phase.replacesList, !hasHeader {
             // Nothing to scroll: the state takes the screen, where its buttons may be glass.
             WallListState(input: input)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

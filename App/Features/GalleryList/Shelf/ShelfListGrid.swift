@@ -105,7 +105,7 @@ struct ShelfListGrid<Header: View>: View {
                 Section {
                     rankedCells(page.rows)
                 } header: {
-                    ShelfListPageDivider(page: page.number)
+                    ListPageDivider(page: page.number)
                         .padding(ShelfListLayout.dividerInsets)
                 }
             }
@@ -118,7 +118,7 @@ struct ShelfListGrid<Header: View>: View {
     /// The least the footer of a phase is high.
     private static func footerMinimum(_ phase: ListFeed.Phase) -> CGFloat {
         switch phase {
-        case .content: ShelfListFooterRow.minimumHeight
+        case .content: ListFooter.minimumHeight
         case .signedOut, .empty, .failed: ShelfListLayout.stateHeight
         case .loading: 0
         }
@@ -135,11 +135,10 @@ struct ShelfListGrid<Header: View>: View {
     private func footer(phase: ListFeed.Phase) -> some View {
         switch phase {
         case .content:
-            ShelfListFooterRow(footer: input.feed.footer, retry: input.feed.retryNextPage)
-                .loadsNextPage(of: input.feed)
+            ListFooter(feed: input.feed)
         case .signedOut, .empty, .failed:
             // Under a header, in the scroll view: its buttons are filled, not glass.
-            ShelfListState(input: input)
+            ListPhaseState(input: input)
                 .statusActionForm(.filled)
                 .frame(maxWidth: .infinity, minHeight: ShelfListLayout.stateHeight)
         case .loading:
