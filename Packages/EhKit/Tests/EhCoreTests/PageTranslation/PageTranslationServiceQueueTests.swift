@@ -75,6 +75,25 @@ import Testing
         #expect(Self.draws(world) == ["draw 1", "draw 2", "draw 3"])
     }
 
+    /// Painting over a page's notes takes seconds: the reader who turned the page meanwhile
+    /// does not wait for them.
+    @Test func aPageTurnedAwayFromGivesItsDrawingUpToThePageOnScreen() async throws {
+        let (world, service, session) = try await TranslationWorld.opened()
+        world.drawGates.hold(1)
+        await service.show(session, onScreen: [1], ahead: [2])
+        try await eventually("page 1 to be in its drawing") { world.log.contains("draw 1") }
+        try await eventually("page 2 to wait for its own") { await service.textSlot == nil && world.log.contains("text 2") }
+        #expect(!world.log.contains("draw 2"))
+
+        await service.show(session, onScreen: [2], behind: [1])
+        world.drawGates.release(1)
+        try await eventually("both pages to be translated") { [1, 2].allSatisfy(session.events.isTranslated) }
+
+        #expect(Self.draws(world) == ["draw 1", "draw 2", "draw 1"])
+        // Its text was kept: only the drawing was begun again.
+        #expect(Self.texts(world) == ["text 1", "text 2"])
+    }
+
     @Test func twoReadersShareTheTwoHalves() async throws {
         let world = try await TranslationWorld()
         let service = world.service()

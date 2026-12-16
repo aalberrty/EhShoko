@@ -176,7 +176,7 @@ extension PageTranslationService {
     }
 
     private func startDrawing(_ queue: [PageKey], _ setup: PageTranslationSetup) {
-        guard drawSlot == nil else { return }
+        guard drawSlot == nil else { return giveWayToThePageOnScreen(queue) }
         for key in queue {
             guard var work = sessions[key.session]?.pages[key.index],
                   case let .needsDrawing(translation, bitmap) = work.phase
@@ -203,6 +203,17 @@ extension PageTranslationService {
             work.task = task
             store(work, key)
             drawSlot = Slot(key: key, generation: generation, task: task)
+            return
+        }
+    }
+
+    /// A page that was turned away from can have seconds of painting left: it gives way to a
+    /// page on screen that waits to be drawn, and is drawn again after it.
+    private func giveWayToThePageOnScreen(_ queue: [PageKey]) {
+        guard let slot = drawSlot, !isOnScreen(slot.key) else { return }
+        for key in queue where isOnScreen(key) {
+            guard case .needsDrawing = sessions[key.session]?.pages[key.index]?.phase else { continue }
+            current(slot.key, slot.generation)?.task?.cancel()
             return
         }
     }
@@ -250,8 +261,11 @@ extension PageTranslationService {
     /// A page on screen is what the reader waits for. One ahead stays below the reader's own
     /// work: image decoding and everything the next turn needs.
     private func priority(of key: PageKey) -> TaskPriority {
-        let onScreen = sessions[key.session]?.window.onScreen ?? []
-        return onScreen.contains { $0.index == key.index } ? .userInitiated : .utility
+        isOnScreen(key) ? .userInitiated : .utility
+    }
+
+    private func isOnScreen(_ key: PageKey) -> Bool {
+        sessions[key.session]?.window.onScreen.contains { $0.index == key.index } ?? false
     }
 
     /// Whether a page whose text was just made waits for the second half with its bitmap.
