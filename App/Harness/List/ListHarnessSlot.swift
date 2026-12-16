@@ -1,6 +1,7 @@
 #if DEBUG || HARNESS
 import Dependencies
 import EhCore
+import EhFeatures
 import EhModels
 import SwiftUI
 
@@ -61,6 +62,7 @@ struct ListHarnessSlotView: View {
 
     @Dependency(\.userStore) private var userStore
     @Dependency(\.filterStore) private var filterStore
+    @State private var actions = GalleryActionsModel()
 
     var body: some View {
         content
@@ -73,22 +75,31 @@ struct ListHarnessSlotView: View {
     private var content: some View {
         switch slot {
         case .shelf, .shelfRanked:
-            ShelfListHarnessSlot(
-                feed: ListHarnessFeed.feed(for: galleries, pageSize: slot == .shelfRanked ? pageSize : 0),
-                isRanked: slot == .shelfRanked
-            )
+            ShelfListView(input: input) { EmptyView() }
         case .shelfGrid:
-            ShelfListHarnessSlot(feed: ListHarnessFeed.feed(for: galleries), isRanked: false)
+            ShelfListView(input: input) { EmptyView() }
                 .environment(\.shelfListAlwaysUsesGrid, true)
         case .shelfHome:
             ListHarnessShelfHome(feed: ListHarnessFeed.feed(for: galleries))
-        case .wallLarge, .wallMedium, .wallSmall:
-            WallListHarnessSlot(feed: ListHarnessFeed.feed(for: galleries), isRanked: false)
-        case .wallRanked:
-            WallListHarnessSlot(feed: ListHarnessFeed.feed(for: galleries, pageSize: pageSize), isRanked: true)
+        case .wallLarge, .wallMedium, .wallSmall, .wallRanked:
+            WallListView(input: input) { EmptyView() }
         case .ledger, .ledgerTitles:
-            LedgerListHarnessSlot(feed: ListHarnessFeed.feed(for: galleries))
+            LedgerListView(input: input) { EmptyView() }
+                // The look the Ledger preset comes with.
+                .environment(\.look, .ledger)
         }
+    }
+
+    /// The harness's galleries as one loaded Front Page, or as Toplists with ranks, with the
+    /// menu and the prefetcher as in the app.
+    private var input: ListDesignInput {
+        let isRanked = slot == .shelfRanked || slot == .wallRanked
+        return ListDesignInput(
+            context: isRanked ? .top : .place(.frontpage),
+            feed: ListFeed(ListHarnessFeed.feed(for: galleries, pageSize: isRanked ? pageSize : 0)),
+            controls: ListControls(menu: ListMenuControls(find: true, reload: true)),
+            perform: { _ in }, actions: actions
+        )
     }
 }
 extension EnvironmentValues {
