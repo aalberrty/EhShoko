@@ -1,25 +1,9 @@
 import EhModels
 import SwiftUI
 
-// Ratings through Excluded Uploaders: what the site filters out or highlights.
+// What the site filters out or highlights.
 
-struct RatingsSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: String
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.ratings,
-            description: L10n.Localizable.EhSettingView.Description.ratingsColor
-        ) {
-            LabeledContent(L10n.Localizable.EhSettingView.Title.ratingsColor) {
-                RatingsColorField(text: editor.binding(\.ratingsColor, value))
-            }
-        }
-    }
-}
-
-private struct RatingsColorField: View {
+struct RatingsColorField: View {
     @Binding var text: String
     /// Grows with Dynamic Type so the letters are not clipped.
     @ScaledMetric(relativeTo: .body) private var width: CGFloat = 80
@@ -35,57 +19,6 @@ private struct RatingsColorField: View {
             .padding(.vertical, Tokens.Spacing.xxSmall)
             .background(.fill.tertiary, in: .rect(cornerRadius: Tokens.Radius.field, style: .continuous))
             .frame(width: width)
-    }
-}
-
-struct TagWatchingSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: Float
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.tagWatchingThreshold,
-            description: L10n.Localizable.EhSettingView.Description.tagWatchingThreshold
-        ) {
-            ValueSlider(
-                title: L10n.Localizable.EhSettingView.Title.tagWatchingThreshold,
-                value: editor.binding(\.tagWatchingThreshold, value), range: 0...9999
-            )
-        }
-    }
-}
-
-struct TagFilteringSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: Float
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.tagFilteringThreshold,
-            description: L10n.Localizable.EhSettingView.Description.tagFilteringThreshold
-        ) {
-            ValueSlider(
-                title: L10n.Localizable.EhSettingView.Title.tagFilteringThreshold,
-                value: editor.binding(\.tagFilteringThreshold, value), range: -9999...0
-            )
-        }
-    }
-}
-
-struct FilteredRemovalSection: View, Equatable {
-    let editor: EhSettingEditor
-    let isOn: Bool
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.filteredRemovalCount,
-            description: L10n.Localizable.EhSettingView.Description.filteredRemovalCount
-        ) {
-            Toggle(
-                L10n.Localizable.EhSettingView.Title.showFilteredRemovalCount,
-                isOn: editor.binding(\.showFilteredRemovalCount, isOn)
-            )
-        }
     }
 }
 
