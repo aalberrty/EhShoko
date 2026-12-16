@@ -25,6 +25,15 @@ enum DateFormatters {
         }
     }
 
+    /// Every row of a list page has a date in `DateFormat.publish`, and `DateFormatter` needs a
+    /// third of the page's parsing time for them; as ISO 8601 they cost next to nothing.
+    static func publishDate(_ time: String) -> Date? {
+        try? Date("\(time):00", strategy: iso8601)
+    }
+
+    private static let iso8601 = Date.ISO8601FormatStyle()
+        .year().month().day().dateTimeSeparator(.space).time(includingFractionalSeconds: false)
+
     private static func make(format: String) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.dateFormat = format

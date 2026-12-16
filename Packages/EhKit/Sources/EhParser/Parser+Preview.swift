@@ -8,79 +8,69 @@ extension Parser {
     /// Everything a page of a gallery's preview grid lists: each page's thumbnail and the link
     /// to its viewer page. The detail page is the first preview page, so this reads it too.
     ///
+    /// Thumbnails cut from a sprite sheet come as the sheet's URL with the crop in its query
+    /// (`CombinedPreviewURL`); a page that has any shows only those.
+    ///
     /// - Throws: the gallery's notice (`copyrightClaim`, `expunged`) when the page shows one,
     ///   otherwise `.parseFailed` when the grid is missing.
     public static func parsePreviewPage(doc: HTMLDocument) throws -> PreviewPage {
-        if doc.at_xpath("//div [@id='gdt']") == nil, let notice = parseGalleryNotice(doc: doc) {
-            throw notice
-        }
-        return PreviewPage(previewURLs: try parsePreviewURLs(doc: doc), pageURLs: try parsePageURLs(doc: doc))
-    }
+        guard let grid = doc.at_xpath("//div [@id='gdt']")
+        else { throw parseGalleryNotice(doc: doc) ?? AppError.parseFailed }
 
-    /// Preview thumbnails on a detail page, keyed by 1-based page index.
-    ///
-    /// Sprite-sheet previews come back as the sheet URL with the crop encoded in its query
-    /// (`CombinedPreviewURL`).
-    static func parsePreviewURLs(doc: HTMLDocument) throws -> [Int: URL] {
-        guard let gdtNode = doc.at_xpath("//div [@id='gdt']")
-        else { throw AppError.parseFailed }
+        var combinedURLs = [Int: URL]()
+        var standaloneURLs = [Int: URL]()
+        var pageURLs = [Int: URL]()
+        for link in grid.xpath("//a") {
+            guard let preview = link.at_xpath(".//div[@title and @style]"),
+                  let title = preview["title"], let style = preview["style"],
+                  let index = parseGTX00IndexFromTitle(from: title)
+            else { continue }
 
-        let combinedURLs = parseCombinedPreviewURLs(node: gdtNode)
-        return combinedURLs.isEmpty ? parseStandalonePreviewURLs(node: gdtNode) : combinedURLs
-    }
-
-    private static func parseCombinedPreviewURLs(node: Kanna.XMLElement) -> [Int: URL] {
-        var previewURLs = [Int: URL]()
-
-        for link in node.xpath("//a") {
-            if let divNode = link.at_xpath(".//div[@title and @style]"),
-               let style = divNode["style"],
-               let rangeA = style.range(of: "width:"),
-               let rangeB = style.range(of: "px;height:"),
-               let rangeC = style.range(of: "px;background"),
-               let rangeD = style.range(of: "url("),
-               let rangeE = style.range(of: ") -"),
-               let rangeF = style[rangeE.upperBound...].range(of: "px "),
-               rangeA.upperBound <= rangeB.lowerBound,
-               rangeB.upperBound <= rangeC.lowerBound,
-               rangeD.upperBound <= rangeE.lowerBound,
-               let urlString = style[rangeD.upperBound..<rangeE.lowerBound]
-                   .replacingOccurrences(of: "'", with: "")
-                   .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-               let url = URL(string: urlString),
-               let title = divNode["title"],
-               let index = parseGTX00IndexFromTitle(from: title)
-            {
-                let width = String(style[rangeA.upperBound..<rangeB.lowerBound])
-                let height = String(style[rangeB.upperBound..<rangeC.lowerBound])
-                let offset = String(style[rangeE.upperBound..<rangeF.lowerBound])
-
-                previewURLs[index] = CombinedPreviewURL.url(plainURL: url, width: width, height: height, offset: offset)
+            if let pageURL = link["href"].flatMap(URL.init(string:)) {
+                pageURLs[index] = pageURL
+            }
+            if let url = parseCombinedPreviewURL(style: style) {
+                combinedURLs[index] = url
+            } else if let url = parseStandalonePreviewURL(style: style) {
+                standaloneURLs[index] = url
             }
         }
-        return previewURLs
+        return PreviewPage(previewURLs: combinedURLs.isEmpty ? standaloneURLs : combinedURLs, pageURLs: pageURLs)
     }
 
-    private static func parseStandalonePreviewURLs(node: Kanna.XMLElement) -> [Int: URL] {
-        var previewURLs = [Int: URL]()
+    /// `width:100px;height:142px;background:transparent url(…) -200px 0 no-repeat`
+    private static func parseCombinedPreviewURL(style: String) -> URL? {
+        guard let rangeA = style.range(of: "width:"),
+              let rangeB = style.range(of: "px;height:"),
+              let rangeC = style.range(of: "px;background"),
+              let rangeD = style.range(of: "url("),
+              let rangeE = style.range(of: ") -"),
+              let rangeF = style[rangeE.upperBound...].range(of: "px "),
+              rangeA.upperBound <= rangeB.lowerBound,
+              rangeB.upperBound <= rangeC.lowerBound,
+              rangeD.upperBound <= rangeE.lowerBound,
+              let url = parseQuotedURL(style[rangeD.upperBound..<rangeE.lowerBound])
+        else { return nil }
+        return CombinedPreviewURL.url(
+            plainURL: url,
+            width: String(style[rangeA.upperBound..<rangeB.lowerBound]),
+            height: String(style[rangeB.upperBound..<rangeC.lowerBound]),
+            offset: String(style[rangeE.upperBound..<rangeF.lowerBound])
+        )
+    }
 
-        for link in node.xpath("//a") {
-            if let divNode = link.at_xpath(".//div[@title and @style]"),
-               let style = divNode["style"],
-               let rangeA = style.range(of: "url("),
-               let rangeB = style.range(of: ")"),
-               rangeA.upperBound <= rangeB.lowerBound,
-               let urlString = style[rangeA.upperBound..<rangeB.lowerBound]
-                   .replacingOccurrences(of: "'", with: "")
-                   .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-               let url = URL(string: urlString),
-               let title = divNode["title"],
-               let index = parseGTX00IndexFromTitle(from: title)
-            {
-                previewURLs[index] = url
-            }
-        }
-        return previewURLs
+    private static func parseStandalonePreviewURL(style: String) -> URL? {
+        guard let rangeA = style.range(of: "url("),
+              let rangeB = style.range(of: ")"),
+              rangeA.upperBound <= rangeB.lowerBound
+        else { return nil }
+        return parseQuotedURL(style[rangeA.upperBound..<rangeB.lowerBound])
+    }
+
+    private static func parseQuotedURL(_ text: Substring) -> URL? {
+        text.replacingOccurrences(of: "'", with: "")
+            .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
+            .flatMap(URL.init(string:))
     }
 
     /// `"Page 12: name.jpg"` → `12`.
@@ -111,28 +101,6 @@ extension Parser {
 // MARK: Image page
 
 extension Parser {
-    /// Links to the viewer pages (`/s/…`, legacy "thumbnail URLs") on a detail page, keyed by
-    /// 1-based index.
-    static func parsePageURLs(doc: HTMLDocument) throws -> [Int: URL] {
-        var pageURLs = [Int: URL]()
-
-        guard let gdtNode = doc.at_xpath("//div [@id='gdt']")
-        else { throw AppError.parseFailed }
-
-        for aLink in gdtNode.xpath("a") {
-            guard let href = aLink["href"],
-                  let pageURL = URL(string: href),
-                  let divNode = aLink.at_xpath(".//div[@title and @style]"),
-                  let title = divNode["title"],
-                  let index = parseGTX00IndexFromTitle(from: title)
-            else { continue }
-
-            pageURLs[index] = pageURL
-        }
-
-        return pageURLs
-    }
-
     /// The `nl` value of an image page's "Reload broken image" link.
     public static func parseSkipServerIdentifier(doc: HTMLDocument) throws -> String {
         guard let text = doc.at_xpath("//div [@id='i6']")?.at_xpath("//a [@id='loadfail']")?["onclick"],
@@ -146,7 +114,7 @@ extension Parser {
     /// passed through so results can be collected.
     public static func parseGalleryNormalImageURL(doc: HTMLDocument, index: Int) throws -> (Int, URL, URL?) {
         guard let i3Node = doc.at_xpath("//div [@id='i3']"),
-              let imageURLString = i3Node.at_css("img")?["src"],
+              let imageURLString = i3Node.at_xpath("//img")?["src"],
               let imageURL = URL(string: imageURLString)
         else { throw AppError.parseFailed }
 

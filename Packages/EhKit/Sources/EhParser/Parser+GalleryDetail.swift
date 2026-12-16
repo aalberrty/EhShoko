@@ -183,7 +183,7 @@ enum DetailParser {
     }
 
     static func parseCoverURL(node: Kanna.XMLElement?) throws -> URL {
-        guard let coverHTML = node?.at_xpath("//div [@id='gd1']")?.innerHTML,
+        guard let coverHTML = node?.at_xpath("//div [@id='gd1']")?.toHTML,
               let rangeA = coverHTML.range(of: "url("), let rangeB = coverHTML.range(of: ")"),
               rangeA.upperBound <= rangeB.lowerBound,
               let url = URL(string: .init(coverHTML[rangeA.upperBound..<rangeB.lowerBound]))
@@ -267,15 +267,14 @@ enum DetailParser {
         var infoPanel = Array(repeating: "", count: 8)
         for gddLink in object {
             guard let gdt1Text = gddLink.at_xpath("//td [@class='gdt1']")?.text,
-                  let gdt2Text = gddLink.at_xpath("//td [@class='gdt2']")?.text
+                  let gdt2Node = gddLink.at_xpath("//td [@class='gdt2']"), let gdt2Text = gdt2Node.text
             else { continue }
-            let aHref = gddLink.at_xpath("//td [@class='gdt2']")?.at_xpath("//a")?["href"]
 
             if gdt1Text.contains("Posted") {
                 infoPanel[0] = gdt2Text
             }
             if gdt1Text.contains("Parent") {
-                infoPanel[1] = aHref ?? "None"
+                infoPanel[1] = gdt2Node.at_xpath("//a")?["href"] ?? "None"
             }
             if gdt1Text.contains("Visible") {
                 infoPanel[2] = gdt2Text

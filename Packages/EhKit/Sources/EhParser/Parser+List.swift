@@ -66,17 +66,16 @@ enum ListParser {
     static func parseMinimalModeGalleries(doc: HTMLDocument, parsesTags: Bool) -> [Gallery] {
         var galleries = [Gallery]()
         for link in doc.xpath("//tr") {
-            let gltmNode = link.at_xpath("//div [@class='gltm']")
-            let tags = (try? parseGalleryTags(node: gltmNode)) ?? []
-            guard let gl2mNode = link.at_xpath("//td [@class='gl2m']"),
-                  let gl3mNode = link.at_xpath("//td [@class='gl3m glname']"),
+            guard let gl2mNode = link.descendant("td", class: "gl2m"),
+                  let gl3mNode = link.descendant("td", class: "gl3m glname"),
                   let panel = try? parseThumbnailPanel(node: gl2mNode),
                   let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: gl3mNode)
             else { continue }
+            let tagsNode = parsesTags ? link.descendant("div", class: "gltm") : nil
             galleries.append(
                 makeGallery(
                     title: galleryTitle, url: galleryURL, panel: panel,
-                    tags: parsesTags ? tags : [], uploader: try? parseUploader(node: link)
+                    tags: (try? parseGalleryTags(node: tagsNode)) ?? [], uploader: try? parseUploader(node: link)
                 )
             )
         }
@@ -86,8 +85,8 @@ enum ListParser {
     static func parseCompactModeGalleries(doc: HTMLDocument) -> [Gallery] {
         var galleries = [Gallery]()
         for link in doc.xpath("//tr") {
-            guard let gl2cNode = link.at_xpath("//td [@class='gl2c']"),
-                  let gl3cNode = link.at_xpath("//td [@class='gl3c glname']"),
+            guard let gl2cNode = link.descendant("td", class: "gl2c"),
+                  let gl3cNode = link.descendant("td", class: "gl3c glname"),
                   let panel = try? parseThumbnailPanel(node: gl2cNode),
                   let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: gl3cNode)
             else { continue }
@@ -105,7 +104,7 @@ enum ListParser {
     static func parseExtendedModeGalleries(doc: HTMLDocument) -> [Gallery] {
         var galleries = [Gallery]()
         for link in doc.xpath("//tr") {
-            guard let gl3eSiblingNode = link.at_xpath("//div [@class='gl3e']")?.nextSibling,
+            guard let gl3eSiblingNode = link.descendant("div", class: "gl3e")?.nextSibling,
                   let panel = try? parseThumbnailPanel(node: link),
                   let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: gl3eSiblingNode)
             else { continue }
@@ -123,7 +122,7 @@ enum ListParser {
     static func parseThumbnailModeGalleries(doc: HTMLDocument) -> [Gallery] {
         var galleries = [Gallery]()
         for link in doc.xpath("//div [@class='gl1t']") {
-            let gl6tNode = link.at_xpath("//div [@class='gl6t']")
+            let gl6tNode = link.descendant("div", class: "gl6t")
             guard let panel = try? parseThumbnailPanel(node: link),
                   let (galleryTitle, galleryURL) = try? parseGalleryTitle(node: link)
             else { continue }
@@ -195,38 +194,38 @@ extension ListParser {
         var tmpPageCount: Int?
         var uploader: String?
 
-        for div in node.xpath("//div") {
-            if let imgNode = div.at_css("img"),
+        for div in node.descendants("div") {
+            if let imgNode = div.descendant("img"),
                let urlString = imgNode["data-src"] ?? imgNode["src"], let url = URL(string: urlString),
-               [SiteImageURL.torrentDownload, SiteImageURL.torrentDownloadInvalid]
-                .contains(where: { $0 == urlString }) == false, imgNode["alt"] != "T"
+               urlString != SiteImageURL.torrentDownload, urlString != SiteImageURL.torrentDownloadInvalid,
+               imgNode["alt"] != "T"
             {
                 tmpCoverURL = url
             }
-            if let rawValue = div.text, let category = EhModels.Category(rawValue: rawValue) {
+            guard let text = div.text else { continue }
+            if let category = EhModels.Category(rawValue: text) {
                 tmpCategory = category
             }
-            if let onClick = div["onclick"], !onClick.isEmpty, let dateString = div.text,
-               let date = try? Parser.parseDate(time: dateString, format: DateFormat.publish)
+            if div["onclick"]?.isEmpty == false,
+               let date = try? Parser.parseDate(time: text, format: DateFormat.publish)
             {
                 tmpPublishedDate = date
             }
-            if let components = div.text?.split(separator: " "), components.count == 2,
-               ["page", "pages"].contains(components[1]), let pageCount = Int(components[0])
-            {
+            let words = text.split(separator: " ", maxSplits: 2)
+            if words.count == 2, ["page", "pages"].contains(words[1]), let pageCount = Int(words[0]) {
                 tmpPageCount = pageCount
             }
             // Extended display mode uses this
-            if let aLink = div.at_xpath("//a"), aLink["href"]?.contains("uploader") == true {
+            if let aLink = div.descendant("a"), aLink["href"]?.contains("uploader") == true {
                 uploader = aLink.text
-            } else if div.text == "(Disowned)" {
-                uploader = div.text
+            } else if text == "(Disowned)" {
+                uploader = text
             }
         }
 
         guard let coverURL = tmpCoverURL,
               let category = tmpCategory,
-              let (rating, _, _) = try? Parser.parseRating(node: node),
+              let (rating, _) = try? Parser.parseStars(node: node),
               let publishedDate = tmpPublishedDate,
               let pageCount = tmpPageCount
         else { throw AppError.parseFailed }
@@ -248,12 +247,12 @@ extension ListParser {
             return (title, url)
         }
 
-        for glink in node.xpath("//div") where glink.className?.contains("glink") == true {
+        for glink in node.descendants("div") where glink.className?.contains("glink") == true {
             if let result = try? findTitle(glink: glink) {
                 return result
             }
         }
-        for glink in node.xpath("//span") where glink.className?.contains("glink") == true {
+        for glink in node.descendants("span") where glink.className?.contains("glink") == true {
             if let result = try? findTitle(glink: glink) {
                 return result
             }
@@ -264,7 +263,7 @@ extension ListParser {
     static func parseGalleryTags(node: Kanna.XMLElement?) throws -> [GalleryTag] {
         guard let node = node else { throw AppError.parseFailed }
         var tags = [GalleryTag]()
-        for tagLink in node.xpath("//div")
+        for tagLink in node.descendants("div")
         where ["gt", "gtl"].contains(tagLink.className) && tagLink["title"]?.isEmpty == false {
             guard let titleComponents = tagLink["title"]?.split(separator: ":"),
                   titleComponents.count == 2
@@ -301,16 +300,15 @@ extension ListParser {
 
     static func parseUploader(node: Kanna.XMLElement) throws -> String {
         var tmpUploader: String?
-        for link in node.xpath("//td") where link.className?.contains("glhide") == true {
-            for divLink in link.xpath("//div")
-            where ["page", "pages"].contains(where: { divLink.text?.contains($0) != false }) == false {
-                if let aLink = divLink.at_xpath("//a"),
-                   aLink["href"]?.contains("uploader") == true,
+        for link in node.descendants("td") where link.className?.contains("glhide") == true {
+            for divLink in link.descendants("div") {
+                guard let text = divLink.text, !text.contains("page") else { continue }
+                if let aLink = divLink.descendant("a"), aLink["href"]?.contains("uploader") == true,
                    let aText = aLink.text
                 {
                     tmpUploader = aText
-                } else if divLink.text == "(Disowned)" {
-                    tmpUploader = divLink.text
+                } else if text == "(Disowned)" {
+                    tmpUploader = text
                 }
             }
         }
@@ -341,11 +339,13 @@ extension ListParser {
 
     /// The favourited date in the row of a gallery's `posted_<gid>` node, if the row shows one.
     static func parseFavoritedDate(near node: Kanna.XMLElement) -> Date? {
-        guard let row = node.at_xpath("ancestor::tr[1]") else { return nil }
+        var ancestor = node.parent
+        while let element = ancestor, element.tagName != "tr" { ancestor = element.parent }
+        guard let row = ancestor else { return nil }
         let text: String?
-        if let cell = row.at_xpath(".//td[contains(concat(' ', @class, ' '), ' glfav ')]") {
+        if let cell = row.descendants("td").first(where: { $0.className?.split(separator: " ").contains("glfav") == true }) {
             // Compact splits the date and the time into two paragraphs.
-            let paragraphs = cell.xpath("./p").compactMap(\.text)
+            let paragraphs = cell.children.filter { $0.tagName == "p" }.compactMap(\.text)
             text = paragraphs.isEmpty ? cell.text : paragraphs.joined(separator: " ")
         } else {
             text = row.at_xpath(".//p[normalize-space(.)='Favorited:']/following-sibling::p[1]")?.text
