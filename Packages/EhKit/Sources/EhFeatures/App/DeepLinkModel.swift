@@ -82,6 +82,7 @@ public final class DeepLinkModel {
         let link = EhURL.resolvingAppScheme(link)
         guard EhURL.isHandleable(link), let gid = EhURL.galleryID(of: link) else { return }
         let url = LinkRedirection(settings: settings).redirect(link)
+        async let found = resolve(url, gid: gid)
         if router.presentedGallery != nil {
             // Let the current sheet finish dismissing before presenting the next one.
             router.dismissPresentedGallery()
@@ -91,7 +92,7 @@ public final class DeepLinkModel {
                 return
             }
         }
-        guard let gallery = await resolve(url, gid: gid) else { return }
+        guard let gallery = await found else { return }
 
         let analysis = EhURL.analyze(url)
         if let page = analysis.pageIndex {
