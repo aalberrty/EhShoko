@@ -48,7 +48,7 @@ struct ShelfContinueShelf: View {
                     .buttonStyle(.plain)
                     // On the button, which is the one element VoiceOver reads for the card.
                     .accessibilityLabel(item.title.core)
-                    .accessibilityValue(ShelfContinueCard.accessibilityValue(of: item))
+                    .accessibilityValue(item.progressText)
                     .accessibilityHint(L10n.Localizable.Shell.Continue.reading)
                 }
             }
@@ -88,7 +88,7 @@ struct ShelfContinueCard: View {
                     .lookTitleDesign()
                     .foregroundStyle(look.label)
                     .lineLimit(2)
-                if let credit = item.title.shelfCredit {
+                if let credit = item.title.dottedCredit {
                     Text(credit)
                         .font(.caption)
                         .foregroundStyle(look.secondaryLabel)
@@ -96,7 +96,7 @@ struct ShelfContinueCard: View {
                 }
                 Spacer(minLength: 4)
                 HStack(spacing: 8) {
-                    ShelfProgressBar(fraction: item.fraction)
+                    ContinueProgressBar(fraction: item.fraction)
                     Text(L10n.Localizable.Gallery.Continue.short(item.page, item.pageCount))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(look.secondaryLabel)
@@ -111,35 +111,6 @@ struct ShelfContinueCard: View {
         .frame(width: Self.width, height: height, alignment: .topLeading)
         .background(look.surface, in: shape)
         .contentShape(shape)
-    }
-
-    /// "Page 87 of 212 · 41%".
-    static func accessibilityValue(of item: ContinueItem) -> String {
-        L10n.Localizable.Shell.Continue.progress(item.page, item.pageCount, Int((item.fraction * 100).rounded()))
-    }
-}
-
-/// A 4 pt bar: the share read in the tint over the look's fill. The fill is a shape that takes
-/// its width from the bar's own bounds, so nothing measures the layout.
-private struct ShelfProgressBar: View {
-    let fraction: Double
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Capsule()
-            .fill(look.fill2)
-            .overlay { ShelfProgressFill(fraction: fraction).fill(.tint) }
-            .frame(height: 4)
-    }
-}
-
-private nonisolated struct ShelfProgressFill: Shape {
-    let fraction: Double
-
-    func path(in rect: CGRect) -> Path {
-        let width = rect.width * min(max(fraction, 0), 1)
-        let filled = CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height)
-        return Path(roundedRect: filled, cornerRadius: rect.height / 2)
     }
 }
 
@@ -173,18 +144,5 @@ private struct ShelfContinuePlaceholders: View {
         .clipped()
         .shimmering()
         .accessibilityHidden(true)
-    }
-}
-
-extension ParsedTitle {
-    /// "Circle · Artist, Artist", as Shelf writes a credit; `nil` when the title names neither.
-    fileprivate var shelfCredit: String? {
-        let names = artists.joined(separator: ", ")
-        switch (circle, names.isEmpty) {
-        case (let circle?, false): return "\(circle) · \(names)"
-        case (let circle?, true): return circle
-        case (nil, false): return names
-        case (nil, true): return nil
-        }
     }
 }

@@ -10,16 +10,9 @@ nonisolated struct ListContext: Hashable, Sendable {
     var title: String
     /// Toplists only: what the period control offers, in order. The Top tab offers Popular
     /// first; the Toplists place offers the four periods.
-    var rankedChoices: [RankedChoice]
+    var rankedChoices: [RankedChoice] = []
     /// Who draws the list's title and its heading line.
-    var heading: ListHeading
-
-    init(kind: ListKind, title: String, rankedChoices: [RankedChoice] = [], heading: ListHeading = .list) {
-        self.kind = kind
-        self.title = title
-        self.rankedChoices = rankedChoices
-        self.heading = heading
-    }
+    var heading: ListHeading = .list
 
     /// Whether the list puts its own title in the top bar.
     var showsTitle: Bool { heading == .list }

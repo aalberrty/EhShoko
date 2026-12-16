@@ -135,7 +135,7 @@ private struct LedgerIndexPageQuickSearches: View {
         let words = model.quickSearches
         if !words.isEmpty {
             LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-                LedgerIndexEditButton(action: edit)
+                EditLink(action: edit)
             }
             .ledgerIndexPageHeader()
             ForEach(words) { word in

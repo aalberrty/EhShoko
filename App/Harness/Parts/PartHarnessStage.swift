@@ -85,15 +85,15 @@ private struct PartHarnessCommandStack: View {
     let model: PartHarnessModel
     let router: AppRouter
 
-    @State private var search = CommandBarSearch()
+    @State private var searchScope: SearchScope?
 
     var body: some View {
         stack
-            .searchSurfaceCover(scope: $search.scope, over: router.home)
+            .searchSurfaceCover(scope: $searchScope, over: router.home)
             .onAppear {
                 // The search part opens on the surface, in the scope asked for.
                 if model.options.part == .search {
-                    search.scope = model.options.scope
+                    searchScope = model.options.scope
                 }
             }
     }
@@ -101,7 +101,7 @@ private struct PartHarnessCommandStack: View {
     @ViewBuilder
     private var stack: some View {
         let bar: (BarControl?, @escaping (BarAction) -> Void) -> CommandBar = { control, perform in
-            CommandBar(router: router, control: control, perform: perform) { search.scope = $0 }
+            CommandBar(router: router, control: control, perform: perform) { searchScope = $0 }
         }
         if model.options.part == .start {
             HomeStackHost(router: router.home, hasBar: true, bar: bar)

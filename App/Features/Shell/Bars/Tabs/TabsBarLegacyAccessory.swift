@@ -81,17 +81,12 @@ private struct TabsBarLegacyCapsuleHost: ViewModifier {
         }
     }
 
-    /// What the accessory host of the later systems decides (`TabsBarAccessoryHost`), for this
-    /// tab: on while something is in progress and the top screen keeps the tab bar, off beside
-    /// a side gallery, while Ledger's Index column shows Continue itself (on while the Index
-    /// is hidden), on the search surface, and while a keyboard is up.
     private var isVisible: Bool {
-        guard continueModel.first != nil, !edge.isKeyboardUp else { return false }
-        let stack = appRouter.stack(for: tab)
-        let showsSearchSurface = tab == .search && stack.isAtRoot
-        let showsLeadingColumn = tab == .home && StartStructure.hasLeadingColumn(settings)
-            && StartStructure.leadingColumnFits(width: sizeClass, height: heightClass) && !stack.isLeadingColumnHidden
-        return !stack.hidesBrowseChrome && stack.sideGallery == nil && !showsSearchSurface && !showsLeadingColumn
+        continueModel.first != nil && !edge.isKeyboardUp && appRouter.showsContinue(
+            in: tab,
+            hasLeadingColumn: StartStructure.hasLeadingColumn(settings)
+                && StartStructure.leadingColumnFits(width: sizeClass, height: heightClass)
+        )
     }
 }
 

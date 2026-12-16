@@ -19,14 +19,7 @@ nonisolated struct DockContent: Equatable, Sendable {
     var trailing: DockTrailing?
     /// Whether the Favourite tip points at `leading` (`README.md` section 5.4). The gallery
     /// page sets it; a dock with only a pill has nothing to point at.
-    var anchorsFavoriteTip: Bool
-
-    init(leading: DockItem? = nil, primary: DockItem, trailing: DockTrailing? = nil, anchorsFavoriteTip: Bool = false) {
-        self.leading = leading
-        self.primary = primary
-        self.trailing = trailing
-        self.anchorsFavoriteTip = anchorsFavoriteTip
-    }
+    var anchorsFavoriteTip: Bool = false
 
     /// A dock with only the pill, such as Comments' "Write a comment".
     static func pill(_ item: DockItem) -> DockContent {
@@ -50,29 +43,13 @@ nonisolated struct DockItem: Equatable, Sendable {
     /// What a long press offers: Favourite's folder menu. `nil` for none.
     var menu: DockMenu?
     /// `false` greys the button out and ignores taps.
-    var isEnabled: Bool
+    var isEnabled: Bool = true
     /// Drawn at reduced emphasis but still tappable: an action that needs an account, whose
     /// tap asks the user to sign in.
-    var isDimmed: Bool
+    var isDimmed: Bool = false
     /// On the pill: the gallery whose reader it opens. The dock marks the pill as where that
     /// reader zooms out of (`readerSource(.dock(gid:))`); `nil` for a pill that opens no reader.
     var readerGalleryID: String?
-
-    init(
-        title: String, detail: String? = nil, spokenDetail: String? = nil, systemImage: String? = nil,
-        action: DockAction,
-        menu: DockMenu? = nil, isEnabled: Bool = true, isDimmed: Bool = false, readerGalleryID: String? = nil
-    ) {
-        self.title = title
-        self.detail = detail
-        self.spokenDetail = spokenDetail
-        self.systemImage = systemImage
-        self.action = action
-        self.menu = menu
-        self.isEnabled = isEnabled
-        self.isDimmed = isDimmed
-        self.readerGalleryID = readerGalleryID
-    }
 }
 
 /// What follows the pill.
@@ -108,11 +85,6 @@ nonisolated struct DockMenuSection: Equatable, Sendable {
     /// A heading over the group, or `nil`.
     var title: String?
     var entries: [DockMenuEntry]
-
-    init(title: String? = nil, entries: [DockMenuEntry]) {
-        self.title = title
-        self.entries = entries
-    }
 }
 
 nonisolated struct DockMenuEntry: Equatable, Sendable, Identifiable {
@@ -120,24 +92,12 @@ nonisolated struct DockMenuEntry: Equatable, Sendable, Identifiable {
     var systemImage: String?
     var action: DockAction
     /// Shown with a checkmark: the folder a favourite is in.
-    var isSelected: Bool
-    var isEnabled: Bool
+    var isSelected: Bool = false
+    var isEnabled: Bool = true
     /// Drawn in red: Remove from favourites.
-    var isDestructive: Bool
+    var isDestructive: Bool = false
 
     var id: DockAction { action }
-
-    init(
-        title: String, systemImage: String? = nil, action: DockAction,
-        isSelected: Bool = false, isEnabled: Bool = true, isDestructive: Bool = false
-    ) {
-        self.title = title
-        self.systemImage = systemImage
-        self.action = action
-        self.isSelected = isSelected
-        self.isEnabled = isEnabled
-        self.isDestructive = isDestructive
-    }
 }
 
 /// What a dock button or menu entry asks the gallery page to do. The page performs it; the dock
@@ -157,7 +117,4 @@ nonisolated enum DockAction: Hashable, Sendable {
     case torrents
     case galleryInfos
     case similarGalleries
-    case share
-    /// An action only one design offers, named by that design.
-    case other(String)
 }

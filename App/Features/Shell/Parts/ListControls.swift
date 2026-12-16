@@ -21,13 +21,7 @@ nonisolated struct ListControls: Equatable, Sendable {
     var primary: ListPrimaryControl?
     /// "Find in this list" was chosen: the design shows the find field above its rows, bound
     /// to `ListFeed.findText`.
-    var isFinding: Bool
-
-    init(menu: ListMenuControls, primary: ListPrimaryControl? = nil, isFinding: Bool = false) {
-        self.menu = menu
-        self.primary = primary
-        self.isFinding = isFinding
-    }
+    var isFinding: Bool = false
 }
 
 nonisolated enum ListPrimaryControl: Equatable, Sendable {

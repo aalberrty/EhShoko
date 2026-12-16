@@ -49,20 +49,6 @@ extension LedgerIndexSectionHeader where Trailing == EmptyView {
     }
 }
 
-/// "Edit" beside QUICK SEARCHES: opens the existing editor.
-///
-/// It is the system's Edit button, whose label the system translates; the app has no string
-/// of its own for the word. The button never enters an editing state here: switching to
-/// editing is taken as the tap.
-struct LedgerIndexEditButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        EditButton()
-            .environment(\.editMode, Binding(get: { .inactive }, set: { if $0.isEditing { action() } }))
-    }
-}
-
 // MARK: Continue
 
 /// The Continue card: the gallery read last, where it was left, and a tap to go on reading.
@@ -97,7 +83,7 @@ struct LedgerIndexContinueCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.Localizable.Shell.Continue.reading)
-        .accessibilityValue("\(item.title.core), \(progressText)")
+        .accessibilityValue(item.spokenProgress)
     }
 
     private var content: some View {
@@ -114,7 +100,7 @@ struct LedgerIndexContinueCard: View {
                     .font(isCompact ? .subheadline.weight(.semibold) : .headline)
                     .lookTitleDesign()
                     .foregroundStyle(look.label)
-                Text(progressText)
+                Text(item.progressText)
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(look.secondaryLabel)
@@ -143,9 +129,5 @@ struct LedgerIndexContinueCard: View {
         }
         .frame(height: 3)
         .accessibilityHidden(true)
-    }
-
-    private var progressText: String {
-        L10n.Localizable.Shell.Continue.progress(item.page, item.pageCount, Int((item.fraction * 100).rounded()))
     }
 }

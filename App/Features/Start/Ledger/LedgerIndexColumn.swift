@@ -151,7 +151,7 @@ private struct LedgerIndexColumnQuickSearches: View {
                 }
             } header: {
                 LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-                    LedgerIndexEditButton(action: edit)
+                    EditLink(action: edit)
                 }
             }
         }

@@ -48,7 +48,7 @@ struct ShellPresentations: ViewModifier {
                 if let request { lastRead = request.gallery }
             }
             .modifier(ExperienceOfferSlot(offer: model.experienceOffer, router: router))
-            .hud(linkHUD)
+            .hud(linkHUD) { model.links.progress = nil }
             .sensoryFeedback(.impact(weight: .light), trigger: router.presentedGallery?.gid) { _, new in new != nil }
             .task(id: model.links.request) { await model.links.handleRequest() }
             .task(id: model.activationRequest) { await model.performActivationWork() }
@@ -101,17 +101,12 @@ struct ShellPresentations: ViewModifier {
     }
 
     /// Progress of a link being opened; the error HUD clears itself.
-    private var linkHUD: Binding<HUDConfiguration?> {
-        Binding(
-            get: {
-                switch model.links.progress {
-                case .loading: .loading
-                case .failed: .error
-                case nil: nil
-                }
-            },
-            set: { if $0 == nil { model.links.progress = nil } }
-        )
+    private var linkHUD: HUDConfiguration? {
+        switch model.links.progress {
+        case .loading: .loading
+        case .failed: .error
+        case nil: nil
+        }
     }
 }
 

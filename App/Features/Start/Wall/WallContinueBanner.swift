@@ -20,18 +20,11 @@ struct WallContinueBanner: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.Localizable.Shell.Continue.reading)
-            .accessibilityValue(Self.accessibilityValue(of: item))
+            .accessibilityValue(item.spokenProgress)
             .padding(.horizontal, 6)
             .padding(.top, 6)
             .padding(.bottom, 8)
         }
-    }
-
-    /// The title and how far into it reading is: "…, Page 87 of 212 · 41%".
-    private static func accessibilityValue(of item: ContinueItem) -> String {
-        let percent = Int((item.fraction * 100).rounded())
-        return [item.title.core, L10n.Localizable.Shell.Continue.progress(item.page, item.pageCount, percent)]
-            .joined(separator: ", ")
     }
 }
 
@@ -88,21 +81,16 @@ private struct WallContinueBannerContent: View {
             // At the accessibility sizes the count goes under the bar, which keeps its width.
             if isLarge {
                 VStack(alignment: .leading, spacing: 4) {
-                    progress
+                    ContinueProgressBar(fraction: item.fraction)
                     count
                 }
             } else {
                 HStack(spacing: 8) {
-                    progress
+                    ContinueProgressBar(fraction: item.fraction)
                     count
                 }
             }
         }
-    }
-
-    private var progress: some View {
-        WallProgressBar(fraction: item.fraction, track: look.fill2, fill: tint)
-            .frame(height: 4)
     }
 
     /// "87 / 212".
@@ -117,40 +105,5 @@ private struct WallContinueBannerContent: View {
 
     private var isLarge: Bool {
         dynamicTypeSize.isAccessibilitySize
-    }
-}
-
-/// A thin bar filled to `fraction`, both ends rounded. A layout rather than a geometry reader:
-/// the fill takes its share of whatever width the bar is given.
-private struct WallProgressBar: View {
-    let fraction: Double
-    let track: Color
-    let fill: Color
-
-    var body: some View {
-        WallFractionLayout(fraction: min(max(fraction, 0), 1)) {
-            Capsule().fill(track)
-            Capsule().fill(fill)
-        }
-    }
-}
-
-/// Places its first subview across the whole width and its second across `fraction` of it,
-/// from the leading edge.
-private struct WallFractionLayout: Layout {
-    let fraction: Double
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions(by: .zero)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (index, subview) in subviews.enumerated() {
-            let width = index == 0 ? bounds.width : bounds.width * fraction
-            subview.place(
-                at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
-                proposal: ProposedViewSize(width: width, height: bounds.height)
-            )
-        }
     }
 }
