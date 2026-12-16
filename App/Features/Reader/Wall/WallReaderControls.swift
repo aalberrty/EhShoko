@@ -17,7 +17,7 @@ struct WallReaderControls: View {
 
     @Environment(SettingsStore.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var frame = WallReaderFrame()
+    @State private var shape = ReaderScreenShape()
 
     var body: some View {
         let isShown = model.showsPanel
@@ -36,16 +36,16 @@ struct WallReaderControls: View {
 
                 WallReaderBottom(
                     model: model, isReversed: direction == .rightToLeft,
-                    offersDualPage: frame.isLandscape && direction != .vertical
+                    offersDualPage: shape.isLandscape && direction != .vertical
                 )
-                .padding(.bottom, frame.clusterBottom)
+                .padding(.bottom, shape.bottom(inset: WallReaderMetrics.clusterReach))
                 .offset(y: isShown ? 0 : slide)
             }
         }
         // The cluster sits where the command bar does, partly below the safe area, so it
         // measures from the screen's edge.
         .ignoresSafeArea(.container, edges: .bottom)
-        .onGeometryChange(for: WallReaderFrame.self) { WallReaderFrame($0) } action: { frame = $0 }
+        .onGeometryChange(for: ReaderScreenShape.self) { ReaderScreenShape($0) } action: { shape = $0 }
         .animation(.smooth(duration: 0.3), value: isShown)
         // Before the first scrub, which loads thumbnails for as many pages as this says.
         .onAppear { model.previewStripLength = WallReaderMetrics.filmLength }
@@ -103,21 +103,4 @@ nonisolated enum WallReaderMetrics {
     static let filmLength = 11
     /// How far Close and the cluster slide while they fade in and out.
     static let slide: CGFloat = 32
-}
-
-/// What the controls take from the screen's shape: whether it is wider than tall, and how far
-/// the cluster stands from the bottom edge. Changes only when the screen turns.
-nonisolated struct WallReaderFrame: Equatable {
-    var isLandscape = false
-    var clusterBottom: CGFloat = WallReaderMetrics.clusterReach
-
-    init() {}
-
-    init(_ geometry: GeometryProxy) {
-        isLandscape = geometry.size.width > geometry.size.height
-        let safeBottom = geometry.safeAreaInsets.bottom
-        clusterBottom = safeBottom > 0
-            ? max(safeBottom - WallReaderMetrics.clusterReach, WallReaderMetrics.clusterReach)
-            : WallReaderMetrics.clusterReach
-    }
 }

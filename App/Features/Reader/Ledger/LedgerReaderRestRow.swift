@@ -16,7 +16,12 @@ struct LedgerRestRow: View {
             // the hierarchy for a gallery in another language.
             LedgerTranslateSlot(model: model)
             LedgerRetryFailedButton(model: model)
-            LedgerAutoPlayButton(model: model, sheet: sheet)
+            ReaderAutoPlayMenu(model: model) {
+                sheet.setAutoPlay($0, of: model)
+            } label: { isOn in
+                LedgerRoundLabel(symbol: "timer", isOn: isOn)
+            }
+            .ledgerControlName(L10n.Localizable.Reader.autoplay, symbol: "timer")
             Button {
                 model.showSettings()
             } label: {
@@ -79,36 +84,6 @@ private struct LedgerRetryFailedButton: View {
             )
             .transition(.opacity)
         }
-    }
-}
-
-/// Auto-play's intervals in a menu, as in v3. While it turns pages the button is lit.
-private struct LedgerAutoPlayButton: View {
-    let model: ReaderModel
-    let sheet: LedgerSheetState
-
-    var body: some View {
-        let policy = model.autoPlay
-        Menu {
-            // The section gives the menu its heading, as in v3.
-            Section(L10n.Localizable.Reader.autoplay) {
-                Picker(L10n.Localizable.Reader.autoplay, selection: selection) {
-                    ForEach(ReaderAutoPlayPolicy.allCases) { policy in
-                        Text(policy.localizedName).tag(policy)
-                    }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
-        } label: {
-            LedgerRoundLabel(symbol: "timer", isOn: policy != .off)
-        }
-        .ledgerControlName(L10n.Localizable.Reader.autoplay, symbol: "timer")
-        .accessibilityValue(policy.seconds.map { L10n.Localizable.Reader.Autoplay.every($0) } ?? policy.localizedName)
-    }
-
-    private var selection: Binding<ReaderAutoPlayPolicy> {
-        Binding(get: { model.autoPlay }, set: { sheet.setAutoPlay($0, of: model) })
     }
 }
 

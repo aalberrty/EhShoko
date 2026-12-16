@@ -64,9 +64,6 @@ final class ReaderEngineProxy {
 
     init() {}
 
-    /// The page the reader is on, or `nil` while there is no reader.
-    var currentPage: Int? { engine?.currentPage }
-
     /// Goes to a page (1-based).
     func scrollToPage(_ page: Int, animated: Bool = false) {
         guard let engine else {
@@ -86,13 +83,6 @@ final class ReaderEngineProxy {
     /// Tells the engine that a page's state or aspect ratio changed. Also retries a failed image.
     func reloadPage(_ page: Int) {
         engine?.reloadPage(page)
-    }
-
-    func reloadPages(_ pages: some Sequence<Int>) {
-        guard let engine else { return }
-        for page in pages {
-            engine.reloadPage(page)
-        }
     }
 
     /// Tells the engine that the page count or everything about the pages changed.

@@ -7,6 +7,16 @@ import EhFeatures
 
 private typealias Strings = L10n.Localizable.Reader.Translate
 
+extension ReaderTranslationDisplayMode {
+    var localizedName: String {
+        switch self {
+        case .original: Strings.original
+        case .translated: Strings.translated
+        case .compare: Strings.compare
+        }
+    }
+}
+
 extension ReaderTranslationStatus {
     /// The status line, or `nil` where the design shows none.
     ///

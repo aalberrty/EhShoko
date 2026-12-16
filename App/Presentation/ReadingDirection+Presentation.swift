@@ -8,4 +8,12 @@ extension ReadingDirection {
         case .leftToRight: L10n.Localizable.Enum.ReadingDirection.Value.leftToRight
         }
     }
+
+    var symbolName: String {
+        switch self {
+        case .leftToRight: "arrow.right"
+        case .rightToLeft: "arrow.left"
+        case .vertical: "arrow.down"
+        }
+    }
 }

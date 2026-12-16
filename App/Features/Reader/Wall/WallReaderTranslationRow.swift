@@ -105,7 +105,7 @@ private struct WallReaderPillSegment: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityLabel(accessibilityTitle)
+        .accessibilityLabel(mode.localizedName)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
@@ -114,14 +114,6 @@ private struct WallReaderPillSegment: View {
         case .original: Text(L10n.Localizable.Reader.Translate.Wipe.original)
         case .compare: Image(systemName: "rectangle.split.2x1")
         case .translated: Text(L10n.Localizable.Reader.Translate.Wipe.translated)
-        }
-    }
-
-    private var accessibilityTitle: String {
-        switch mode {
-        case .original: L10n.Localizable.Reader.Translate.original
-        case .translated: L10n.Localizable.Reader.Translate.translated
-        case .compare: L10n.Localizable.Reader.Translate.compare
         }
     }
 }

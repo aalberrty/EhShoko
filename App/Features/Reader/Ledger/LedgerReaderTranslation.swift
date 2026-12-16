@@ -305,7 +305,7 @@ private struct LedgerTranslationDisplayRow: View {
     var body: some View {
         Picker(L10n.Localizable.Reader.translate, selection: selection) {
             ForEach(Self.modes, id: \.self) { mode in
-                Text(Self.name(of: mode)).tag(mode)
+                Text(mode.localizedName).tag(mode)
             }
         }
         .pickerStyle(.segmented)
@@ -323,14 +323,6 @@ private struct LedgerTranslationDisplayRow: View {
             get: { model.translation.displayMode },
             set: { model.translation.setDisplayMode($0) }
         )
-    }
-
-    private static func name(of mode: ReaderTranslationDisplayMode) -> String {
-        switch mode {
-        case .original: Strings.original
-        case .translated: Strings.translated
-        case .compare: Strings.compare
-        }
     }
 }
 

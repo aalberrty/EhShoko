@@ -68,7 +68,9 @@ private struct ShelfReaderButtonRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ShelfAutoPlayButton(model: model)
+            ReaderAutoPlayMenu(model: model, select: model.setAutoPlay) { isOn in
+                ShelfPanelButtonLabel(title: L10n.Localizable.Reader.autoplay, symbol: "timer", isOn: isOn)
+            }
             ShelfDirectionButton()
             ReaderTranslationSlot(availability: model.translationAvailability) {
                 ShelfTranslateButton(model: model)
@@ -83,34 +85,6 @@ private struct ShelfReaderButtonRow: View {
     }
 }
 
-/// Auto-play's intervals in a menu. While it turns pages the button is lit.
-private struct ShelfAutoPlayButton: View {
-    let model: ReaderModel
-
-    var body: some View {
-        let policy = model.autoPlay
-        Menu {
-            // The section gives the menu its heading, as in v3.
-            Section(L10n.Localizable.Reader.autoplay) {
-                Picker(L10n.Localizable.Reader.autoplay, selection: selection) {
-                    ForEach(ReaderAutoPlayPolicy.allCases) { policy in
-                        Text(policy.localizedName).tag(policy)
-                    }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
-        } label: {
-            ShelfPanelButtonLabel(title: L10n.Localizable.Reader.autoplay, symbol: "timer", isOn: policy != .off)
-        }
-        .accessibilityValue(policy.seconds.map { L10n.Localizable.Reader.Autoplay.every($0) } ?? policy.localizedName)
-    }
-
-    private var selection: Binding<ReaderAutoPlayPolicy> {
-        Binding(get: { model.autoPlay }, set: { model.setAutoPlay($0) })
-    }
-}
-
 /// The reading direction, named on the button; a menu of the three.
 private struct ShelfDirectionButton: View {
     @Environment(SettingsStore.self) private var settings
@@ -122,14 +96,14 @@ private struct ShelfDirectionButton: View {
             Section(L10n.Localizable.ReadingSettingView.Title.direction) {
                 Picker(L10n.Localizable.ReadingSettingView.Title.direction, selection: $settings.readingDirection) {
                     ForEach(ReadingDirection.allCases) { direction in
-                        Label(direction.localizedName, systemImage: direction.shelfSymbol).tag(direction)
+                        Label(direction.localizedName, systemImage: direction.symbolName).tag(direction)
                     }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
         } label: {
-            ShelfPanelButtonLabel(title: direction.localizedName, symbol: direction.shelfSymbol)
+            ShelfPanelButtonLabel(title: direction.localizedName, symbol: direction.symbolName)
         }
         .accessibilityLabel(L10n.Localizable.ReadingSettingView.Title.direction)
         .accessibilityValue(direction.localizedName)
@@ -167,15 +141,5 @@ struct ShelfPanelButtonLabel: View {
         .contentShape(Self.shape)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-    }
-}
-
-private extension ReadingDirection {
-    var shelfSymbol: String {
-        switch self {
-        case .leftToRight: "arrow.right"
-        case .rightToLeft: "arrow.left"
-        case .vertical: "arrow.down"
-        }
     }
 }

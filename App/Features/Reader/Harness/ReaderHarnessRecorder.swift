@@ -73,12 +73,6 @@ nonisolated enum ReaderHarnessFiles {
         queue.sync {}
     }
 
-    static func remove(_ name: String) {
-        queue.async {
-            try? FileManager.default.removeItem(at: directory.appending(path: name))
-        }
-    }
-
     /// A line of `log.txt`, stamped with the seconds since the harness first wrote.
     static func log(_ line: String) {
         append([String(format: "%9.3f ", CACurrentMediaTime() - origin) + line], to: "log.txt")

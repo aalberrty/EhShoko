@@ -52,6 +52,7 @@ private struct ShelfReaderActionGroup: View {
     let model: ReaderModel
     let offersDualPage: Bool
 
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
 
     var body: some View {
@@ -69,7 +70,15 @@ private struct ShelfReaderActionGroup: View {
                 Label(L10n.Localizable.ReadingView.ContextMenu.Button.share, systemImage: "square.and.arrow.up")
             }
 
-            ShelfReaderMoreMenu(model: model, offersDualPage: offersDualPage)
+            // Share has its own button beside this one.
+            ReaderMoreButton(
+                size: ReaderMetrics.closeSize, weight: .medium, maximumTextSize: .extraExtraExtraLarge
+            ) { [model, settings, offersDualPage] in
+                let groups = ReaderMenuGroups(model: model, settings: settings, offersDualPage: offersDualPage)
+                return [
+                    groups.page(without: .share), groups.options(), groups.group([groups.retryFailed, groups.reloadAll])
+                ]
+            }
         }
         .buttonStyle(.plain)
         .font(.body.weight(.medium))

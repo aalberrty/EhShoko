@@ -1,7 +1,6 @@
 import Dependencies
 import EhCore
 import EhFeatures
-import EhModels
 import SwiftUI
 
 /// The sheet a press of Translate opens when the models are not installed (`README` 8, the

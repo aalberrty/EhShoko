@@ -50,32 +50,11 @@ struct LedgerOpenRows: View {
             )
             // Nine thumbnails are wider than a narrow sheet, whose edges cut the outer ones.
             .fixedSize()
-            .background { LedgerStripThumbnailLoader(model: model) }
+            .background { ReaderStripThumbnailLoader(model: model, isShown: true) }
         } else {
             // The strip's place, so nothing under it moves when it comes.
             Color.clear
         }
-    }
-}
-
-/// Loads the strip's thumbnails while the strip is there: when it appears, when the reader
-/// moves on and when a preview page arrives (`ReaderModel.loadStripThumbnails()`). A view of
-/// its own, so these changes re-render nothing else.
-private struct LedgerStripThumbnailLoader: View {
-    let model: ReaderModel
-
-    private struct Trigger: Equatable {
-        let page: Int
-        let knownThumbnails: Int
-    }
-
-    var body: some View {
-        Color.clear
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .onChange(of: Trigger(page: model.sliderPage, knownThumbnails: model.previewURLs.count), initial: true) {
-                model.loadStripThumbnails()
-            }
     }
 }
 
@@ -206,13 +185,13 @@ private struct LedgerAutoPlayRow: View {
             Menu {
                 Picker(L10n.Localizable.Reader.autoplay, selection: interval) {
                     ForEach(Self.intervals) { choice in
-                        Text(Self.name(of: choice)).tag(choice)
+                        Text(choice.intervalName).tag(choice)
                     }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                Text(Self.name(of: shown))
+                Text(shown.intervalName)
                     .font(.subheadline)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -224,11 +203,6 @@ private struct LedgerAutoPlayRow: View {
             Toggle(L10n.Localizable.Reader.autoplay, isOn: isOn)
                 .labelsHidden()
         }
-    }
-
-    /// "every 5 s".
-    private static func name(of interval: ReaderAutoPlayPolicy) -> String {
-        interval.seconds.map { L10n.Localizable.Reader.Autoplay.every($0) } ?? interval.localizedName
     }
 
     private var interval: Binding<ReaderAutoPlayPolicy> {

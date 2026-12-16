@@ -113,11 +113,6 @@ final class ReaderEngineBridge: ReaderEngineDataSource, ReaderEngineDelegate {
     }
 
     func readerContextMenu(for page: Int) -> UIMenu? {
-        let actions = model.imageActions(for: page).map { action in
-            UIAction(title: action.localizedName, image: UIImage(systemName: action.symbolName)) { [weak model] _ in
-                model?.perform(action, page: page)
-            }
-        }
-        return UIMenu(children: actions)
+        UIMenu(children: model.menuElements(for: model.imageActions(for: page), page: page))
     }
 }

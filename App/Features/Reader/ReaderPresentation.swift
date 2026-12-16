@@ -10,6 +10,11 @@ extension ReaderAutoPlayPolicy {
         case let seconds?: L10n.Localizable.Common.Value.seconds("\(seconds)")
         }
     }
+
+    /// "Every 5 seconds", or its name while off.
+    var intervalName: String {
+        seconds.map { L10n.Localizable.Reader.Autoplay.every($0) } ?? localizedName
+    }
 }
 
 extension ReaderImageAction {

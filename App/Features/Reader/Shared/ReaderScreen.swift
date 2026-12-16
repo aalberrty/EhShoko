@@ -161,7 +161,7 @@ private struct ReaderChrome: ViewModifier {
         content
             // Legacy: the status bar shows with the controls.
             .statusBarHidden(!model.showsPanel)
-            .hud(notice)
+            .hud(model.notice?.hud) { model.notice = nil }
             .sensoryFeedback(.impact(flexibility: .soft), trigger: model.showsSliderPreview)
             .sensoryFeedback(.impact(weight: .light), trigger: model.destination) { _, destination in
                 destination != nil
@@ -169,12 +169,5 @@ private struct ReaderChrome: ViewModifier {
             .onChange(of: settings.enablesLandscape) { _, isEnabled in
                 model.enablesLandscapeDidChange(isEnabled)
             }
-    }
-
-    private var notice: Binding<HUDConfiguration?> {
-        Binding(
-            get: { model.notice?.hud },
-            set: { if $0 == nil { model.notice = nil } }
-        )
     }
 }

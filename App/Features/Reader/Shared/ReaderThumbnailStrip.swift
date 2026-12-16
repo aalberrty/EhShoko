@@ -93,3 +93,32 @@ struct ReaderThumbnail: View, Equatable {
         }
     }
 }
+
+/// Loads the strip's thumbnails while it shows: when it appears, when the reader moves on and
+/// when a preview page arrives. A view of its own, so these changes re-render nothing else. A
+/// gallery of one page has no strip.
+struct ReaderStripThumbnailLoader: View {
+    let model: ReaderModel
+    let isShown: Bool
+
+    private struct Trigger: Equatable {
+        let isShown: Bool
+        let page: Int
+        let knownThumbnails: Int
+    }
+
+    var body: some View {
+        let trigger = Trigger(
+            isShown: isShown && model.pageCount > 1, page: model.sliderPage,
+            knownThumbnails: model.previewURLs.count
+        )
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: trigger, initial: true) { _, trigger in
+                if trigger.isShown {
+                    model.loadStripThumbnails()
+                }
+            }
+    }
+}

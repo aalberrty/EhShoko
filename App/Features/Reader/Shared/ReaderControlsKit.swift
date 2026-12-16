@@ -57,6 +57,26 @@ enum ReaderMetrics {
     static let topInset: CGFloat = Tokens.Spacing.xSmall
 }
 
+/// What the controls take from the screen's shape. Changes only when the screen turns.
+nonisolated struct ReaderScreenShape: Equatable {
+    var isLandscape = false
+    private var safeBottom: CGFloat = 0
+
+    init() {}
+
+    init(_ geometry: GeometryProxy) {
+        isLandscape = geometry.size.width > geometry.size.height
+        safeBottom = geometry.safeAreaInsets.bottom
+    }
+
+    /// How far controls `inset` from the sides stand from the bottom edge: the bottom safe
+    /// area less that inset, so that above the home indicator they sit concentric with the
+    /// screen's corners; never less than the inset.
+    func bottom(inset: CGFloat) -> CGFloat {
+        max(safeBottom - inset, inset)
+    }
+}
+
 /// Close, on a glass circle. The symbol carries the system's localized "Close" label.
 /// Closing is the presenter's dismissal, so it works the same whoever presented the reader;
 /// under Ledger it needs nothing taken down first (spike S4).
