@@ -15,21 +15,15 @@ struct ExperienceSection: View {
                     description: settings.designChoices.localizedSummary
                 )
             }
-            if DesignSetupEntry.isAvailable {
-                NavigationLink(value: Route.settings(.designSetup())) {
-                    SettingsRowLabel(
-                        symbol: "wand.and.stars", title: L10n.Localizable.Settings.Design.setup,
-                        description: L10n.Localizable.Settings.Design.Setup.desc
-                    )
-                }
+            NavigationLink(value: Route.settings(.designSetup())) {
+                SettingsRowLabel(
+                    symbol: "wand.and.stars", title: L10n.Localizable.Settings.Design.setup,
+                    description: L10n.Localizable.Settings.Design.Setup.desc
+                )
             }
         } header: {
             Text(L10n.Localizable.Settings.design).settingsSectionHeader()
         }
         .settingsRow()
     }
-}
-
-enum DesignSetupEntry {
-    static let isAvailable = true
 }
