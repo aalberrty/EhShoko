@@ -7,14 +7,18 @@ extension EhClient {
     /// is parsed once for its galleries and its paging.
     public func galleryList(_ request: @Sendable (EhRequestBuilder) -> URLRequest) async throws -> GalleryListPage {
         try await perform { builder in
-            let data = try await body(request(builder))
+            let request = request(builder)
+            let data = try await body(request)
             let document = try Parser.htmlDocument(data: data)
+            // Only the favourites have an order and folders; looking for them on other lists would
+            // add a tenth to reading the page.
+            let isFavorites = request.url?.path == builder.favoritesURL.path
             return GalleryListPage(
                 galleries: try Parser.parseGalleries(doc: document),
                 pageNumber: Parser.parsePageNum(doc: document),
                 favoriteMarks: Parser.parseFavoriteMarks(doc: document),
-                sortOrder: Parser.parseFavoritesSortOrder(doc: document),
-                folders: Parser.parseFavoriteFolders(doc: document)
+                sortOrder: isFavorites ? Parser.parseFavoritesSortOrder(doc: document) : nil,
+                folders: isFavorites ? Parser.parseFavoriteFolders(doc: document) : []
             )
         }
     }

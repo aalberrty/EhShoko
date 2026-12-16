@@ -48,6 +48,17 @@ struct ListClientTests {
         #expect(page.galleries.isEmpty)
     }
 
+    /// Other lists are not searched for folders: that would add a tenth to reading their pages.
+    @Test func onlyTheFavoritesAreReadForTheirFolders() async throws {
+        let harness = ClientHarness(reply: .fixture(ClientFixture.list("FavoritesCompactList")))
+
+        let favorites = try await harness.client.galleryList { $0.favoritesGalleries(favIndex: -1) }
+        let frontPage = try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
+
+        #expect(favorites.folders.count == 10)
+        #expect(frontPage.folders.isEmpty)
+    }
+
     @Test func ipBannedListPage() async throws {
         let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
