@@ -81,7 +81,7 @@ nonisolated enum AppFixture {
         )
     }
 
-    static func client(_ transport: StubTransport, cookies: CookieStore = loggedOutCookies()) -> EhClient {
+    static func client(_ transport: any HTTPTransport, cookies: CookieStore = loggedOutCookies()) -> EhClient {
         EhClient(transport: transport, cookies: cookies, host: { .ehentai })
     }
 

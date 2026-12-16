@@ -63,7 +63,7 @@ final class LaunchHarness {
             $0.domainFronting = AppFixture.domainFronting(events: events)
             $0.biometricsClient = biometrics
             $0.clipboardClient = clipboard
-            $0.ehClient = AppFixture.client(transport)
+            $0.ehClient = AppFixture.client(HeadStartTransport(transport))
             if let tagTranslationRemote {
                 $0.tagTranslationRemote = tagTranslationRemote
             }
@@ -76,8 +76,8 @@ final class LaunchHarness {
         self.model = model
     }
 
-    func launch() async {
-        await model.launch()
+    func launch(firstLists: [GalleryListKind] = []) async {
+        await model.launch(firstLists: firstLists)
     }
 }
 
@@ -164,6 +164,26 @@ final class LaunchHarness {
         await harness.launch()
 
         #expect(harness.events.all.contains("orientation \(expected)"))
+    }
+
+    /// The launch asks for the first screen's lists, and that screen's models take the answers
+    /// instead of asking again.
+    @Test func theFirstScreensListsAreAskedForOnceAndAhead() async {
+        let harness = LaunchHarness()
+        harness.transport.on(.any, reply: .fixture("Parser/List/FrontPageCompactList.html"))
+        harness.transport.on(.path("/popular"), reply: .fixture("Parser/List/PopularCompactList.html"))
+
+        await harness.launch(firstLists: [.frontpage, .popular])
+        let (popular, frontpage) = withDependencies(from: harness.model) {
+            (HomeModel(), GalleryListModel(source: .frontpage))
+        }
+        await popular.refresh()
+        await frontpage.loadIfNeeded()
+
+        #expect(!popular.entries.isEmpty && !frontpage.entries.isEmpty)
+        let paths = harness.transport.requests.compactMap { $0.url?.path() }
+        #expect(paths.filter { $0 == "/popular" }.count == 1)
+        #expect(paths.filter { $0 == "/" }.count == 1)
     }
 
     @Test func databaseFailureStopsBeforeTheTabs() async {

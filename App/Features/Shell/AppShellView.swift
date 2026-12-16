@@ -58,7 +58,7 @@ struct AppShellView: View {
             model.scenePhaseChanged(to: AppModel.ScenePhase(phase))
         }
         .task(id: model.launchAttempt) {
-            await model.launch()
+            await model.launch(firstLists: StartStructure.firstLists(settings))
         }
         .task { await model.followDomainFrontingSetting() }
     }

@@ -65,6 +65,8 @@ public final class AppModel {
     @ObservationIgnored @Dependency(\.settings) var settings
     @ObservationIgnored @Dependency(\.applicationClient) var application
     @ObservationIgnored @Dependency(\.domainFronting) var domainFronting
+    @ObservationIgnored @Dependency(\.ehClient) var client
+    @ObservationIgnored @Dependency(\.filterStore) var filterStore
     @ObservationIgnored @Dependency(\.imageCacheClient) var imageCache
     @ObservationIgnored @Dependency(\.accountSession) var account
     @ObservationIgnored @Dependency(\.tagTranslationService) var tagTranslations

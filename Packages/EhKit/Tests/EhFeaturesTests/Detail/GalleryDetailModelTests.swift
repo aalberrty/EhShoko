@@ -62,6 +62,24 @@ import Testing
         #expect(env.userStore.apikey == "000000000000000000")
     }
 
+    /// A tap asks for the page before its screen exists, and the screen's model takes the
+    /// answer. The side pane's gallery tapped again keeps its page, so nothing is asked.
+    @Test(arguments: [false, true])
+    func openingAGalleryAsksForItsPageOnce(inSidePane: Bool) async throws {
+        let env = try await DetailEnvironment()
+        env.serveDetail()
+        let router = env.with { StackRouter() }
+
+        router.open(DetailEnvironment.gallery, inSidePane: inSidePane)
+        await pollUntil { env.detailFetchCount == 1 }
+        let model = env.makeDetailModel()
+        await model.load()
+        #expect(model.detail != nil)
+
+        if inSidePane { router.open(DetailEnvironment.gallery, inSidePane: true) }
+        #expect(env.detailFetchCount == 1)
+    }
+
     @Test func recordsTheVisitInTheHistory() async throws {
         let env = try await DetailEnvironment()
         _ = await env.loadedDetailModel()

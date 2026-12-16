@@ -1,4 +1,6 @@
+import Dependencies
 import EhModels
+import EhNetworking
 import Observation
 
 /// The path of one `NavigationStack`. Each stack puts its router in the SwiftUI environment,
@@ -21,6 +23,7 @@ public final class StackRouter {
     public var isLeadingColumnHidden = false
 
     @ObservationIgnored private var sideStorage: StackRouter?
+    @ObservationIgnored @Dependency(\.ehClient) private var client
 
     public init() {}
 
@@ -53,7 +56,11 @@ public final class StackRouter {
     /// Opens a gallery: pushed onto this stack, or shown in the side pane on a fresh pane
     /// stack. The caller (`\.openGallery`) decides which from the layout and the gallery design.
     /// The pane's page does not zoom, so it keeps no origin.
+    /// Its page is asked for at once, not when the screen has been built.
     public func open(_ gallery: Gallery, intent: DetailIntent? = nil, origin: GalleryOrigin = .list, inSidePane: Bool) {
+        if let galleryURL = gallery.galleryURL, !inSidePane || sideGallery?.gid != gallery.gid {
+            client.requestGalleryDetailAhead(galleryURL: galleryURL)
+        }
         guard inSidePane else {
             push(.detail(gallery, intent: intent, origin: origin))
             return

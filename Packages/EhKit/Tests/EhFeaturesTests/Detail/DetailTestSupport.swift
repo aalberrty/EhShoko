@@ -19,6 +19,7 @@ struct DetailEnvironment {
     static let detailPath = "/g/2725078/abcdef0123/"
 
     let transport = StubTransport()
+    let client: EhClient
     let database: AppDatabase
     let cookies = CookieStore(storage: InMemoryCookieStorage())
     let settings = SettingsStore(defaults: DetailEnvironment.makeDefaults())
@@ -27,12 +28,9 @@ struct DetailEnvironment {
     let openedURLs = Recorder<URL>()
 
     init() async throws {
+        client = EhClient(transport: HeadStartTransport(transport), cookies: cookies, host: { .ehentai })
         database = try await TestDatabase.inMemory()
         settings.galleryHost = .ehentai
-    }
-
-    var client: EhClient {
-        EhClient(transport: transport, cookies: cookies, host: { .ehentai })
     }
 
     static let gallery = Gallery(

@@ -49,7 +49,7 @@ extension EhClient: DependencyKey {
     /// does not read `\.cookieStore` because a live value is cached on first use, and an
     /// override active at that moment would stick to the client for good.
     public static let liveValue = EhClient(
-        transport: RetryingTransport(LiveNetwork.transport),
+        transport: HeadStartTransport(RetryingTransport(LiveNetwork.transport)),
         cookies: .liveValue,
         host: LiveNetwork.hostProvider.currentHost,
         onFailure: { failure in

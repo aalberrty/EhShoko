@@ -29,6 +29,15 @@ enum StartStructure {
         settings.designStart
     }
 
+    /// The lists the first screen loads as it appears: the launch asks for them ahead.
+    static func firstLists(_ settings: SettingsStore) -> [GalleryListKind] {
+        switch settings.designStart {
+        case .shelf: [.frontpage, .popular]
+        case .wall: [.frontpage]
+        case .ledger: settings.lastPlace.map { [$0] } ?? []
+        }
+    }
+
     /// Whether the first screen stands beside the stack as a leading column on regular width:
     /// Ledger's Index. It decides the tab view's style too,
     /// from the setting alone and never from the width.
