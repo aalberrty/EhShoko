@@ -16,6 +16,8 @@ public struct LaunchClient: Sendable {
     /// Deletes the stored page URLs of galleries not opened within `pageLifetime`; the site's
     /// image URLs expire.
     public var expirePages: @Sendable (AppDatabase) async throws -> Void
+    /// Deletes the files of the translators the app no longer offers.
+    public var removeRetiredModels: @Sendable () async -> Void
 
     /// Page URLs are kept for a week after a gallery was last opened.
     public static let pageLifetime: TimeInterval = 7 * 24 * 60 * 60
@@ -30,7 +32,8 @@ extension LaunchClient: DependencyKey {
         openDatabase: { try await AppDatabase.open(at: LiveDatabase.defaultURL) },
         dropDatabase: { try await DatabaseFiles.delete(at: LiveDatabase.defaultURL) },
         installDatabase: { LiveDatabase.install($0) },
-        expirePages: { try await $0.deleteExpiredPages(notOpenedWithin: pageLifetime) }
+        expirePages: { try await $0.deleteExpiredPages(notOpenedWithin: pageLifetime) },
+        removeRetiredModels: { await ModelStoreLayout.applicationSupport.removeRetiredArtifacts() }
     )
 
     public static let testValue = LaunchClient(
@@ -38,7 +41,8 @@ extension LaunchClient: DependencyKey {
         openDatabase: unimplemented("LaunchClient.openDatabase"),
         dropDatabase: unimplemented("LaunchClient.dropDatabase"),
         installDatabase: unimplemented("LaunchClient.installDatabase"),
-        expirePages: unimplemented("LaunchClient.expirePages")
+        expirePages: unimplemented("LaunchClient.expirePages"),
+        removeRetiredModels: unimplemented("LaunchClient.removeRetiredModels")
     )
 }
 

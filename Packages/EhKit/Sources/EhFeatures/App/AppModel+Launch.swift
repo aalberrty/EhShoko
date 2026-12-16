@@ -128,6 +128,7 @@ extension AppModel {
             group.addTask { await self.expirePages(in: database) }
             group.addTask { await self.account.refresh() }
             group.addTask { await self.prepareTagTranslations() }
+            group.addTask { await self.launchClient.removeRetiredModels() }
         }
     }
 

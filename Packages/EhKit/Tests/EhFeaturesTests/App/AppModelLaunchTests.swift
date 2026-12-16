@@ -48,7 +48,8 @@ final class LaunchHarness {
                 events.record("expire")
                 await expireGate?.wait()
                 events.record("expired")
-            }
+            },
+            removeRetiredModels: { events.record("retired models") }
         )
         let model = withDependencies {
             $0.launchClient = launchClient
@@ -104,6 +105,7 @@ final class LaunchHarness {
         #expect(try #require(events.index(of: "open")) < install)
         #expect(try #require(events.index(of: "cookies")) < install)
         #expect(try #require(events.index(of: "expire")) > install)
+        #expect(try #require(events.index(of: "retired models")) > install)
         #expect(harness.model.launchState == .ready)
     }
 

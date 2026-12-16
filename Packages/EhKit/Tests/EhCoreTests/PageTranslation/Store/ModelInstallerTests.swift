@@ -36,6 +36,29 @@ import Testing
 
     // MARK: Installing
 
+    /// What a device downloaded of the language models the app no longer offers goes, a
+    /// part file and all; what the catalog lists stays, and a second run finds nothing.
+    @Test func theRetiredLanguageModelsAreDeleted() async throws {
+        try copyIn(.cpt2)
+        for artifact in ModelStoreLayout.retiredArtifacts {
+            for path in ["model.gguf", "model.gguf.part", "installed.json"] {
+                let url = layout.url(ofPath: path, in: artifact)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("weights".utf8).write(to: url)
+            }
+        }
+
+        await layout.removeRetiredArtifacts()
+        await layout.removeRetiredArtifacts()
+
+        #expect(ModelStoreLayout.retiredArtifacts.map(\.rawValue)
+            == ["mt-sakura-1.5b", "mt-hy-mt2-1.8b", "mt-galtransl-v4-4b", "mt-qwen3.5-4b"])
+        for artifact in ModelStoreLayout.retiredArtifacts {
+            #expect(!ModelFiles.exists(layout.folder(of: artifact)), "\(artifact)")
+        }
+        #expect(exists("vocab.txt", in: .cpt2))
+    }
+
     @Test func aPackageIsCompiledMovedIntoPlaceAndDeleted() async throws {
         try copyIn(.cpt2)
         let artifact = StoreSamples.artifact(.cpt2)

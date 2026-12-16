@@ -83,6 +83,7 @@ import Testing
         #expect(offered == [.jmtFast1])
         let figures = PageTranslationMeasurements.figures(for: .jmtFast1)
         #expect(!figures.isEmpty && figures.allSatisfy { $0.value != .notMeasured })
+        #expect(catalog.artifacts.allSatisfy { !ModelStoreLayout.retiredArtifacts.contains($0.id) })
         #expect(catalog.artifacts.allSatisfy { $0.files.allSatisfy { !$0.path.hasSuffix(".gguf") } })
     }
 
