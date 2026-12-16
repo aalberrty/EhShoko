@@ -6,12 +6,12 @@ import Observation
 
 /// Tag suggestions under a server search field.
 ///
-/// Keystrokes are debounced and each new one cancels the lookup in flight, so only the text
-/// the user paused on is ranked, and the ranking runs off the main actor in the source.
+/// Each keystroke cancels the lookup in flight, and one that follows at once is not looked up:
+/// a lookup takes about ten milliseconds, off the main actor in the source.
 @Observable
 public final class TagSuggestionModel {
     public static let displayLimit = 10
-    public static let debounce: Duration = .milliseconds(200)
+    public static let debounce: Duration = .milliseconds(50)
 
     public private(set) var suggestions: [SearchTagSuggestion] = []
     /// How many suggestions matched in total (the "N matches" header).
