@@ -2,6 +2,7 @@ output_dir: App/Generated
 
 strings:
  inputs: App/Resources/en.lproj
+ filter: .*/(Constant|InfoPlist|Localizable)\.strings$
  outputs:
   - templateName: structured-swift5
     output: Strings.swift

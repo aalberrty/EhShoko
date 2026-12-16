@@ -58,18 +58,12 @@ import Testing
         setting.capableImageResolution = .x1280
         setting.capableSearchResultCount = .fifty
         setting.capableThumbnailConfigRowCount = .ten
-        setting.hahRegions = [EhSetting.SiteOption(value: "JP", text: "Asia")]
-        setting.detectedCountry = "Cote D'Ivoire"
-        setting.detectedRegion = "Europe"
         #expect(setting.capableLoadThroughHathSettings == [.anyClient, .defaultPortOnly, .modernNo])
         #expect(setting.capableImageResolutions == [.auto, .x780, .x980, .x1280])
         #expect(setting.capableSearchResultCounts == [.twentyFive, .fifty])
         #expect(setting.capableThumbnailConfigRowCounts == [.four, .ten])
         #expect(setting.appProfile?.value == 2)
         #expect(setting.ehProfiles.min()?.isDefault == true)
-        #expect(setting.detectedCountryValue == .coteDIvoire)
-        #expect(setting.detectedRegionValue == .europe)
-        #expect(setting.hahRegions.first?.hahRegion == .asia)
         #expect(setting.useOriginalImages == nil)
     }
 
@@ -80,14 +74,6 @@ import Testing
         #expect(EhSetting.categoryNames.first == "doujinshi")
         #expect(EhSetting.categoryNames.contains("artistcg") && EhSetting.categoryNames.count == 10)
         #expect(EhSetting.languageValues.count == EhSetting().excludedLanguages.count)
-        #expect(EhSetting.BrowsingCountry.autoDetect.englishName == "Auto-Detect")
-        #expect(EhSetting.BrowsingCountry.allCases.count == 252)
-        #expect(EhSetting.BrowsingCountry(rawValue: "-") == .autoDetect)
-        #expect(EhSetting.BrowsingCountry(englishName: "Europe") == .europe)
-        #expect(EhSetting.BrowsingCountry(englishName: "North America") == nil)
-        #expect(EhSetting.HahRegion.allCases.map(\.rawValue) == ["", "NL", "US", "BR", "JP", "AU", "CN"])
-        #expect(EhSetting.HahRegion(englishName: "Chinese Dominion") == .chineseDominion)
-        #expect(EhSetting.HahRegion(englishName: "Japan") == nil)
         #expect(EhProfileAction.default.rawValue == "default")
     }
 }

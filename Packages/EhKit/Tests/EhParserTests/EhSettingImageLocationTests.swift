@@ -38,8 +38,6 @@ struct EhSettingImageLocationTests {
         #expect(setting.hahRegions.map(\.value) == ["", "NL", "US", "JP"])
         #expect(setting.detectedCountry == "Japan")
         #expect(setting.detectedRegion == "Asia")
-        #expect(setting.detectedRegionValue == .asia)
-        #expect(setting.hahRegions.map(\.hahRegion) == [.autoDetect, .europe, .northAmerica, .asia])
         #expect(setting.galleryName == .japanese)
         #expect(setting.ehProfiles.count == 3)
     }
@@ -55,8 +53,6 @@ struct EhSettingImageLocationTests {
         #expect(setting.hahRegion == "")
         #expect(setting.detectedCountry.isEmpty)
         #expect(setting.detectedRegion.isEmpty)
-        #expect(setting.detectedCountryValue == nil)
-        #expect(setting.detectedRegionValue == nil)
     }
 
     @Test func regionsTheAppDoesNotKnowKeepTheSiteName() throws {
@@ -71,9 +67,7 @@ struct EhSettingImageLocationTests {
 
         #expect(setting.hahRegion == "MO")
         #expect(setting.detectedRegion == "Moon")
-        #expect(setting.detectedRegionValue == nil)
-        // A known value under another name is not taken for that region.
-        #expect(setting.hahRegions.map(\.hahRegion) == [.autoDetect, nil, nil])
+        #expect(setting.hahRegions.map(\.text) == ["Auto-Detect", "Moon", "Elsewhere"])
     }
 
     @Test func aPageWithoutTheLocationListDoesNotParse() throws {

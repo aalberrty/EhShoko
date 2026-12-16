@@ -126,7 +126,6 @@ struct EhSettingParserTests {
         #expect(ehSetting.hahRegions.count == 252)
         #expect(ehSetting.hahRegions.first == EhSetting.SiteOption(value: "", text: "Auto-Detect"))
         #expect(ehSetting.detectedCountry == "Japan")
-        #expect(ehSetting.detectedCountryValue == .japan)
         #expect(ehSetting.detectedRegion.isEmpty)
         #expect(ehSetting.imageResolution == .auto)
         #expect(ehSetting.imageSizeWidth == 0)

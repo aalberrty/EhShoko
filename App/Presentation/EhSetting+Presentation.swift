@@ -182,24 +182,3 @@ extension EhSetting.GalleryPageNumbering {
         }
     }
 }
-
-
-extension EhSetting {
-    /// The site's name when it is not a known country.
-    var localizedDetectedCountry: String {
-        detectedCountryValue?.localizedName ?? detectedCountry
-    }
-
-    /// The site's name when it is not a known region.
-    var localizedDetectedRegion: String {
-        detectedRegionValue?.localizedName ?? detectedRegion
-    }
-}
-
-extension EhSetting.SiteOption {
-    /// A place the page offers for loading images: localized when it is one the app knows (an
-    /// H@H region, or a country on the page before mid-2026), otherwise the site's own name.
-    var localizedPlaceName: String {
-        hahRegion?.localizedName ?? EhSetting.BrowsingCountry(englishName: text)?.localizedName ?? text
-    }
-}

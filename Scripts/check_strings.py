@@ -5,7 +5,8 @@
   python3 Scripts/check_strings.py --write  # also regenerate the Localizable
                                                          # part of App/Generated/Strings.swift
 
-Checks, for App/Resources/*.lproj/Localizable.strings:
+Checks, for App/Resources/*.lproj/Localizable.strings (and the first two for SiteNames.strings,
+the site's words for countries, regions and languages, which the app looks up by name):
   - every file has the same key set (reports keys missing from a file, or extra in it);
   - no key appears twice in one file;
   - every key has the same format specifiers (type and position) in every language, except
@@ -89,9 +90,9 @@ def leaves_out_last(expected, actual):
             and all(expected.get(position) == kind for position, kind in actual.items()))
 
 
-def check():
-    problems = []
-    files = sorted(RESOURCES.glob("*.lproj/Localizable.strings"))
+def read_tables(name, problems):
+    """One table in every language: its files and {language: {key: value}}."""
+    files = sorted(RESOURCES.glob(f"*.lproj/{name}.strings"))
     tables = {}
     for path in files:
         entries, parse_problems = parse(path)
@@ -109,6 +110,15 @@ def check():
             problems.append(f"{language}: missing {key}")
         for key in sorted(table.keys() - reference.keys()):
             problems.append(f"{language}: not in en: {key}")
+    return files, tables
+
+
+def check():
+    problems = []
+    read_tables("SiteNames", problems)
+    files, tables = read_tables(TABLE, problems)
+    reference = tables["en"]
+    for language, table in tables.items():
         for key in sorted(table.keys()):
             skipped = skipped_position(specifiers(table[key]))
             if skipped is not None:

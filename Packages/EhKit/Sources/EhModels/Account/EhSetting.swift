@@ -98,10 +98,6 @@ extension EhSetting {
     public var capableThumbnailConfigRowCounts: [ThumbnailRowCount] {
         ThumbnailRowCount.allCases.filter { $0 <= capableThumbnailConfigRowCount }
     }
-
-    public var detectedCountryValue: BrowsingCountry? {
-        BrowsingCountry(englishName: detectedCountry)
-    }
 }
 
 public typealias FavoritesSortOrder = EhSetting.FavoritesSortOrder
