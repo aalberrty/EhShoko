@@ -53,8 +53,6 @@ public struct PipelineLoadTimings: Sendable, Equatable {
     public var translator: Duration = .zero
 
     public init() {}
-
-    public var total: Duration { detector + reader + translator }
 }
 
 public enum PipelineConfigurationError: Error, Equatable {
@@ -63,8 +61,8 @@ public enum PipelineConfigurationError: Error, Equatable {
 }
 
 extension PagePipeline {
-    /// Loads the detector, the reader and the translator of `configuration`, one after the
-    /// other, which is how their loading times were measured.
+    /// Loads the detector, the reader and the translator of `configuration` side by side: the
+    /// page on screen waits for all three.
     ///
     /// The first load of a Core ML model builds its program for the Neural Engine and takes
     /// seconds (9.4, 6.7 and about 9 on the phone); later loads take tenths of a second. The
@@ -83,38 +81,44 @@ extension PagePipeline {
         guard configuration.reader.choice == set.reader else {
             throw PipelineConfigurationError.readerMismatch(expected: set.reader, files: configuration.reader.choice)
         }
-        let clock = ContinuousClock()
-        var timings = PipelineLoadTimings()
-
-        var start = clock.now
-        let detector = try await TextDetectors.load(
-            set.detector, compiledModel: configuration.detector, computeUnits: configuration.detectorUnits
-        )
-        timings.detector = clock.now - start
-
-        try Task.checkCancellation()
-        start = clock.now
         let readerUnits = configuration.readerUnits ?? TextReaders.preferredComputeUnits(for: set.reader)
-        let reader: any TextReader
-        switch configuration.reader {
-        case let .cpt2(encoder, decoder, vocabulary):
-            reader = try await CPTReader.load(
-                encoder: encoder, decoder: decoder, vocabulary: vocabulary, computeUnits: readerUnits
-            )
-        case let .narSmall(model, vocabulary):
-            reader = try await NARReader.load(compiledModel: model, vocabulary: vocabulary, computeUnits: readerUnits)
-        }
-        timings.reader = clock.now - start
-
-        try Task.checkCancellation()
-        start = clock.now
         var loader = PageTranslatorLoader(languageModel: languageModel)
         if let units = configuration.translatorUnits { loader.computeUnits = units }
-        let translator = try await loader.load(set.translator, from: configuration.translator)
-        timings.translator = clock.now - start
 
-        var pipeline = PagePipeline(detector: detector, reader: reader, translator: translator, rules: rules)
-        pipeline.loadTimings = timings
+        async let detector = timed {
+            try await TextDetectors.load(
+                set.detector, compiledModel: configuration.detector, computeUnits: configuration.detectorUnits
+            )
+        }
+        async let reader: (model: any TextReader, took: Duration) = timed {
+            switch configuration.reader {
+            case let .cpt2(encoder, decoder, vocabulary):
+                try await CPTReader.load(
+                    encoder: encoder, decoder: decoder, vocabulary: vocabulary, computeUnits: readerUnits
+                )
+            case let .narSmall(model, vocabulary):
+                try await NARReader.load(compiledModel: model, vocabulary: vocabulary, computeUnits: readerUnits)
+            }
+        }
+        async let translator = timed { [loader] in
+            try await loader.load(set.translator, from: configuration.translator)
+        }
+
+        let models = try await (detector, reader, translator)
+        var pipeline = PagePipeline(
+            detector: models.0.model, reader: models.1.model, translator: models.2.model, rules: rules
+        )
+        pipeline.loadTimings.detector = models.0.took
+        pipeline.loadTimings.reader = models.1.took
+        pipeline.loadTimings.translator = models.2.took
         return pipeline
+    }
+
+    private static func timed<Model>(
+        _ load: () async throws -> Model
+    ) async rethrows -> (model: Model, took: Duration) {
+        let clock = ContinuousClock()
+        let start = clock.now
+        return (try await load(), clock.now - start)
     }
 }
