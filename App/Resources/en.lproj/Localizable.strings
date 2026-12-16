@@ -933,7 +933,6 @@
 "settings.translation.desc.repaint.off" = "No download; a smooth fill behind text on artwork";
 "settings.translation.desc.repaint.lama_manga" = "Redraws the artwork behind the text";
 "settings.translation.desc.repaint.big_lama" = "The same with a general model, larger";
-"settings.translation.repaint.off_for_translator" = "Off while %@ is the translator: both do not fit in memory";
 "settings.translation.sound_effects" = "Translate drawn sound effects";
 "settings.translation.sound_effects.footer" = "When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.";
 "settings.translation.sound_effects.unavailable" = "%@ does not tell sound effects from other text, so this changes nothing.";
@@ -955,12 +954,10 @@
 "settings.translation.value.milliseconds" = "%@ ms";
 "settings.translation.value.not_measured" = "Not measured";
 "settings.translation.value.heat_cool" = "Stays cool for %d pages in a row";
-"settings.translation.value.heat_hot" = "Gets hot within %d pages in a row";
 "settings.translation.basis.pages" = "On our %d test pages";
 "settings.translation.basis.pages_mac" = "On our %d test pages, run on a Mac";
 "settings.translation.basis.phone" = "On %@";
 "settings.translation.basis.mac" = "On a Mac";
-"settings.translation.note.larger_file" = "Judged on a larger file of the same model";
 "settings.translation.measured.footer" = "Accuracy is from our own test of %1$d pages. Speed and memory were measured on %2$@. Your pages and your device will differ.";
 "settings.translation.storage" = "Storage";
 "settings.translation.storage.models" = "Models on this %@";

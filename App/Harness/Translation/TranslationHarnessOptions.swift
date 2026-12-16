@@ -9,7 +9,7 @@ import Foundation
 ///
 /// | Argument | Default | Meaning |
 /// |---|---|---|
-/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML; with `-TranslationHarnessModelFile` the language model alone instead, twice (`TranslationHarnessRun+LanguageModel`). `lines`: the translator alone over a file of lines. `receive`: waits for the parts of `-TranslationHarnessModelFile` to be copied in and joins them (`TranslationHarnessRun+Receive`). `clean`: deletes the harness's folder (pages, results, received model files), its cache and the reader harness's reports (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). `download`: the model store downloads, checks, installs and prepares models over the network, as it does for Settings (`TranslationHarnessRun+Download`). `delete`: the store deletes the artifacts named, as Settings deletes a model. `store`: what a reader's first look at the model store costs on the main actor in a fresh process (`TranslationHarnessRun+Store`). `check`: the device check's page with the run's choices, as the app's check runs it, `-TranslationHarnessRounds` times (`TranslationHarnessRun+Check`). Every run that looks at the store first waits for the app's own device check and keeps what it found. |
+/// | `-TranslationHarnessRun <kind>` | `pages` | `pages`: the real service over the folder. `cancel`: each page is cancelled `-TranslationHarnessCancelAfter` seconds after it was asked for, and the time until the model call under way returns is kept. `load`: every model and each of the translator's input lengths loaded once, alone, with Core ML. `lines`: the translator alone over a file of lines. `clean`: deletes the harness's folder (pages, results), its cache and the reader harness's reports (copy the results off first). `prepare`: makes the folders files are copied into (see `TranslationHarnessRun+Prepare`). `download`: the model store downloads, checks, installs and prepares models over the network, as it does for Settings (`TranslationHarnessRun+Download`). `delete`: the store deletes the artifacts named, as Settings deletes a model. `store`: what a reader's first look at the model store costs on the main actor in a fresh process (`TranslationHarnessRun+Store`). `check`: the device check's page with the run's choices, as the app's check runs it, `-TranslationHarnessRounds` times (`TranslationHarnessRun+Check`). Every run that looks at the store first waits for the app's own device check and keeps what it found. |
 /// | `-TranslationHarnessArtifacts <id,id>` | the run's models | For `prepare`: the artifacts whose folders are made, emptied first; one the store has installed is left as it is. |
 /// | | | For `download`: what is downloaded; without it, what the store resolves the run's choices to (with no private source: the public default set). For `delete`: what is deleted; `all` is every artifact of the catalog and whatever a download left. |
 /// | `-TranslationHarnessSource <address>` | none | For `download`: a private store's address. Without it the run is someone who built the app: publishers and the public store only. No token is ever read or sent by this run. |
@@ -30,8 +30,6 @@ import Foundation
 /// | `-TranslationHarnessReader <choice>` | `cpt2` | `TextReaderChoice`'s raw value. |
 /// | `-TranslationHarnessTranslator <choice>` | `jmtFast1` | `TranslatorChoice`'s raw value. |
 /// | `-TranslationHarnessSoundEffects YES` | NO | The switch "Translate drawn sound effects" (`translatesSoundEffects`): every box the detector finds is read, translated and drawn. Off, as in the app by default, a box called a sound effect is read only in a balloon. |
-/// | `-TranslationHarnessModelFile <path>` | none | A language model's file in the container, used instead of the store's install of the translator (name the translator with `-TranslationHarnessTranslator`). For `receive`: where the joined file goes. |
-/// | `-TranslationHarnessContext <n>` | the profile's | A language model's context length. |
 /// | `-TranslationHarnessRepaint <choice>` | `lamaManga` | `RepaintChoice`'s raw value; `off` draws without the repaint model. |
 /// | `-TranslationHarness{Detector,Reader,Translator,Repaint}Units <units>` | the catalog's | `cpuOnly`, `cpuAndGPU`, `cpuAndNeuralEngine` or `all`. |
 /// | `-TranslationHarnessBallast <MB>` | 0 | Memory held, written to, for the whole run: a full image cache is 512. |
@@ -52,7 +50,7 @@ import Foundation
 /// after every page, so a run that is cut short keeps what it measured.
 nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     enum Run: String, Sendable, Codable {
-        case pages, cancel, load, lines, receive, clean, prepare, download, delete, store, check
+        case pages, cancel, load, lines, clean, prepare, download, delete, store, check
     }
 
     enum Window: String, Sendable, Codable {
@@ -67,8 +65,6 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     var interval: Double = 0
     var window = Window.single
     var modelSet = PageTranslationModelSet.default
-    var modelFile: String?
-    var contextLength: Int?
     var repaint = RepaintChoice.lamaManga
     var detectorUnits: MLComputeUnits?
     var readerUnits: MLComputeUnits?
@@ -122,8 +118,6 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
             translator: string("Translator").flatMap(TranslatorChoice.init(rawValue:)) ?? .default,
             translatesSoundEffects: flag("SoundEffects")
         )
-        modelFile = string("ModelFile")
-        contextLength = number("Context").map { Int($0) }
         repaint = string("Repaint").flatMap(RepaintChoice.init(rawValue:)) ?? .lamaManga
         detectorUnits = string("DetectorUnits").flatMap(Self.units)
         readerUnits = string("ReaderUnits").flatMap(Self.units)

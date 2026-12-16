@@ -9,8 +9,7 @@ extension TranslationHarnessRun {
     /// emptied some seconds later (`-TranslationHarnessCancelAfter`, counted
     /// from the page being asked for or, with `-TranslationHarnessCancelStage`, from that
     /// stage's first call). The time kept is from the cancel to the return of the model call
-    /// that was under way: a Core ML call cannot be stopped; a language model stops between
-    /// two tokens, or between two steps of evaluating its prompt, and its record says which.
+    /// that was under way: a Core ML call cannot be stopped.
     func runCancels() async throws {
         let files = try pageFiles()
         let count = options.pageCount > 0 ? options.pageCount : 10
@@ -49,13 +48,12 @@ extension TranslationHarnessRun {
             let ended = await service.events.final(of: index)
             service.session.setWindow(.empty)
             let ms = await service.calls.idle(since: cancelled)
-            let taken = service.calls.take()
             result.cancels.append(
                 TranslationHarnessResult.Cancel(
                     index: index, file: page.imageURL.lastPathComponent, cancelledAfterS: after,
                     stage: options.cancelStage?.rawValue, msUntilStage: msUntilStage, finishedFirst: ended != nil,
                     endedAs: ended?.event.status.harnessName, callsUnderWay: underWay.map(\.rawValue), msUntilIdle: ms,
-                    calls: taken.tallies, generations: taken.generations.isEmpty ? nil : taken.generations
+                    calls: service.calls.take().tallies
                 )
             )
             await write()

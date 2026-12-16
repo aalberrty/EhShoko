@@ -33,25 +33,23 @@ import Testing
         let text = """
         before
         <!-- measurements:begin -->
-        | Role | Choice | Figure | Value | Basis | Note |
-        |---|---|---|---|---|---|
-        | detector | k2xl | balloonTextFound | 87/93 | pagesPhone | |
-        | translator | hyMT2 | linesFullyRight | 57/101 | pagesMac | largerFile |
-        | translator | jmtFast1 | heat | cool 40 | phone | |
-        | translator | hyMT2 | heat | hot 11 | phone | |
-        | reader | narSmall | memory | not measured | phone | |
-        | translator | jmtFast1 | timePerPage | 0.30 s | phone | |
-        | translator | jmtFast1 | graphicsMemory | 0 MB | phone | |
-        | pair | v4s+cpt2 | linesReadExactly | not measured | pagesMac | |
+        | Role | Choice | Figure | Value | Basis |
+        |---|---|---|---|---|
+        | detector | k2xl | balloonTextFound | 87/93 | pagesPhone |
+        | translator | jmtFast1 | linesFullyRight | 57/101 | pagesMac |
+        | translator | jmtFast1 | heat | cool 40 | phone |
+        | reader | narSmall | memory | not measured | phone |
+        | translator | jmtFast1 | timePerPage | 0.30 s | phone |
+        | translator | jmtFast1 | graphicsMemory | 0 MB | phone |
+        | pair | v4s+cpt2 | linesReadExactly | not measured | pagesMac |
         <!-- measurements:end -->
-        | detector | k2xl | memory | 1 MB | phone | |
+        | detector | k2xl | memory | 1 MB | phone |
         """
         let rows = try MeasurementsDocument.rows(in: text)
         let expected: [(PageTranslationMeasurements.Subject, MeasuredFigure)] = [
             (.detector(.k2xl), .init(kind: .balloonTextFound, value: .tally(87, of: 93), basis: .pagesPhone)),
-            (.translator(.hyMT2), .init(kind: .linesFullyRight, value: .tally(57, of: 101), basis: .pagesMac, note: .largerFile)),
+            (.translator(.jmtFast1), .init(kind: .linesFullyRight, value: .tally(57, of: 101), basis: .pagesMac)),
             (.translator(.jmtFast1), .init(kind: .heat, value: .coolFor(pages: 40), basis: .phone)),
-            (.translator(.hyMT2), .init(kind: .heat, value: .hotFrom(page: 11), basis: .phone)),
             (.reader(.narSmall), .init(kind: .memory, value: .notMeasured, basis: .phone)),
             (.translator(.jmtFast1), .init(kind: .timePerPage, value: .seconds(0.3), basis: .phone)),
             (.translator(.jmtFast1), .init(kind: .graphicsMemory, value: .megabytes(0), basis: .phone)),
@@ -61,13 +59,15 @@ import Testing
     }
 
     @Test(arguments: [
-        "| detector | k2xl | balloonTextFound | 87 of 93 | pagesPhone | |",
-        "| detector | k3 | memory | 59 MB | phone | |",
-        "| detector | k2xl | memory | 59 GB | phone | |",
-        "| detector | k2xl | memory | 59 MB | iPad | |",
-        "| pair | k2xl | linesReadExactly | 1/149 | pagesMac | |",
+        "| detector | k2xl | balloonTextFound | 87 of 93 | pagesPhone |",
+        "| detector | k3 | memory | 59 MB | phone |",
+        "| detector | k2xl | memory | 59 GB | phone |",
+        "| detector | k2xl | memory | 59 MB | iPad |",
+        "| pair | k2xl | linesReadExactly | 1/149 | pagesMac |",
+        "| translator | hyMT2 | memory | 145 MB | phone |",
+        "| translator | jmtFast1 | heat | hot 5 | phone |",
         "| detector | k2xl | memory | 59 MB | phone | soon |",
-        "| detector | k2xl | memory | 59 MB | phone |",
+        "| detector | k2xl | memory | 59 MB |",
     ])
     func aRowTheCodeCannotHoldFails(line: String) {
         let text = "<!-- measurements:begin -->\n| h |\n|---|\n\(line)\n<!-- measurements:end -->"

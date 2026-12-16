@@ -13,7 +13,7 @@ import Testing
         let database = try await TestDatabase.inMemory()
         return PageTranslationEnvironment(
             setup: { nil }, imageData: { _ in Data() },
-            loadPipeline: { _ in throw PageTranslatorError.unavailable(.hyMT2) },
+            loadPipeline: { _ in throw CocoaError(.fileNoSuchFile) },
             writer: PageTranslationResultWriter(database: database, logger: .console()),
             patchStore: PageTranslationPatchStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString)),
             logger: .console()

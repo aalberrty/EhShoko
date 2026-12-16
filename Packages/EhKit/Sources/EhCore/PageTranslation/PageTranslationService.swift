@@ -23,10 +23,6 @@ import Foundation
 ///   when the first page has text on artwork: as soon as the detector finds text outside a
 ///   balloon, so the load runs while that page is read. Everything is let go when the last
 ///   session closes, and the memory that frees is handed back to the system soon after.
-/// - **A language model as the translator** is one of the three and follows the same rules:
-///   loaded with the others when the first page needs text, one page ahead and not three
-///   (`PageTranslationPolicy`), stopped within a token when its page is cancelled, and freed
-///   when the pipeline is let go. A page it was stopped on writes nothing.
 ///
 /// Nothing here runs before a session is opened.
 public actor PageTranslationService {
@@ -93,7 +89,7 @@ public actor PageTranslationService {
         case unloaded
         case loading(Task<Void, Never>, generation: Int)
         case ready(PagePipeline)
-        case failed(LoadFailure)
+        case failed
     }
 
     enum InpainterState {

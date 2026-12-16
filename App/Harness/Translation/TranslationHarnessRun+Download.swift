@@ -265,7 +265,7 @@ extension TranslationHarnessRun {
             }
             for file in artifact.files where file.package == nil {
                 let url = layout.url(of: file, in: artifact.id)
-                guard size(of: url) == Int(file.size), let hash = try? await sha256(ofLargeFile: url) else {
+                guard size(of: url) == Int(file.size), let hash = await Self.sha256(of: url) else {
                     entry.mismatched.append(file.path)
                     continue
                 }
@@ -280,6 +280,10 @@ extension TranslationHarnessRun {
             verified.append(entry)
         }
         return verified
+    }
+
+    nonisolated static func size(of file: URL) -> Int? {
+        (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
     }
 }
 #endif

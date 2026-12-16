@@ -113,12 +113,6 @@ extension PageTranslationService {
         guard let service = used.withLock({ $0 }) else { return }
         Task { await service.perform(.memoryWarning) }
     }
-
-    /// How a language model becomes a translator: its one file loaded through llama.cpp,
-    /// under the translator of the choice. A choice is offered only once the catalog has its
-    /// file, so until then nothing reaches this.
-    public static let languageModelLoader: PageTranslatorLoader.LanguageModelLoader? =
-        PageTranslatorLoader.llamaLanguageModel
 }
 
 extension PageTranslationEnvironment {
@@ -164,7 +158,7 @@ extension PageTranslationEnvironment {
             loadPipeline: { configuration in
                 // The fonts' first use costs tens of milliseconds: paid while the models load.
                 Task.detached(priority: .utility) { _ = FontLibrary.bundled }
-                return try await PagePipeline.load(configuration, languageModel: PageTranslationService.languageModelLoader)
+                return try await PagePipeline.load(configuration)
             },
             writer: .liveValue,
             patchStore: .liveValue,

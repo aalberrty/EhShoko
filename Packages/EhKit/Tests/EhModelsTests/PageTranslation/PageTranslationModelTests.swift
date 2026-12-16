@@ -19,7 +19,7 @@ import Testing
                 TranslatorChoice.allCases.map { PageTranslationModelSet(detector: detector, reader: reader, translator: $0) }
             }
         }
-        #expect(sets.count == 4 * 2 * 5)
+        #expect(sets.count == 4 * 2 * 1)
         #expect(Set(sets.map(\.key)).count == sets.count)
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "."))
         #expect(sets.allSatisfy { $0.key.unicodeScalars.allSatisfy(allowed.contains) })
@@ -57,7 +57,7 @@ import Testing
         let artifacts = TextDetectorChoice.allCases.map(\.artifact) + TextReaderChoice.allCases.map(\.artifact)
             + TranslatorChoice.allCases.map(\.artifact) + RepaintChoice.allCases.compactMap(\.artifact)
         #expect(Set(artifacts).count == artifacts.count)
-        #expect(artifacts.count == 13)
+        #expect(artifacts.count == 9)
         #expect(RepaintChoice.off.artifact == nil)
     }
 
@@ -65,9 +65,7 @@ import Testing
     @Test func storedNamesNeverChange() {
         #expect(TextDetectorChoice.allCases.map(\.rawValue) == ["k2xl", "yolo26s", "v4s", "rtmdet2"])
         #expect(TextReaderChoice.allCases.map(\.rawValue) == ["cpt2", "narSmall"])
-        #expect(TranslatorChoice.allCases.map(\.rawValue) == [
-            "jmtFast1", "galTransl4B", "sakura1_5B", "hyMT2", "qwen35_4B"
-        ])
+        #expect(TranslatorChoice.allCases.map(\.rawValue) == ["jmtFast1"])
         #expect(RepaintChoice.allCases.map(\.rawValue) == ["off", "lamaManga", "bigLama"])
     }
 }
@@ -77,8 +75,6 @@ import Testing
         #expect(ModelArtifactID.k2xl.rawValue == "det-k2xl-768")
         #expect(ModelArtifactID.narSmall.rawValue == "ocr-nar-small")
         #expect(ModelArtifactID.jmtFast1.rawValue == "mt-jmt-fast-1")
-        #expect(ModelArtifactID.sakura1_5B.rawValue == "mt-sakura-1.5b")
-        #expect(ModelArtifactID.qwen35_4B.rawValue == "mt-qwen3.5-4b")
         #expect(ModelArtifactID.lamaManga.description == "inp-lama-manga")
     }
 

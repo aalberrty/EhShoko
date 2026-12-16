@@ -9,8 +9,7 @@ import Foundation
 /// a debug build with `-PageTranslationSample <state>` (and `-PageTranslationSampleToken <text>`
 /// for a kept token).
 ///
-/// The sample's catalog is the app's plus four more language models, so the Translate screen
-/// has five cards. Its folder is a temporary one, written afresh at each
+/// The sample's catalog is the app's. Its folder is a temporary one, written afresh at each
 /// launch with records of installed models (their sizes are the catalog's, their files are
 /// empty), so nothing is downloaded or compiled. Its transport never reaches the network:
 /// it serves zeros slowly, so a download shows its progress and ends with a checksum that
@@ -18,7 +17,7 @@ import Foundation
 ///
 /// | State | Installed |
 /// |---|---|
-/// | `ready` | The default set, ogkalu v4-s and Hy-MT2 |
+/// | `ready` | The default set and ogkalu v4-s |
 /// | `partial` | The default set without its detector |
 /// | `empty` | Nothing |
 /// | `preparing` | The default set, each model loading once for 20 s |
@@ -38,11 +37,6 @@ import Foundation
 /// match, before a build would start. The states that download need a private source for the
 /// detector, which is private-only: launch them with
 /// `-settings.pageTranslationSourceAddress https://models.example` unless the settings hold one.
-///
-/// `-PageTranslationSampleWithoutRepaint <translator>` (a `TranslatorChoice`'s raw value) makes
-/// that translator one that does not fit in memory beside the repaint model, so with it chosen
-/// (`ready` has Hy-MT2 installed: `-settings.pageTranslationTranslator hyMT2`) Repaint artwork
-/// is off and says why.
 enum PageTranslationSample: String {
     case ready, partial, empty, preparing, paused
     case downloading, offline, noSpace, failed, noSource, publicStore, built, builtInstalled
@@ -65,7 +59,6 @@ enum PageTranslationSample: String {
         let choices = ModelStoreChoices.settings(settings)
         let isOffline = state == .offline
         let environment = ModelStoreEnvironment(
-            catalog: catalog,
             layout: ModelStoreLayout(root: root),
             transport: SampleTransport(refuses: state == .failed),
             compiler: ModelCompiler(
@@ -76,21 +69,12 @@ enum PageTranslationSample: String {
             builder: ModelBuilder { _ in throw ModelBuildError.unreadableSource("the sample builds nothing") },
             tokens: .inMemory(UserDefaults.standard.string(forKey: "PageTranslationSampleToken")),
             publicStore: state.isPublicUser ? ModelCatalog.publicStoreAddress : nil,
-            memoryFit: memoryFit,
             // Less than any download needs (`spaceNeeded` adds 200 MB to what is left).
             freeSpace: { _ in state == .noSpace ? 150_000_000 : 64_000_000_000 },
             connectivity: { AsyncStream { $0.yield(!isOffline) } },
             deviceCheck: state.deviceCheck
         )
         return PageTranslationModelStore(environment: environment, choices: choices)
-    }
-
-    private static var memoryFit: PageTranslationMemoryFit {
-        let name = UserDefaults.standard.string(forKey: "PageTranslationSampleWithoutRepaint")
-        guard let translator = name.flatMap(TranslatorChoice.init(rawValue:)) else {
-            return .measured(deviceMemory: ProcessInfo.processInfo.physicalMemory)
-        }
-        return PageTranslationMemoryFit(translatorsWithoutRepaint: [translator], measuredMemory: .max, deviceMemory: 0)
     }
 
     /// `nil` without the argument.
@@ -124,7 +108,7 @@ enum PageTranslationSample: String {
         guard let state = atLaunch, !isPrepared else { return }
         isPrepared = true
         let chosen = ChosenSet(settings)
-        await write(state, catalog: catalog, root: root, chosen: chosen)
+        await write(state, catalog: .generated, root: root, chosen: chosen)
     }
 
     @concurrent
@@ -135,7 +119,7 @@ enum PageTranslationSample: String {
         let publicSet: [ModelArtifactID] = [.v4s, .cpt2, .jmtFast1, .lamaManga]
         writeDeviceCheck(state, chosen: chosen, root: root)
         let installed: [ModelArtifactID] = switch state {
-        case .ready: defaultSet + [.v4s, .hyMT2]
+        case .ready: defaultSet + [.v4s]
         case .partial, .paused, .downloading, .offline, .noSpace, .failed: [.cpt2, .jmtFast1, .lamaManga]
         case .empty, .noSource, .publicStore: []
         case .preparing: defaultSet
@@ -155,17 +139,16 @@ enum PageTranslationSample: String {
             guard let artifact = catalog.artifact(id) else { continue }
             let folder = root.appending(path: id.rawValue, directoryHint: .isDirectory)
             try? files.createDirectory(at: folder, withIntermediateDirectories: true)
-            let isCoreML = if case .coreML = artifact.loading { true } else { false }
-            let item = isCoreML ? "Sample.mlmodelc" : "sample.gguf"
+            let item = "Sample.mlmodelc"
             files.createFile(atPath: folder.appending(path: item).path(percentEncoded: false), contents: nil)
             if artifact.licenceFile != nil {
                 let text = "The full text of \(artifact.credit.licence), as the file beside the model holds it."
                 files.createFile(atPath: folder.appending(path: "LICENSE").path(percentEncoded: false), contents: Data(text.utf8))
             }
-            var items: [[String: Any]] = [["path": item, "isCompiledModel": isCoreML]]
+            var items: [[String: Any]] = [["path": item, "isCompiledModel": true]]
             var record: [String: Any] = [
                 "catalogVersion": catalog.version, "artifact": id.rawValue, "version": artifact.version,
-                "bytes": artifact.downloadSize, "isPrepared": state != .preparing || !isCoreML
+                "bytes": artifact.downloadSize, "isPrepared": state != .preparing
             ]
             // As a build leaves it: the notices that came with what it was built by, kept.
             if state == .builtInstalled, let plan = artifact.build {
@@ -200,44 +183,6 @@ enum PageTranslationSample: String {
         if let data = try? JSONSerialization.data(withJSONObject: intent) {
             files.createFile(atPath: root.appending(path: "downloads.json").path(percentEncoded: false), contents: data)
         }
-    }
-
-    /// Their sizes are the files' own; their checksums are made up, as nothing is downloaded.
-    private static let catalog: ModelCatalog = {
-        var artifacts = ModelCatalog.generated.artifacts
-        let index = (artifacts.firstIndex { $0.id == .jmtFast1 } ?? artifacts.count - 1) + 1
-        artifacts.insert(contentsOf: languageModels, at: index)
-        return ModelCatalog(version: ModelCatalog.generated.version, artifacts: artifacts)
-    }()
-
-    private static let languageModels: [ModelArtifact] = [
-        languageModel(.galTransl4B, .publicStore, "GalTransl-v4-4B-2601", "SakuraLLM", "CC BY-NC-SA 4.0", 2_497_276_512, true),
-        languageModel(
-            .sakura1_5B, .fromPublisher, "Sakura-1.5B-Qwen2.5-v1.0 (Q5_K_S quantization)",
-            "SakuraLLM (model); shing3232 (this quantized file)", "CC BY-NC-SA 4.0", 1_259_173_504, true
-        ),
-        languageModel(.hyMT2, .fromPublisher, "Hy-MT2 1.8B (GGUF)", "Tencent", "Apache-2.0", 1_133_080_448, false),
-        languageModel(
-            .qwen35_4B, .fromPublisher, "Qwen3.5 4B (IQ4_XS GGUF)", "Alibaba (model); unsloth (quantization)",
-            "Apache-2.0", 2_477_053_088, false
-        )
-    ]
-
-    private static func languageModel(
-        _ id: ModelArtifactID, _ sharing: ArtifactSharing, _ name: String, _ author: String, _ licence: String,
-        _ size: Int64, _ nonCommercial: Bool
-    ) -> ModelArtifact {
-        let sample = URL(string: "https://models.example/\(id.rawValue)")!
-        return ModelArtifact(
-            id: id, version: "1", role: .translator, sharing: sharing,
-            credit: ArtifactCredit(
-                name: name, author: author, source: sample, licence: licence, licenceText: sample, changes: nil,
-                nonCommercial: nonCommercial
-            ),
-            loading: .languageModel(promptFamily: id.rawValue),
-            publisherAddresses: sharing == .fromPublisher ? [sample] : [],
-            files: [ModelFile("model.gguf", size, String(repeating: "0", count: 64))]
-        )
     }
 }
 

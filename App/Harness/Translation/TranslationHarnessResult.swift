@@ -26,10 +26,6 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
     var pages: [Page] = []
     var cancels: [Cancel] = []
     var lines: Lines?
-    /// The language model of a `load` run with a model file (`TranslationHarnessRun+LanguageModel`).
-    var languageModel: LanguageModel?
-    /// What a `receive` run joined (`TranslationHarnessRun+Receive`).
-    var received: Received?
     /// What the `download`, `delete` and `store` runs saw of the model store
     /// (`TranslationHarnessResult+Store`).
     var download: Download?
@@ -70,16 +66,12 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         /// detector that does not tell sound effects apart reads every box either way.
         var translatesSoundEffects: Bool
         var readsSoundEffects: Bool
-        /// A language model's file used instead of the store's install.
-        var translatorFile: String?
         /// What pages are drawn with: `fill` when the repaint model is off or not installed.
         var repaint: String
         var detectorUnits: String
         var readerUnits: String
         var translatorUnits: String
         var repaintUnits: String
-        var contextLength: Int?
-        var contextLengthApplied: Bool
     }
 
     struct Store: Codable, Sendable {
@@ -186,8 +178,6 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         var memory: TranslationHarnessSampler.Sample
         var thermal: String
         var recorded: TranslationHarnessCalls.Text?
-        /// A language model's requests for this page (`translateRecording`).
-        var languageModel: [TranslationHarnessLanguageModel.Page]?
     }
 
     struct TextTimes: Codable, Sendable {
@@ -236,8 +226,6 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         var msUntilIdle: Double
         /// The model calls made for this page that had returned by then.
         var calls: [String: TranslationHarnessCalls.Tally]?
-        /// A language model's answers for this page, the stopped one last.
-        var generations: [TranslationHarnessLanguageModel.Generation]?
     }
 
     struct Lines: Codable, Sendable {
@@ -245,7 +233,6 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
             var page: String
             var ms: Double
             var lines: [Line]
-            var languageModel: TranslationHarnessLanguageModel.Page?
         }
 
         struct Line: Codable, Sendable {

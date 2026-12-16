@@ -9,8 +9,7 @@ public struct PipelineConfiguration: Sendable, Equatable {
     /// The detector's compiled model (`.mlmodelc`).
     public var detector: URL
     public var reader: ReaderFiles
-    /// The translator's installed files: the release's folder for the Core ML translator, the
-    /// one model file for a language model.
+    /// The translator's installed folder.
     public var translator: URL
     /// `nil` runs a model where the research measured it best on the phone.
     public var detectorUnits: MLComputeUnits?
@@ -67,14 +66,12 @@ extension PagePipeline {
     /// The first load of a Core ML model builds its program for the Neural Engine and takes
     /// seconds (9.4, 6.7 and about 9 on the phone); later loads take tenths of a second. The
     /// Core ML translator returns once its shortest input length and its decoder are loaded
-    /// and loads the longer lengths behind. A language model is loaded through
-    /// `languageModel`; without one such a choice throws `PageTranslatorError.unavailable`.
+    /// and loads the longer lengths behind.
     ///
     /// - Parameter rules: which blocks are read; by default the model set's own, so the
     ///   switch for sound effects reaches the pipeline with the models.
     public static func load(
-        _ configuration: PipelineConfiguration, languageModel: PageTranslatorLoader.LanguageModelLoader? = nil,
-        rules: PipelineRules? = nil
+        _ configuration: PipelineConfiguration, rules: PipelineRules? = nil
     ) async throws -> PagePipeline {
         let set = configuration.modelSet
         let rules = rules ?? PipelineRules(set)
@@ -82,7 +79,7 @@ extension PagePipeline {
             throw PipelineConfigurationError.readerMismatch(expected: set.reader, files: configuration.reader.choice)
         }
         let readerUnits = configuration.readerUnits ?? TextReaders.preferredComputeUnits(for: set.reader)
-        var loader = PageTranslatorLoader(languageModel: languageModel)
+        var loader = PageTranslatorLoader()
         if let units = configuration.translatorUnits { loader.computeUnits = units }
 
         async let detector = timed {

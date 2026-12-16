@@ -129,26 +129,6 @@ import Testing
             #expect(jmt.files.contains { $0.path == relative }, "\(relative)")
         }
     }
-
-    @Test func aLanguageModelIsItsOneFile() throws {
-        let credit = try #require(ModelCatalog.generated.artifacts.first?.credit)
-        let artifact = ModelArtifact(
-            id: .hyMT2, version: "1", role: .translator, sharing: .fromPublisher, credit: credit,
-            loading: .languageModel(promptFamily: "hymt2"),
-            files: [ModelFile("Hy-MT2-1.8B-Q4_K_M.gguf", 1, "00"), ModelFile("LICENSE", 1, "00")]
-        )
-        var catalog = ModelCatalog.generated
-        catalog.artifacts.append(artifact)
-        let set = PageTranslationModelSet(translator: .hyMT2)
-
-        let setup = PageTranslationSetup.resolve(
-            modelSet: set, repaint: .off, files: Self.files(Self.all.union([.hyMT2]), catalog: catalog)
-        )
-
-        #expect(Self.path(setup.pipeline?.translator) == "/models/mt-hy-mt2-1.8b/Hy-MT2-1.8B-Q4_K_M.gguf")
-        // Neither compiled nor on Core ML.
-        #expect(setup.pipeline?.translatorUnits == nil)
-    }
 }
 
 @Suite struct PageTranslationClientTests {

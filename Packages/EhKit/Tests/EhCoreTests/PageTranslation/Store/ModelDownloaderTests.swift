@@ -14,13 +14,13 @@ import Testing
 
     /// 10,500 bytes: ten whole ranges of 1,024 and one of 260.
     private let data = StoreSamples.bytes(10_500, seed: 42)
-    private let first = URL(string: "https://one.example/files/model.gguf")!
-    private let second = URL(string: "https://two.example/files/model.gguf")!
+    private let first = URL(string: "https://one.example/files/model.bin")!
+    private let second = URL(string: "https://two.example/files/model.bin")!
 
-    private var file: ModelFile { ModelFile("model.gguf", Int64(data.count), StoreSamples.sha256(data)) }
+    private var file: ModelFile { ModelFile("model.bin", Int64(data.count), StoreSamples.sha256(data)) }
     private var layout: ModelStoreLayout { ModelStoreLayout(root: root) }
-    private var destination: URL { layout.url(of: file, in: .galTransl4B) }
-    private var part: URL { layout.partURL(of: file, in: .galTransl4B) }
+    private var destination: URL { layout.url(of: file, in: StoreSamples.singleFile) }
+    private var part: URL { layout.partURL(of: file, in: StoreSamples.singleFile) }
 
     private func downloader(slots: Int = 96) -> ModelDownloader {
         ModelDownloader(
@@ -31,7 +31,7 @@ import Testing
 
     private func job(_ sources: [URL], token: String? = nil) -> ModelFileJob {
         ModelFileJob(
-            artifact: .galTransl4B, file: file,
+            artifact: StoreSamples.singleFile, file: file,
             sources: sources.map { ModelFileSource(kind: .privateStore, url: $0, token: token) }
         )
     }
@@ -41,15 +41,15 @@ import Testing
     }
 
     private func leftovers() -> [String] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: layout.folder(of: .galTransl4B).path(percentEncoded: false))) ?? [])
+        ((try? FileManager.default.contentsOfDirectory(atPath: layout.folder(of: StoreSamples.singleFile).path(percentEncoded: false))) ?? [])
             .sorted()
     }
 
     /// Waits until that many bytes of the file are on disk, and fails rather than hang.
     private func waitForBytesOnDisk(_ bytes: Int64, _ downloader: ModelDownloader) async throws {
         let deadline = ContinuousClock.now + .seconds(60)
-        while downloader.bytesOnDisk(of: file, in: .galTransl4B) < bytes {
-            try #require(ContinuousClock.now < deadline, "Only \(downloader.bytesOnDisk(of: file, in: .galTransl4B)) bytes arrived")
+        while downloader.bytesOnDisk(of: file, in: StoreSamples.singleFile) < bytes {
+            try #require(ContinuousClock.now < deadline, "Only \(downloader.bytesOnDisk(of: file, in: StoreSamples.singleFile)) bytes arrived")
             try await Task.sleep(for: .milliseconds(5))
         }
     }
@@ -72,7 +72,7 @@ import Testing
         #expect(asked.last == 10_240..<10_500)
         #expect(asked.dropLast().allSatisfy { $0.count == 1024 })
         // Nothing of the download is left beside the file.
-        #expect(leftovers() == ["model.gguf"])
+        #expect(leftovers() == ["model.bin"])
         #expect(reports.get().last == Int64(data.count))
         #expect(transport.mainThreadCalls == 0)
     }
@@ -104,15 +104,15 @@ import Testing
         // Three whole ranges and 100 bytes of the fourth, cut off when the app was killed.
         try data.prefix(3 * 1024 + 100).write(to: part)
         // The sixth range arrived on its own.
-        try data.subdata(in: 5 * 1024..<6 * 1024).write(to: layout.chunkURL(of: file, in: .galTransl4B, index: 5))
-        #expect(downloader().bytesOnDisk(of: file, in: .galTransl4B) == 4 * 1024)
+        try data.subdata(in: 5 * 1024..<6 * 1024).write(to: layout.chunkURL(of: file, in: StoreSamples.singleFile, index: 5))
+        #expect(downloader().bytesOnDisk(of: file, in: StoreSamples.singleFile) == 4 * 1024)
 
         try await downloader().download(job([first]), progress: progress)
 
         #expect(try Data(contentsOf: destination) == data)
         let asked = ranges(to: first).map(\.lowerBound)
         #expect(asked == [3, 4, 6, 7, 8, 9, 10].map { Int64($0) * 1024 })
-        #expect(leftovers() == ["model.gguf"])
+        #expect(leftovers() == ["model.bin"])
     }
 
     @Test func aPartThatIsAlreadyWholeAsksForNothing() async throws {
@@ -138,7 +138,7 @@ import Testing
         await #expect(throws: CancellationError.self) { try await download.value }
 
         #expect(!FileManager.default.fileExists(atPath: destination.path(percentEncoded: false)))
-        #expect(downloader.bytesOnDisk(of: file, in: .galTransl4B) == 4 * 1024)
+        #expect(downloader.bytesOnDisk(of: file, in: StoreSamples.singleFile) == 4 * 1024)
         // Going on fetches only what is missing.
         transport.release(first)
         transport.clearRequests()
@@ -161,7 +161,7 @@ import Testing
         // The whole file was fetched from each: nothing of the wrong one was kept.
         #expect(ranges(to: first).count == 11)
         #expect(ranges(to: second).count == 11)
-        #expect(leftovers() == ["model.gguf"])
+        #expect(leftovers() == ["model.bin"])
     }
 
     @Test func aWrongChecksumEverywhereStopsAndLeavesNothing() async throws {

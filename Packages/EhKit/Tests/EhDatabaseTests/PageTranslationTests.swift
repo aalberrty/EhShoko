@@ -6,7 +6,7 @@ import Testing
 
 @Suite struct PageTranslationTests {
     static let modelSet = PageTranslationModelSet.default.key
-    static let otherModelSet = PageTranslationModelSet(translator: .hyMT2).key
+    static let otherModelSet = PageTranslationModelSet(reader: .narSmall).key
 
     @Test func migrationCreatesTheTable() async throws {
         let database = try await TestDatabase.inMemory()

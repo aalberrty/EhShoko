@@ -29,7 +29,7 @@ public struct PagePipeline: Sendable {
     /// Finds, reads and translates the text of `page`.
     ///
     /// Cancellation is checked before each detector call, before each block is read and
-    /// before translating; the translators check between lines themselves. A model call
+    /// before translating; the translator checks between lines itself. A model call
     /// under way cannot be interrupted, so a cancelled page stops after at most one of them
     /// and throws `CancellationError`.
     ///

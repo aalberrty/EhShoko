@@ -76,10 +76,10 @@ import Testing
         #expect((json["items"] as? [[String: Any]])?.count == 3)
     }
 
-    /// A language-model file is one file: neither compiled nor prepared.
-    @Test func aLanguageModelFileIsLeftAsItIs() async throws {
-        try copyIn(.galTransl4B)
-        let artifact = StoreSamples.artifact(.galTransl4B)
+    /// An artifact without a package is neither compiled nor prepared.
+    @Test func aFileThatIsNoPackageIsLeftAsItIs() async throws {
+        try copyIn(StoreSamples.singleFile)
+        let artifact = StoreSamples.artifact(StoreSamples.singleFile)
         let installer = installer
 
         let record = try await installer.install(artifact)
@@ -89,9 +89,9 @@ import Testing
         #expect(compiler.prepared.isEmpty)
         #expect(record.isPrepared)
         #expect(prepared == record)
-        #expect(record.items.map(\.path) == ["model.gguf", "LICENSE", "CREDITS.md"])
-        #expect(try Data(contentsOf: layout.url(ofPath: "model.gguf", in: .galTransl4B))
-            == StoreSamples.data("model.gguf", of: .galTransl4B))
+        #expect(record.items.map(\.path) == ["model.bin", "LICENSE", "CREDITS.md"])
+        #expect(try Data(contentsOf: layout.url(ofPath: "model.bin", in: StoreSamples.singleFile))
+            == StoreSamples.data("model.bin", of: StoreSamples.singleFile))
     }
 
     @Test func preparingLoadsEachModelOnceWithItsComputeUnits() async throws {
@@ -156,12 +156,12 @@ import Testing
     }
 
     @Test func aSurveyCountsWhatADownloadLeft() async throws {
-        let artifact = StoreSamples.artifact(.galTransl4B)
+        let artifact = StoreSamples.artifact(StoreSamples.singleFile)
         let file = artifact.files[0]
-        try copyIn(.galTransl4B, except: ["model.gguf"])
-        let data = StoreSamples.data("model.gguf", of: .galTransl4B)
-        try data.prefix(2 * 1024).write(to: layout.partURL(of: file, in: .galTransl4B))
-        try data.subdata(in: 4096..<5120).write(to: layout.chunkURL(of: file, in: .galTransl4B, index: 4))
+        try copyIn(StoreSamples.singleFile, except: ["model.bin"])
+        let data = StoreSamples.data("model.bin", of: StoreSamples.singleFile)
+        try data.prefix(2 * 1024).write(to: layout.partURL(of: file, in: StoreSamples.singleFile))
+        try data.subdata(in: 4096..<5120).write(to: layout.chunkURL(of: file, in: StoreSamples.singleFile, index: 4))
 
         let survey = await installer.survey(artifact)
 

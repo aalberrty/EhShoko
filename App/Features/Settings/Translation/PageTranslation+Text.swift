@@ -43,10 +43,6 @@ extension PageTranslationChoice {
         case .translator(let translator):
             switch translator {
             case .jmtFast1: "JMangaTranslator-Fast v1"
-            case .galTransl4B: "GalTransl v4 4B"
-            case .sakura1_5B: "Sakura 1.5B"
-            case .hyMT2: "Hy-MT2 1.8B"
-            case .qwen35_4B: "Qwen3.5 4B"
             }
         case .repaint(let repaint):
             switch repaint {
@@ -66,13 +62,6 @@ extension PageTranslationChoice {
         case .lamaManga: Strings.Desc.Repaint.lamaManga
         case .bigLama: Strings.Desc.Repaint.bigLama
         }
-    }
-}
-
-extension TranslatorChoice {
-    /// "Off while GalTransl v4 4B is the translator: both do not fit in memory".
-    var repaintOffText: String {
-        Strings.Repaint.offForTranslator(PageTranslationChoice.translator(self).displayName)
     }
 }
 
@@ -116,8 +105,6 @@ extension MeasuredFigure.Value {
                 .formatted(.measurement(width: .abbreviated, usage: .asProvided))
         case .coolFor(let pages):
             return Value.heatCool(pages)
-        case .hotFrom(let page):
-            return Value.heatHot(page)
         case .notMeasured:
             return Value.notMeasured
         }
@@ -134,14 +121,6 @@ extension MeasuredFigure.Basis {
         case .phone: Basis.phone(PageTranslationMeasurements.phoneName)
         case .ipadA12X: Basis.phone(PageTranslationMeasurements.a12xIPadName)
         case .mac: Basis.mac
-        }
-    }
-}
-
-extension MeasuredFigure.Note {
-    var text: String {
-        switch self {
-        case .largerFile: Strings.Note.largerFile
         }
     }
 }
@@ -271,7 +250,6 @@ extension PageTranslationChoiceCard {
         case .preparing: parts.append(Strings.Status.preparing)
         case .failed(let failure): parts.append(failure.detail ?? Download.failed)
         case .notOffered: parts.append(Strings.notPublic)
-        case .offForTranslator(let translator): parts.append(translator.repaintOffText)
         }
         return parts.joined(separator: " · ")
     }

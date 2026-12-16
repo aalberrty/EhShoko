@@ -933,7 +933,6 @@
 "settings.translation.desc.repaint.off" = "無需下載；在畫面上的文字底下平滑填色";
 "settings.translation.desc.repaint.lama_manga" = "重繪文字底下的畫面";
 "settings.translation.desc.repaint.big_lama" = "效果相同，使用通用模型，體積更大";
-"settings.translation.repaint.off_for_translator" = "以 %@ 翻譯時關閉：兩者無法同時放入記憶體";
 "settings.translation.sound_effects" = "翻譯畫中的擬聲詞";
 "settings.translation.sound_effects.footer" = "開啟後，畫面上繪製的擬聲詞也會被擦除並翻譯，因此每頁的改動更大，耗時約為原來的三倍。已翻譯的頁面會在閱讀時重新翻譯。";
 "settings.translation.sound_effects.unavailable" = "%@ 不區分擬聲詞與其他文字，因此此設定不起作用。";
@@ -955,12 +954,10 @@
 "settings.translation.value.milliseconds" = "%@ 毫秒";
 "settings.translation.value.not_measured" = "未測量";
 "settings.translation.value.heat_cool" = "連續翻譯 %d 頁都不發熱";
-"settings.translation.value.heat_hot" = "連續翻譯 %d 頁內就會發熱";
 "settings.translation.basis.pages" = "在我們的 %d 張測試頁上";
 "settings.translation.basis.pages_mac" = "在我們的 %d 張測試頁上，於 Mac 執行";
 "settings.translation.basis.phone" = "在 %@ 上";
 "settings.translation.basis.mac" = "在 Mac 上";
-"settings.translation.note.larger_file" = "基於同一模型的較大檔案評定";
 "settings.translation.measured.footer" = "準確度來自我們自己對 %1$d 頁的測試。速度和記憶體在 %2$@ 上測得。你的頁面和裝置會有所不同。";
 "settings.translation.storage" = "儲存空間";
 "settings.translation.storage.models" = "此 %@ 上的模型";

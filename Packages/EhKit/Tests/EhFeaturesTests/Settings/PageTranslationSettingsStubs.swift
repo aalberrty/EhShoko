@@ -40,7 +40,7 @@ nonisolated enum TranslationSamples {
         .v4s: [("model.bin", bytes(500, seed: 3)), ("LICENSE", Data("Apache License 2.0".utf8))],
         .cpt2: [("model.bin", bytes(900, seed: 4)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
         .jmtFast1: [("model.bin", bytes(800, seed: 5))],
-        .galTransl4B: [("model.gguf", bytes(1300, seed: 6)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
+        .narSmall: [("model.bin", bytes(1300, seed: 6)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
         .lamaManga: [("model.bin", bytes(400, seed: 7)), ("LICENSE", Data("MIT".utf8))]
     ]
 
@@ -68,20 +68,19 @@ nonisolated enum TranslationSamples {
         ModelArtifact(
             id: id, version: "1", role: role, sharing: sharing, credit: credit(name, nonCommercial: nonCommercial),
             // Plain files: nothing to compile, nothing to load once.
-            loading: .languageModel(promptFamily: "test"),
+            loading: .coreML(.cpuOnly),
             publisherAddresses: sharing == .fromPublisher ? [publisher] : [], files: files(of: id)
         )
     }
 
-    /// In the real catalog's order. RTMDet2, nar-small, three language models and big-lama
-    /// are not listed, like the language models of the real catalog today.
+    /// In the real catalog's order. RTMDet2 and big-lama are not listed.
     static let catalog = ModelCatalog(version: 3, artifacts: [
         artifact(.k2xl, .detector, .privateOnly, "Detector A"),
         artifact(.yolo26s, .detector, .privateOnly, "Detector B"),
         artifact(.v4s, .detector, .publicStore, "Detector C"),
         artifact(.cpt2, .reader, .publicStore, "Reader", nonCommercial: true),
+        artifact(.narSmall, .reader, .publicStore, "Second reader", nonCommercial: true),
         artifact(.jmtFast1, .translator, .fromPublisher, "Translator", nonCommercial: true),
-        artifact(.galTransl4B, .translator, .publicStore, "Language model", nonCommercial: true),
         artifact(.lamaManga, .repaint, .publicStore, "Repaint")
     ])
 
@@ -180,9 +179,6 @@ final class TranslationStoreHarness {
     let settings: SettingsStore
     /// The artifacts whose files were put in place.
     private(set) var copied: Set<ModelArtifactID> = []
-    /// Which translators leave no room for the repaint model; set before the store is first
-    /// used. None unless a test says so.
-    var memoryFit = PageTranslationMemoryFit(translatorsWithoutRepaint: [], measuredMemory: 0, deviceMemory: 0)
     /// The catalog, the public store and the builder; set before the store is first used.
     /// The samples' catalog, no public store and a builder that builds nothing unless a
     /// test says otherwise.
@@ -203,7 +199,6 @@ final class TranslationStoreHarness {
             builder: builder,
             tokens: tokens,
             publicStore: publicStore,
-            memoryFit: memoryFit,
             freeSpace: { _ in .max },
             chunkSize: TranslationSamples.chunkSize,
             sleep: { _ in },

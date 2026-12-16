@@ -159,7 +159,7 @@ actor ModelInstaller {
     // MARK: Installing
 
     /// Compiles the artifact's packages, deletes them and writes the record. Every file
-    /// must be in place and checked. A language-model file is left as it is.
+    /// must be in place and checked.
     func install(_ artifact: ModelArtifact) async throws -> InstalledArtifact {
         try await heavyWork.withSlot { try await self.compileAndRecord(artifact) }
     }
@@ -194,7 +194,7 @@ actor ModelInstaller {
         let notices = artifact.build?.notices ?? []
         let isBuilt = !notices.isEmpty && notices.allSatisfy { isInPlace($0, of: artifact) }
         if isBuilt { items += notices.map { .init(path: $0.path, isCompiledModel: false) } }
-        let needsPreparing = if case .coreML = artifact.loading { !artifact.packages.isEmpty } else { false }
+        let needsPreparing = !artifact.packages.isEmpty
         let record = InstalledArtifact(
             catalogVersion: catalog.version, artifact: artifact.id, version: artifact.version, items: items,
             bytes: items.reduce(0) { $0 + ModelFiles.totalSize(of: layout.url(ofPath: $1.path, in: artifact.id)) },

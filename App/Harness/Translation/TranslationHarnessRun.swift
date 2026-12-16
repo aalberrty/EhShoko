@@ -34,8 +34,7 @@ actor TranslationHarnessRun {
         if options.run == .clean { return await clean() }
         result.thermal.atStart = ProcessInfo.processInfo.thermalState.harnessName
         result.power.atStart = await TranslationHarnessResult.Power.Reading.current()
-        // Receiving a file measures nothing, and its sitting has already looked at the heat.
-        if ProcessInfo.processInfo.thermalState != .nominal, !options.startsWhenWarm, options.run != .receive {
+        if ProcessInfo.processInfo.thermalState != .nominal, !options.startsWhenWarm {
             return await finish(because: "not started: the thermal state is \(result.thermal.atStart ?? "?"), not nominal")
         }
         if options.ballastMB > 0 {
@@ -52,7 +51,6 @@ actor TranslationHarnessRun {
             case .load: try await runLoads()
             case .lines: try await runLines()
             case .prepare: try await runPrepare()
-            case .receive: try await runReceive()
             case .download: try await runDownload()
             case .delete: try await runDelete()
             case .store: try await runStoreStart()
@@ -93,9 +91,7 @@ actor TranslationHarnessRun {
     }
 
     var neededArtifacts: [ModelArtifactID] {
-        var set = options.modelSet
-        if options.modelFile != nil { set.translator = .jmtFast1 }
-        return set.artifacts + [options.repaint.artifact].compactMap { $0 }
+        options.modelSet.artifacts + [options.repaint.artifact].compactMap { $0 }
     }
 
     @MainActor
@@ -186,7 +182,7 @@ actor TranslationHarnessRun {
     }
 
     /// Deletes what the harnesses of a sitting made: this one's folder (pages, results, the
-    /// model files that were received) and cache, and the reader harness's reports and
+    /// model files an earlier build received) and cache, and the reader harness's reports and
     /// made-up patch files, and the footprint log. All of it is in folders the app made.
     private func clean() async -> String {
         try? FileManager.default.removeItem(at: TranslationHarnessOptions.folder)

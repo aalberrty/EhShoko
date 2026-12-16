@@ -142,14 +142,13 @@ extension PageTranslationService {
 
     /// The pages that may be worked on now, in the order they are served: session by session,
     /// each session's window as far as the policy lets it go.
-    private func workable(_ setup: PageTranslationSetup) -> [PageKey] {
+    private func workable() -> [PageKey] {
         let heat = environment.heat(), isLowPower = environment.isLowPowerModeEnabled()
         var keys: [PageKey] = []
         for id in sessionOrder {
             guard let session = sessions[id] else { continue }
             let policy = PageTranslationPolicy.current(
-                translator: setup.modelSet.translator, heat: heat, isLowPowerModeEnabled: isLowPower,
-                isUnderMemoryPressure: session.isUnderMemoryPressure
+                heat: heat, isLowPowerModeEnabled: isLowPower, isUnderMemoryPressure: session.isUnderMemoryPressure
             )
             keys += policy.pages(of: session.window).map { PageKey(session: id, index: $0.index) }
         }
@@ -160,7 +159,7 @@ extension PageTranslationService {
     /// half that ended, the models.
     func pump() {
         guard let setup else { return }
-        let queue = workable(setup)
+        let queue = workable()
         let queued = Set(queue)
         // A page that is held back gives up the bitmap it kept for drawing: nothing may keep
         // the first half waiting for a page that is not drawn next.

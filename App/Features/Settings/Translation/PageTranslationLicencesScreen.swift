@@ -4,9 +4,8 @@ import EhModels
 import SwiftUI
 
 /// For every model of the catalog its credits, then the notices that licences ask to go with
-/// every copy: llama.cpp's and those of its parts, then those of the three fonts translated
-/// pages are lettered in. Names, authors and legal texts are data and are not translated; the
-/// labels are.
+/// every copy: those of the three fonts translated pages are lettered in. Names, authors and
+/// legal texts are data and are not translated; the labels are.
 struct PageTranslationLicencesScreen: View {
     @Bindable var model: PageTranslationSettingsModel
 
@@ -144,14 +143,6 @@ private struct NoticeSection: View {
                     .font(.footnote)
                     .foregroundStyle(look.label)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            if let source = notice.source {
-                Link(destination: source) {
-                    CreditLine(
-                        label: L10n.Localizable.Settings.Translation.Credit.source, value: source.absoluteString,
-                        isLink: true
-                    )
-                }
             }
             Text(verbatim: notice.text)
                 .font(.caption.monospaced())

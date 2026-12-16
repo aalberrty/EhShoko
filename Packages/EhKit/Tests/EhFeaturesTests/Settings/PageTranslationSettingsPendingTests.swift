@@ -11,25 +11,25 @@ import Testing
 
     @Test func aPendingChoiceIsKeptUntilItsInstallAppliesIt() async throws {
         let harness = TranslationStoreHarness()
-        let model = try await harness.loadedModel(holding: .galTransl4B)
+        let model = try await harness.loadedModel(holding: .narSmall)
 
-        await model.choose(.translator(.galTransl4B))
+        await model.choose(.reader(.narSmall))
 
-        #expect(harness.settings.pageTranslationPendingTranslator == .galTransl4B)
+        #expect(harness.settings.pageTranslationPendingReader == .narSmall)
         #expect(harness.settings.pageTranslationPendingDetector == nil)
-        harness.release(.galTransl4B)
-        await eventually("the language model is chosen") { harness.settings.pageTranslationTranslator == .galTransl4B }
-        #expect(harness.settings.pageTranslationPendingTranslator == nil)
+        harness.release(.narSmall)
+        await eventually("the second reader is chosen") { harness.settings.pageTranslationReader == .narSmall }
+        #expect(harness.settings.pageTranslationPendingReader == nil)
     }
 
     @Test func choosingTheCurrentModelAgainForgetsTheKeptChoice() async throws {
         let harness = TranslationStoreHarness()
-        let model = try await harness.loadedModel(holding: .galTransl4B)
-        await model.choose(.translator(.galTransl4B))
+        let model = try await harness.loadedModel(holding: .narSmall)
+        await model.choose(.reader(.narSmall))
 
-        await model.choose(.translator(.jmtFast1))
+        await model.choose(.reader(.cpt2))
 
-        #expect(harness.settings.pageTranslationPendingTranslator == nil)
+        #expect(harness.settings.pageTranslationPendingReader == nil)
     }
 
     @Test func choosingAnotherMissingModelReplacesTheKeptChoice() async throws {
@@ -47,16 +47,16 @@ import Testing
 
     @Test func aDownloadThatEndsWithoutAnInstallForgetsTheKeptChoice() async throws {
         let harness = TranslationStoreHarness()
-        let model = try await harness.loadedModel(holding: .galTransl4B)
-        await model.choose(.translator(.galTransl4B))
-        await eventually("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
+        let model = try await harness.loadedModel(holding: .narSmall)
+        await model.choose(.reader(.narSmall))
+        await eventually("the second reader is being fetched") { harness.isWaiting(.narSmall) }
 
         // Delete All, or anything else that stops it, ends the download without an install.
-        await harness.store.delete([.galTransl4B])
+        await harness.store.delete([.narSmall])
 
         await eventually("the choice is given up") { model.pending.isEmpty }
-        #expect(harness.settings.pageTranslationPendingTranslator == nil)
-        #expect(harness.settings.pageTranslationTranslator == .jmtFast1)
+        #expect(harness.settings.pageTranslationPendingReader == nil)
+        #expect(harness.settings.pageTranslationReader == .cpt2)
     }
 
     // MARK: A model created afresh on a kept choice
@@ -98,15 +98,15 @@ import Testing
     @Test func aKeptChoiceWhoseDownloadEndedIsForgotten() async throws {
         let harness = TranslationStoreHarness()
         try await harness.installDefaultSet()
-        harness.settings.pageTranslationPendingTranslator = .galTransl4B
+        harness.settings.pageTranslationPendingReader = .narSmall
 
         let model = harness.makeModel()
         await model.load()
 
         #expect(model.pending.isEmpty)
-        #expect(harness.settings.pageTranslationPendingTranslator == nil)
-        #expect(harness.settings.pageTranslationTranslator == .jmtFast1)
-        #expect(harness.store.state(of: .galTransl4B) == .missing)
+        #expect(harness.settings.pageTranslationPendingReader == nil)
+        #expect(harness.settings.pageTranslationReader == .cpt2)
+        #expect(harness.store.state(of: .narSmall) == .missing)
     }
 
     @Test func aKeptChoiceThatIsAlreadyCurrentIsForgotten() async throws {
@@ -125,16 +125,16 @@ import Testing
         let harness = TranslationStoreHarness()
         try harness.copyIn([.v4s])
         try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
+        harness.hold(.narSmall)
         harness.settings.pageTranslationPendingDetector = .v4s
         let model = harness.makeModel()
 
-        await model.choose(.translator(.galTransl4B))
+        await model.choose(.reader(.narSmall))
         #expect(harness.settings.pageTranslationPendingDetector == .v4s)
         await model.load()
 
         #expect(harness.settings.pageTranslationDetector == .v4s)
         #expect(harness.settings.pageTranslationPendingDetector == nil)
-        #expect(harness.settings.pageTranslationPendingTranslator == .galTransl4B)
+        #expect(harness.settings.pageTranslationPendingReader == .narSmall)
     }
 }

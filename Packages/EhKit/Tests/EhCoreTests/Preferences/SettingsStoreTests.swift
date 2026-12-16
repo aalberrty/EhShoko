@@ -16,7 +16,7 @@ import Testing
         let store = SettingsStore(storage: storage)
         store.apply(.nonDefault)
         #expect(store.setting == .nonDefault)
-        #expect(storage.storedSettingKeys == Set(SettingKey.allCases))
+        #expect(storage.storedSettingKeys == Set(SettingKey.allCases).subtracting(Setting.onlyDefault))
         #expect(SettingsStore(storage: storage).setting == .nonDefault)
     }
 
@@ -36,6 +36,7 @@ import Testing
         var setting = store.setting
         field.load(nonDefault, &setting)
         store.apply(setting)
+        expectedKeys.subtract(Setting.onlyDefault)
 
         #expect(storage.storedSettingKeys == expectedKeys)
         #expect(changedFields(of: store.setting) == Set(expectedKeys.map(\.rawValue)))

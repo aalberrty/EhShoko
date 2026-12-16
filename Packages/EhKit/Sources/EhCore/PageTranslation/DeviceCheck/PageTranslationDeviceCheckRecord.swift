@@ -87,8 +87,6 @@ public struct PageTranslationCheckMeasurement: Codable, Sendable, Hashable {
     public var loadSeconds: Double
     /// The footprint's highest reading over its reading before the models were loaded.
     public var memoryAdded: Int64
-    /// Whether the translator is a language model, whose memory the budget does not cover.
-    public var translatorIsLanguageModel: Bool
 }
 
 /// The result of a device check, kept beside the models (`device-check.json`).

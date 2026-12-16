@@ -116,7 +116,6 @@ import Testing
             case (.memory, let .megabytes(mb)): mb > 0
             case (.graphicsMemory, let .megabytes(mb)): mb >= 0
             case (.heat, let .coolFor(pages)): pages > 0
-            case (.heat, let .hotFrom(page)): page > 0
             case (_, .tally): Self.totals[figure.kind] != nil
             default: false
             }

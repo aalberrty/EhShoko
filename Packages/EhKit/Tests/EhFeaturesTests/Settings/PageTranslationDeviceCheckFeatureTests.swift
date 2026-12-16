@@ -106,7 +106,7 @@ import Testing
         #expect(!model.canCheckAgain)
         // What is installed can still be chosen; nothing else can.
         #expect(model.canChoose(.detector(.v4s)))
-        #expect(!model.canChoose(.translator(.galTransl4B)))
+        #expect(!model.canChoose(.reader(.narSmall)))
         #expect(model.canChoose(.repaint(.off)))
         let before = harness.transport.requests.count
         model.performTopAction()
@@ -209,8 +209,7 @@ nonisolated final class FeatureDeviceCheck: Sendable {
                 let times = CheckPageTimes(total: 1, detection: 0.2, reading: 0.3, translating: 0.3, drawing: 0.2)
                 return PageTranslationCheckMeasurement(
                     grade: CheckPageGrade(total: 6, found: 6, read: 6, translated: 6, inPlace: 6, strayPatches: 0),
-                    warmUp: times, timed: times, loadSeconds: 1, memoryAdded: 200 * 1_048_576,
-                    translatorIsLanguageModel: false
+                    warmUp: times, timed: times, loadSeconds: 1, memoryAdded: 200 * 1_048_576
                 )
             },
             now: { .now }

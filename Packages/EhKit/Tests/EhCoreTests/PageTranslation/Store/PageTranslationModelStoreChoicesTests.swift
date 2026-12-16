@@ -91,13 +91,13 @@ import Testing
 
     @Test func aChosenModelIsKeptWhenItCanBeHad() async {
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
-        harness.settings.modelSet = PageTranslationModelSet(detector: .v4s, reader: .cpt2, translator: .galTransl4B)
+        harness.settings.modelSet = PageTranslationModelSet(detector: .v4s, reader: .cpt2, translator: .jmtFast1)
         harness.settings.repaint = .off
         let store = await harness.loadedStore()
 
         #expect(store.resolvedModelSet == harness.settings.modelSet)
         #expect(store.resolvedRepaint == .off)
-        #expect(store.requiredArtifacts == [.v4s, .cpt2, .galTransl4B])
+        #expect(store.requiredArtifacts == [.v4s, .cpt2, .jmtFast1])
     }
 
     /// The switch for sound effects is part of the resolved set, so the reader's count of
@@ -118,17 +118,17 @@ import Testing
         #expect(everyone.store.resolvedModelSet?.key == PageTranslationModelSet(detector: .v4s).key)
     }
 
-    /// A translator is offered once it has an entry in the catalog. Until then a choice
-    /// of it falls back to the first translator that has one.
+    /// A model is offered once it has an entry in the catalog. Until then a choice of it
+    /// falls back to the first of its kind that has one.
     @Test func aChoiceWithoutACatalogEntryFallsBack() async {
         let harness = StoreHarness()
-        harness.settings.modelSet.translator = .sakura1_5B
+        harness.settings.modelSet.detector = .rtmdet2
         harness.settings.modelSet.reader = .narSmall
         harness.settings.repaint = .bigLama
         let store = await harness.loadedStore()
 
-        #expect(!store.isAvailable(.sakura1_5B))
-        #expect(store.resolvedTranslator == .jmtFast1)
+        #expect(!store.isAvailable(.rtmdet2))
+        #expect(store.resolvedDetector == .k2xl)
         #expect(store.resolvedReader == .cpt2)
         #expect(store.resolvedRepaint == .lamaManga)
     }

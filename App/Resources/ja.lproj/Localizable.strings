@@ -933,7 +933,6 @@
 "settings.translation.desc.repaint.off" = "ダウンロード不要。絵の上の文字の下をなめらかに塗りつぶします";
 "settings.translation.desc.repaint.lama_manga" = "文字の下の絵を描き直します";
 "settings.translation.desc.repaint.big_lama" = "同じことを汎用モデルで行います。サイズは大きめです";
-"settings.translation.repaint.off_for_translator" = "%@ で翻訳する間はオフ：両方はメモリに収まりません";
 "settings.translation.sound_effects" = "描き文字の効果音を翻訳";
 "settings.translation.sound_effects.footer" = "オンにすると、絵に描かれた効果音も消して翻訳するため、ページの変化が大きくなり、時間も約3倍かかります。翻訳済みのページは、次に読むときにもう一度翻訳されます。";
 "settings.translation.sound_effects.unavailable" = "%@ は効果音をほかの文字と区別しないため、この設定は何も変えません。";
@@ -955,12 +954,10 @@
 "settings.translation.value.milliseconds" = "%@ ミリ秒";
 "settings.translation.value.not_measured" = "未測定";
 "settings.translation.value.heat_cool" = "連続 %d ページでも熱くならない";
-"settings.translation.value.heat_hot" = "連続 %d ページ以内に熱くなる";
 "settings.translation.basis.pages" = "当方の %d ページのテストで";
 "settings.translation.basis.pages_mac" = "当方の %d ページのテストで、Mac で実行";
 "settings.translation.basis.phone" = "%@ で";
 "settings.translation.basis.mac" = "Mac で";
-"settings.translation.note.larger_file" = "同じモデルのより大きなファイルで評価";
 "settings.translation.measured.footer" = "精度は当方による %1$d ページのテストの結果です。速度とメモリは %2$@ で測定しました。お使いのページや端末では異なります。";
 "settings.translation.storage" = "ストレージ";
 "settings.translation.storage.models" = "この %@ 上のモデル";

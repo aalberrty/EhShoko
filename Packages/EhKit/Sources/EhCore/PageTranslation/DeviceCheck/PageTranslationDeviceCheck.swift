@@ -82,11 +82,6 @@ public struct PageTranslationCheckInput: Sendable, Equatable {
         self.repaintUnits = repaintUnits
         self.maximumEditDistance = maximumEditDistance
     }
-
-    /// Whether the translator is a language model, whose memory no budget covers.
-    public var translatorIsLanguageModel: Bool {
-        pipeline.modelSet.translator.engine == .languageModel
-    }
 }
 
 /// Why a run of the check ended without a measurement that can be judged, and is started again.
@@ -119,7 +114,7 @@ extension PageTranslationDeviceCheckRecord {
             failures.append(.tooSlow(seconds: measurement.timed.total, reference: reference, factor: factor))
         }
         let limit = PageTranslationDeviceCheckLimits.memory
-        if !measurement.translatorIsLanguageModel, measurement.memoryAdded > limit {
+        if measurement.memoryAdded > limit {
             failures.append(.tooMuchMemory(bytes: measurement.memoryAdded, limit: limit))
         }
         return failures

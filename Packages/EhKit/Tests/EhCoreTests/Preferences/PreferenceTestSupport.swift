@@ -35,7 +35,11 @@ extension PreferenceStorage {
 }
 
 extension Setting {
-    /// Every field differs from `Setting()`, and every coupling rule is satisfied.
+    /// The fields whose one value is the default: the translator, of which there is one.
+    static let onlyDefault: Set<SettingKey> = [.pageTranslationTranslator]
+
+    /// Every field differs from `Setting()` but those of `onlyDefault`, and every coupling
+    /// rule is satisfied.
     static let nonDefault: Setting = {
         var setting = Setting()
         setting.galleryHost = .exhentai
@@ -81,13 +85,12 @@ extension Setting {
         setting.experienceOfferShown = true
         setting.pageTranslationDetector = .rtmdet2
         setting.pageTranslationReader = .narSmall
-        setting.pageTranslationTranslator = .hyMT2
         setting.pageTranslationRepaint = .off
         setting.pageTranslationTranslatesSoundEffects = true
         setting.pageTranslationSourceAddress = "https://models.example/store"
         setting.pageTranslationPendingDetector = .v4s
         setting.pageTranslationPendingReader = .cpt2
-        setting.pageTranslationPendingTranslator = .qwen35_4B
+        setting.pageTranslationPendingTranslator = .jmtFast1
         setting.pageTranslationPendingRepaint = .bigLama
         return setting
     }()

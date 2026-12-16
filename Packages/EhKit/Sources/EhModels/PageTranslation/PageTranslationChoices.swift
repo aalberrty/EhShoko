@@ -73,34 +73,18 @@ public enum TextReaderChoice: String, Codable, Sendable, Hashable, CaseIterable 
 public enum TranslatorChoice: String, Codable, Sendable, Hashable, CaseIterable {
     /// JMangaTranslator-Fast v1, on Core ML.
     case jmtFast1
-    /// GalTransl v4 4B, a language model.
-    case galTransl4B
-    /// Sakura 1.5B, a language model.
-    case sakura1_5B
-    /// Hy-MT2 1.8B, a language model.
-    case hyMT2
-    /// Qwen3.5 4B, a language model.
-    case qwen35_4B
 
     public static let `default`: Self = .jmtFast1
 
     public var artifact: ModelArtifactID {
         switch self {
         case .jmtFast1: .jmtFast1
-        case .galTransl4B: .galTransl4B
-        case .sakura1_5B: .sakura1_5B
-        case .hyMT2: .hyMT2
-        case .qwen35_4B: .qwen35_4B
         }
     }
 
     public var key: String {
         switch self {
         case .jmtFast1: "jmt1"
-        case .galTransl4B: "galtransl4b"
-        case .sakura1_5B: "sakura15b"
-        case .hyMT2: "hymt2"
-        case .qwen35_4B: "qwen354b"
         }
     }
 }

@@ -99,12 +99,6 @@ import Testing
         #expect(failures == [.tooMuchMemory(bytes: atLimit + 1, limit: atLimit)])
     }
 
-    /// No budget covers a language model's memory.
-    @Test func aLanguageModelsMemoryIsNotJudged() {
-        let measurement = PageTranslationCheckMeasurement.sample(memory: 2_000 * 1_048_576, languageModel: true)
-        #expect(PageTranslationDeviceCheckRecord.failures(of: measurement, reference: nil).isEmpty)
-    }
-
     // MARK: Waiting
 
     @Test func theCheckWaitsForCoolLowPowerOffAndTheForeground() {

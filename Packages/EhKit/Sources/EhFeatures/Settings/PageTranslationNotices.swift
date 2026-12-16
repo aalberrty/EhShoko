@@ -1,24 +1,14 @@
-import EhLlama
 import EhPageTranslation
 import Foundation
 
-/// A notice that a licence asks to go with every copy of the app: llama.cpp's, those of the
-/// code its library contains (`llamaParts`), and those of the fonts translated pages are
-/// lettered in. Names and legal texts are their own English
-/// and are not translated.
+/// A notice that a licence asks to go with every copy of the app: those of the fonts translated
+/// pages are lettered in. Names and legal texts are their own English and are not translated.
 nonisolated public struct PageTranslationNotice: Identifiable, Equatable, Sendable {
     public var id: String { name }
     public var name: String
-    public var source: URL?
     /// The copyright lines, where the notice keeps them apart from its licence.
     public var copyright: String?
     public var text: String
-
-    /// llama.cpp's MIT notice, which needs nothing read.
-    public static let llama = PageTranslationNotice(
-        name: "\(LlamaLicense.name) \(LlamaLicense.version)", source: URL(string: LlamaLicense.source),
-        text: LlamaLicense.notice
-    )
 }
 
 extension PageTranslationSettingsModel {
@@ -26,7 +16,7 @@ extension PageTranslationSettingsModel {
     /// Models and licences screen's `task`.
     public func loadNotices() async {
         guard notices.isEmpty else { return }
-        notices = [.llama] + PageTranslationNotice.llamaParts + (await Self.readFontNotices())
+        notices = await Self.readFontNotices()
     }
 
     @concurrent

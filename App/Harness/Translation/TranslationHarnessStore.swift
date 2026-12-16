@@ -207,7 +207,7 @@ nonisolated final class TranslationHarnessBuildLog: Sendable {
             for file in request.files {
                 // The catalog's path starts with the package's name; the built one has its own.
                 let inside = file.package.map { String(file.path.dropFirst($0.count + 1)) } ?? file.path
-                let hash = try? await TranslationHarnessRun.sha256(ofLargeFile: package.appending(path: inside))
+                let hash = await TranslationHarnessRun.sha256(of: package.appending(path: inside))
                 record.files.append(
                     Build.File(path: file.path, bytes: file.size, sha256: hash, isTheCatalogs: hash == file.sha256.lowercased())
                 )

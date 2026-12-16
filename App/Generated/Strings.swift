@@ -1512,16 +1512,8 @@ internal enum L10n {
         internal enum NotPublic {
           internal static let why = L10n.tr("Localizable", "settings.translation.not_public.why", fallback: "Its license does not let this project pass it on. It can be chosen with a private source.")
         }
-        internal enum Note {
-          internal static let largerFile = L10n.tr("Localizable", "settings.translation.note.larger_file", fallback: "Judged on a larger file of the same model")
-        }
         internal enum Pair {
           internal static let notMeasured = L10n.tr("Localizable", "settings.translation.pair.not_measured", fallback: "This pair was not tested together")
-        }
-        internal enum Repaint {
-          internal static func offForTranslator(_ p1: Any) -> String {
-            return L10n.tr("Localizable", "settings.translation.repaint.off_for_translator", String(describing: p1), fallback: "Off while %@ is the translator: both do not fit in memory")
-          }
         }
         internal enum SoundEffects {
           internal static let footer = L10n.tr("Localizable", "settings.translation.sound_effects.footer", fallback: "When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.")
@@ -1576,9 +1568,6 @@ internal enum L10n {
         internal enum Value {
           internal static func heatCool(_ p1: Int) -> String {
             return L10n.tr("Localizable", "settings.translation.value.heat_cool", p1, fallback: "Stays cool for %d pages in a row")
-          }
-          internal static func heatHot(_ p1: Int) -> String {
-            return L10n.tr("Localizable", "settings.translation.value.heat_hot", p1, fallback: "Gets hot within %d pages in a row")
           }
           internal static func milliseconds(_ p1: Any) -> String {
             return L10n.tr("Localizable", "settings.translation.value.milliseconds", String(describing: p1), fallback: "%@ ms")

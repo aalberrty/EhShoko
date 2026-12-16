@@ -114,16 +114,16 @@ import Testing
         #expect(files.isPrepared)
     }
 
-    @Test func aLanguageModelIsInstalledWithoutCompilingOrPreparing() async throws {
+    @Test func aModelWithoutAPackageIsInstalledWithoutCompilingOrPreparing() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
+        harness.publish(StoreSamples.singleFile, at: StoreSamples.privateStore)
         let store = await harness.loadedStore()
 
-        await store.downloadToEnd([.galTransl4B])
+        await store.downloadToEnd([StoreSamples.singleFile])
 
-        #expect(store.state(of: .galTransl4B) == .installed)
+        #expect(store.state(of: StoreSamples.singleFile) == .installed)
         #expect(harness.compiler.compiled.isEmpty && harness.compiler.prepared.isEmpty)
-        #expect(harness.files(in: .galTransl4B) == ["CREDITS.md", "LICENSE", "installed.json", "model.gguf"])
+        #expect(harness.files(in: StoreSamples.singleFile) == ["CREDITS.md", "LICENSE", "installed.json", "model.bin"])
         // Eleven ranges for the model, one each for the two notices.
         #expect(harness.transport.requests.count == 13)
     }

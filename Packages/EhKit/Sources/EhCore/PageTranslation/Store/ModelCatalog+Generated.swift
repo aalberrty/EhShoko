@@ -356,53 +356,6 @@ extension ModelCatalog {
                 ]
             ),
             ModelArtifact(
-                id: ModelArtifactID("mt-sakura-1.5b"), version: "1",
-                role: .translator, sharing: .fromPublisher,
-                credit: ArtifactCredit(
-                    name: "Sakura-1.5B-Qwen2.5-v1.0 (Q5_K_S quantization)",
-                    author: "SakuraLLM (model); shing3232 (this quantized file)",
-                    source: .catalog("https://huggingface.co/shing3232/Sakura-1.5B-Qwen2.5-v1.0-GGUF-IMX"),
-                    licence: "CC BY-NC-SA 4.0 (SakuraLLM's official repository); the third party's repository states no licence",
-                    licenceText: .catalog("https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode"),
-                    changes: nil,
-                    nonCommercial: true
-                ),
-                loading: .languageModel(promptFamily: "sakura"),
-                publisherAddresses: [
-                    .catalog("https://huggingface.co/shing3232/Sakura-1.5B-Qwen2.5-v1.0-GGUF-IMX/resolve/6b704808673c735e326dfa25fe6fe62ac6ebc401")
-                ],
-                files: [
-                    ModelFile(
-                        "sakura-1.5b-qwen2.5-v1.0-Q5KS.gguf",
-                        1_259_173_504, "6722487146c594984e4d222cae0b926c9715ffff712afb5f348b603417c01680"
-                    )
-                ]
-            ),
-            ModelArtifact(
-                id: ModelArtifactID("mt-hy-mt2-1.8b"), version: "1",
-                role: .translator, sharing: .fromPublisher,
-                credit: ArtifactCredit(
-                    name: "Hy-MT2 1.8B (GGUF)",
-                    author: "Tencent",
-                    source: .catalog("https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF"),
-                    licence: "Apache-2.0",
-                    licenceText: .catalog("https://www.apache.org/licenses/LICENSE-2.0.txt"),
-                    changes: nil,
-                    nonCommercial: false
-                ),
-                loading: .languageModel(promptFamily: "hymt2"),
-                publisherAddresses: [
-                    .catalog("https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/a0c709d9fac510f2c807aa3af52872340dc37a4a"),
-                    .catalog("https://www.modelscope.cn/models/Tencent-Hunyuan/Hy-MT2-1.8B-GGUF/resolve/master")
-                ],
-                files: [
-                    ModelFile(
-                        "Hy-MT2-1.8B-Q4_K_M.gguf",
-                        1_133_080_448, "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699"
-                    )
-                ]
-            ),
-            ModelArtifact(
                 id: ModelArtifactID("inp-lama-manga"), version: "1",
                 role: .repaint, sharing: .publicStore,
                 credit: ArtifactCredit(

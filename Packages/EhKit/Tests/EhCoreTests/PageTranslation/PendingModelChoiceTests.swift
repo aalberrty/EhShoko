@@ -61,7 +61,6 @@ import Testing
         let settings = SettingsStore(storage: .ephemeral())
         settings.pageTranslationPendingDetector = .rtmdet2       // its download failed
         settings.pageTranslationPendingReader = .cpt2            // the choice already
-        settings.pageTranslationPendingTranslator = .hyMT2       // missing
         settings.pageTranslationPendingRepaint = .off            // needs no model
         let store = Self.store(settings, installed: [.k2xl, .cpt2, .jmtFast1, .lamaManga])
         store.states[.rtmdet2] = .failed(.unreachable)

@@ -129,16 +129,14 @@ extension PageTranslationCheckMeasurement {
     static let passing = sample()
 
     static func sample(
-        grade: CheckPageGrade = .perfect, seconds: Double = 1.5, memory: Int64 = 300 * 1_048_576,
-        languageModel: Bool = false
+        grade: CheckPageGrade = .perfect, seconds: Double = 1.5, memory: Int64 = 300 * 1_048_576
     ) -> PageTranslationCheckMeasurement {
         let times = CheckPageTimes(
             total: seconds, detection: seconds * 0.2, reading: seconds * 0.3, translating: seconds * 0.3,
             drawing: seconds * 0.2
         )
         return PageTranslationCheckMeasurement(
-            grade: grade, warmUp: times, timed: times, loadSeconds: 2, memoryAdded: memory,
-            translatorIsLanguageModel: languageModel
+            grade: grade, warmUp: times, timed: times, loadSeconds: 2, memoryAdded: memory
         )
     }
 }

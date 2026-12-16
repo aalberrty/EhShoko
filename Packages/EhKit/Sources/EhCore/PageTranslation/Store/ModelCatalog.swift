@@ -155,9 +155,6 @@ public struct ArtifactCredit: Sendable, Hashable, Codable {
 public enum ModelLoading: Sendable, Hashable, Codable {
     /// Core ML packages, compiled on the device and loaded once after the install.
     case coreML(ModelComputeUnits)
-    /// One file read by the language-model runtime: neither compiled nor prepared.
-    /// `promptFamily` names the prompt the translator renders for it.
-    case languageModel(promptFamily: String)
 }
 
 /// The Core ML compute units an artifact was measured with.

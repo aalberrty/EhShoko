@@ -114,7 +114,7 @@ extension PageTranslationDeviceCheckEnvironment {
         if memory.longestGap > suspensionGap { throw PageTranslationCheckInterruption.suspended }
         return PageTranslationCheckMeasurement(
             grade: runs.timed.grade, warmUp: runs.warmUp.times, timed: runs.timed.times, loadSeconds: runs.loadSeconds,
-            memoryAdded: max(0, memory.peak - memory.start), translatorIsLanguageModel: input.translatorIsLanguageModel
+            memoryAdded: max(0, memory.peak - memory.start)
         )
     }
 
@@ -130,10 +130,7 @@ extension PageTranslationDeviceCheckEnvironment {
         let start = clock.now
         // Text only, whatever the switch for sound effects says: the page has none, and a
         // result holds for the models without the switch.
-        let pipeline = try await PagePipeline.load(
-            input.pipeline, languageModel: PageTranslationService.languageModelLoader,
-            rules: PipelineRules(kindsRead: PipelineRules.textKinds)
-        )
+        let pipeline = try await PagePipeline.load(input.pipeline, rules: PipelineRules(kindsRead: PipelineRules.textKinds))
         // The longer inputs of the Core ML translator load behind its first answer; the check
         // waits for them, so the timed run does not share the device with their loading.
         try await pipeline.translator.finishLoading()
@@ -145,7 +142,6 @@ extension PageTranslationDeviceCheckEnvironment {
         let distance = input.maximumEditDistance
         let warmUp = try await CheckPageRun.run(page, pipeline: pipeline, inpainter: inpainter, maximumEditDistance: distance)
         let timed = try await CheckPageRun.run(page, pipeline: pipeline, inpainter: inpainter, maximumEditDistance: distance)
-        (pipeline.translator as? LanguageModelTranslator)?.stop()
         return CheckRuns(loadSeconds: loaded / .seconds(1), warmUp: warmUp, timed: timed)
     }
 

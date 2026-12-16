@@ -21,7 +21,6 @@ nonisolated enum TranslationHarnessEnvironment {
         setup: PageTranslationSetup, options: TranslationHarnessOptions, calls: TranslationHarnessCalls,
         loads: TranslationHarnessLoads, cache: TranslationHarnessCache
     ) -> PageTranslationEnvironment {
-        let languageModel = TranslationHarnessLanguageModel.loader(options, calls: calls)
         // `nil` is the service's own hand-back; the empty one hands nothing back.
         var returnFreedMemory: (@Sendable () -> Void)?
         if options.keepsFreedMemory { returnFreedMemory = {} }
@@ -33,7 +32,7 @@ nonisolated enum TranslationHarnessEnvironment {
                 Task.detached(priority: .utility) { _ = FontLibrary.bundled }
                 let start = ContinuousClock.now
                 do {
-                    let pipeline = try await PagePipeline.load(configuration, languageModel: languageModel)
+                    let pipeline = try await PagePipeline.load(configuration)
                     loads.add(pipeline: pipeline.loadTimings, ms: TranslationHarnessCalls.milliseconds(.now - start))
                     return pipeline.timed(by: calls)
                 } catch {
@@ -77,15 +76,10 @@ nonisolated enum TranslationHarnessEnvironment {
     }
 
     /// The harness's choices over the store's installed files, with the compute units asked
-    /// for. A language model's file in the container stands in for the store's install of the
-    /// translator; the detector and reader still come from the store.
+    /// for.
     @MainActor
     static func setup(_ options: TranslationHarnessOptions, store: PageTranslationModelStore) throws -> PageTranslationSetup {
-        var resolvedSet = options.modelSet
-        let file = options.modelFile.map(TranslationHarnessOptions.containerURL)
-        // The translator's own install is not needed when a file stands in for it; the
-        // default translator's is, only so `resolve` gives the detector's and reader's files.
-        if file != nil { resolvedSet.translator = .jmtFast1 }
+        let resolvedSet = options.modelSet
         var setup = PageTranslationSetup.resolve(modelSet: resolvedSet, repaint: options.repaint) {
             store.installedFiles(of: $0)
         }
@@ -95,11 +89,6 @@ nonisolated enum TranslationHarnessEnvironment {
         }
         if let artifact = options.repaint.artifact, setup.repaint == .off {
             throw SetupError.notInstalled([artifact])
-        }
-        if let file {
-            pipeline.modelSet = options.modelSet
-            pipeline.translator = file
-            setup.modelSet = options.modelSet
         }
         if let units = options.detectorUnits { pipeline.detectorUnits = units }
         if let units = options.readerUnits { pipeline.readerUnits = units }

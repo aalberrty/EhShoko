@@ -35,17 +35,6 @@ import Testing
         #expect(session.events.status(of: 9) == .translating)
     }
 
-    @Test func aLanguageModelWorksOnePageAhead() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(.init(translator: .hyMT2))
-
-        await service.show(session, onScreen: [5], ahead: [6, 7, 8], behind: [4])
-        try await eventually("the pages to be translated") { [4, 5, 6].allSatisfy(session.events.isTranslated) }
-        try await settled(service)
-
-        #expect(Self.texts(world) == ["text 5", "text 6", "text 4"])
-        #expect(session.events.status(of: 7) == .translating && session.events.status(of: 8) == .translating)
-    }
-
     /// The queue's rule: at most one page is ever in each half, the two halves
     /// work side by side, and the first half takes no further page while one waits for the
     /// second with its bitmap.

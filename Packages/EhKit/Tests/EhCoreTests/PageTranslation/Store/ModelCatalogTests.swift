@@ -76,28 +76,14 @@ import Testing
         }
     }
 
-    /// A language model gets its entry only after it ran on the iPhone inside the app's
-    /// pipeline, so a translator the app offers has every phone figure measured.
-    @Test func theTranslatorsOfferedAreTheOnesMeasuredOnThePhone() {
+    /// The translator the app offers has every phone figure measured, and the language
+    /// models it once offered are gone from the catalog.
+    @Test func theTranslatorOfferedIsMeasuredOnThePhone() {
         let offered = TranslatorChoice.allCases.filter { catalog.artifact($0.artifact) != nil }
-        #expect(offered == [.jmtFast1, .sakura1_5B, .hyMT2])
-        for choice in offered {
-            let figures = PageTranslationMeasurements.figures(for: choice)
-            #expect(!figures.isEmpty && figures.allSatisfy { $0.value != .notMeasured }, "\(choice)")
-        }
-        let sakura = catalog.artifact(.sakura1_5B)
-        #expect(sakura?.loading == .languageModel(promptFamily: "sakura"))
-        #expect(sakura?.sharing == .fromPublisher)
-        #expect(sakura?.files.map(\.path) == ["sakura-1.5b-qwen2.5-v1.0-Q5KS.gguf"])
-        // Hy-MT2 as the one file the phone ran; the larger file it was judged on is not one.
-        let hyMT2 = catalog.artifact(.hyMT2)
-        #expect(hyMT2?.loading == .languageModel(promptFamily: "hymt2"))
-        #expect(hyMT2?.sharing == .fromPublisher)
-        #expect(hyMT2?.files.map(\.path) == ["Hy-MT2-1.8B-Q4_K_M.gguf"])
-        #expect(hyMT2?.credit.nonCommercial == false)
-        // The 4B models ran too and starved the other models: nothing of them is listed,
-        // so nothing of them can be downloaded.
-        #expect(catalog.artifact(.galTransl4B) == nil && catalog.artifact(.qwen35_4B) == nil)
+        #expect(offered == [.jmtFast1])
+        let figures = PageTranslationMeasurements.figures(for: .jmtFast1)
+        #expect(!figures.isEmpty && figures.allSatisfy { $0.value != .notMeasured })
+        #expect(catalog.artifacts.allSatisfy { $0.files.allSatisfy { !$0.path.hasSuffix(".gguf") } })
     }
 
     /// The default detector comes first, and the one everyone may have before the last.
@@ -163,16 +149,15 @@ import Testing
         #expect(ModelFile("A.mlpackage/Manifest.json", 1, "").package == "A.mlpackage")
         #expect(ModelFile("coreml/B.mlpackage/Data/com.apple.CoreML/weights/weight.bin", 1, "").package == "coreml/B.mlpackage")
         #expect(ModelFile("vocab.txt", 1, "").package == nil)
-        #expect(ModelFile("model.gguf", 1, "").package == nil)
+        #expect(ModelFile("model.bin", 1, "").package == nil)
         // A file that only looks like a package is a file.
         #expect(ModelFile("odd.mlpackage", 1, "").package == nil)
         #expect(ModelStoreLayout.compiledPath(ofPackage: "coreml/B.mlpackage") == "coreml/B.mlmodelc")
     }
 
-    @Test func aLanguageModelIsOneFileWithNoPackage() {
-        let artifact = StoreSamples.artifact(.galTransl4B)
+    @Test func anArtifactOfOneFileHasNoPackage() {
+        let artifact = StoreSamples.artifact(StoreSamples.singleFile)
         #expect(artifact.packages.isEmpty)
-        #expect(artifact.loading == .languageModel(promptFamily: "galtransl"))
         #expect(artifact.downloadSize == 10_500 + 400 + 120)
     }
 
@@ -194,30 +179,30 @@ import Testing
               "files": [ { "path": "V4S.mlpackage/Manifest.json", "size": 617, "sha256": "3a6b" } ]
             },
             {
-              "id": "mt-hy-mt2-1.8b", "version": "1", "role": "translator", "sharing": "fromPublisher",
+              "id": "mt-jmt-fast-1", "version": "1", "role": "translator", "sharing": "fromPublisher",
               "credit": {
-                "name": "A translator", "author": "Someone", "source": "https://example.com/llm",
+                "name": "A translator", "author": "Someone", "source": "https://example.com/translator",
                 "licence": "Apache-2.0", "licenceText": "https://example.com/licence", "nonCommercial": false
               },
-              "loading": { "languageModel": { "promptFamily": "hymt2" } },
-              "publisherAddresses": ["https://example.com/llm/resolve/abc"],
-              "files": [ { "path": "model.gguf", "size": 1133080448, "sha256": "dc5f" } ]
+              "loading": { "coreML": { "_0": "cpuAndNeuralEngine" } },
+              "publisherAddresses": ["https://example.com/translator/resolve/abc"],
+              "files": [ { "path": "joint.model", "size": 1133080448, "sha256": "dc5f" } ]
             }
           ]
         }
         """
         let decoded = try JSONDecoder().decode(ModelCatalog.self, from: Data(json.utf8))
         #expect(decoded.version == 3)
-        #expect(decoded.artifacts.map(\.id) == [.v4s, .hyMT2])
+        #expect(decoded.artifacts.map(\.id) == [.v4s, .jmtFast1])
         let detector = try #require(decoded.artifact(.v4s))
         #expect(detector.loading == .coreML(.cpuOnly))
         #expect(detector.sharing == .publicStore)
         #expect(detector.files == [ModelFile("V4S.mlpackage/Manifest.json", 617, "3a6b")])
         #expect(detector.credit.changes == "Converted to Core ML.")
-        let translator = try #require(decoded.artifact(.hyMT2))
-        #expect(translator.loading == .languageModel(promptFamily: "hymt2"))
+        let translator = try #require(decoded.artifact(.jmtFast1))
+        #expect(translator.loading == .coreML(.cpuAndNeuralEngine))
         #expect(translator.credit.changes == nil)
-        #expect(translator.publisherAddresses == [URL(string: "https://example.com/llm/resolve/abc")!])
+        #expect(translator.publisherAddresses == [URL(string: "https://example.com/translator/resolve/abc")!])
         #expect(translator.downloadSize == 1_133_080_448)
     }
 

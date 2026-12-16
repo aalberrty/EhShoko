@@ -28,7 +28,7 @@ public struct MeasuredFigure: Sendable, Equatable {
         case timePerTile
         /// The app's peak footprint in the run.
         case memory
-        /// Metal's memory, for the language models.
+        /// Metal's memory.
         case graphicsMemory
         case firstLoad
         /// The thermal state over pages translated back to back.
@@ -44,8 +44,6 @@ public struct MeasuredFigure: Sendable, Equatable {
         case megabytes(Int)
         /// The thermal state stayed below "serious" for this many pages in a row.
         case coolFor(pages: Int)
-        /// The thermal state was "serious" from this page in a row on.
-        case hotFrom(page: Int)
         /// Never measured: shown as such, never left out and never guessed.
         case notMeasured
     }
@@ -64,16 +62,9 @@ public struct MeasuredFigure: Sendable, Equatable {
         case ipadA12X
     }
 
-    /// A caveat the figure carries.
-    public enum Note: String, Sendable, CaseIterable {
-        /// Judged on a larger file of the same model than the one the app downloads.
-        case largerFile
-    }
-
     public var kind: Kind
     public var value: Value
     public var basis: Basis
-    public var note: Note?
 }
 
 /// What was measured for every choice of page translation (`PageTranslationChoices`), for the
@@ -85,13 +76,6 @@ public enum PageTranslationMeasurements {
     public static let testPageCount = 17
     /// The phone that every `.phone` figure was measured on. A model name, not localized text.
     public static let phoneName = "iPhone 14 Pro Max"
-    /// That phone's memory as it reports it, in bytes.
-    public static let phoneMemory: UInt64 = 5_911_085_056
-    /// The translators that did not fit in that phone's memory beside the repaint model and a
-    /// full image cache (`PageTranslationMemoryFit`). None: the two translators offered
-    /// that hold graphics memory (Sakura 1.5B, Hy-MT2 1.8B) ran beside it, and the two 4B
-    /// models were as slow with it off as with it on, so they are not offered at all.
-    public static let translatorsWithoutRepaint: Set<TranslatorChoice> = []
 
     public static func figures(for choice: TextDetectorChoice) -> [MeasuredFigure] {
         figures(of: .detector(choice))

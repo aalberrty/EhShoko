@@ -30,19 +30,15 @@ import Testing
         let store = SettingsStore(storage: storage)
         store.pageTranslationDetector = .yolo26s
         store.pageTranslationReader = .narSmall
-        store.pageTranslationTranslator = .qwen35_4B
         store.pageTranslationRepaint = .off
         store.pageTranslationSourceAddress = "https://models.example"
         let defaults = storage.defaults
         #expect(defaults.string(forKey: "settings.pageTranslationDetector") == "yolo26s")
         #expect(defaults.string(forKey: "settings.pageTranslationReader") == "narSmall")
-        #expect(defaults.string(forKey: "settings.pageTranslationTranslator") == "qwen35_4B")
         #expect(defaults.string(forKey: "settings.pageTranslationRepaint") == "off")
         #expect(defaults.string(forKey: "settings.pageTranslationSourceAddress") == "https://models.example")
         let reloaded = SettingsStore(storage: storage)
-        #expect(reloaded.pageTranslationModelSet == PageTranslationModelSet(
-            detector: .yolo26s, reader: .narSmall, translator: .qwen35_4B
-        ))
+        #expect(reloaded.pageTranslationModelSet == PageTranslationModelSet(detector: .yolo26s, reader: .narSmall))
         #expect(reloaded.pageTranslationRepaint == .off)
     }
 
@@ -59,17 +55,30 @@ import Testing
         #expect(store.pageTranslationSourceAddress.isEmpty)
     }
 
+    /// The language models the app once offered: a translator or a pending one an earlier
+    /// version stored reads as the one translator, and the pending one as none.
+    @Test(arguments: ["galTransl4B", "sakura1_5B", "hyMT2", "qwen35_4B"])
+    func aRemovedTranslatorReadsAsTheDefault(stored: String) {
+        let storage = PreferenceStorage.ephemeral()
+        storage.defaults.set(stored, forKey: "settings.pageTranslationTranslator")
+        storage.defaults.set(stored, forKey: "settings.pageTranslationPendingTranslator")
+        let store = SettingsStore(storage: storage)
+        #expect(store.pageTranslationTranslator == .jmtFast1)
+        #expect(store.pageTranslationModelSet == .default)
+        #expect(store.pageTranslationPendingTranslator == nil)
+    }
+
     @Test func pendingChoicesAreStoredAndRemoved() {
         let storage = PreferenceStorage.ephemeral()
         let store = SettingsStore(storage: storage)
         store.pageTranslationPendingDetector = .v4s
-        store.pageTranslationPendingTranslator = .hyMT2
+        store.pageTranslationPendingTranslator = .jmtFast1
         #expect(storage.defaults.string(forKey: "settings.pageTranslationPendingDetector") == "v4s")
-        #expect(storage.defaults.string(forKey: "settings.pageTranslationPendingTranslator") == "hyMT2")
+        #expect(storage.defaults.string(forKey: "settings.pageTranslationPendingTranslator") == "jmtFast1")
         let reloaded = SettingsStore(storage: storage)
         #expect(reloaded.pageTranslationPendingDetector == .v4s)
         #expect(reloaded.pageTranslationPendingReader == nil)
-        #expect(reloaded.pageTranslationPendingTranslator == .hyMT2)
+        #expect(reloaded.pageTranslationPendingTranslator == .jmtFast1)
         reloaded.pageTranslationPendingDetector = nil
         #expect(!storage.contains(.pageTranslationPendingDetector))
         #expect(SettingsStore(storage: storage).pageTranslationPendingDetector == nil)
@@ -86,7 +95,6 @@ import Testing
         let read = { _ = store.pageTranslationModelSet }
         #expect(changeIsObserved(reading: read, after: { store.pageTranslationDetector = .rtmdet2 }))
         #expect(changeIsObserved(reading: read, after: { store.pageTranslationReader = .narSmall }))
-        #expect(changeIsObserved(reading: read, after: { store.pageTranslationTranslator = .hyMT2 }))
         #expect(changeIsObserved(reading: read, after: { store.pageTranslationTranslatesSoundEffects = true }))
         #expect(!changeIsObserved(reading: read, after: { store.pageTranslationRepaint = .bigLama }))
         #expect(!changeIsObserved(reading: read, after: { store.pageTranslationSourceAddress = "x" }))

@@ -4,12 +4,11 @@ import Foundation
 /// The pages a reader would like translated for its current page, in order of priority:
 /// the pages on screen, the next pages in reading order, the page before.
 ///
-/// It always asks for the most the service may work on. How much of it is worked on (three
-/// pages ahead or one, by translator; less under heat, in Low Power Mode or after a memory
-/// warning) is the service's `PageTranslationPolicy`.
+/// It always asks for the most the service may work on. How much of it is worked on (less
+/// under heat, in Low Power Mode or after a memory warning) is the service's
+/// `PageTranslationPolicy`.
 nonisolated public struct ReaderTranslationWindow: Sendable, Equatable {
-    /// The most pages ahead any translator is given (`PageTranslationPolicy.pagesAhead(for:)`
-    /// gives three to the Core ML translator).
+    /// The most pages ahead the service works on (`PageTranslationPolicy.current`).
     public static let pagesAhead = 3
     /// The most pages that count as on screen. Two in a spread; a strip of short pages can
     /// show more, and the service works on every page on screen whatever the phone's state.

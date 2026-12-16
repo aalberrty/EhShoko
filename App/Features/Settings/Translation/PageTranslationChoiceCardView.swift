@@ -159,30 +159,22 @@ private struct FigureRow: View {
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.xxSmall))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.medium))
-        VStack(alignment: .leading, spacing: Tokens.Spacing.xxSmall) {
-            layout {
-                Text(figure.kind.label)
-                    .foregroundStyle(look.label)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
-                Text(figure.value.text)
-                    .monospacedDigit()
-                    // "Not measured" is quieter than a figure, but still readable: the tertiary
-                    // colour fails the contrast audit on the card.
-                    .foregroundStyle(figure.value == .notMeasured ? look.secondaryLabel : look.label)
-                    .multilineTextAlignment(stacked ? .leading : .trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .font(.subheadline)
-            if let note = figure.note {
-                Text(note.text)
-                    .font(.footnote)
-                    .foregroundStyle(look.secondaryLabel)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        layout {
+            Text(figure.kind.label)
+                .foregroundStyle(look.label)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
+            Text(figure.value.text)
+                .monospacedDigit()
+                // "Not measured" is quieter than a figure, but still readable: the tertiary
+                // colour fails the contrast audit on the card.
+                .foregroundStyle(figure.value == .notMeasured ? look.secondaryLabel : look.label)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .font(.subheadline)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(figure.kind.label), \(figure.basis.heading)"))
-        .accessibilityValue(Text(verbatim: [figure.value.text, figure.note?.text].compactMap(\.self).joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: figure.value.text))
     }
 }

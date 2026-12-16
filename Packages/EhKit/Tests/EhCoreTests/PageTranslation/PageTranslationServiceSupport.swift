@@ -71,13 +71,6 @@ final class TranslationWorld: Sendable {
         /// Pages on which the detector also finds a note outside every balloon.
         var pagesWithNotes: Set<Int> = []
         var failsToLoadModels = false
-        /// What loading the models throws, when set.
-        var modelLoadError: (any Error)?
-        /// When set, a language-model choice is translated by a stub language model that
-        /// writes what it did here; the Core ML choice never is.
-        var languageModels: LanguageModelLedger?
-        /// When set, a language-model choice is loaded from this file by the app's own loader.
-        var languageModelFile: URL?
         /// What the stub reader reads in every block.
         var readerText = "こんにちは"
         var drawingAsksForTheRepaintModel = false
@@ -285,22 +278,15 @@ final class TranslationWorld: Sendable {
                 }
             },
             loadPipeline: { [self] configuration in
-                let choice = configuration.modelSet.translator
-                let (fails, error, languageModels, file) = state.withLock { state -> (Bool, (any Error)?, LanguageModelLedger?, URL?) in
+                let fails = state.withLock { state in
                     state.pipelineLoads.append(configuration)
                     state.priorities["load"] = Task.currentPriority
-                    return (state.failsToLoadModels, state.modelLoadError, state.languageModels, state.languageModelFile)
+                    return state.failsToLoadModels
                 }
-                if let error { throw error }
                 if fails { throw ModelSignatureError.noImageInput }
-                var translator: any PageTranslator = WorldTranslator(world: self)
-                if let languageModels, let profile = LanguageModelProfile(choice) {
-                    translator = LanguageModelTranslator(profile: profile, engine: StubLanguageModel(languageModels))
-                } else if let file, let load = PageTranslationService.languageModelLoader, choice.engine == .languageModel {
-                    translator = try await load(choice, file)
-                }
                 return PagePipeline(
-                    detector: WorldDetector(world: self), reader: WorldReader(world: self), translator: translator
+                    detector: WorldDetector(world: self), reader: WorldReader(world: self),
+                    translator: WorldTranslator(world: self)
                 )
             },
             loadInpainter: { [self] _, _ in

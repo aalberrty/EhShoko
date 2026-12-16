@@ -51,41 +51,6 @@ extension PageTranslationMeasurements {
         row(.translator(.jmtFast1), .firstLoad, .seconds(27.8), .phone),
         row(.translator(.jmtFast1), .heat, .coolFor(pages: 40), .phone),
 
-        row(.translator(.galTransl4B), .linesFullyRight, .tally(66, of: 88), .pagesMac),
-        row(.translator(.galTransl4B), .linesWithSeriousError, .tally(10, of: 88), .pagesMac),
-        row(.translator(.galTransl4B), .timePerPage, .seconds(15.0), .phone),
-        row(.translator(.galTransl4B), .memory, .megabytes(253), .phone),
-        row(.translator(.galTransl4B), .graphicsMemory, .megabytes(2839), .phone),
-        row(.translator(.galTransl4B), .firstLoad, .seconds(4.7), .phone),
-        row(.translator(.galTransl4B), .heat, .hotFrom(page: 5), .phone),
-
-        // Sakura's and Hy-MT2's figures were measured in the app's own pipeline on the phone,
-        // the repaint model on and the image cache full. GalTransl's and Qwen3.5's are each
-        // model alone: in the pipeline they starved the other models and are not offered.
-        row(.translator(.sakura1_5B), .linesFullyRight, .tally(61, of: 88), .pagesMac),
-        row(.translator(.sakura1_5B), .linesWithSeriousError, .tally(14, of: 88), .pagesMac),
-        row(.translator(.sakura1_5B), .timePerPage, .seconds(4.7), .phone),
-        row(.translator(.sakura1_5B), .memory, .megabytes(116), .phone),
-        row(.translator(.sakura1_5B), .graphicsMemory, .megabytes(1380), .phone),
-        row(.translator(.sakura1_5B), .firstLoad, .seconds(12.2), .phone),
-        row(.translator(.sakura1_5B), .heat, .coolFor(pages: 34), .phone),
-
-        row(.translator(.hyMT2), .linesFullyRight, .tally(48, of: 88), .pagesMac, .largerFile),
-        row(.translator(.hyMT2), .linesWithSeriousError, .tally(25, of: 88), .pagesMac, .largerFile),
-        row(.translator(.hyMT2), .timePerPage, .seconds(3.3), .phone),
-        row(.translator(.hyMT2), .memory, .megabytes(145), .phone),
-        row(.translator(.hyMT2), .graphicsMemory, .megabytes(1393), .phone),
-        row(.translator(.hyMT2), .firstLoad, .seconds(0.3), .phone),
-        row(.translator(.hyMT2), .heat, .hotFrom(page: 20), .phone),
-
-        row(.translator(.qwen35_4B), .linesFullyRight, .tally(42, of: 88), .pagesMac),
-        row(.translator(.qwen35_4B), .linesWithSeriousError, .tally(32, of: 88), .pagesMac),
-        row(.translator(.qwen35_4B), .timePerPage, .seconds(14.3), .phone),
-        row(.translator(.qwen35_4B), .memory, .megabytes(216), .phone),
-        row(.translator(.qwen35_4B), .graphicsMemory, .megabytes(2942), .phone),
-        row(.translator(.qwen35_4B), .firstLoad, .seconds(2.5), .phone),
-        row(.translator(.qwen35_4B), .heat, .hotFrom(page: 4), .phone),
-
         row(.repaint(.off), .timePerPage, .notMeasured, .phone),
 
         row(.repaint(.lamaManga), .pictureMatches, .tally(10, of: 10), .phone),
@@ -127,10 +92,6 @@ extension PageTranslationMeasurements {
         row(.checkPage(.reader(.cpt2)), .timePerPage, .seconds(0.157), .phone),
         row(.checkPage(.reader(.narSmall)), .timePerPage, .notMeasured, .phone),
         row(.checkPage(.translator(.jmtFast1)), .timePerPage, .seconds(0.148), .phone),
-        row(.checkPage(.translator(.galTransl4B)), .timePerPage, .notMeasured, .phone),
-        row(.checkPage(.translator(.sakura1_5B)), .timePerPage, .notMeasured, .phone),
-        row(.checkPage(.translator(.hyMT2)), .timePerPage, .notMeasured, .phone),
-        row(.checkPage(.translator(.qwen35_4B)), .timePerPage, .notMeasured, .phone),
         row(.checkPage(.drawing(.off)), .timePerPage, .seconds(0.051), .phone),
         row(.checkPage(.drawing(.lamaManga)), .timePerPage, .seconds(0.558), .phone),
         row(.checkPage(.drawing(.bigLama)), .timePerPage, .notMeasured, .phone),
@@ -144,8 +105,8 @@ extension PageTranslationMeasurements {
 
     private static func row(
         _ subject: Subject, _ kind: MeasuredFigure.Kind, _ value: MeasuredFigure.Value,
-        _ basis: MeasuredFigure.Basis, _ note: MeasuredFigure.Note? = nil
+        _ basis: MeasuredFigure.Basis
     ) -> Row {
-        Row(subject: subject, figure: MeasuredFigure(kind: kind, value: value, basis: basis, note: note))
+        Row(subject: subject, figure: MeasuredFigure(kind: kind, value: value, basis: basis))
     }
 }

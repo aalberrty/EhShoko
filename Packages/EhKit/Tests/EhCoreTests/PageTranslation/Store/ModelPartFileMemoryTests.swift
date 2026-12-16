@@ -39,7 +39,7 @@ import Testing
         let folder = StoreSamples.temporaryFolder()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appending(path: "model.gguf.part")
+        let url = folder.appending(path: "model.bin.part")
         try Self.sparseFile(url, megabytes: Self.read)
 
         let before = Self.footprint()
@@ -55,10 +55,10 @@ import Testing
         let folder = StoreSamples.temporaryFolder()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let chunk = folder.appending(path: "model.gguf.chunk-0")
+        let chunk = folder.appending(path: "model.bin.chunk-0")
         try Self.sparseFile(chunk, megabytes: 32)
         let part = try ModelPartFile(
-            url: folder.appending(path: "model.gguf.part"), chunkSize: 32 * Self.megabyte, fileSize: 1024 * Self.megabyte
+            url: folder.appending(path: "model.bin.part"), chunkSize: 32 * Self.megabyte, fileSize: 1024 * Self.megabyte
         )
 
         let before = Self.footprint()

@@ -157,11 +157,10 @@ extension PageTranslationSetup {
         var artifacts = Set<ModelArtifactID>()
         var pipeline: PipelineConfiguration?
         if let detector = files(modelSet.detector.artifact), let detectorModel = detector.onlyCompiledModel,
-           let reader = files(modelSet.reader.artifact), let translator = files(modelSet.translator.artifact),
-           let translatorLocation = translatorLocation(modelSet.translator, in: translator) {
+           let reader = files(modelSet.reader.artifact), let translator = files(modelSet.translator.artifact) {
             pipeline = PipelineConfiguration(
                 modelSet: modelSet, detector: detectorModel, reader: readerFiles(modelSet.reader, in: reader),
-                translator: translatorLocation, detectorUnits: detector.computeUnits,
+                translator: translator.folder, detectorUnits: detector.computeUnits,
                 readerUnits: reader.computeUnits, translatorUnits: translator.computeUnits
             )
             artifacts.formUnion(modelSet.artifacts)
@@ -197,18 +196,6 @@ extension PageTranslationSetup {
             )
         case .narSmall:
             .narSmall(model: installed.compiledModel(ofPackage: narPackage), vocabulary: installed.file(narVocabulary))
-        }
-    }
-
-    /// The Core ML translator keeps its author's folder; a language model is one file.
-    static func translatorLocation(_ choice: TranslatorChoice, in installed: InstalledModelFiles) -> URL? {
-        switch choice.engine {
-        case .coreML:
-            return installed.folder
-        case .languageModel:
-            let models = installed.artifact.files.filter { $0.path.hasSuffix(".gguf") }
-            guard models.count == 1 else { return nil }
-            return installed.file(models[0].path)
         }
     }
 }
