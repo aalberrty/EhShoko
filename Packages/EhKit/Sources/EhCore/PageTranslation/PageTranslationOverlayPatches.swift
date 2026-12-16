@@ -7,9 +7,9 @@ import Foundation
 ///
 /// The app does not import `EhPageTranslation`, where the patch file's own code (`PatchFile`)
 /// lives, so it reads an overlay through this type.
-public struct PageTranslationPatches: Sendable {
+public struct PageTranslationPatches: Sendable, Equatable {
     /// One patch: an image and where it goes on the page.
-    public struct Patch: Sendable {
+    public struct Patch: Sendable, Equatable {
         /// In pixels of the page bitmap the patches were made on, from its top left corner.
         public var rect: CGRect
         /// The patch's pixels, premultiplied, in the page bitmap's colour space: opaque where
@@ -52,6 +52,7 @@ extension PageTranslationOverlay {
     /// was cancelled before the file was decoded.
     @concurrent
     public func patches() async throws -> PageTranslationPatches {
+        if let drawn { return drawn }
         let file: PatchFile
         do {
             file = try await PatchFile.read(from: patchFile)
@@ -74,6 +75,16 @@ extension PageTranslationOverlay {
 }
 
 extension PageTranslationPatches {
+    /// Patches as they were drawn on `page`, sharing their pixels.
+    init(_ patches: [EhPageTranslation.Patch], on page: PageBitmap) {
+        self.init(
+            pageSize: CGSize(width: page.width, height: page.height),
+            patches: patches.compactMap { patch in
+                patch.makeImage(colorSpace: page.colorSpace).map { Patch(rect: patch.rect.cgRect, image: $0) }
+            }
+        )
+    }
+
     /// Writes the patches as a patch file, on the global executor, for whoever shows an
     /// overlay without the service: the reader harness, with its made-up pages, and tests.
     /// The service writes the files of real pages itself.

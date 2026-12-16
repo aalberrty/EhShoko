@@ -1,3 +1,4 @@
+import CoreGraphics
 import EhCore
 @testable import EhFeatures
 import Testing
@@ -35,6 +36,30 @@ import Testing
         #expect(model.translationOverlay(at: 5) == ReaderTranslationHarness.overlay(5))
         #expect(model.translationOverlay(at: 6) == ReaderTranslationHarness.overlay(6))
         #expect(harness.log == ["display:translated", "translation:5", "translation:6"])
+    }
+
+    /// The balloons show while the notes are painted over, and the page is still "Translating".
+    /// They are in memory, not in a file, so a page that is left gives them up.
+    @Test func aPagesBalloonsShowBeforeItIsDone() async throws {
+        let harness = try ReaderTranslationHarness()
+        let model = try await harness.translatingModel(initialPage: 5)
+        var balloons = ReaderTranslationHarness.overlay(5)
+        balloons.drawn = PageTranslationPatches(pageSize: CGSize(width: 10, height: 10), patches: [])
+        harness.clearLog()
+
+        harness.service.yield(5, .translating, drawn: balloons)
+        await eventually { model.translationOverlay(at: 5) == balloons }
+        #expect(model.translation.status == .translating(page: 5))
+        harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
+        await eventually { model.translation.status == .translated }
+        #expect(model.translationOverlay(at: 5) == ReaderTranslationHarness.overlay(5))
+        #expect(harness.log == ["translation:5", "translation:5"])
+
+        harness.service.yield(6, .translating, drawn: balloons)
+        await eventually { model.translationOverlay(at: 6) == balloons }
+        model.currentPageDidChange(10)
+        #expect(model.translationOverlay(at: 6) == nil)
+        #expect(model.translationOverlay(at: 5) != nil)
     }
 
     @Test func holdingTheOriginalKeepsTheOverlays() async throws {

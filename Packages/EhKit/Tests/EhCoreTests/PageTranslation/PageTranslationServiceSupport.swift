@@ -307,7 +307,9 @@ final class TranslationWorld: Sendable {
                 set { $0.inpainterLoads += 1 }
                 return WorldInpainter()
             },
-            draw: { [self] translation, _, inpainter in try await draw(translation, inpainter: inpainter) },
+            draw: { [self] translation, _, inpainter, onDrawn in
+                try await draw(translation, inpainter: inpainter, onDrawn: onDrawn)
+            },
             writer: writer, patchStore: patchStore,
             heat: { [self] in value(\.heat) },
             isLowPowerModeEnabled: { [self] in value(\.isLowPower) },
@@ -337,7 +339,9 @@ final class TranslationWorld: Sendable {
         state.withLock { $0.inText -= 1 }
     }
 
-    private func draw(_ translation: PageTranslation, inpainter: (any Inpainter)?) async throws -> PageDrawing {
+    private func draw(
+        _ translation: PageTranslation, inpainter: (any Inpainter)?, onDrawn: @Sendable ([Patch]) -> Void
+    ) async throws -> PageDrawing {
         let page = translation.pageIndex
         let (asksForRepaint, failedRepaints, ignoresCancellation) = state.withLock { state -> (Bool, Int, Bool) in
             state.log.append("draw \(page)")
@@ -350,10 +354,11 @@ final class TranslationWorld: Sendable {
         defer { state.withLock { $0.inDrawing -= 1 } }
         await drawGates.pass(page)
         if !ignoresCancellation { try Task.checkCancellation() }
+        let patch = Patch(rect: PixelRect(x: 2, y: 3, width: 4, height: 5), pixels: Data(repeating: 255, count: 80))
         if asksForRepaint, let inpainter {
+            onDrawn([patch])
             _ = try await inpainter.repaint(tile: [], mask: [])
         }
-        let patch = Patch(rect: PixelRect(x: 2, y: 3, width: 4, height: 5), pixels: Data(repeating: 255, count: 80))
         return PageDrawing(
             patches: translation.regions.filter(\.isTranslated).map { _ in patch },
             repaintedBlocks: asksForRepaint ? 1 : 0, failedRepaints: failedRepaints

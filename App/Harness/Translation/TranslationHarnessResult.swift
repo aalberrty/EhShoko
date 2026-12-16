@@ -164,6 +164,7 @@ nonisolated struct TranslationHarnessResult: Codable, Sendable {
         var file: String
         var askedAtS: Double
         var endedAtS: Double
+        var balloonsAtS: Double?
         var status: String
         var source: String?
         var variant: String?

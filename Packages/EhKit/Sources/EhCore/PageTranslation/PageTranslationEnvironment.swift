@@ -50,8 +50,12 @@ public struct PageTranslationEnvironment: Sendable {
     public var loadPipeline: @Sendable (PipelineConfiguration) async throws -> PagePipeline
     /// Loads the repaint model from its compiled file.
     public var loadInpainter: @Sendable (URL, MLComputeUnits) async throws -> any Inpainter
-    /// Stages 5 and 6: a page's stored text into patches.
-    public var draw: @Sendable (PageTranslation, PageBitmap, (any Inpainter)?) async throws -> PageDrawing
+    /// Stages 5 and 6: a page's stored text into patches. Before each repaint it hands over
+    /// those that are drawn already.
+    public var draw: Draw
+    public typealias Draw = @Sendable (
+        PageTranslation, PageBitmap, (any Inpainter)?, _ onDrawn: @Sendable ([Patch]) -> Void
+    ) async throws -> PageDrawing
     public var writer: PageTranslationResultWriter
     public var patchStore: PageTranslationPatchStore
     public var heat: @Sendable () -> PageTranslationHeat
@@ -72,7 +76,7 @@ public struct PageTranslationEnvironment: Sendable {
         decode: (@Sendable (Data) async throws -> PageBitmap)? = nil,
         loadPipeline: @escaping @Sendable (PipelineConfiguration) async throws -> PagePipeline,
         loadInpainter: (@Sendable (URL, MLComputeUnits) async throws -> any Inpainter)? = nil,
-        draw: (@Sendable (PageTranslation, PageBitmap, (any Inpainter)?) async throws -> PageDrawing)? = nil,
+        draw: Draw? = nil,
         writer: PageTranslationResultWriter,
         patchStore: PageTranslationPatchStore,
         heat: (@Sendable () -> PageTranslationHeat)? = nil,
@@ -109,9 +113,10 @@ public struct PageTranslationEnvironment: Sendable {
     }
 
     static func drawPage(
-        _ translation: PageTranslation, _ page: PageBitmap, _ inpainter: (any Inpainter)?
+        _ translation: PageTranslation, _ page: PageBitmap, _ inpainter: (any Inpainter)?,
+        _ onDrawn: @Sendable ([Patch]) -> Void
     ) async throws -> PageDrawing {
-        try await PageDrawer.draw(translation, on: page, inpainter: inpainter)
+        try await PageDrawer.draw(translation, on: page, inpainter: inpainter, onDrawn: onDrawn)
     }
 
     static func systemHeat() -> PageTranslationHeat {

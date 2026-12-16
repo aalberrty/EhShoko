@@ -50,7 +50,7 @@ import Testing
         let bitmap = try await environment.decode(TranslationWorld.png(of: 60))
         // White paper and a box of text that is not there: the renderer has nothing to find
         // and still answers with what it drew, which is all this asks of it.
-        let drawing = try await environment.draw(TranslationWorld.storedPage(60), bitmap, nil)
+        let drawing = try await environment.draw(TranslationWorld.storedPage(60), bitmap, nil) { _ in }
         #expect(drawing.patches.count <= 1 && drawing.failedRepaints == 0)
         #expect(drawing.patches.allSatisfy { $0.rect.x1 <= bitmap.width && $0.rect.y1 <= bitmap.height })
     }

@@ -178,13 +178,14 @@ extension PageTranslationService {
     private func startDrawing(_ queue: [PageKey], _ setup: PageTranslationSetup) {
         guard drawSlot == nil else { return giveWayToThePageOnScreen(queue) }
         for key in queue {
-            guard var work = sessions[key.session]?.pages[key.index],
+            guard let session = sessions[key.session], var work = session.pages[key.index],
                   case let .needsDrawing(translation, bitmap) = work.phase
             else { continue }
             work.phase = .inDrawing(translation)
             if work.began == nil { work.began = clock.now }
             if work.interval == nil { work.interval = PerformanceSignposts.begin(.pageTranslate, "redraw") }
             let (page, generation, token) = (work.page, work.generation, modelToken)
+            let file = environment.patchStore.fileURL(gid: session.gid, pageIndex: key.index, variant: setup.variant)
             // Only a page with text on artwork asks for the repaint model, and only then is
             // it loaded. A stored page that will ask starts the load now, while its image is
             // fetched and looked at.
@@ -194,10 +195,13 @@ extension PageTranslationService {
             if repaints { readyRepaintModel(token: token) }
             // Painting over notes is seconds of the GPU's work: a higher priority does not
             // shorten it and only warms the device.
-            let task = Task(priority: repaints ? .utility : priority(of: key)) { [environment] in
+            let task = Task(priority: repaints ? .utility : priority(of: key)) { [environment, events = session.events] in
                 let outcome = await Self.draw(
                     page, translation: translation, bitmap: bitmap, inpainter: inpainter, environment: environment
-                )
+                ) { patches in
+                    let drawn = PageTranslationOverlay(patchFile: file, variant: setup.variant.folderName, drawn: patches)
+                    events.yield(PageTranslationEvent(pageIndex: key.index, status: .translating, drawn: drawn))
+                }
                 await self.drawEnded(key, generation, outcome)
             }
             work.task = task

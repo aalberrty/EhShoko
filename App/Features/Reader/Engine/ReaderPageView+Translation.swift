@@ -27,7 +27,8 @@ extension ReaderPageView {
     var showsTranslation: Bool { translation.view?.isHidden == false }
 
     /// The same overlay again changes nothing; another one is read off the main actor and shown
-    /// when it is ready, over the image once there is one.
+    /// when it is ready, over the image once there is one. Until then the page keeps what it
+    /// shows: the balloons stay while its notes come.
     func setTranslation(_ overlay: PageTranslationOverlay?, isDisplayed: Bool) {
         translation.isDisplayed = isDisplayed
         guard overlay != translation.overlay else {
@@ -37,7 +38,7 @@ extension ReaderPageView {
         translationLoad?.cancel()
         translationLoad = nil
         translation.overlay = overlay
-        translation.view?.clear()
+        if overlay == nil { translation.view?.clear() }
         updateTranslationVisibility(animated: false)
         guard let overlay else { return }
         translationLoad = Task { [weak self] in

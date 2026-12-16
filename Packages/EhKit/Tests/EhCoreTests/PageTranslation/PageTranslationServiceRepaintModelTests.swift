@@ -87,6 +87,27 @@ import Testing
         ])
     }
 
+    /// What is drawn before the notes are painted over comes while the page is still being
+    /// translated, without a file; the page's file follows.
+    @Test func theBalloonsOfAPageAreShownWhileItsNotesArePaintedOver() async throws {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+            $0.pagesWithNotes = [1]
+            $0.drawingAsksForTheRepaintModel = true
+        }
+
+        try await service.translate(session, page: 1)
+
+        let events = session.events.all
+        let first = try #require(events.firstIndex { $0.drawn != nil })
+        #expect(events[first].status == .translating)
+        let balloons = try #require(try await events[first].drawn?.patches())
+        #expect(balloons.patches.map(\.rect) == [CGRect(x: 2, y: 3, width: 4, height: 5)])
+        #expect(balloons.pageSize == CGSize(width: TranslationWorld.width(of: 1), height: TranslationWorld.height))
+        #expect(events.last?.status == .translated(PageTranslationOverlay(
+            patchFile: world.patchFile(of: 1), variant: events[first].drawn?.variant ?? ""
+        )))
+    }
+
     /// The repaint model is the first thing to go on a memory warning; it comes back with the
     /// block that needs it, not ahead of it, until the reader moves.
     @Test func afterAMemoryWarningNothingIsLoadedAheadUntilTheReaderMoves() async throws {

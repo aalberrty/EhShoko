@@ -30,22 +30,28 @@ public struct PageRenderer: Sendable {
     /// Text on artwork is repainted by `inpainter` when one is given and filled smoothly
     /// otherwise; text in balloons is always filled. Runs on the global executor, checks for
     /// cancellation between blocks, and throws only `CancellationError`.
+    ///
+    /// - Parameter onDrawn: called before each repaint, which can take a second, with the
+    ///   patches there are by then, in the result's order.
     @concurrent
     public func render(
-        page: PageBitmap, blocks: [TextBlock], inpainter: (any Inpainter)? = nil
+        page: PageBitmap, blocks: [TextBlock], inpainter: (any Inpainter)? = nil,
+        onDrawn: @Sendable ([Patch]) -> Void = { _ in }
     ) async throws -> PageRender {
         let clock = ContinuousClock()
         let start = clock.now
         let analysis = try analyzer.analyze(page: page, blocks: blocks)
         var timings = RenderTimings()
         timings.analysis = clock.now - start
-        return try await draw(analysis, page: page, blocks: blocks, inpainter: inpainter, timings: timings)
+        return try await draw(
+            analysis, page: page, blocks: blocks, inpainter: inpainter, timings: timings, onDrawn: onDrawn
+        )
     }
 
     /// Erases and letters the blocks of `analysis`, which was made of `page` and `blocks`.
     func draw(
         _ analysis: PageAnalysis, page: PageBitmap, blocks: [TextBlock], inpainter: (any Inpainter)? = nil,
-        timings: RenderTimings = RenderTimings()
+        timings: RenderTimings = RenderTimings(), onDrawn: @Sendable ([Patch]) -> Void = { _ in }
     ) async throws -> PageRender {
         let clock = ContinuousClock()
         var timings = timings
@@ -53,7 +59,9 @@ public struct PageRenderer: Sendable {
         let boxes = blocks.map { PixelRect(covering: $0.box) }
         var rendered: [RenderedBlock] = []
         var failedRepaints = 0
-        for block in analysis.blocks {
+        // Balloons first: they take milliseconds. Every block is drawn from the page's own
+        // pixels, so the order changes no patch.
+        for block in analysis.blocks.filter({ $0.interior != nil }) + analysis.blocks.filter({ $0.interior == nil }) {
             try Task.checkCancellation()
             var canvas = PixelWindow(page: page, rect: canvasRect(for: block))
             var isRepainted = false
@@ -62,6 +70,7 @@ public struct PageRenderer: Sendable {
                 Eraser.pushPull(&canvas, mask: block.erase, known: interior)
                 timings.filling += clock.now - start
             } else if let inpainter {
+                if !rendered.isEmpty { onDrawn(rendered.sorted { $0.index < $1.index }.map(\.patch)) }
                 do {
                     try await TiledRepaint.repaint(&canvas, page: page, mask: block.erase, with: inpainter)
                     isRepainted = true
@@ -93,6 +102,7 @@ public struct PageRenderer: Sendable {
                 lines: lettering.layout.lineTexts, overflows: lettering.layout.overflows
             ))
         }
+        rendered.sort { $0.index < $1.index }
         return PageRender(blocks: rendered, timings: timings, failedRepaints: failedRepaints)
     }
 

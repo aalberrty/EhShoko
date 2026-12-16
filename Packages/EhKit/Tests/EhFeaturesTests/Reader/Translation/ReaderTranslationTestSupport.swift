@@ -46,9 +46,9 @@ nonisolated final class StubPageTranslation: Sendable {
     }
 
     /// Reports a status in the last session opened.
-    func yield(_ page: Int, _ status: PageTranslationStatus) {
+    func yield(_ page: Int, _ status: PageTranslationStatus, drawn: PageTranslationOverlay? = nil) {
         let continuation = state.withLock { $0.continuations.last }
-        continuation?.yield(PageTranslationEvent(pageIndex: page, status: status))
+        continuation?.yield(PageTranslationEvent(pageIndex: page, status: status, drawn: drawn))
     }
 }
 

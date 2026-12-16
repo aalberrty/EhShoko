@@ -31,13 +31,13 @@ public enum PageDrawer {
     ///
     /// Text on artwork is repainted by `inpainter` when one is given and filled otherwise.
     /// Runs off the caller's actor, checks for cancellation between blocks and between tiles,
-    /// and throws only `CancellationError`.
+    /// and throws only `CancellationError`. `onDrawn` is `PageRenderer.render`'s.
     public static func draw(
         _ translation: PageTranslation, on page: PageBitmap, inpainter: (any Inpainter)? = nil,
-        renderer: PageRenderer = PageRenderer()
+        renderer: PageRenderer = PageRenderer(), onDrawn: @Sendable ([Patch]) -> Void = { _ in }
     ) async throws -> PageDrawing {
         let render = try await renderer.render(
-            page: page, blocks: blocks(of: translation, on: page), inpainter: inpainter
+            page: page, blocks: blocks(of: translation, on: page), inpainter: inpainter, onDrawn: onDrawn
         )
         return PageDrawing(render)
     }

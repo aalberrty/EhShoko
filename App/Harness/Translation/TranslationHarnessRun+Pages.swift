@@ -141,6 +141,7 @@ extension TranslationHarnessRun {
             endedAtS: TranslationHarnessCalls.milliseconds(final.at - start) / 1_000, event: final.event,
             calls: taken.tallies, memory: sampler.takeWindow(), thermal: thermal.harnessName, recorded: taken.text
         )
+        record.balloonsAtS = final.balloonsAt.map { TranslationHarnessCalls.milliseconds($0 - start) / 1_000 }
         if !taken.languageModel.isEmpty { record.languageModel = taken.languageModel }
         if case let .translated(overlay) = final.event.status {
             record.patchFileSHA256 = await Self.sha256(of: overlay.patchFile)

@@ -331,6 +331,8 @@ public final class ReaderTranslationModel {
         sentWindow = window
         let wanted = Set(window.pages.map(\.index))
         pageStatuses.keep(only: wanted)
+        // A page that is no longer wanted is not finished: its patches are not kept in memory.
+        overlays = overlays.filter { wanted.contains($0.key) || $0.value.drawn == nil }
         session.setWindow(window)
     }
 
@@ -343,17 +345,14 @@ public final class ReaderTranslationModel {
         let page = event.pageIndex
         switch event.status {
         case .translated(let overlay):
-            if overlays[page] != overlay {
-                overlays[page] = overlay
-                // While off the engine is given nothing; turning on gives it every overlay.
-                if isOn { host?.engine?.reloadTranslation(page) }
-            }
+            show(overlay, on: page)
         case .nothingToDraw, .skipped, .failed:
             if overlays.removeValue(forKey: page) != nil {
                 host?.engine?.reloadTranslation(page)
             }
         case .loadingModels, .translating:
-            break
+            // The balloons of a page whose notes are still being painted over.
+            if let drawn = event.drawn { show(drawn, on: page) }
         }
         // A late event of a page that left the window, or of a reader that turned it off.
         guard isOn, sentWindow.pages.contains(where: { $0.index == page }) else { return }
@@ -363,6 +362,13 @@ public final class ReaderTranslationModel {
         } else {
             refreshLongWait()
         }
+    }
+
+    private func show(_ overlay: PageTranslationOverlay, on page: Int) {
+        guard overlays[page] != overlay else { return }
+        overlays[page] = overlay
+        // While off the engine is given nothing; turning on gives it every overlay.
+        if isOn { host?.engine?.reloadTranslation(page) }
     }
 
     private func refreshStatus() {

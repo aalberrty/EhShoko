@@ -2,6 +2,7 @@ import CoreGraphics
 @testable import EhPageTranslation
 import EhModels
 import Foundation
+import Synchronization
 import Testing
 
 /// One page with its analysis and its drawing, made once: many tests look at the same result,
@@ -219,6 +220,18 @@ actor DrawnPage {
         )
         #expect(failing.failedRepaints == 1 && failing.blocks.count == 1)
         #expect(failing.blocks[0].isRepainted == false && !failing.blocks[0].patch.isTransparent)
+    }
+
+    /// A repaint can take a second: the balloons are handed over before it, as they stay.
+    @Test func theBalloonsAreHandedOverBeforeTheNoteIsRepainted() async throws {
+        let drawn = try await DrawnPage.shared.drawn()
+        let page = drawn.page, handed = Mutex<[[Patch]]>([])
+        let render = try await PageRenderer().draw(
+            drawn.analysis, page: page.bitmap, blocks: page.blocks, inpainter: StubInpainter()
+        ) { patches in handed.withLock { $0.append(patches) } }
+        var balloons = render.patches
+        balloons.remove(at: DrawnPage.note)
+        #expect(handed.withLock { $0 } == [balloons])
     }
 
     @Test func twoBlocksInOneBalloonKeepToTheirOwnHalves() async throws {
