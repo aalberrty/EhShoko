@@ -5,113 +5,49 @@ import Kanna
 // MARK: EhSetting
 
 extension Parser {
-    /// Parses the site settings page (`uconfig.php`).
+    /// Parses the site settings page (`uconfig.php`). An option every account has and the page
+    /// lacks fails the parse; those only some accounts have stay `nil`.
     public static func parseEhSetting(doc: HTMLDocument) throws -> EhSetting {
-        var tmpForm: Kanna.XMLElement?
-        for link in doc.xpath("//form [@method='post']") where link["id"] == nil {
-            tmpForm = link
-        }
-        guard let profileOuter = doc.at_xpath("//div [@id='profile_outer']"),
-              let form = tmpForm else { throw AppError.parseFailed }
+        let forms = doc.xpath("//form [@method='post']").filter { $0["id"] == nil }
+        guard let profileOuter = doc.at_xpath("//div [@id='profile_outer']"), let node = forms.last
+        else { throw AppError.parseFailed }
 
-        var fields = EhSettingFields()
-        fields.parseProfiles(profileOuter: profileOuter)
-        for optouter in form.xpath("//div [@class='optouter']") {
-            fields.parseImageOptions(optouter: optouter)
-            fields.parseGalleryOptions(optouter: optouter)
-            fields.parseFilterOptions(optouter: optouter)
-            fields.parseThumbnailOptions(optouter: optouter)
-            fields.parseViewerOptions(optouter: optouter)
-        }
-        guard let ehSetting = fields.build() else { throw AppError.parseFailed }
-        return ehSetting
+        let form = SettingsForm(node: node)
+        var setting = EhSetting()
+        try setting.readProfiles(from: SettingsForm(node: profileOuter))
+        try setting.readImageOptions(from: form)
+        try setting.readGalleryOptions(from: form)
+        try setting.readFilterOptions(from: form)
+        try setting.readThumbnailOptions(from: form)
+        setting.readViewerOptions(from: form)
+        return setting
     }
 }
 
-/// The settings found so far. Each option is read by exactly one of the `parse…` methods.
-struct EhSettingFields {
-    var ehProfiles = [EhProfile]()
-    var isCapableOfCreatingNewProfile: Bool?
-    var capableLoadThroughHathSetting: EhSetting.LoadThroughHathSetting?
-    var capableImageResolution: EhSetting.ImageResolution?
-    var capableSearchResultCount: EhSetting.SearchResultCount?
-    var capableThumbnailConfigSizes = [EhSetting.ThumbnailSize]()
-    var capableThumbnailConfigRowCount: EhSetting.ThumbnailRowCount?
-    var loadThroughHathSetting: EhSetting.LoadThroughHathSetting?
-    var hahRegion: String?
-    var hahRegions = [EhSetting.SiteOption]()
-    var imageResolution: EhSetting.ImageResolution?
-    var imageSizeWidth: Float?
-    var imageSizeHeight: Float?
-    var galleryName: EhSetting.GalleryName?
-    var detectedCountry: String?
-    var detectedRegion: String?
-    var archiverBehavior: EhSetting.ArchiverBehavior?
-    var displayMode: EhSetting.DisplayMode?
-    var showSearchRangeIndicator: Bool?
-    var enableGalleryThumbnailSelector: Bool?
-    var disabledCategories = [Bool]()
-    var favoriteCategories = [String]()
-    var favoritesSortOrder: EhSetting.FavoritesSortOrder?
-    var ratingsColor: String?
-    var tagFilteringThreshold: Float?
-    var tagWatchingThreshold: Float?
-    var showFilteredRemovalCount: Bool?
-    var excludedLanguages = [Bool]()
-    var excludedUploaders: String?
-    var searchResultCount: EhSetting.SearchResultCount?
-    var thumbnailLoadTiming: EhSetting.ThumbnailLoadTiming?
-    var thumbnailConfigSize: EhSetting.ThumbnailSize?
-    var thumbnailConfigRows: EhSetting.ThumbnailRowCount?
-    var coverScaleFactor: Float?
-    var viewportVirtualWidth: Float?
-    var commentsSortOrder: EhSetting.CommentsSortOrder?
-    var commentVotesShowTiming: EhSetting.CommentVotesShowTiming?
-    var tagsSortOrder: EhSetting.TagsSortOrder?
-    var galleryPageNumbers: EhSetting.GalleryPageNumbering?
-    var useOriginalImages: Bool?
-    var useMultiplePageViewer: Bool?
-    var multiplePageViewerStyle: EhSetting.MultiplePageViewerStyle?
-    var multiplePageViewerShowThumbnailPane: Bool?
-
-    mutating func parseProfiles(profileOuter: Kanna.XMLElement) {
-        ehProfiles = FormReader.selections(node: profileOuter, name: "profile_set")
-            .compactMap { name, value, isSelected in
-                guard let value = Int(value) else { return nil }
-                return EhProfile(value: value, name: name, isSelected: isSelected)
+private extension EhSetting {
+    mutating func readProfiles(from form: SettingsForm) throws {
+        ehProfiles = form.options(of: "profile_set")
+            .compactMap { option in
+                Int(option.value).map {
+                    EhProfile(value: $0, name: option.text, isSelected: option.isSelected)
+                }
             }
-
-        for button in profileOuter.xpath("//input [@type='button']") {
-            if button["value"] == "Create New" {
-                isCapableOfCreatingNewProfile = true
-                break
-            } else {
-                isCapableOfCreatingNewProfile = false
-            }
-        }
+            .sorted()
+        let buttons = form.node.xpath("//input [@type='button']")
+        guard ehProfiles.contains(where: \.isSelected), buttons.first != nil
+        else { throw AppError.parseFailed }
+        isCapableOfCreatingNewProfile = buttons.contains { $0["value"] == "Create New" }
     }
 
-    mutating func parseImageOptions(optouter: Kanna.XMLElement) {
-        if FormReader.hasInput(optouter, "uh") {
-            loadThroughHathSetting = FormReader.enumValue(node: optouter, name: "uh")
-            capableLoadThroughHathSetting = FormReader.capability(node: optouter, name: "uh")
-        }
-        if optouter.at_xpath("//select [@name='co']") != nil {
-            parseImageLocation(optouter: optouter)
-        }
-        if FormReader.hasInput(optouter, "xr") {
-            imageResolution = FormReader.enumValue(node: optouter, name: "xr")
-            capableImageResolution = FormReader.capability(node: optouter, name: "xr")
-        }
-        if FormReader.hasInput(optouter, "rx") {
-            imageSizeWidth = FormReader.float(node: optouter, name: "rx", default: 0)
-        }
-        if FormReader.hasInput(optouter, "ry") {
-            imageSizeHeight = FormReader.float(node: optouter, name: "ry", default: 0)
-        }
-        if FormReader.hasInput(optouter, "oi") {
-            useOriginalImages = FormReader.int(node: optouter, name: "oi") == 1
-        }
+    mutating func readImageOptions(from form: SettingsForm) throws {
+        loadThroughHathSetting = try form.choice("uh")
+        capableLoadThroughHathSetting = try form.highestChoice("uh")
+        try readImageLocation(from: form)
+        imageResolution = try form.choice("xr")
+        capableImageResolution = try form.highestChoice("xr")
+        imageSizeWidth = try form.number("rx")
+        imageSizeHeight = try form.number("ry")
+        useOriginalImages = form.isChosen(1, for: "oi")
     }
 
     /// Where images load from. The page since mid-2026 says "You appear to be located in
@@ -119,142 +55,142 @@ struct EhSettingFields {
     /// of regions; older pages said "browsing the site from <strong>country</strong>" over a
     /// list of countries. Both are read the same way: the list as the page gives it, and the
     /// detected country and region from the paragraph's bold texts, which are not required.
-    private mutating func parseImageLocation(optouter: Kanna.XMLElement) {
-        let options = FormReader.selections(node: optouter, name: "co")
-        hahRegions = options.map { EhSetting.SiteOption(value: $0.1, text: $0.0) }
-        hahRegion = options.first(where: \.2)?.1 ?? options.first?.1
-        let bold = optouter.xpath(".//p//strong").compactMap {
-            $0.text?.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
+    mutating func readImageLocation(from form: SettingsForm) throws {
+        let options = form.options(of: "co")
+        guard let selected = options.first(where: \.isSelected) ?? options.first
+        else { throw AppError.parseFailed }
+        hahRegion = selected.value
+        hahRegions = options.map { SiteOption(value: $0.value, text: $0.text) }
+        let bold = form.node
+            .xpath("//div [@class='optouter'][.//select [@name='co']]//p//strong")
+            .compactMap { $0.text?.trimmingCharacters(in: .whitespacesAndNewlines) }
         detectedCountry = bold.first ?? ""
         detectedRegion = bold.dropFirst().first ?? ""
     }
 
-    mutating func parseGalleryOptions(optouter: Kanna.XMLElement) {
-        if FormReader.hasInput(optouter, "tl") {
-            galleryName = FormReader.enumValue(node: optouter, name: "tl")
-        }
-        if FormReader.hasInput(optouter, "ar") {
-            archiverBehavior = FormReader.enumValue(node: optouter, name: "ar")
-        }
-        if FormReader.hasInput(optouter, "dm") {
-            displayMode = FormReader.enumValue(node: optouter, name: "dm")
-        }
-        if FormReader.hasInput(optouter, "pp") {
-            showSearchRangeIndicator = FormReader.int(node: optouter, name: "pp") == 0
-        }
-        if FormReader.hasInput(optouter, "xn_0") {
-            enableGalleryThumbnailSelector = FormReader.checkBoxBool(node: optouter, name: "xn_0")
-        }
-        if optouter.at_xpath("//div [@id='favsel']") != nil {
-            favoriteCategories = Array(0...9).map { "favorite_\($0)" }
-                .compactMap { FormReader.string(node: optouter, name: $0) }
-        }
-        if FormReader.hasInput(optouter, "fs") {
-            favoritesSortOrder = FormReader.enumValue(node: optouter, name: "fs")
-        }
-        if FormReader.hasInput(optouter, "ru") {
-            ratingsColor = FormReader.string(node: optouter, name: "ru") ?? ""
-        }
-        if FormReader.hasInput(optouter, "rc") {
-            searchResultCount = FormReader.enumValue(node: optouter, name: "rc")
-            capableSearchResultCount = FormReader.capability(node: optouter, name: "rc")
-        }
-        if FormReader.hasInput(optouter, "cs") {
-            commentsSortOrder = FormReader.enumValue(node: optouter, name: "cs")
-        }
-        if FormReader.hasInput(optouter, "sc") {
-            commentVotesShowTiming = FormReader.enumValue(node: optouter, name: "sc")
-        }
-        if FormReader.hasInput(optouter, "tb") {
-            tagsSortOrder = FormReader.enumValue(node: optouter, name: "tb")
-        }
-        if FormReader.hasInput(optouter, "pn") {
-            galleryPageNumbers = FormReader.enumValue(node: optouter, name: "pn")
-        }
+    mutating func readGalleryOptions(from form: SettingsForm) throws {
+        galleryName = try form.choice("tl")
+        archiverBehavior = try form.choice("ar")
+        displayMode = try form.choice("dm")
+        showSearchRangeIndicator = try form.required(form.isChosen(0, for: "pp"))
+        enableGalleryThumbnailSelector = try form.required(form.isChecked("xn_0"))
+        favoriteCategories = try (0...9).map { try form.text("favorite_\($0)") }
+        favoritesSortOrder = try form.choice("fs")
+        ratingsColor = try form.required(form.inputs("ru").first)["value"] ?? ""
+        searchResultCount = try form.choice("rc")
+        capableSearchResultCount = try form.highestChoice("rc")
+        commentsSortOrder = try form.choice("cs")
+        commentVotesShowTiming = try form.choice("sc")
+        tagsSortOrder = try form.choice("tb")
+        galleryPageNumbering = try form.choice("pn")
     }
 
-    mutating func parseFilterOptions(optouter: Kanna.XMLElement) {
-        if optouter.at_xpath("//div [@id='catsel']") != nil {
-            disabledCategories = Array(0...9)
-                .map { "ct_\(EhSetting.categoryNames[$0])" }
-                .compactMap { FormReader.bool(node: optouter, name: $0) }
-        }
-        if FormReader.hasInput(optouter, "ft") {
-            tagFilteringThreshold = FormReader.float(node: optouter, name: "ft", default: 0)
-        }
-        if FormReader.hasInput(optouter, "wt") {
-            tagWatchingThreshold = FormReader.float(node: optouter, name: "wt", default: 0)
-        }
-        if FormReader.hasInput(optouter, "tf") {
-            showFilteredRemovalCount = FormReader.int(node: optouter, name: "tf") == 0
-        }
-        if optouter.at_xpath("//div [@id='xlasel']") != nil {
-            excludedLanguages = Array(0...49)
-                .map { "xl_\(EhSetting.languageValues[$0])" }
-                .compactMap { FormReader.checkBoxBool(node: optouter, name: $0) }
-        }
-        if optouter.at_xpath("//textarea [@name='xu']") != nil {
-            excludedUploaders = optouter.at_xpath("//textarea [@name='xu']")?.text ?? ""
-        }
-    }
-
-    mutating func parseThumbnailOptions(optouter: Kanna.XMLElement) {
-        if FormReader.hasInput(optouter, "lt") {
-            thumbnailLoadTiming = FormReader.enumValue(node: optouter, name: "lt")
-        }
-        if FormReader.hasInput(optouter, "ts") {
-            parseThumbnailSizes(optouter: optouter)
-        }
-        if FormReader.hasInput(optouter, "tr") {
-            thumbnailConfigRows = FormReader.enumValue(node: optouter, name: "tr")
-            capableThumbnailConfigRowCount = FormReader.capability(node: optouter, name: "tr")
-        }
-        if FormReader.hasInput(optouter, "tp") {
-            coverScaleFactor = FormReader.float(node: optouter, name: "tp", default: 100)
-        }
-        if FormReader.hasInput(optouter, "vp") {
-            viewportVirtualWidth = FormReader.float(node: optouter, name: "vp", default: 0)
-        }
-    }
-
-    private mutating func parseThumbnailSizes(optouter: Kanna.XMLElement) {
-        var options = [(value: Int, isEnabled: Bool, isSelected: Bool)]()
-        for link in optouter.xpath("//input [@name='ts']") {
-            if let valueString = link["value"], let value = Int(valueString) {
-                let isEnabled = link["disabled"] != "disabled"
-                let isSelected = link["checked"] == "checked"
-                options.append((value: value, isEnabled: isEnabled, isSelected: isSelected))
+    mutating func readFilterOptions(from form: SettingsForm) throws {
+        disabledCategories = try EhSetting.categoryNames.map { name in
+            switch try form.text("ct_\(name)") {
+            case "0": false
+            case "1": true
+            default: throw AppError.parseFailed
             }
         }
+        tagFilteringThreshold = try form.number("ft")
+        tagWatchingThreshold = try form.number("wt")
+        showFilteredRemovalCount = try form.required(form.isChosen(0, for: "tf"))
+        guard form.node.at_xpath("//div [@id='xlasel']") != nil,
+              let uploaders = form.node.at_xpath("//textarea [@name='xu']")
+        else { throw AppError.parseFailed }
+        excludedLanguages = EhSetting.languageValues.map { form.isChecked("xl_\($0)") ?? false }
+        excludedUploaders = uploaders.text ?? ""
+    }
+
+    mutating func readThumbnailOptions(from form: SettingsForm) throws {
         // The form's values, not `ThumbnailSize` raw values.
-        let thumbnailSize: (Int) -> EhSetting.ThumbnailSize? = {
-            switch $0 {
-            case 0: .auto
-            case 1: .normal
-            case 2: .small
-            default: nil
-            }
-        }
-        for option in options where option.isEnabled {
-            if let size = thumbnailSize(option.value) {
-                capableThumbnailConfigSizes.append(size)
-            }
-        }
-        if let selectedSize = (options.first(where: \.isSelected)?.value).flatMap(thumbnailSize) {
-            thumbnailConfigSize = selectedSize
+        let sizes: [String: ThumbnailSize] = ["0": .auto, "1": .normal, "2": .small]
+        let buttons = form.inputs("ts")
+        capableThumbnailConfigSizes = buttons
+            .filter { $0["disabled"] != "disabled" }
+            .compactMap { $0["value"].flatMap { sizes[$0] } }
+        guard !capableThumbnailConfigSizes.isEmpty,
+              let size = buttons.first(where: { $0["checked"] == "checked" })?["value"].flatMap({ sizes[$0] })
+        else { throw AppError.parseFailed }
+        thumbnailConfigSize = size
+        thumbnailLoadTiming = try form.choice("lt")
+        thumbnailConfigRows = try form.choice("tr")
+        capableThumbnailConfigRowCount = try form.highestChoice("tr")
+        coverScaleFactor = try form.number("tp", default: 100)
+        viewportVirtualWidth = try form.number("vp")
+    }
+
+    mutating func readViewerOptions(from form: SettingsForm) {
+        useMultiplePageViewer = form.isChosen(1, for: "qb")
+        multiplePageViewerStyle = try? form.choice("ms")
+        multiplePageViewerShowThumbnailPane = form.isChosen(0, for: "mt")
+    }
+}
+
+// MARK: Form controls
+
+/// Reads a form's controls by `name`. A control the form lacks, or with a value the app does
+/// not know, fails the parse unless the result is optional.
+struct SettingsForm {
+    let node: Kanna.XMLElement
+    private let inputs: [String: [Kanna.XMLElement]]
+
+    init(node: Kanna.XMLElement) {
+        self.node = node
+        inputs = Dictionary(grouping: node.xpath("//input")) { $0["name"] ?? "" }
+    }
+
+    func inputs(_ name: String) -> [Kanna.XMLElement] {
+        inputs[name] ?? []
+    }
+
+    func required<Value>(_ value: Value?) throws -> Value {
+        guard let value else { throw AppError.parseFailed }
+        return value
+    }
+
+    func text(_ name: String) throws -> String {
+        try required(inputs(name).first?["value"])
+    }
+
+    /// A text field's number, or `defaultValue` when its text is not a number.
+    func number(_ name: String, default defaultValue: Float = 0) throws -> Float {
+        try required(inputs(name).first)["value"].flatMap(Float.init) ?? defaultValue
+    }
+
+    /// Whether the checkbox is checked, or `nil` without one.
+    func isChecked(_ name: String) -> Bool? {
+        inputs(name).first.map { $0["checked"] == "checked" }
+    }
+
+    /// Whether the radio button with `value` is the checked one, or `nil` without any button.
+    func isChosen(_ value: Int, for name: String) -> Bool? {
+        let buttons = inputs(name)
+        return buttons.isEmpty ? nil : checkedValue(of: buttons) == value
+    }
+
+    func choice<Choice: RawRepresentable<Int>>(_ name: String) throws -> Choice {
+        try required(checkedValue(of: inputs(name)).flatMap(Choice.init))
+    }
+
+    /// The highest option the account may pick: the largest value among enabled radio buttons.
+    func highestChoice<Choice: RawRepresentable<Int>>(_ name: String) throws -> Choice {
+        let values = inputs(name)
+            .filter { $0["disabled"] != "disabled" }
+            .map { $0["value"].flatMap { Int($0) } ?? 0 }
+        return try required(Choice(rawValue: values.max() ?? 0))
+    }
+
+    /// Every option of a `select`, in the page's order.
+    func options(of name: String) -> [(text: String, value: String, isSelected: Bool)] {
+        node.xpath("//select [@name='\(name)']//option").compactMap { option in
+            guard let text = option.text, let value = option["value"] else { return nil }
+            return (text, value, option["selected"] == "selected")
         }
     }
 
-    mutating func parseViewerOptions(optouter: Kanna.XMLElement) {
-        if FormReader.hasInput(optouter, "qb") {
-            useMultiplePageViewer = FormReader.int(node: optouter, name: "qb") == 1
-        }
-        if FormReader.hasInput(optouter, "ms") {
-            multiplePageViewerStyle = FormReader.enumValue(node: optouter, name: "ms")
-        }
-        if FormReader.hasInput(optouter, "mt") {
-            multiplePageViewerShowThumbnailPane = FormReader.int(node: optouter, name: "mt") == 0
-        }
+    private func checkedValue(of buttons: [Kanna.XMLElement]) -> Int? {
+        buttons.last { $0["checked"] == "checked" }?["value"].flatMap { Int($0) }
     }
 }

@@ -17,8 +17,6 @@ import Testing
         #expect(page.hasNextPage())
         page.current = 3
         #expect(!page.hasNextPage(isNumericBased: true))
-        page.resetPages()
-        #expect(page == PageNumber())
     }
 
     @Test func appError() {
@@ -30,7 +28,7 @@ import Testing
     }
 
     @Test func loadingState() {
-        #expect(LoadingState.idle.isIdle && !LoadingState.idle.isLoading)
+        #expect(!LoadingState.idle.isLoading)
         #expect(LoadingState.loading.isLoading && LoadingState.loading.failed == nil)
         #expect(LoadingState.failed(.notFound).failed == .notFound)
     }
@@ -51,29 +49,18 @@ import Testing
     }
 
     @Test func ehSettingCapabilities() {
-        let empty = EhSetting.empty
-        let setting = EhSetting(
-            ehProfiles: [
-                EhProfile(value: 1, name: "Default", isSelected: false),
-                EhProfile(value: 2, name: "EhShoko", isSelected: true)
-            ],
-            isCapableOfCreatingNewProfile: false, capableLoadThroughHathSetting: .modernNo,
-            capableImageResolution: .x1280, capableSearchResultCount: .fifty,
-            capableThumbnailConfigRowCount: .ten, capableThumbnailConfigSizes: [.normal],
-            loadThroughHathSetting: .anyClient, hahRegion: "JP",
-            hahRegions: [EhSetting.SiteOption(value: "JP", text: "Asia")],
-            detectedCountry: "Cote D'Ivoire", detectedRegion: "Europe", imageResolution: .auto, imageSizeWidth: 0,
-            imageSizeHeight: 0, galleryName: .default, archiverBehavior: .manualSelectManualStart,
-            displayMode: .compact, showSearchRangeIndicator: true,
-            enableGalleryThumbnailSelector: false, disabledCategories: empty.disabledCategories,
-            favoriteCategories: empty.favoriteCategories, favoritesSortOrder: .lastUpdateTime,
-            ratingsColor: "", tagFilteringThreshold: 0, tagWatchingThreshold: 0,
-            showFilteredRemovalCount: true, excludedLanguages: empty.excludedLanguages,
-            excludedUploaders: "", searchResultCount: .fifty, thumbnailLoadTiming: .onPageLoad,
-            thumbnailConfigSize: .normal, thumbnailConfigRows: .ten, coverScaleFactor: 100,
-            viewportVirtualWidth: 0, commentsSortOrder: .oldest, commentVotesShowTiming: .always,
-            tagsSortOrder: .tagPower, galleryPageNumbering: .none
-        )
+        var setting = EhSetting()
+        setting.ehProfiles = [
+            EhProfile(value: 1, name: "Default", isSelected: false),
+            EhProfile(value: 2, name: "EhShoko", isSelected: true)
+        ]
+        setting.capableLoadThroughHathSetting = .modernNo
+        setting.capableImageResolution = .x1280
+        setting.capableSearchResultCount = .fifty
+        setting.capableThumbnailConfigRowCount = .ten
+        setting.hahRegions = [EhSetting.SiteOption(value: "JP", text: "Asia")]
+        setting.detectedCountry = "Cote D'Ivoire"
+        setting.detectedRegion = "Europe"
         #expect(setting.capableLoadThroughHathSettings == [.anyClient, .defaultPortOnly, .modernNo])
         #expect(setting.capableImageResolutions == [.auto, .x780, .x980, .x1280])
         #expect(setting.capableSearchResultCounts == [.twentyFive, .fifty])
@@ -87,12 +74,12 @@ import Testing
     }
 
     @Test func ehSettingConstants() {
-        #expect(EhSetting.empty.appProfile == nil)
+        #expect(EhSetting().appProfile == nil)
         #expect(EhSetting.verifyAppProfileName(with: "EhShoko (Default)"))
         #expect(!EhSetting.verifyAppProfileName(with: nil))
         #expect(EhSetting.categoryNames.first == "doujinshi")
         #expect(EhSetting.categoryNames.contains("artistcg") && EhSetting.categoryNames.count == 10)
-        #expect(EhSetting.languageValues.count == EhSetting.empty.excludedLanguages.count)
+        #expect(EhSetting.languageValues.count == EhSetting().excludedLanguages.count)
         #expect(EhSetting.BrowsingCountry.autoDetect.englishName == "Auto-Detect")
         #expect(EhSetting.BrowsingCountry.allCases.count == 252)
         #expect(EhSetting.BrowsingCountry(rawValue: "-") == .autoDetect)

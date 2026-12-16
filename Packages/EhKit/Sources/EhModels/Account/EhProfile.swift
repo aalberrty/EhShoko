@@ -14,8 +14,6 @@ public struct EhProfile: Comparable, Identifiable, Hashable, Sendable {
         self.isSelected = isSelected
     }
 
-    public static let empty = EhProfile(value: 0, name: "", isSelected: true)
-
     public static func < (lhs: EhProfile, rhs: EhProfile) -> Bool {
         lhs.value < rhs.value
     }
