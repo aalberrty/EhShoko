@@ -26,13 +26,8 @@ struct OgkaluDecoderTests {
     }
 
     @Test func pairsAreRankedAndBoxesStretchedBackToThePage() throws {
-        var decoder = OgkaluDecoder()
-        decoder.kept = 5
-        let outputs = try Self.outputs()
-        let detections = try outputs.multiArray("logits").withTensorView { logits in
-            try outputs.multiArray("boxes").withTensorView { decoder.decode(logits: logits, boxes: $0, letterbox: Self.letterbox) }
-        }
-        #expect(detections.count == 5)
+        let detections = try OgkaluDecoder().detections(in: Self.outputs(), letterbox: Self.letterbox)
+        #expect(detections.count == 12)
         #expect(detections.prefix(4).map(\.label) == [0, 1, 2, 2])
         #expect(detections[0].box.origin.x.isApproximately(60) && detections[0].box.width.isApproximately(80))
         #expect(detections[0].box.origin.y.isApproximately(20) && detections[0].box.height.isApproximately(60))

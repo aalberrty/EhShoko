@@ -49,7 +49,7 @@ struct KoharuYOLODecoderTests {
         let detections = try Self.decode(maximum: 300, letterbox: Self.identity)
         #expect(detections.count == 24)
         #expect(detections.prefix(6).map(\.anchor) == [1, 2, 3, 5, 3, 0])
-        #expect(detections.filter { $0.score >= KoharuYOLODecoder.threshold }.count == 5)
+        #expect(detections.filter { $0.score >= KoharuYOLODecoder.threshold(for: $0.label) }.count == 5)
     }
 
     @Test func boxesComeBackThroughTheCentredLetterbox() throws {

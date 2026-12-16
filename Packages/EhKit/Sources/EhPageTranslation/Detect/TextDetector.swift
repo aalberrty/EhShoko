@@ -90,10 +90,10 @@ public enum TextDetectors {
     ) async throws -> any TextDetector {
         let units = computeUnits ?? preferredComputeUnits(for: choice)
         switch choice {
-        case .k2xl: return try await KoharuLayoutDetector.load(compiledModel: url, computeUnits: units)
-        case .yolo26s: return try await KoharuYOLODetector.load(compiledModel: url, computeUnits: units)
-        case .v4s: return try await OgkaluDetector.load(compiledModel: url, computeUnits: units)
-        case .rtmdet2: return try await RTMDetDetector.load(compiledModel: url, computeUnits: units)
+        case .k2xl: return try await NetworkDetector<KoharuLayoutDecoder>.load(compiledModel: url, computeUnits: units)
+        case .yolo26s: return try await NetworkDetector<KoharuYOLODecoder>.load(compiledModel: url, computeUnits: units)
+        case .v4s: return try await NetworkDetector<OgkaluDecoder>.load(compiledModel: url, computeUnits: units)
+        case .rtmdet2: return try await NetworkDetector<RTMDetDecoder>.load(compiledModel: url, computeUnits: units)
         }
     }
 }

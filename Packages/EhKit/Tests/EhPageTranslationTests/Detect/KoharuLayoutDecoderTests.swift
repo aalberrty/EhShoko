@@ -32,12 +32,7 @@ struct KoharuLayoutDecoderTests {
     }
 
     @Test func pairsAreScoredWithTheSigmoidAndRankedBestFirst() throws {
-        let outputs = try Self.outputs()
-        let detections = try outputs.multiArray("boxes").withTensorView { boxes in
-            try outputs.multiArray("logits").withTensorView {
-                KoharuLayoutDecoder().decode(boxes: boxes, logits: $0, letterbox: Self.letterbox)
-            }
-        }
+        let detections = try KoharuLayoutDecoder().detections(in: Self.outputs(), letterbox: Self.letterbox)
         #expect(detections.count == 25)
         #expect(detections.prefix(5).map(\.label) == [2, 0, 0, 0, 1])
         #expect(detections.prefix(5).map(\.anchor) == [0, 4, 1, 3, 2])
@@ -55,11 +50,10 @@ struct KoharuLayoutDecoderTests {
             for label in 0..<5 { logits.append(Float(query * 5 + label) / 100 - 1) }
             boxes += [0.5, 0.5, 0.1, 0.1]
         }
-        let detections = try Tensors.make([1, queries, 4], values: boxes).withTensorView { boxes in
-            try Tensors.make([1, queries, 5], values: logits).withTensorView {
-                KoharuLayoutDecoder().decode(boxes: boxes, logits: $0, letterbox: Self.letterbox)
-            }
-        }
+        let outputs = try Tensors.outputs([
+            "boxes": Tensors.make([1, queries, 4], values: boxes), "logits": Tensors.make([1, queries, 5], values: logits)
+        ])
+        let detections = try KoharuLayoutDecoder().detections(in: outputs, letterbox: Self.letterbox)
         #expect(detections.count == 160)
         #expect(detections.first?.anchor == 49 && detections.first?.label == 4)
         // The 160th best of 250 is pair 90: query 18, class 0.

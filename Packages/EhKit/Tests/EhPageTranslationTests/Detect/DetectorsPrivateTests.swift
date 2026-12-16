@@ -8,10 +8,7 @@ protocol RunnableDetector: TextDetector {
     func run(_ page: PageBitmap, in region: PixelRect) async throws -> DetectorRun
 }
 
-extension KoharuLayoutDetector: RunnableDetector {}
-extension KoharuYOLODetector: RunnableDetector {}
-extension OgkaluDetector: RunnableDetector {}
-extension RTMDetDetector: RunnableDetector {}
+extension NetworkDetector: RunnableDetector {}
 
 /// The opt-in tier for `Detect/`: each detector on the research's 18 test pages, against the
 /// research's references, on this Mac's CPU as the research ran them.
@@ -60,7 +57,7 @@ extension RTMDetDetector: RunnableDetector {}
             return try #require(pages[name] as? [[Any]]).compactMap(ReferenceBox.init)
         },
         found: { run, page in normalised(run, page) { $0.score >= KoharuLayoutDecoder.threshold(for: $0.label) } },
-        load: { try await KoharuLayoutDetector.load(compiledModel: $0, computeUnits: $1) }
+        load: { try await NetworkDetector<KoharuLayoutDecoder>.load(compiledModel: $0, computeUnits: $1) }
     )
 
     static let yolo26s = Case(
@@ -75,7 +72,7 @@ extension RTMDetDetector: RunnableDetector {}
             }
         },
         found: { run, _ in inInput(run) },
-        load: { try await KoharuYOLODetector.load(compiledModel: $0, computeUnits: $1) }
+        load: { try await NetworkDetector<KoharuYOLODecoder>.load(compiledModel: $0, computeUnits: $1) }
     )
 
     static let v4s = Case(
@@ -87,7 +84,7 @@ extension RTMDetDetector: RunnableDetector {}
             return try #require(page["ort_float"] as? [[Any]]).compactMap(ReferenceBox.init)
         },
         found: { run, page in normalised(run, page) { _ in true } },
-        load: { try await OgkaluDetector.load(compiledModel: $0, computeUnits: $1) },
+        load: { try await NetworkDetector<OgkaluDecoder>.load(compiledModel: $0, computeUnits: $1) },
         // On this Intel Mac's CPU the fp16 package gives a score above the threshold to every
         // query; on its GPU, and on the phone's CPU (the research), it is right.
         fp16Units: .cpuAndGPU
@@ -102,7 +99,7 @@ extension RTMDetDetector: RunnableDetector {}
             return try #require(page["ort"] as? [[Any]]).compactMap(ReferenceBox.init)
         },
         found: { run, _ in inInput(run) },
-        load: { try await RTMDetDetector.load(compiledModel: $0, computeUnits: $1) }
+        load: { try await NetworkDetector<RTMDetDecoder>.load(compiledModel: $0, computeUnits: $1) }
     )
 
     /// The research's own inputs, each fed as the page: the model sees exactly what it saw.

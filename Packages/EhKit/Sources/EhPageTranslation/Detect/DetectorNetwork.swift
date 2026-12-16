@@ -12,11 +12,11 @@ struct DetectorNetwork: Sendable {
     /// Loads the compiled model at `url` and checks that it has one image input and the
     /// multi-array `outputs` (name and rank) the detector reads.
     static func load(
-        _ url: URL, computeUnits: MLComputeUnits, outputs: KeyValuePairs<String, Int>
+        _ url: URL, computeUnits: MLComputeUnits, outputs: (CoreMLModel) -> KeyValuePairs<String, Int>
     ) async throws -> DetectorNetwork {
         let model = try await CoreMLModel.load(contentsOf: url, computeUnits: computeUnits)
         let input = try model.imageInput()
-        for (name, rank) in outputs { _ = try model.outputShape(name, rank: rank) }
+        for (name, rank) in outputs(model) { _ = try model.outputShape(name, rank: rank) }
         return DetectorNetwork(model: model, inputName: input.name, inputWidth: input.width, inputHeight: input.height)
     }
 
