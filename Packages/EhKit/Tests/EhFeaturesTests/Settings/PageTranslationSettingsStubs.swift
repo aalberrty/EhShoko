@@ -97,6 +97,8 @@ nonisolated final class TranslationStubTransport: ModelTransport {
         var files: [URL: Data] = [:]
         var held: Set<URL> = []
         var waiting: [UUID: (url: URL, resume: CheckedContinuation<Void, Never>)] = [:]
+        /// Requests cancelled before they waited.
+        var cancelled: Set<UUID> = []
         var requests: [URL] = []
     }
 
@@ -151,14 +153,18 @@ nonisolated final class TranslationStubTransport: ModelTransport {
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let stillHeld = state.withLock { state in
-                    guard state.held.contains(url) else { return false }
+                    guard state.held.contains(url), state.cancelled.remove(id) == nil else { return false }
                     state.waiting[id] = (url, continuation)
                     return true
                 }
                 if !stillHeld { continuation.resume() }
             }
         } onCancel: {
-            let waiter = state.withLock { $0.waiting.removeValue(forKey: id) }
+            let waiter = state.withLock { state in
+                let waiter = state.waiting.removeValue(forKey: id)
+                if waiter == nil { state.cancelled.insert(id) }
+                return waiter
+            }
             waiter?.resume.resume()
         }
         try Task.checkCancellation()
