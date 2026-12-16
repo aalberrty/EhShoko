@@ -11,7 +11,7 @@ struct WallSheetFailure: View {
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.medium) {
-            Image(systemName: error.symbol.rawValue)
+            Image(systemName: error.symbol)
                 .font(.largeTitle)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(look.tertiaryLabel)

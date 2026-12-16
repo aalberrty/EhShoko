@@ -56,7 +56,7 @@ struct TagTranslationSection: View {
                 Label {
                     Text(failure.alertText)
                 } icon: {
-                    Image(systemName: failure.symbol.rawValue).accessibilityHidden(true)
+                    Image(systemName: failure.symbol).accessibilityHidden(true)
                 }
                 .settingsFootnote()
             }

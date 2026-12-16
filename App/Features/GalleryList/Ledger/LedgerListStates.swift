@@ -210,7 +210,7 @@ struct LedgerInlineState: View {
     private var symbol: String {
         switch phase {
         case .signedOut(let kind): kind == .watched ? "eye" : "heart"
-        case .failed(let error): error.symbol.rawValue
+        case .failed(let error): error.symbol
         default: "square.stack.3d.up.slash"
         }
     }

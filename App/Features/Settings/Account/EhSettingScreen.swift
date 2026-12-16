@@ -1,6 +1,5 @@
 import EhFeatures
 import EhModels
-import SFSafeSymbols
 import SwiftUI
 
 /// My tags and the daily reward, then the site's own settings page (`uconfig.php`).

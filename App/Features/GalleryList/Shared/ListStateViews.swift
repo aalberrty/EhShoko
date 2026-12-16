@@ -167,7 +167,7 @@ struct ListFailedState: View {
                         Text(headline).fontDesign(look.titleDesign).foregroundStyle(look.label)
                     }
                 } icon: {
-                    Image(systemName: error.symbol.rawValue)
+                    Image(systemName: error.symbol)
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(look.tertiaryLabel)
                 }
