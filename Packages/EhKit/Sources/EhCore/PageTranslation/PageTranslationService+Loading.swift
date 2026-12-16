@@ -58,12 +58,12 @@ extension PageTranslationService {
     /// Loads the setup's detector, reader and translator, when the first page needs text and
     /// not before. A language model is the last of the three: its file is mapped, and the
     /// first one of a process also starts llama.cpp.
-    func startLoadingPipeline(_ configuration: PipelineConfiguration) {
+    func startLoadingPipeline(_ configuration: PipelineConfiguration, priority: TaskPriority) {
         generation += 1
         let loadGeneration = generation
         let interval = PerformanceSignposts.begin(.pageTranslateLoad, configuration.modelSet.key)
         let start = clock.now
-        let task = Task(priority: .utility) { [environment, clock] in
+        let task = Task(priority: priority) { [environment, clock] in
             let result: Result<PagePipeline, any Error>
             do {
                 result = .success(try await environment.loadPipeline(configuration))

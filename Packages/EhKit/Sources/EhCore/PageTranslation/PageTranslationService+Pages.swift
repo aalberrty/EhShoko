@@ -191,7 +191,7 @@ extension PageTranslationService {
             let inpainter: (any Inpainter)? = setup.repaintModel == nil
                 ? nil : LazyInpainter { try await self.repaintModel(token: token) }
             if translation.hasTranslatedTextOutsideBalloons { readyRepaintModel(token: token) }
-            let task = Task(priority: .utility) { [environment] in
+            let task = Task(priority: priority(of: key)) { [environment] in
                 let outcome = await Self.draw(
                     page, translation: translation, bitmap: bitmap, inpainter: inpainter, environment: environment
                 )
@@ -217,7 +217,7 @@ extension PageTranslationService {
         }
         switch pipelineState {
         case .unloaded:
-            startLoadingPipeline(configuration)
+            startLoadingPipeline(configuration, priority: priority(of: key))
             markPagesWaitingForModels()
         case .loading:
             markPagesWaitingForModels()
@@ -231,7 +231,7 @@ extension PageTranslationService {
             let interval = PerformanceSignposts.begin(.pageTranslate, "new")
             work.interval = interval
             let (page, generation, token) = (work.page, work.generation, modelToken)
-            let task = Task(priority: .utility) { [environment] in
+            let task = Task(priority: priority(of: key)) { [environment] in
                 let outcome = await Self.text(page, pipeline: pipeline, environment: environment, interval: interval) {
                     Task(priority: .utility) { await self.readyRepaintModel(token: token) }
                 }
@@ -242,6 +242,13 @@ extension PageTranslationService {
             textSlot = Slot(key: key, generation: generation, task: task)
             emit(key, .translating)
         }
+    }
+
+    /// A page on screen is what the reader waits for. One ahead stays below the reader's own
+    /// work: image decoding and everything the next turn needs.
+    private func priority(of key: PageKey) -> TaskPriority {
+        let onScreen = sessions[key.session]?.window.onScreen ?? []
+        return onScreen.contains { $0.index == key.index } ? .userInitiated : .utility
     }
 
     /// Whether a page whose text was just made waits for the second half with its bitmap.
