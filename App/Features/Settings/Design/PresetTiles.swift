@@ -63,7 +63,6 @@ private struct PresetTile: View {
     let action: () -> Void
 
     @Environment(\.look) private var look
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -79,12 +78,7 @@ private struct PresetTile: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(name))
-        .accessibilityValue(Text(detail))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .designChoice(isSelected: isSelected, label: name, value: detail)
     }
 
     @ViewBuilder private var preview: some View {

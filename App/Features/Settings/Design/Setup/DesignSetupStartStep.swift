@@ -21,8 +21,14 @@ struct DesignSetupStartStep: View {
             // starting from the offer's choice. With "Keep what I have" the presets take turns.
             PresetStage(selection: selection, staysOnInitialSelection: true, isCovered: isCovered)
                 .frame(maxWidth: .infinity)
-            DesignSetupKeepCard(current: model.current, isSelected: model.startingPoint == nil) {
+            DesignCard(
+                title: Start.keep, description: model.current.localizedSummary,
+                isSelected: model.startingPoint == nil, isCompact: true
+            ) {
                 model.selectStartingPoint(nil)
+            } picture: {
+                DesignPreview(.firstScreen(model.current))
+                    .frame(width: 32, height: 32 * DesignOptionCard.previewAspect)
             }
             .padding(.top, Tokens.Spacing.large)
             if model.replacesLaterChoices {
@@ -37,55 +43,5 @@ struct DesignSetupStartStep: View {
 
     private var selection: Binding<DesignStyle?> {
         Binding(get: { model.startingPoint }, set: { model.selectStartingPoint($0) })
-    }
-}
-
-private struct DesignSetupKeepCard: View {
-    let current: DesignChoices
-    let isSelected: Bool
-    let action: () -> Void
-
-    @Environment(\.look) private var look
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let cornerRadius: CGFloat = 20
-    private static let previewWidth: CGFloat = 32
-
-    var body: some View {
-        let title = Start.keep
-        let summary = current.localizedSummary
-        Button(action: action) {
-            HStack(spacing: Tokens.Spacing.medium) {
-                DesignPreview(.firstScreen(current))
-                    .frame(width: Self.previewWidth, height: Self.previewWidth * 1.6)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Tokens.Spacing.xxSmall) {
-                    Text(title)
-                        .font(.headline)
-                        .foregroundStyle(look.label)
-                    Text(summary)
-                        .font(.subheadline)
-                        .foregroundStyle(look.secondaryLabel)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                RadioMark(isSelected: isSelected)
-            }
-            .padding(Tokens.Spacing.small)
-            .padding(.trailing, Tokens.Spacing.small)
-            .background(look.raised, in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                    .strokeBorder(.tint, lineWidth: 2)
-                    .opacity(isSelected ? 1 : 0)
-            }
-            .contentShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(summary))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }

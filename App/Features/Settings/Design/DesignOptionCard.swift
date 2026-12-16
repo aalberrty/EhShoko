@@ -3,7 +3,7 @@ import SwiftUI
 
 /// One choice of one page as a full-width card, used by the options screen and the setup wizard.
 /// It draws its own card, so it can sit in a list row with a clear background or in a plain
-/// stack. A tap calls `action`; the card decides nothing.
+/// stack.
 struct DesignOptionCard: View {
     let part: DesignPart
     let option: DesignOption
@@ -17,27 +17,48 @@ struct DesignOptionCard: View {
     var previewWidth: CGFloat = 100
     let action: () -> Void
 
-    @Environment(\.look) private var appLook
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let cornerRadius: CGFloat = 20
     static let previewAspect: CGFloat = 1.6
     static let verticalPadding = Tokens.Spacing.small * 2
 
     var body: some View {
+        DesignCard(
+            title: option.localizedName, description: part.localizedDescription(of: option),
+            isSelected: isSelected, isCurrent: isCurrent, action: action
+        ) {
+            DesignPreview(.option(part, option), look: look)
+                .frame(width: previewWidth, height: previewWidth * Self.previewAspect)
+        }
+    }
+}
+
+/// A card to choose with a tap: a picture, a title over its description, and a radio mark.
+struct DesignCard<Picture: View>: View {
+    let title: String
+    let description: String?
+    let isSelected: Bool
+    var isCurrent = false
+    /// The card of the setup's first step: a smaller title, nearer to its picture.
+    var isCompact = false
+    let action: () -> Void
+    @ViewBuilder let picture: Picture
+
+    @Environment(\.look) private var look
+
+    private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 20, style: .continuous) }
+
+    var body: some View {
         Button(action: action) {
-            HStack(spacing: Tokens.Spacing.large) {
-                DesignPreview(.option(part, option), look: look)
-                    .frame(width: previewWidth, height: previewWidth * Self.previewAspect)
+            HStack(spacing: isCompact ? Tokens.Spacing.medium : Tokens.Spacing.large) {
+                picture
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
-                    Text(option.localizedName)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(appLook.label)
+                VStack(alignment: .leading, spacing: isCompact ? Tokens.Spacing.xxSmall : Tokens.Spacing.xSmall) {
+                    Text(title)
+                        .font(isCompact ? .headline : .title3.weight(.semibold))
+                        .foregroundStyle(look.label)
                     if let description {
                         Text(description)
                             .font(.subheadline)
-                            .foregroundStyle(appLook.secondaryLabel)
+                            .foregroundStyle(look.secondaryLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if isCurrent {
@@ -49,29 +70,46 @@ struct DesignOptionCard: View {
             }
             .padding(Tokens.Spacing.small)
             .padding(.trailing, Tokens.Spacing.small)
-            .background(appLook.raised, in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))
+            .background(look.raised, in: Self.shape)
             .overlay {
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                Self.shape
                     .strokeBorder(.tint, lineWidth: 2)
                     .opacity(isSelected ? 1 : 0)
             }
-            .contentShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
+            .contentShape(Self.shape)
         }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(option.localizedName))
-        .accessibilityValue(Text(accessibilityValue))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private var description: String? {
-        part.localizedDescription(of: option)
+        .designChoice(isSelected: isSelected, label: title, value: accessibilityValue)
     }
 
     private var accessibilityValue: String {
         [description, isCurrent ? L10n.Localizable.Settings.Design.Setup.current : nil]
             .compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+extension View {
+    /// A button that is one choice of a design: no press style of its own, its change of
+    /// selection animated, one element for VoiceOver.
+    func designChoice(isSelected: Bool, label: String, value: String = "") -> some View {
+        modifier(DesignChoice(isSelected: isSelected, label: label, value: value))
+    }
+}
+
+private struct DesignChoice: ViewModifier {
+    let isSelected: Bool
+    let label: String
+    let value: String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.plain)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(Text(value))
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 

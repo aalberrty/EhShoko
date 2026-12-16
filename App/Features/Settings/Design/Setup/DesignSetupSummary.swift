@@ -3,8 +3,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-private typealias Part = L10n.Localizable.Settings.Design.Part
-
 /// The choices are in the tint where they differ from what the app uses now. A tap on a line
 /// opens that page's step.
 struct DesignSetupSummary: View {
@@ -15,7 +13,7 @@ struct DesignSetupSummary: View {
         let draft = model.draft
         VStack(spacing: 0) {
             DesignSetupHeading(title: draft.localizedStateName, caption: draft.localizedSetupSentence)
-            DesignSetupPictures(choices: draft)
+            DesignPictures(choices: draft, width: 86, height: 137.6, captionWeight: .medium)
             DesignSetupLines(model: model, open: open)
                 .padding(.top, Tokens.Spacing.large)
             Text(model.hasChanges
@@ -26,35 +24,6 @@ struct DesignSetupSummary: View {
                 .padding(.horizontal, Tokens.Spacing.large)
                 .padding(.top, Tokens.Spacing.small)
         }
-    }
-}
-
-private struct DesignSetupPictures: View {
-    let choices: DesignChoices
-
-    @Environment(\.look) private var look
-    private static let size = CGSize(width: 86, height: 137.6)
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Tokens.Spacing.medium) {
-            picture(.firstScreen(choices), caption: Part.start)
-            picture(.gallery(choices), caption: Part.gallery)
-            picture(.reader(choices), caption: Part.reader)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func picture(_ subject: DesignPreview.Subject, caption: String) -> some View {
-        VStack(spacing: Tokens.Spacing.xSmall) {
-            DesignPreview(subject)
-                .frame(width: Self.size.width, height: Self.size.height)
-            Text(caption)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(look.secondaryLabel)
-                .multilineTextAlignment(.center)
-                .accessibilityHidden(true)
-        }
-        .frame(minWidth: Self.size.width)
     }
 }
 

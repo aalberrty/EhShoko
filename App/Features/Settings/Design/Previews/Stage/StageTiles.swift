@@ -34,7 +34,6 @@ private struct StageTile: View {
     let action: () -> Void
 
     @Environment(\.look) private var look
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let gap: CGFloat = 3
     private static let ringWidth: CGFloat = 2
@@ -54,11 +53,7 @@ private struct StageTile: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(style.localizedName))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .designChoice(isSelected: isSelected, label: style.localizedName)
     }
 
     private var playingRing: some View {

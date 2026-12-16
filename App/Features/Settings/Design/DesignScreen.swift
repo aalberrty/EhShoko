@@ -42,7 +42,10 @@ private struct DesignSummaryCard: View {
                         .foregroundStyle(look.secondaryLabel)
                 }
                 .accessibilityElement(children: .combine)
-                DesignPictures(choices: choices)
+                DesignPictures(choices: choices, width: 66, height: 106)
+                    // Beyond this size the captions break inside their words; the row above
+                    // says the same in full.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 DesignPresetChips(choices: choices, remembered: settings.designCustom)
             }
             .padding(.vertical, Tokens.Spacing.small)
@@ -51,11 +54,14 @@ private struct DesignSummaryCard: View {
     }
 }
 
-private struct DesignPictures: View {
+/// The first screen, a gallery and the reader as the choices draw them, with their names.
+struct DesignPictures: View {
     let choices: DesignChoices
+    let width: CGFloat
+    let height: CGFloat
+    var captionWeight = Font.Weight.regular
 
     @Environment(\.look) private var look
-    private static let size = CGSize(width: 66, height: 106)
 
     var body: some View {
         HStack(alignment: .top, spacing: Tokens.Spacing.medium) {
@@ -69,17 +75,14 @@ private struct DesignPictures: View {
     private func picture(_ subject: DesignPreview.Subject, caption: String) -> some View {
         VStack(spacing: Tokens.Spacing.xSmall) {
             DesignPreview(subject)
-                .frame(width: Self.size.width, height: Self.size.height)
+                .frame(width: width, height: height)
             Text(caption)
-                .font(.caption2)
-                // Beyond this size the caption breaks inside its words; the row above says the
-                // same in full.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .font(.caption2.weight(captionWeight))
                 .foregroundStyle(look.secondaryLabel)
                 .multilineTextAlignment(.center)
                 .accessibilityHidden(true)
         }
-        .frame(minWidth: Self.size.width)
+        .frame(minWidth: width)
         // One element, the picture's, over the caption too: hidden text outside every element
         // is what the accessibility audit reports as "potentially inaccessible text".
         .accessibilityElement(children: .combine)
