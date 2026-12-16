@@ -39,7 +39,8 @@ enum SettingKey: String, CaseIterable, Sendable {
 /// themselves, enums as their raw value, colours as `[red, green, blue]`.
 protocol PreferenceValue: Equatable, Sendable {
     init?(propertyListValue: Any)
-    var propertyListValue: Any { get }
+    /// `nil` stores nothing and removes what is stored.
+    var propertyListValue: Any? { get }
 }
 
 extension Bool: PreferenceValue {
@@ -47,7 +48,7 @@ extension Bool: PreferenceValue {
         guard let value = propertyListValue as? Bool else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension Int: PreferenceValue {
@@ -55,7 +56,7 @@ extension Int: PreferenceValue {
         guard let value = propertyListValue as? Int else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension Double: PreferenceValue {
@@ -63,7 +64,7 @@ extension Double: PreferenceValue {
         guard let value = propertyListValue as? Double, value.isFinite else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension String: PreferenceValue {
@@ -71,7 +72,7 @@ extension String: PreferenceValue {
         guard let value = propertyListValue as? String else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension PreferenceValue where Self: RawRepresentable, RawValue: PreferenceValue {
@@ -79,7 +80,7 @@ extension PreferenceValue where Self: RawRepresentable, RawValue: PreferenceValu
         guard let rawValue = RawValue(propertyListValue: propertyListValue) else { return nil }
         self.init(rawValue: rawValue)
     }
-    var propertyListValue: Any { rawValue.propertyListValue }
+    var propertyListValue: Any? { rawValue.propertyListValue }
 }
 
 extension GalleryHost: PreferenceValue {}
@@ -114,7 +115,7 @@ extension DesignChoices: PreferenceValue {
         self = choices
     }
 
-    var propertyListValue: Any {
+    var propertyListValue: Any? {
         var raw: [String: String] = [:]
         for part in DesignPart.allCases {
             switch self[part] {
@@ -134,7 +135,15 @@ extension RGBColor: PreferenceValue {
         else { return nil }
         self.init(red: components[0], green: components[1], blue: components[2])
     }
-    var propertyListValue: Any { [red, green, blue] }
+    var propertyListValue: Any? { [red, green, blue] }
+}
+
+extension Optional: PreferenceValue where Wrapped: PreferenceValue {
+    init?(propertyListValue: Any) {
+        guard let value = Wrapped(propertyListValue: propertyListValue) else { return nil }
+        self = value
+    }
+    var propertyListValue: Any? { flatMap(\.propertyListValue) }
 }
 
 extension PreferenceStorage {
@@ -143,21 +152,7 @@ extension PreferenceStorage {
         defaults.object(forKey: key.name).flatMap(Value.init(propertyListValue:)) ?? fallback
     }
 
-    func set<Value: PreferenceValue>(_ value: Value, for key: SettingKey) {
+    func set(_ value: some PreferenceValue, for key: SettingKey) {
         defaults.set(value.propertyListValue, forKey: key.name)
-    }
-
-    /// The stored value for an optional setting; `nil` when missing or not a valid value.
-    func optionalValue<Value: PreferenceValue>(_ key: SettingKey, as type: Value.Type) -> Value? {
-        defaults.object(forKey: key.name).flatMap(Value.init(propertyListValue:))
-    }
-
-    /// Stores `value`, or removes the key for `nil`.
-    func set<Value: PreferenceValue>(_ value: Value?, for key: SettingKey) {
-        if let value {
-            set(value, for: key)
-        } else {
-            defaults.removeObject(forKey: key.name)
-        }
     }
 }

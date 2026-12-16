@@ -30,71 +30,26 @@ import Testing
             store.enablesTagsExtension = true
             expectedKeys.insert(.enablesTagsExtension)
         }
-        let setValue = try #require(Self.setters[key])
-        setValue(store, .nonDefault)
+        let field = try #require(SettingField.all.first { $0.key == key })
+        let nonDefault = PreferenceStorage.ephemeral()
+        SettingsStore(storage: nonDefault).apply(.nonDefault)
+        var setting = store.setting
+        field.load(nonDefault, &setting)
+        store.apply(setting)
+
         #expect(storage.storedSettingKeys == expectedKeys)
+        #expect(changedFields(of: store.setting) == Set(expectedKeys.map(\.rawValue)))
         #expect(SettingsStore(storage: storage).setting == store.setting)
-        #expect(store.setting != Setting())
     }
 
-    /// Sets one property, through the store's own setter, to its value in the given setting.
-    private static let setters: [SettingKey: @MainActor (SettingsStore, Setting) -> Void] = [
-        .galleryHost: { $0.galleryHost = $1.galleryHost },
-        .showsNewDawnGreeting: { $0.showsNewDawnGreeting = $1.showsNewDawnGreeting },
-        .enablesTagsExtension: { $0.enablesTagsExtension = $1.enablesTagsExtension },
-        .translatesTags: { $0.translatesTags = $1.translatesTags },
-        .showsTagsSearchSuggestion: { $0.showsTagsSearchSuggestion = $1.showsTagsSearchSuggestion },
-        .showsImagesInTags: { $0.showsImagesInTags = $1.showsImagesInTags },
-        .redirectsLinksToSelectedHost: { $0.redirectsLinksToSelectedHost = $1.redirectsLinksToSelectedHost },
-        .detectsLinksFromClipboard: { $0.detectsLinksFromClipboard = $1.detectsLinksFromClipboard },
-        .backgroundBlurRadius: { $0.backgroundBlurRadius = $1.backgroundBlurRadius },
-        .autoLockPolicy: { $0.autoLockPolicy = $1.autoLockPolicy },
-        .preferredColorScheme: { $0.preferredColorScheme = $1.preferredColorScheme },
-        .accentColor: { $0.accentColor = $1.accentColor },
-        .appIconType: { $0.appIconType = $1.appIconType },
-        .showsTagsInList: { $0.showsTagsInList = $1.showsTagsInList },
-        .listTagsNumberMaximum: { $0.listTagsNumberMaximum = $1.listTagsNumberMaximum },
-        .displaysJapaneseTitle: { $0.displaysJapaneseTitle = $1.displaysJapaneseTitle },
-        .readingDirection: { $0.readingDirection = $1.readingDirection },
-        .prefetchLimit: { $0.prefetchLimit = $1.prefetchLimit },
-        .enablesLandscape: { $0.enablesLandscape = $1.enablesLandscape },
-        .enablesDualPageMode: { $0.enablesDualPageMode = $1.enablesDualPageMode },
-        .exceptCover: { $0.exceptCover = $1.exceptCover },
-        .contentDividerHeight: { $0.contentDividerHeight = $1.contentDividerHeight },
-        .maximumScaleFactor: { $0.maximumScaleFactor = $1.maximumScaleFactor },
-        // 2.5 stays under the default maximum, so no rule touches the maximum's key.
-        .doubleTapScaleFactor: { store, _ in store.doubleTapScaleFactor = 2.5 },
-        .bypassesSNIFiltering: { $0.bypassesSNIFiltering = $1.bypassesSNIFiltering },
-        .designBar: { $0.designBar = $1.designBar },
-        .designStart: { $0.designStart = $1.designStart },
-        .designList: { $0.designList = $1.designList },
-        .designGallery: { $0.designGallery = $1.designGallery },
-        .designReader: { $0.designReader = $1.designReader },
-        .designSearch: { $0.designSearch = $1.designSearch },
-        .designLibrary: { $0.designLibrary = $1.designLibrary },
-        .designLook: { $0.designLook = $1.designLook },
-        .designCustom: { $0.designCustom = $1.designCustom },
-        .wallDensity: { $0.wallDensity = $1.wallDensity },
-        .ledgerShowsCovers: { $0.ledgerShowsCovers = $1.ledgerShowsCovers },
-        .lastFavoriteFolder: { $0.lastFavoriteFolder = $1.lastFavoriteFolder },
-        .lastPlace: { $0.lastPlace = $1.lastPlace },
-        .experienceOfferShown: { $0.experienceOfferShown = $1.experienceOfferShown },
-        .pageTranslationDetector: { $0.pageTranslationDetector = $1.pageTranslationDetector },
-        .pageTranslationReader: { $0.pageTranslationReader = $1.pageTranslationReader },
-        .pageTranslationTranslator: { $0.pageTranslationTranslator = $1.pageTranslationTranslator },
-        .pageTranslationRepaint: { $0.pageTranslationRepaint = $1.pageTranslationRepaint },
-        .pageTranslationTranslatesSoundEffects: {
-            $0.pageTranslationTranslatesSoundEffects = $1.pageTranslationTranslatesSoundEffects
-        },
-        .pageTranslationSourceAddress: { $0.pageTranslationSourceAddress = $1.pageTranslationSourceAddress },
-        .pageTranslationPendingDetector: { $0.pageTranslationPendingDetector = $1.pageTranslationPendingDetector },
-        .pageTranslationPendingReader: { $0.pageTranslationPendingReader = $1.pageTranslationPendingReader },
-        .pageTranslationPendingTranslator: { $0.pageTranslationPendingTranslator = $1.pageTranslationPendingTranslator },
-        .pageTranslationPendingRepaint: { $0.pageTranslationPendingRepaint = $1.pageTranslationPendingRepaint }
-    ]
+    /// The names of the fields that differ from the defaults.
+    private func changedFields(of setting: Setting) -> Set<String> {
+        let fields = zip(Mirror(reflecting: setting).children, Mirror(reflecting: Setting()).children)
+        return Set(fields.filter { "\($0.value)" != "\($1.value)" }.compactMap(\.0.label))
+    }
 
-    @Test func everyKeyHasASetter() {
-        #expect(Set(Self.setters.keys) == Set(SettingKey.allCases))
+    @Test func everyKeyHasItsField() {
+        #expect(SettingField.all.map(\.key) == SettingKey.allCases)
     }
 
     @Test func assigningTheSameValueWritesNothing() {

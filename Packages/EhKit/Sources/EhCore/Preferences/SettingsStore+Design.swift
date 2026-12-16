@@ -8,29 +8,28 @@ extension SettingsStore {
     /// The look the app wears. The one place that decides it: if colours and type should
     /// follow the first screen instead, this returns `designStart` and `.look` leaves
     /// `DesignPart.choosable`.
-    public var look: DesignStyle { designLook }
+    public var look: DesignStyle { self.designLook }
 
     /// All eight choices. Reading it observes all eight properties, so only Settings and the
-    /// wizard read it. Setting it assigns only the parts that differ, and remembers a result
-    /// that is not a preset in `designCustom`.
+    /// wizard read it. Setting it remembers a result that is not a preset in `designCustom`.
     public var designChoices: DesignChoices {
         get {
             DesignChoices(
-                bar: designBar, start: designStart, list: designList, gallery: designGallery,
-                reader: designReader, search: designSearch, library: designLibrary, look: designLook
+                bar: self.designBar, start: self.designStart, list: self.designList, gallery: self.designGallery,
+                reader: self.designReader, search: self.designSearch, library: self.designLibrary, look: self.designLook
             )
         }
         set {
-            assign(newValue)
-            if newValue.preset == nil, designCustom != newValue {
-                designCustom = newValue
+            update { setting in
+                setting.assign(newValue)
+                if newValue.preset == nil { setting.designCustom = newValue }
             }
         }
     }
 
     /// Sets all eight parts to `preset`. `designCustom` is kept, so the mix can come back.
     public func applyDesignPreset(_ preset: DesignStyle) {
-        assign(DesignChoices(preset: preset))
+        update { $0.assign(DesignChoices(preset: preset)) }
     }
 
     /// Sets one part; when the result is not a preset it becomes `designCustom`.
@@ -42,20 +41,20 @@ extension SettingsStore {
 
     /// Brings back the last mix, if one was made.
     public func restoreCustomDesign() {
-        guard let designCustom else { return }
-        assign(designCustom)
+        guard let custom = self.designCustom else { return }
+        update { $0.assign(custom) }
     }
+}
 
-    /// Assigns only what differs, so an unchanged part neither writes nor notifies its
-    /// switch point.
-    private func assign(_ choices: DesignChoices) {
-        if designBar != choices.bar { designBar = choices.bar }
-        if designStart != choices.start { designStart = choices.start }
-        if designList != choices.list { designList = choices.list }
-        if designGallery != choices.gallery { designGallery = choices.gallery }
-        if designReader != choices.reader { designReader = choices.reader }
-        if designSearch != choices.search { designSearch = choices.search }
-        if designLibrary != choices.library { designLibrary = choices.library }
-        if designLook != choices.look { designLook = choices.look }
+private extension Setting {
+    mutating func assign(_ choices: DesignChoices) {
+        designBar = choices.bar
+        designStart = choices.start
+        designList = choices.list
+        designGallery = choices.gallery
+        designReader = choices.reader
+        designSearch = choices.search
+        designLibrary = choices.library
+        designLook = choices.look
     }
 }
