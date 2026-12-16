@@ -121,7 +121,8 @@ actor DrawnPage {
             if block.isInBalloon { #expect(lettered > 0, "block \(block.index)") }
             #expect(!patch.isTransparent)
             let fraction = patch.fractionalRect(imageWidth: width, imageHeight: height)
-            #expect(fraction.x >= 0 && fraction.y >= 0 && fraction.maxX <= 1 && fraction.maxY <= 1)
+            #expect(fraction.x >= 0 && fraction.x + fraction.width <= 1)
+            #expect(fraction.y >= 0 && fraction.y + fraction.height <= 1)
             #expect(abs(fraction.x * Double(width) - Double(patch.rect.x0)) < 1e-9)
             #expect(abs(fraction.height * Double(height) - Double(patch.rect.height)) < 1e-9)
         }

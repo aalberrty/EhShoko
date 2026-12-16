@@ -151,17 +151,7 @@ import Testing
     @Test func fractionalRectFromPixelsIsClippedToTheImage() {
         let rect = FractionalRect(pixelX: -10, y: 50, width: 110, height: 100, imageWidth: 200, imageHeight: 100)
         #expect(rect == FractionalRect(x: 0, y: 0.5, width: 0.5, height: 0.5))
-        #expect(rect.maxX == 0.5 && rect.maxY == 1)
-        #expect(FractionalRect(pixelX: 300, y: 0, width: 10, height: 10, imageWidth: 200, imageHeight: 100).isEmpty)
-        #expect(FractionalRect(pixelX: 0, y: 0, width: 1, height: 1, imageWidth: 0, imageHeight: 0).isEmpty)
-    }
-
-    @Test func displayModes() {
-        #expect(!PageTranslationDisplay.original.showsTranslation)
-        #expect(PageTranslationDisplay.translated.showsTranslation)
-        #expect(PageTranslationDisplay.comparing(at: 0.3).showsTranslation)
-        #expect(PageTranslationDisplay.comparing(at: -2) == .compare(fraction: 0))
-        #expect(PageTranslationDisplay.comparing(at: 7) == .compare(fraction: 1))
-        #expect(PageTranslationDisplay.comparing(at: .nan) == .compare(fraction: 0.5))
+        #expect(FractionalRect(pixelX: 300, y: 0, width: 10, height: 10, imageWidth: 200, imageHeight: 100).width == 0)
+        #expect(FractionalRect(pixelX: 0, y: 0, width: 1, height: 1, imageWidth: 0, imageHeight: 0).width == 0)
     }
 }

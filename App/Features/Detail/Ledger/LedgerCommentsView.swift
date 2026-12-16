@@ -159,7 +159,7 @@ private struct LedgerCommentRow: View, Equatable {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(item.author) · \(item.comment.formattedDateString)")
+                Text("\(item.author) · \(item.comment.commentDate.shortDateAndTime)")
                     .ledgerSmallCaps()
                     .lineLimit(1)
                 Spacer(minLength: 8)

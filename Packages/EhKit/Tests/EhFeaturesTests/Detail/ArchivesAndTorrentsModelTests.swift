@@ -178,7 +178,7 @@ private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
 @Suite struct GalleryInfosModelTests {
     @Test func copiesValues() async throws {
         let env = try await DetailEnvironment()
-        let model = env.with { GalleryInfosModel(gallery: DetailEnvironment.gallery, detail: .preview) }
+        let model = env.with { GalleryInfosModel(gallery: DetailEnvironment.gallery, detail: .sample) }
         model.copy("2725078")
         #expect(env.clipboard.all == ["2725078"])
         #expect(model.copyCount == 1)

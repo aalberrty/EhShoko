@@ -88,7 +88,7 @@ private struct LedgerTorrentRow: View {
                     figure(torrent.peerCount, systemImage: "arrow.down")
                     figure(torrent.downloadCount, systemImage: "checkmark")
                 }
-                Text("\(torrent.uploader) · \(torrent.formattedDateString)")
+                Text("\(torrent.uploader) · \(torrent.postedDate.shortDateAndTime)")
                     .ledgerSmallCaps()
                     .lineLimit(1)
             }

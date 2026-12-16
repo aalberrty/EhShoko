@@ -85,7 +85,7 @@ private struct ShelfTorrentRow: View {
                 .monospacedDigit()
                 .foregroundStyle(look.secondaryLabel)
                 .lineLimit(1)
-                Text(verbatim: "\(torrent.uploader) · \(torrent.formattedDateString)")
+                Text(verbatim: "\(torrent.uploader) · \(torrent.postedDate.shortDateAndTime)")
                     .font(.caption)
                     .foregroundStyle(look.tertiaryLabel)
                     .lineLimit(1)

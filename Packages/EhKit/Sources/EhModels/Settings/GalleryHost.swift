@@ -21,11 +21,4 @@ public enum GalleryHost: String, Codable, Sendable, Hashable, CaseIterable, Iden
         case .exhentai: [url, URL(string: "https://s.exhentai.org/")!]
         }
     }
-
-    public var abbreviation: String {
-        switch self {
-        case .ehentai: "eh"
-        case .exhentai: "ex"
-        }
-    }
 }

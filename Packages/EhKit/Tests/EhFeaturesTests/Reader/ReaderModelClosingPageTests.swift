@@ -1,5 +1,6 @@
 @testable import EhFeatures
 import EhModels
+import EhTestSupport
 import Foundation
 import Testing
 
@@ -83,7 +84,7 @@ import Testing
     @Test func theOpenersDetailIsUsedOverTheStoredOne() async throws {
         let harness = try ReaderModelHarness()
         try await harness.storeDetail(previewConfig: .large(rows: 4), jpnTitle: "Stored")
-        var detail = GalleryDetail.preview
+        var detail = GalleryDetail.sample
         detail.jpnTitle = "Fresh"
         let model = harness.makeModel(detail: detail)
         #expect(model.title(prefersJapanese: true) == "Fresh")

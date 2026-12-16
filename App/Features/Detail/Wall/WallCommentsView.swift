@@ -184,7 +184,7 @@ private struct WallCommentBlock: View, Equatable {
                     .foregroundStyle(.tint)
             }
             // A long name gives way to the date and the score, not the other way round.
-            Text(item.comment.formattedDateString)
+            Text(item.comment.commentDate.shortDateAndTime)
                 .font(.caption)
                 .foregroundStyle(look.secondaryLabel)
                 .layoutPriority(1)

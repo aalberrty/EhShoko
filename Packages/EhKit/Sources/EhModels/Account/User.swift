@@ -37,13 +37,4 @@ public struct User: Codable, Sendable, Equatable {
         self.greeting = greeting
         self.favoriteCategories = favoriteCategories
     }
-
-    public static let empty = User()
-
-    /// The user's own name for favorite folder `index`, or `nil` when the folder still has
-    /// the site's default name (`"Favorites N"`) and should be shown localized instead.
-    public func customFavoriteCategoryName(index: Int) -> String? {
-        guard let name = favoriteCategories?[index], name != "Favorites \(index)" else { return nil }
-        return name
-    }
 }

@@ -1,5 +1,5 @@
 import EhDatabase
-import EhModels
+@testable import EhModels
 import EhTestSupport
 import Foundation
 import Synchronization

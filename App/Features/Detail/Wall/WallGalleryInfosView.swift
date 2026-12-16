@@ -65,7 +65,7 @@ struct WallGalleryInfosView: View {
             WallInfoRow(Title.parentURL, detail.parentURL?.absoluteString),
             WallInfoRow(Title.category, detail.category.localizedName),
             WallInfoRow(Title.uploader, detail.uploader),
-            WallInfoRow(Title.postedDate, detail.formattedDateString),
+            WallInfoRow(Title.postedDate, detail.postedDate.shortDateAndTime),
             WallInfoRow(Title.visibility, detail.visibility.localizedName),
             WallInfoRow(Title.language, detail.language.localizedName),
             WallInfoRow(Title.pageCount, String(detail.pageCount)),

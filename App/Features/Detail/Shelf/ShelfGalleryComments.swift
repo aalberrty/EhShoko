@@ -98,7 +98,7 @@ struct ShelfCommentByline: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tint)
             }
-            Text(item.comment.formattedDateString)
+            Text(item.comment.commentDate.shortDateAndTime)
                 .font(.footnote)
                 .foregroundStyle(look.secondaryLabel)
             if !typeSize.isAccessibilitySize {

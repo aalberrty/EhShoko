@@ -65,7 +65,7 @@ struct ShelfGalleryInfosScreen: View {
             ShelfInfoRow(Title.parentURL, detail.parentURL?.absoluteString),
             ShelfInfoRow(Title.category, detail.category.localizedName),
             ShelfInfoRow(Title.uploader, detail.uploader),
-            ShelfInfoRow(Title.postedDate, detail.formattedDateString),
+            ShelfInfoRow(Title.postedDate, detail.postedDate.shortDateAndTime),
             ShelfInfoRow(Title.visibility, detail.visibility.localizedName),
             ShelfInfoRow(Title.language, detail.language.localizedName),
             ShelfInfoRow(Title.pageCount, String(detail.pageCount)),

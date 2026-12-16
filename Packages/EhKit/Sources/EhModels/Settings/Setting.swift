@@ -85,14 +85,5 @@ public struct Setting: Sendable, Equatable {
     public var pageTranslationPendingRepaint: RepaintChoice?
 
     public init() {}
-
-    /// The detector, reader and translator the page translation settings choose, and whether
-    /// drawn sound effects are translated with them.
-    public var pageTranslationModelSet: PageTranslationModelSet {
-        PageTranslationModelSet(
-            detector: pageTranslationDetector, reader: pageTranslationReader, translator: pageTranslationTranslator,
-            translatesSoundEffects: pageTranslationTranslatesSoundEffects
-        )
-    }
 }
 

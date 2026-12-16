@@ -77,32 +77,11 @@ extension Language {
         .korean, .polish, .portuguese, .russian, .spanish, .thai, .vietnamese, .invalid, .other
     ]
 
-    /// BCP 47 codes for the languages Live Text can recognise.
-    public var codes: [String]? {
-        switch self {
-        case .english: ["en-US"]
-        case .french: ["fr-FR"]
-        case .italian: ["it-IT"]
-        case .german: ["de-DE"]
-        case .spanish: ["es-ES"]
-        case .portuguese: ["pt-BR"]
-        case .chinese: ["zh-Hans", "zh-Hant"]
-        default: nil
-        }
-    }
-
     /// The short code a list row shows ("EN", "ZH", "JA"); `nil` for no language
     /// (`invalid`, `other`), where a row shows none.
     public var code: String? {
         switch self {
         case .invalid, .other: nil
-        default: abbreviation
-        }
-    }
-
-    public var abbreviation: String {
-        switch self {
-        case .invalid, .other: "N/A"
         case .afrikaans: "AF"
         case .albanian: "SQ"
         case .arabic: "AR"

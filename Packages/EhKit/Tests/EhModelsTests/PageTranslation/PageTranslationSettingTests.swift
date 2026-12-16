@@ -11,23 +11,5 @@ import Testing
         #expect(setting.pageTranslationRepaint == .lamaManga)
         #expect(!setting.pageTranslationTranslatesSoundEffects)
         #expect(setting.pageTranslationSourceAddress.isEmpty)
-        #expect(setting.pageTranslationModelSet == .default)
-    }
-
-    @Test func theModelSetCarriesTheSwitchForSoundEffects() {
-        var setting = Setting()
-        setting.pageTranslationTranslatesSoundEffects = true
-        #expect(setting.pageTranslationModelSet == PageTranslationModelSet(translatesSoundEffects: true))
-        #expect(setting.pageTranslationModelSet.key != PageTranslationModelSet.default.key)
-    }
-
-    @Test func theModelSetFollowsTheThreeChoices() {
-        var setting = Setting()
-        setting.pageTranslationDetector = .yolo26s
-        setting.pageTranslationReader = .narSmall
-        setting.pageTranslationTranslator = .galTransl4B
-        #expect(setting.pageTranslationModelSet == PageTranslationModelSet(
-            detector: .yolo26s, reader: .narSmall, translator: .galTransl4B
-        ))
     }
 }

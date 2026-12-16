@@ -64,7 +64,7 @@ struct LedgerGalleryInfosView: View {
             InfoRow(Title.parentURL, detail.parentURL?.absoluteString),
             InfoRow(Title.category, detail.category.localizedName),
             InfoRow(Title.uploader, detail.uploader),
-            InfoRow(Title.postedDate, detail.formattedDateString),
+            InfoRow(Title.postedDate, detail.postedDate.shortDateAndTime),
             InfoRow(Title.visibility, detail.visibility.localizedName),
             InfoRow(Title.language, detail.language.localizedName),
             InfoRow(Title.pageCount, String(detail.pageCount)),

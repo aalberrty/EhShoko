@@ -24,25 +24,18 @@ import Testing
         #expect(user.greeting?.gainedGP == nil)
         #expect(user.greeting?.updateTime == Date(timeIntervalSinceReferenceDate: 700000000))
         #expect(user.favoriteCategories == [0: "Favorites 0", 3: "Stories"])
-        #expect(try decodeJSON(User.self, "{}") == User.empty)
+        #expect(try decodeJSON(User.self, "{}") == User())
     }
 
     @Test func userRoundTrips() throws {
-        let user = User(displayName: "a", greeting: .mock, favoriteCategories: [1: "x"])
+        let greeting = Greeting(gainedEXP: 10, gainedCredits: 10000, gainedGP: 10000, gainedHath: 10)
+        let user = User(displayName: "a", greeting: greeting, favoriteCategories: [1: "x"])
         #expect(try roundTrip(user) == user)
-    }
-
-    @Test func customFavoriteCategoryName() {
-        let user = User(favoriteCategories: [0: "Favorites 0", 1: "Stories"])
-        #expect(user.customFavoriteCategoryName(index: 0) == nil)
-        #expect(user.customFavoriteCategoryName(index: 1) == "Stories")
-        #expect(user.customFavoriteCategoryName(index: 2) == nil)
     }
 
     @Test func greeting() throws {
         #expect(Greeting().gainedNothing)
         #expect(!Greeting(gainedHath: 1).gainedNothing)
-        #expect(try roundTrip(Greeting.mock) == .mock)
     }
 
     @Test func decodesLegacyQuickSearchWords() throws {

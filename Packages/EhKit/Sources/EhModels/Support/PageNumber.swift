@@ -29,8 +29,4 @@ public struct PageNumber: Sendable, Hashable {
     public func hasNextPage(isNumericBased: Bool = false) -> Bool {
         isNumericBased ? current < maximum : isNextButtonEnabled
     }
-
-    public mutating func resetPages() {
-        self = Self()
-    }
 }
