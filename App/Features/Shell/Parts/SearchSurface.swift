@@ -66,13 +66,6 @@ struct SearchSurface: View {
             .onDisappear { model.cancel() }
             .task { await model.observe() }
             .task { await model.checkForLink() }
-            #if DEBUG || HARNESS
-            .onAppear {
-                SearchKeystrokeProbe.runIfRequested(field: field, model: model) { [model] in
-                    "keyword \(model.keyword) | tokens \(model.tokens.map(\.term)) | text \(model.text)"
-                }
-            }
-            #endif
     }
 
     @ViewBuilder

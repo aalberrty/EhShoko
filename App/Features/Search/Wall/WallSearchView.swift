@@ -49,9 +49,6 @@ struct WallSearchView: View {
             // the material; on the look's own ground it fades the rows as on every screen.
             .legacyBottomBarFade(presentation.canClose ? .hidden : .automatic)
             .searchSurfaceDrawsClose()
-            #if DEBUG || HARNESS
-            .searchDesignHarness(model: model)
-            #endif
     }
 
     /// Over the screen it was opened from, one standard material, which is a background and not

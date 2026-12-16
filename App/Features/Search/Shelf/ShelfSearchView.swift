@@ -47,9 +47,6 @@ struct ShelfSearchView: View {
                 ShelfSearchClearButton(model: model, isTyping: isTyping)
             }
             .hud($notice)
-            #if DEBUG || HARNESS
-            .searchDesignHarness(model: model)
-            #endif
     }
 }
 

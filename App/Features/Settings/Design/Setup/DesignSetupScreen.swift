@@ -61,13 +61,6 @@ struct DesignSetupScreen: View {
         .sensoryFeedback(.success, trigger: applied)
         .onChange(of: direction) { performPendingMove() }
         .onChange(of: applied) { dismiss() }
-        #if DEBUG || HARNESS
-        .onAppear {
-            DesignSetupProbe.shared.wizardAppeared(
-                .init(model: model, move: move, cover: { asksToDiscard = $0 }, finish: finish)
-            )
-        }
-        #endif
     }
 
     @ViewBuilder private var step: some View {

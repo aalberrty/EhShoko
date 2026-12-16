@@ -100,21 +100,10 @@ final class TagSearchAccessoryView: UIView {
             host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
             heightAnchor.constraint(equalToConstant: height)
         ])
-        #if DEBUG || HARNESS
-        SearchAccessoryCensus.live += 1
-        SearchAccessoryCensus.views.add(self)
-        #endif
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
-
-    #if DEBUG || HARNESS
-    deinit {
-        // UIKit frees its views on the main thread.
-        MainActor.assumeIsolated { SearchAccessoryCensus.live -= 1 }
-    }
-    #endif
 
     /// Takes the row out and lets go of its host, so the row and everything it holds are freed
     /// with the field, whoever still holds this view.

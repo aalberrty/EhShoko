@@ -47,9 +47,6 @@ struct PageTranslationChoicesScreen: View {
         } message: { offer in
             Text(verbatim: offer.message)
         }
-        #if DEBUG
-        .pageTranslationScriptedScroll()
-        #endif
     }
 }
 

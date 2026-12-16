@@ -66,7 +66,6 @@ struct Screens {
     /// The reader's Close while a touch can reach it: while the reader's controls show.
     static let readerClose = readerCloseInTree.reachable
     static let searchField = Target(matches: [.field("Search")])
-    static let backButton = Target(matches: [.identifier("BackButton")], type: .button)
     static let done = Target(matches: [.label("Done"), .identifier("checkmark")], type: .button)
 
     /// Closes the Settings sheet from any of its screens: back to its root (the back buttons

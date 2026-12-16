@@ -37,12 +37,7 @@ struct ExperienceOfferSheet: View {
             .toolbar { ExperienceOfferControls(model: model, tint: tint) }
         }
         .presentationDetents([.large])
-        .onAppear {
-            model.appeared()
-            #if DEBUG || HARNESS
-            ExperienceOfferProbe.shared.offerAppeared(model)
-            #endif
-        }
+        .onAppear { model.appeared() }
     }
 
     private var heading: some View {

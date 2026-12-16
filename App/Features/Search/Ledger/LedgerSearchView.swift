@@ -40,8 +40,5 @@ struct LedgerSearchView: View {
                 }
                 SearchFiltersButton(model: model)
             }
-            #if DEBUG || HARNESS
-            .searchDesignHarness(model: model)
-            #endif
     }
 }

@@ -16,9 +16,6 @@ struct SettingsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .presentationDragIndicator(.visible)
         .presentationSizing(.form)
-        #if DEBUG
-        .settingsProbe(isPage: true)
-        #endif
     }
 }
 

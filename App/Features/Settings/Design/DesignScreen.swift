@@ -15,9 +15,6 @@ struct DesignScreen: View {
         .settingsFormStyle()
         .navigationTitle(L10n.Localizable.Settings.design)
         .navigationBarTitleDisplayMode(.inline)
-        #if DEBUG
-        .settingsProbe()
-        #endif
     }
 }
 
