@@ -56,23 +56,3 @@ struct RatingControl: View {
         onCommit(value)
     }
 }
-
-private struct RatingControlPreview: View {
-    @State private var rating = 7
-    @State private var committed: Int?
-
-    var body: some View {
-        VStack(spacing: Tokens.Spacing.medium) {
-            RatingControl(rating: $rating) { committed = $0 }
-                .font(.title)
-                .foregroundStyle(.yellow)
-            Text(verbatim: "rating \(rating), committed \(committed.map(String.init) ?? "–")")
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { RatingControlPreview() }
-}

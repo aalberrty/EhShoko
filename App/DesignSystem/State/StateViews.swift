@@ -149,24 +149,3 @@ private struct StatusView<Actions: View>: View {
         }
     }
 }
-
-private struct StateViewsPreview: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            LoadingStateView().frame(height: 120)
-            ErrorStateView(
-                message: L10n.Localizable.ErrorView.Title.network, systemImage: "wifi.exclamationmark", retry: {}
-            )
-            ErrorStateView(
-                title: L10n.Localizable.Hud.Title.error,
-                message: L10n.Localizable.ErrorView.Title.galleryUnavailable, systemImage: "trash.circle.fill"
-            )
-            EmptyStateView()
-            NotLoggedInView {}
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { StateViewsPreview() }
-}

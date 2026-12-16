@@ -64,25 +64,3 @@ struct SubSection<Content: View>: View {
         }
     }
 }
-
-private struct SubSectionPreview: View {
-    var body: some View {
-        VStack(spacing: Tokens.Spacing.xLarge) {
-            SubSection(title: "Popular", isLoading: true, reload: {}) {
-                ScrollView(.horizontal) {
-                    HStack {
-                        ForEach(0..<6) { _ in ImagePlaceholder(style: .plain).frame(width: 100) }
-                    }
-                    .padding(.horizontal)
-                }
-            }
-            SubSection(title: "Other", showsAll: false) {
-                Text(verbatim: "Content").padding(.horizontal)
-            }
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { SubSectionPreview() }
-}

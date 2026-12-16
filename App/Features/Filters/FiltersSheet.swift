@@ -87,9 +87,3 @@ private struct FiltersRangeSection: View {
         .listRowInsets(EdgeInsets())
     }
 }
-
-#Preview {
-    Color.clear.sheet(isPresented: .constant(true)) {
-        FiltersSheet(range: .global)
-    }
-}

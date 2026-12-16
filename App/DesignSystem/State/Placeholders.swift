@@ -89,24 +89,3 @@ private struct ShimmerHighlight: View {
         .allowsHitTesting(false)
     }
 }
-
-private struct PlaceholdersPreview: View {
-    var body: some View {
-        VStack(spacing: Tokens.Spacing.large) {
-            HStack(spacing: Tokens.Spacing.small) {
-                ImagePlaceholder().frame(width: 72)
-                ImagePlaceholder(style: .shimmer).frame(width: 72)
-                ImagePlaceholder(style: .plain).frame(width: 72)
-                ImagePlaceholder(style: .failure).frame(width: 72)
-            }
-            Text(verbatim: "Skeleton title line")
-                .font(.headline)
-                .redacted(reason: .placeholder)
-                .shimmering()
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { PlaceholdersPreview() }
-}

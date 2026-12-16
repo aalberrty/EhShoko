@@ -22,30 +22,3 @@ struct ActivityView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
-
-private struct ActivityViewPreview: View {
-    @State private var isPresented = false
-    private let url = URL(string: "https://e-hentai.org")
-
-    var body: some View {
-        VStack(spacing: Tokens.Spacing.large) {
-            if let url {
-                ShareLink(item: url)
-            }
-            Button {
-                isPresented = true
-            } label: {
-                Label { Text(verbatim: "Share image") } icon: { Image(systemName: "photo") }
-            }
-        }
-        .glassButtonStyle()
-        .sheet(isPresented: $isPresented) {
-            ActivityView(items: [UIImage(systemName: "photo") as Any])
-                .presentationDetents([.medium, .large])
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { ActivityViewPreview() }
-}

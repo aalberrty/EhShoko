@@ -60,7 +60,3 @@ private struct HarnessSheetLauncher<Harness: View>: View {
     }
 }
 #endif
-
-#Preview {
-    SettingsPreview { LaboratorySettingsScreen() }
-}

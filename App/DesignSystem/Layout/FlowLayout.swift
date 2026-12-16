@@ -102,26 +102,3 @@ struct FlowLayout: Layout {
         return Arrangement(frames: frames, size: CGSize(width: usedWidth, height: height))
     }
 }
-
-private struct FlowLayoutPreview: View {
-    private let words = [
-        "language", "translated", "english", "female", "glasses", "very long tag that needs truncation",
-        "sole male", "full color", "ponytail", "schoolgirl uniform", "story arc", "x",
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.xLarge) {
-            FlowLayout {
-                ForEach(words, id: \.self) { TagChip($0) }
-            }
-            FlowLayout(spacing: Tokens.Spacing.small, maxLines: 2) {
-                ForEach(words, id: \.self) { TagChip($0, font: .caption) }
-            }
-            .border(.red.opacity(0.3))
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { FlowLayoutPreview() }
-}

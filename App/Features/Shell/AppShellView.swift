@@ -73,7 +73,3 @@ private extension AppModel.ScenePhase {
         }
     }
 }
-
-#Preview {
-    AppShellView()
-}

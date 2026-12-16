@@ -125,27 +125,3 @@ struct RemoteImage: View {
         }
     }
 }
-
-private struct RemoteImagePreview: View {
-    private let cover = URL(string: "https://picsum.photos/id/237/500/700")
-    private let webtoon = URL(string: "https://picsum.photos/id/1015/200/1200")
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.large) {
-            HStack(spacing: Tokens.Spacing.medium) {
-                RemoteImage(url: cover, size: Tokens.ImageSize.row)
-                RemoteImage(url: cover, size: Tokens.ImageSize.row, contentMode: .fill)
-                RemoteImage(url: webtoon, size: Tokens.ImageSize.row, cropsWebtoon: true)
-                RemoteImage(url: nil, size: Tokens.ImageSize.row)
-            }
-            HStack(alignment: .top, spacing: Tokens.Spacing.medium) {
-                RemoteImage(url: cover, width: 150, aspectRatio: 1)
-                RemoteImage(url: webtoon, width: 150, cropsWebtoon: true)
-            }
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { RemoteImagePreview() }
-}

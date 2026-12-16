@@ -197,9 +197,3 @@ private struct QuickSearchWordForm: View {
         }
     }
 }
-
-#Preview {
-    Color.clear.sheet(isPresented: .constant(true)) {
-        QuickSearchSheet { _ in }
-    }
-}

@@ -80,7 +80,3 @@ private struct AboutLinkRows: View {
         }
     }
 }
-
-#Preview {
-    NavigationStack { AboutScreen() }
-}

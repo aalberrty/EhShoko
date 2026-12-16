@@ -50,18 +50,3 @@ struct WaveForm: View {
         }
     }
 }
-
-private struct WaveFormPreview: View {
-    var body: some View {
-        ZStack {
-            WaveForm(color: Color(.systemGray2).opacity(0.2), amplitude: 100, isReversed: true)
-            WaveForm(color: Color(.systemGray).opacity(0.2), amplitude: 120)
-        }
-        .drawingGroup()
-        .frame(height: 300)
-    }
-}
-
-#Preview {
-    SchemePreview { WaveFormPreview() }
-}

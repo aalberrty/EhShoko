@@ -68,28 +68,3 @@ private struct TagChipImage: View {
             .aspectRatio(contentMode: .fit)
     }
 }
-
-private struct TagChipPreview: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
-            HStack {
-                Text(verbatim: "female")
-                    .font(.subheadline.bold())
-                    .foregroundStyle(Color(.systemBackground))
-                    .padding(TagChip.defaultPadding)
-                    .background(Color(.systemGray), in: .rect(cornerRadius: Tokens.Radius.chip))
-                TagChip("glasses")
-                TagChip("cat", imageURL: URL(string: "https://picsum.photos/id/40/64/64"))
-            }
-            HStack {
-                TagChip("voted up", foreground: .green, background: .green.opacity(0.15))
-                TagChip("small", font: .caption, padding: EdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6))
-            }
-            TagChip("Dynamic Type XXL").dynamicTypeSize(.xxxLarge)
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { TagChipPreview() }
-}

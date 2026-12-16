@@ -101,19 +101,3 @@ struct TagText: View {
         return line
     }
 }
-
-private struct TagTextPreview: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
-            TagText(namespace: "female", color: TagNamespace.female.markColor, tags: [
-                TagText.Tag("glasses", url: URL(string: "tag:glasses")), TagText.Tag("kimono"),
-                TagText.Tag("sole female", isWeak: true), TagText.Tag("full color"),
-            ])
-            TagText(namespace: "artist", color: TagNamespace.artist.markColor, tags: [TagText.Tag("lantern")])
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { TagTextPreview() }
-}

@@ -124,10 +124,3 @@ private struct NewDawnPresenter: ViewModifier {
         )
     }
 }
-
-#Preview {
-    Text(verbatim: "")
-        .sheet(isPresented: .constant(true)) {
-            NewDawnSheet(greeting: .mock)
-        }
-}

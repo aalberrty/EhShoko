@@ -34,29 +34,3 @@ struct FiltersButton: View {
         Button(L10n.Localizable.ToolbarItem.Button.filters, systemImage: "line.3.horizontal.decrease", action: action)
     }
 }
-
-private struct ToolbarItemsPreview: View {
-    var body: some View {
-        NavigationStack {
-            List {
-                Text(verbatim: "Toolbar")
-            }
-            .navigationTitle(L10n.Localizable.TabItem.Title.favorites)
-            .toolbar {
-                ToolbarItem {
-                    ToolbarFeaturesMenu {
-                        FiltersButton {}
-                    }
-                }
-            }
-        }
-    }
-}
-
-#Preview {
-    ToolbarItemsPreview()
-}
-
-#Preview("Dark") {
-    ToolbarItemsPreview().preferredColorScheme(.dark)
-}

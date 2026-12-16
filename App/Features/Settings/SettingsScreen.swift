@@ -66,7 +66,3 @@ private extension SettingsRoute {
         }
     }
 }
-
-#Preview {
-    SettingsPreview { SettingsScreen() }
-}

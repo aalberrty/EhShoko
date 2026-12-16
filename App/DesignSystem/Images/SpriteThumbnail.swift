@@ -55,22 +55,3 @@ struct SpriteThumbnail: View {
             .accessibilityHidden(true)
     }
 }
-
-private struct SpriteThumbnailPreview: View {
-    // Any wide image works for a preview: each cell shows a different 100 × 140 slice of it.
-    private let sheet = URL(string: "https://picsum.photos/id/1043/1000/140")
-    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 120))]
-
-    var body: some View {
-        LazyVGrid(columns: columns, spacing: Tokens.Spacing.medium) {
-            ForEach(0..<6) { index in
-                SpriteThumbnail(sheetURL: sheet, cropRect: CGRect(x: index * 100, y: 0, width: 100, height: 140))
-            }
-            SpriteThumbnail(sheetURL: nil, cropRect: .zero)
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { SpriteThumbnailPreview() }
-}

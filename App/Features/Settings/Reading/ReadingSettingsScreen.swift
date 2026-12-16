@@ -103,7 +103,3 @@ private struct ScaleFactorRow: View {
         factor.formatted(.number.precision(.fractionLength(1))) + "x"
     }
 }
-
-#Preview {
-    SettingsPreview { ReadingSettingsScreen() }
-}

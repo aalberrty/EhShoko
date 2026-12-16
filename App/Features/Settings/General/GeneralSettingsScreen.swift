@@ -148,7 +148,3 @@ private struct SecuritySection: View {
         .settingsRow()
     }
 }
-
-#Preview {
-    SettingsPreview { GeneralSettingsScreen() }
-}

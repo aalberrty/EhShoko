@@ -62,7 +62,3 @@ private struct AppIconRow: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
-
-#Preview {
-    SettingsPreview { AppIconScreen() }
-}

@@ -95,7 +95,3 @@ private struct LogRow: View {
         "\(log.firstDate ?? "") - \(log.lastDate ?? "")"
     }
 }
-
-#Preview {
-    SettingsPreview { LogsScreen() }
-}

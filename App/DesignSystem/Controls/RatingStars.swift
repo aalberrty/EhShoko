@@ -138,23 +138,3 @@ struct RatingFigure: View {
             .accessibilityValue(RatingStars.accessibilityValue(for: rating))
     }
 }
-
-private struct RatingStarsPreview: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
-            ForEach(Array(stride(from: 0.0, through: 5.0, by: 0.5)), id: \.self) { rating in
-                HStack {
-                    RatingStars(rating: rating).foregroundStyle(.yellow)
-                    Text(rating, format: .number).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            RatingStars(rating: 3.74).font(.caption).foregroundStyle(.primary)
-            RatingStars(rating: 4.72, tint: .look).font(.caption)
-            RatingFigure(rating: 4.72).font(.caption)
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { RatingStarsPreview() }
-}

@@ -59,30 +59,3 @@ extension View {
         }
     }
 }
-
-private struct SettingTextFieldPreview: View {
-    @State private var lower = "10"
-    @State private var upper = ""
-    @State private var name = "Default profile"
-
-    var body: some View {
-        Form {
-            LabeledContent {
-                HStack {
-                    SettingTextField(text: $lower)
-                    Text(verbatim: "-")
-                    SettingTextField(text: $upper, prompt: "99")
-                }
-            } label: {
-                Text(verbatim: "Pages")
-            }
-            SettingTextField(text: $name, width: nil, alignment: .leading, showsBackground: false)
-            Button {} label: { Text(verbatim: "Quick search").disclosureIndicator() }
-        }
-        .frame(height: 260)
-    }
-}
-
-#Preview {
-    SchemePreview { SettingTextFieldPreview() }
-}
