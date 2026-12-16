@@ -41,7 +41,7 @@ import Testing
     @Test func aLinkToAPageOpensFromTheReadButton() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .read(page: 12))
-        await pollUntil { model.destination == .reader(page: 12) }
+        await eventually { model.destination == .reader(page: 12) }
         #expect(model.readerOrigin == .readButton)
     }
 }

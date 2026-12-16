@@ -263,7 +263,7 @@ final class TranslationStoreHarness {
     func installDefaultSet() async throws {
         try copyIn([.k2xl, .cpt2, .jmtFast1, .lamaManga])
         await store.refresh()
-        await waitFor("the models copied in are installed") {
+        await eventually("the models copied in are installed") {
             self.copied.allSatisfy { self.store.state(of: $0) == .installed }
         }
     }
@@ -287,21 +287,5 @@ final class TranslationStoreHarness {
 
     func folderExists(of id: ModelArtifactID) -> Bool {
         FileManager.default.fileExists(atPath: ModelStoreLayout(root: root).folder(of: id).path(percentEncoded: false))
-    }
-}
-
-/// Waits until `condition` holds. The deadline is long because this Mac is often busy.
-@MainActor
-func waitFor(
-    _ what: String, timeout: Duration = .seconds(60), _ condition: @MainActor () -> Bool,
-    sourceLocation: SourceLocation = #_sourceLocation
-) async {
-    let deadline = ContinuousClock.now + timeout
-    while !condition() {
-        guard ContinuousClock.now < deadline else {
-            Issue.record("Timed out waiting until \(what)", sourceLocation: sourceLocation)
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(5))
     }
 }

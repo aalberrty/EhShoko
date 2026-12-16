@@ -18,7 +18,7 @@ import Testing
         harness.models.deviceCheck = FeatureDeviceCheck().environment(modelIdentifier: "iPad8,7")
         let model = await harness.openedModel()
 
-        await readerEventually { model.translationAvailability == .notCapable(.chip("A12X")) }
+        await eventually { model.translationAvailability == .notCapable(.chip("A12X")) }
         model.toggleTranslation()
 
         #expect(model.translationNote == .chip("A12X"))
@@ -38,12 +38,12 @@ import Testing
         let model = await harness.openedModel()
 
         model.toggleTranslation()
-        await readerEventually { model.destination == .translationDownload }
+        await eventually { model.destination == .translationDownload }
         #expect(model.translationAvailability == .installing(nil))
         #expect(!model.translation.isOn)
 
         check.release()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         #expect(harness.service.opened == [harness.gid])
     }
 
@@ -53,11 +53,11 @@ import Testing
         let harness = try ReaderTranslationHarness()
         try await harness.models.installCheckableSet(check: check.environment())
         let store = harness.models.store
-        await waitFor("the check failed") { store.requiredModelsState == .notCapable(.check([.modelsFailed])) }
+        await eventually("the check failed") { store.requiredModelsState == .notCapable(.check([.modelsFailed])) }
         let model = await harness.openedModel()
 
         model.toggleTranslation()
-        await readerEventually { model.translationNote != nil }
+        await eventually { model.translationNote != nil }
 
         #expect(model.translationNote == .check([.modelsFailed]))
         #expect(harness.service.opened.isEmpty)
@@ -83,11 +83,11 @@ import Testing
         try JSONEncoder().encode(record).write(to: url)
         let model = await harness.openedModel()
 
-        await readerEventually { model.translationAvailability == .notCapable(.check([.modelsFailed])) }
+        await eventually { model.translationAvailability == .notCapable(.check([.modelsFailed])) }
         #expect(!store.isLoaded)
 
         model.toggleTranslation()
-        await readerEventually { model.destination == .translationDownload }
+        await eventually { model.destination == .translationDownload }
         #expect(model.translationNote == nil)
     }
 
@@ -99,7 +99,7 @@ import Testing
         try harness.copyIn([.v4s])
         let model = harness.makeModel()
         await model.load()
-        await waitFor("the detector copied in is installed") { harness.store.state(of: .v4s) == .installed }
+        await eventually("the detector copied in is installed") { harness.store.state(of: .v4s) == .installed }
 
         #expect(model.setState == .notCapable(.chip("A12")))
         #expect(model.topAction == nil)
@@ -122,13 +122,13 @@ import Testing
         try await harness.installCheckableSet(check: check.environment())
         let model = harness.makeModel()
         await model.load()
-        await waitFor("the check failed") { model.setState == .notCapable(.check([.modelsFailed])) }
+        await eventually("the check failed") { model.setState == .notCapable(.check([.modelsFailed])) }
 
         #expect(model.canCheckAgain)
         #expect(model.topAction == nil)
 
         model.checkAgain()
-        await waitFor("the check passed") { model.setState == .ready }
+        await eventually("the check passed") { model.setState == .ready }
         #expect(!model.canCheckAgain)
         #expect(check.calls == 2)
     }
@@ -143,7 +143,7 @@ import Testing
         let model = harness.makeModel()
         await model.load()
 
-        await waitFor("the check failed") { model.setState == .notCapable(.check([.modelsFailed])) }
+        await eventually("the check failed") { model.setState == .notCapable(.check([.modelsFailed])) }
         #expect(check.calls == 0)
         #expect(model.canCheckAgain)
     }

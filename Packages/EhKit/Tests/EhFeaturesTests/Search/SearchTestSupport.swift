@@ -4,25 +4,6 @@ import Foundation
 import Synchronization
 import Testing
 
-struct ConditionTimeout: Error {}
-
-/// Polls `condition` until it holds, failing after `seconds`. Database observations deliver
-/// on their own schedule, so model tests wait for the state they expect.
-func eventually(
-    _ seconds: Double = 60,
-    sourceLocation: SourceLocation = #_sourceLocation,
-    _ condition: () -> Bool
-) async throws {
-    let deadline = ContinuousClock.now + .seconds(seconds)
-    while !condition() {
-        guard ContinuousClock.now < deadline else {
-            Issue.record("Condition not met within \(seconds) s", sourceLocation: sourceLocation)
-            throw ConditionTimeout()
-        }
-        try await Task.sleep(for: .milliseconds(10))
-    }
-}
-
 /// The search history as stored, newest first.
 func storedHistory(_ database: AppDatabase) async throws -> [String] {
     var iterator = database.observeSearchHistory().makeAsyncIterator()

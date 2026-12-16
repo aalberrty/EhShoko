@@ -42,7 +42,7 @@ import Testing
         let loading = Task { await model.load() }
 
         // The request is already out while the stored content is prepared.
-        await pollUntil {
+        await eventually {
             model.detail?.title == "Stored title" && model.loadingState == .loading && !model.tagRows.isEmpty
         }
         #expect(model.userRating == 5)
@@ -71,7 +71,7 @@ import Testing
         let router = env.with { StackRouter() }
 
         router.open(DetailEnvironment.gallery, inSidePane: inSidePane)
-        await pollUntil { env.detailFetchCount == 1 }
+        await eventually { env.detailFetchCount == 1 }
         let model = env.makeDetailModel()
         await model.load()
         #expect(model.detail != nil)
@@ -116,7 +116,7 @@ import Testing
 
         env.serveDetail()
         model.refetch()
-        await pollUntil { model.detail != nil && model.loadingState == .idle }
+        await eventually { model.detail != nil && model.loadingState == .idle }
         #expect(model.detail?.title == "[Artist] mks")
     }
 
@@ -187,14 +187,14 @@ import Testing
     @Test func readIntentOpensTheReaderAtThePage() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .read(page: 12))
-        await pollUntil { model.destination == .reader(page: 12) }
+        await eventually { model.destination == .reader(page: 12) }
         #expect(model.fullScreenDestination == .reader(page: 12))
     }
 
     @Test func commentsIntentAsksToPushTheComments() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .comments(scrollTo: "5143504"))
-        await pollUntil { model.destination == .comments(scrollTo: "5143504") }
+        await eventually { model.destination == .comments(scrollTo: "5143504") }
         #expect(model.pushedDestination == .comments(scrollTo: "5143504"))
     }
 
@@ -207,7 +207,7 @@ import Testing
     @Test func theIntentRunsOnlyOnce() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .read(page: 3))
-        await pollUntil { model.destination == .reader(page: 3) }
+        await eventually { model.destination == .reader(page: 3) }
         // Back from the reader, then the screen appears again (e.g. after popping a child).
         model.fullScreenDestination = nil
         await model.load()
@@ -248,7 +248,7 @@ import Testing
         env.settings.translatesTags = true
         let model = await env.loadedDetailModel()
         let chip = try #require(model.tagRows.first?.chips.first)
-        await pollUntil { model.translation(for: chip) != nil }
+        await eventually { model.translation(for: chip) != nil }
         let translation = model.translation(for: chip)
         #expect(chip.content.chipText(translation: translation, showsImages: true) == "非H图集 🐱")
         #expect(chip.content.chipText(translation: translation, showsImages: false) == "非H图集 ")

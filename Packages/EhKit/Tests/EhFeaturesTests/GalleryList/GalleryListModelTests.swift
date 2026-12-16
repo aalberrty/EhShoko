@@ -151,7 +151,7 @@ import Testing
         let model = env.make { GalleryListModel(source: .frontpage) }
 
         let task = Task { await model.loadIfNeeded() }
-        await waitUntil { model.loadingState == .loading }
+        await eventually { model.loadingState == .loading }
         task.cancel()
         let reappeared = Task { await model.loadIfNeeded() }
         gate.open()
@@ -175,7 +175,7 @@ import Testing
         let firstCount = model.entries.galleries.count
 
         let task = Task { await model.loadMore() }
-        await waitUntil { model.footerState == .loading }
+        await eventually { model.footerState == .loading }
         task.cancel()
         // The screen comes back while the page is still loading: it waits for the same load.
         let reappeared = Task { await model.loadMore() }
@@ -184,7 +184,7 @@ import Testing
         gate.open()
         await task.value
         await reappeared.value
-        await waitUntil { model.footerState == .idle }
+        await eventually { model.footerState == .idle }
 
         #expect(model.entries.galleries.count > firstCount)
         #expect(model.footerPhase == .end)
@@ -216,7 +216,7 @@ import Testing
         await model.loadIfNeeded()
 
         let task = Task { await model.loadMore() }
-        await waitUntil { model.footerState == .loading }
+        await eventually { model.footerState == .loading }
         model.reload()
         await task.value
 
@@ -241,15 +241,15 @@ import Testing
         })
         var model: GalleryListModel? = env.make { GalleryListModel(source: .frontpage) }
         let task = Task { [model] in await model?.loadIfNeeded() }
-        await waitUntil { env.transport.requests.count == 1 }
+        await eventually { env.transport.requests.count == 1 }
         // The view goes away: its task is cancelled and stops waiting, so nothing holds the model.
         task.cancel()
         await task.value
         weak let released = model
 
         model = nil
-        await waitUntil { released == nil }
-        await waitUntil { cancelled.isOpen }
+        await eventually { released == nil }
+        await eventually { cancelled.isOpen }
 
         #expect(released == nil)
         #expect(cancelled.isOpen)

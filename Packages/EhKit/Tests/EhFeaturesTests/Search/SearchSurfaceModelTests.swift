@@ -149,7 +149,7 @@ import Testing
 
         model.fieldDidEdit(edit([], "summer  -gla tail", beforeCaret: "summer  -gla"))
 
-        try await eventually { !model.suggestions.suggestions.isEmpty }
+        await eventually { !model.suggestions.suggestions.isEmpty }
         #expect(lookups.value == ["summer gla"])
         #expect(model.suggestions.suggestions.map(\.suggestion.tag.key) == ["summer gla"])
     }
@@ -158,7 +158,7 @@ import Testing
         enableSuggestions()
         let model = makeModel()
         model.fieldDidEdit(edit([], "glas"))
-        try await eventually { !model.suggestions.suggestions.isEmpty }
+        await eventually { !model.suggestions.suggestions.isEmpty }
 
         // The field turned "glas" into a token; the list for "glas" goes before any lookup.
         model.fieldDidEdit(edit(["f:glasses$"], ""))
@@ -170,7 +170,7 @@ import Testing
         enableSuggestions()
         let model = makeModel()
         model.fieldDidEdit(edit([], "glas"))
-        try await eventually { !model.suggestions.suggestions.isEmpty }
+        await eventually { !model.suggestions.suggestions.isEmpty }
 
         model.replaceKeyword("glasses")
         #expect(model.suggestions.suggestions.isEmpty)
@@ -182,7 +182,7 @@ import Testing
         let model = makeModel()
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await waitUntil { model.root.quickSearchWords.count == 2 }
+        await eventually { model.root.quickSearchWords.count == 2 }
 
         #expect(model.matchingQuickSearches.map(\.title) == ["Glasses", "Maids"])
         model.fieldDidEdit(edit([], "GLASS "))
@@ -196,7 +196,7 @@ import Testing
         let model = makeModel()
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        await waitUntil { model.root.historyKeywords.count == 3 }
+        await eventually { model.root.historyKeywords.count == 3 }
         let all = model.root.historyKeywords
 
         #expect(model.matchingRecentSearches == all)

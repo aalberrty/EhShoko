@@ -6,7 +6,7 @@ import Foundation
 import Synchronization
 
 /// The model store of a `download` run: the app's store class over the app's own folder and
-/// its own background session, with three differences.
+/// its own background session, with four differences.
 ///
 /// - Its choices are the run's, and it has no private source unless the run names one, so by
 ///   default it downloads what someone who built the app gets: publishers and the public

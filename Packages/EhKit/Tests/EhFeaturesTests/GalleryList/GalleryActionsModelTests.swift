@@ -138,7 +138,7 @@ import Testing
         let model = makeModel(env)
 
         model.favorite(.stub("7"))
-        await waitUntil { !favoriteRequests(env).isEmpty }
+        await eventually { !favoriteRequests(env).isEmpty }
         model.tasks.cancel("favorite-7")
         await model.lastOperation?.value
         #expect(model.feedback == nil)

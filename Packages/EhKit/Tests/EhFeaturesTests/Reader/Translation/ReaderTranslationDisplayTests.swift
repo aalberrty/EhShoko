@@ -16,7 +16,7 @@ import Testing
         if storesImageURLs { try await harness.storeImageURLs() }
         let model = await harness.openedModel(initialPage: page)
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         harness.clearLog()
         return model
     }
@@ -79,7 +79,7 @@ import Testing
         #expect(harness.log.isEmpty)
 
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         #expect(harness.service.lastWindow?.onScreen.map(\.index) == [2, 3])
         #expect(harness.service.lastWindow?.ahead.map(\.index) == [4, 5, 6])
     }
@@ -93,7 +93,7 @@ import Testing
         #expect(harness.service.lastWindow?.pages.map(\.index) == [1])
 
         model.pagesNeeded([2])
-        await readerEventually { harness.service.lastWindow?.ahead.map(\.index) == [2] }
+        await eventually { harness.service.lastWindow?.ahead.map(\.index) == [2] }
         #expect(harness.service.lastWindow?.ahead == [PageTranslationPage(index: 2, imageURL: harness.image(2))])
     }
 
@@ -103,32 +103,32 @@ import Testing
         #expect(model.translation.status == nil)
 
         harness.service.yield(5, .loadingModels)
-        await readerEventually { model.translation.status == .gettingReady }
+        await eventually { model.translation.status == .gettingReady }
         harness.service.yield(5, .translating)
-        await readerEventually { model.translation.status == .translating(page: 5) }
+        await eventually { model.translation.status == .translating(page: 5) }
         harness.service.yield(6, .failed(.pipelineFailed))
         harness.service.yield(5, .nothingToDraw)
-        await readerEventually { model.translation.status == .nothingToDraw }
+        await eventually { model.translation.status == .nothingToDraw }
 
         model.currentPageDidChange(6)
         #expect(model.translation.status == .failed(page: 6))
         // An animated page shows nothing.
         harness.service.yield(6, .skipped)
-        await readerEventually { model.translation.status == nil }
+        await eventually { model.translation.status == nil }
     }
 
     @Test func translatedPagesKeepTheirOverlayAfterLeavingTheWindow() async throws {
         let harness = try ReaderTranslationHarness()
         let model = try await translatingModel(harness)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translationOverlay(at: 5) != nil }
+        await eventually { model.translationOverlay(at: 5) != nil }
 
         model.currentPageDidChange(10)
         #expect(model.translationOverlay(at: 5) == ReaderTranslationHarness.overlay(5))
         // The same overlay again is no change for the engine; a new one is.
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5, "v2")))
-        await readerEventually { model.translationOverlay(at: 5)?.variant == "v2" }
+        await eventually { model.translationOverlay(at: 5)?.variant == "v2" }
         #expect(harness.log == ["translation:5", "translation:5"])
     }
 
@@ -136,7 +136,7 @@ import Testing
         let harness = try ReaderTranslationHarness()
         let model = try await translatingModel(harness)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translation.status == .translated }
+        await eventually { model.translation.status == .translated }
 
         model.toggleTranslation()
         #expect(!model.translation.isOn)
@@ -149,7 +149,7 @@ import Testing
         #expect(harness.service.lastWindow == .empty)
 
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         #expect(harness.service.opened.count == 1)
         #expect(harness.service.lastWindow?.onScreen.map(\.index) == [6])
         #expect(Array(harness.log.suffix(2)) == ["display:translated", "translation:5"])
@@ -211,7 +211,7 @@ import Testing
         #expect(harness.service.retries.isEmpty)
 
         harness.service.yield(5, .failed(.pipelineFailed))
-        await readerEventually { model.translation.status == .failed(page: 5) }
+        await eventually { model.translation.status == .failed(page: 5) }
         model.retryTranslation()
         #expect(harness.service.retries == [5])
     }
@@ -220,7 +220,7 @@ import Testing
         let harness = try ReaderTranslationHarness()
         let model = try await translatingModel(harness)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translationOverlay(at: 5) != nil }
+        await eventually { model.translationOverlay(at: 5) != nil }
 
         model.translationOverlayDidFail(page: 5)
         #expect(model.translationOverlay(at: 5) == nil)

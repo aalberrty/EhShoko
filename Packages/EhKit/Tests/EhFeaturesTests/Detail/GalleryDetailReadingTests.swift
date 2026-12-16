@@ -52,10 +52,10 @@ import Testing
         let env = try await DetailEnvironment()
         let model = try await model(progress: 3, env)
         try await env.database.updateReadingProgress(gid: DetailEnvironment.gid, progress: 40)
-        await waitUntil { model.readingProgress == 40 }
+        await eventually { model.readingProgress == 40 }
         #expect(model.readingStatus == .inProgress(page: 40))
         try await env.database.updateReadingProgress(gid: DetailEnvironment.gid, progress: 156)
-        await waitUntil { model.readingStatus == .finished }
+        await eventually { model.readingStatus == .finished }
         #expect(model.readingStatus == .finished)
     }
 
@@ -76,7 +76,7 @@ import Testing
         let model = try await model(progress: 156, env)
         model.read()
         #expect(model.destination == .reader(page: 1))
-        await waitUntil { model.readingProgress == 1 }
+        await eventually { model.readingProgress == 1 }
         #expect(try await env.database.readingState(gid: DetailEnvironment.gid)?.readingProgress == 1)
     }
 
@@ -84,7 +84,7 @@ import Testing
         let env = try await DetailEnvironment()
         let model = env.makeDetailModel(intent: .comments(scrollTo: nil))
         await model.load()
-        await waitUntil { model.destination != nil }
+        await eventually { model.destination != nil }
         #expect(model.destination == .comments(scrollTo: nil))
         #expect(DetailIntent(.comment("42")) == .comments(scrollTo: "42"))
     }

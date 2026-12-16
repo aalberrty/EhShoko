@@ -256,24 +256,6 @@ nonisolated final class ReaderTestSite: Sendable {
     }
 }
 
-/// Polls `condition` on the main actor until it holds, failing the test after `seconds`: two
-/// minutes, because every test of the package starts at once and on a slow machine a test's
-/// own tasks can wait most of a minute for their turn.
-func readerEventually(
-    _ seconds: Double = 120,
-    sourceLocation: SourceLocation = #_sourceLocation,
-    _ condition: () -> Bool
-) async {
-    let deadline = ContinuousClock.now + .seconds(seconds)
-    while !condition() {
-        guard ContinuousClock.now < deadline else {
-            Issue.record("Condition not met within \(seconds) s", sourceLocation: sourceLocation)
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(2))
-    }
-}
-
 /// Gives requests that should not start the chance to start, so a test can assert they did not.
 func readerSettle() async {
     for _ in 0..<5 {

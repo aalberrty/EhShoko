@@ -107,7 +107,7 @@ import Testing
 
         model.submit("New", for: .edit(commentID: "77", text: "Old"))
         #expect(model.composer == nil)
-        await pollUntil { detail.feedback?.isSuccess == true }
+        await eventually { detail.feedback?.isSuccess == true }
         #expect(formBody(try #require(env.requests("POST", path: DetailEnvironment.detailPath).first))
             .contains("edit_comment=77"))
     }
@@ -121,7 +121,7 @@ import Testing
         model.vote(uploaderComment, up: true)
         let votable = try #require(model.comments.first { $0.comment.votable })
         model.vote(votable, up: false)
-        await pollUntil { detail.feedback?.isSuccess == true }
+        await eventually { detail.feedback?.isSuccess == true }
         let votes = env.requests("POST", path: "/api.php").map(jsonBody)
         #expect(votes.count == 1)
         #expect(votes.first?["comment_id"] as? Int == Int(votable.id))
@@ -156,7 +156,7 @@ import Testing
         let (_, model) = await makeModel(env)
         let stack = StackRouter()
         model.openLink(URL(string: "https://example.com/page")!, on: stack)
-        await pollUntil { env.openedURLs.all.count == 1 }
+        await eventually { env.openedURLs.all.count == 1 }
         #expect(stack.isAtRoot)
     }
 
@@ -169,7 +169,7 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/s/0123456789/999-5")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
         // The pushed gallery is the stored one, which also carries its last open date.
         guard case .detail(let pushed, let intent, _) = stack.path.first, stack.path.count == 1 else {
@@ -179,7 +179,7 @@ import Testing
         #expect(pushed.gid == other.gid)
         #expect(intent == .read(page: 5))
         #expect(env.transport.requests.count == requestsBefore)
-        await pollUntil { (try? await env.database.state(gid: "999"))?.readingProgress == 5 }
+        await eventually { (try? await env.database.state(gid: "999"))?.readingProgress == 5 }
     }
 
     @Test func unknownGalleryIsResolvedThenPushedWithTheCommentIntent() async throws {
@@ -191,7 +191,7 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/31338/cafe/#c5143504")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
         guard case .detail(let gallery, let intent, _) = try #require(stack.path.first) else {
             Issue.record("Expected a detail route, got \(stack.path)")
@@ -216,7 +216,7 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/31338/cafe/")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
         let resolved = env.transport.requests.dropFirst(requestsBefore).compactMap(\.url)
         #expect(resolved.map { $0.host() } == ["exhentai.org"])
@@ -231,7 +231,7 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/999/tok/")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
         guard case .detail(let gallery, _, _) = try #require(stack.path.first) else {
             Issue.record("Expected a detail route, got \(stack.path)")
@@ -249,7 +249,7 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/31338/cafe/")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
         let resolved = env.transport.requests.dropFirst(requestsBefore).compactMap(\.url)
         #expect(resolved.map { $0.host() } == ["e-hentai.org"])
@@ -262,7 +262,7 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/31337/beef/")!, on: stack)
-        await pollUntil { model.linkState == .failed(.networkingFailed) }
+        await eventually { model.linkState == .failed(.networkingFailed) }
 
         #expect(stack.isAtRoot)
         model.dismissLinkState()

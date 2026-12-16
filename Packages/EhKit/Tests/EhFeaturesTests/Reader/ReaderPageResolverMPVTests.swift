@@ -20,7 +20,7 @@ import Testing
         resolver.setFocus(50)
         resolver.need([49, 50, 51])
 
-        await readerEventually { resolver.state(of: 3) != .pending }
+        await eventually { resolver.state(of: 3) != .pending }
 
         // The preview page, the keys, the pages that were asked for (nearest first), and then
         // pages 1 to 3, which are fetched as soon as the keys are known.
@@ -41,12 +41,12 @@ import Testing
         let site = ReaderTestSite(usesMPV: true)
         let resolver = makeResolver(site)
         resolver.need([1])
-        await readerEventually { resolver.state(of: 3) != .pending }
+        await eventually { resolver.state(of: 3) != .pending }
 
         resolver.setFocus(90)
         resolver.need([90])
 
-        await readerEventually { resolver.state(of: 90) == .image(site.mpvImage(90)) }
+        await eventually { resolver.state(of: 90) == .image(site.mpvImage(90)) }
         #expect(site.count(of: "mpv") == 1)
         #expect(site.started.filter { $0.hasPrefix("links") } == ["links:0"])
     }
@@ -57,7 +57,7 @@ import Testing
         resolver.setFocus(40)
         resolver.need([39, 40, 41, 42])
 
-        await readerEventually { [39, 40, 41, 42].allSatisfy { resolver.state(of: $0) != .pending } }
+        await eventually { [39, 40, 41, 42].allSatisfy { resolver.state(of: $0) != .pending } }
 
         #expect(site.count(of: "mpv") == 1)
         #expect(resolver.state(of: 41) == .image(site.mpvImage(41)))
@@ -67,11 +67,11 @@ import Testing
         let site = ReaderTestSite(pageCount: 3, usesMPV: true)
         let resolver = makeResolver(site)
         resolver.need([2])
-        await readerEventually { resolver.state(of: 3) != .pending }
+        await eventually { resolver.state(of: 3) != .pending }
 
         resolver.refetch(2)
 
-        await readerEventually { resolver.state(of: 2) == .image(site.reloadedMPVImage(2)) }
+        await eventually { resolver.state(of: 2) == .image(site.reloadedMPVImage(2)) }
         #expect(site.started.last == "dispatch:2:nl=skip2")
         // A first dispatch never sends one.
         #expect(site.started.filter { $0.contains("nl=") }.count == 1)
@@ -82,7 +82,7 @@ import Testing
         let resolver = makeResolver(site)
         resolver.need([5, 6])
 
-        await readerEventually { resolver.state(of: 5) == .failed && resolver.state(of: 6) == .failed }
+        await eventually { resolver.state(of: 5) == .failed && resolver.state(of: 6) == .failed }
 
         #expect(resolver.failure(of: 5) == .notFound)
         #expect(resolver.mpvKeys == nil)
@@ -97,12 +97,12 @@ import Testing
         site.fail("mpv")
         let resolver = makeResolver(site, limit: 2)
         resolver.need([10, 11])
-        await readerEventually { resolver.state(of: 10) == .failed && resolver.state(of: 11) == .failed }
+        await eventually { resolver.state(of: 10) == .failed && resolver.state(of: 11) == .failed }
         #expect(resolver.failure(of: 10) == .networkingFailed)
 
         resolver.retry(10)
 
-        await readerEventually {
+        await eventually {
             resolver.state(of: 10) == .image(site.mpvImage(10)) && resolver.state(of: 11) == .image(site.mpvImage(11))
         }
         #expect(site.count(of: "mpv") == 2)
@@ -117,7 +117,7 @@ import Testing
         resolver.setFocus(7)
         resolver.need([7])
 
-        await readerEventually { resolver.state(of: 7) == .image(site.mpvImage(7)) }
+        await eventually { resolver.state(of: 7) == .image(site.mpvImage(7)) }
 
         #expect(Array(site.started.prefix(2)) == ["mpv", "dispatch:7"])
         #expect(resolver.links[7] == nil)
@@ -130,13 +130,13 @@ import Testing
         let resolver = ReaderPageResolver(gallery: site.gallery, client: site.client, previewConfig: .normal(rows: 4))
         resolver.setFocus(40)
         resolver.need([40])
-        await readerEventually { resolver.state(of: 40) == .image(site.image(40)) }
+        await eventually { resolver.state(of: 40) == .image(site.image(40)) }
         // Preview page 1 would list pages 41 to 80, so it is not asked for.
         #expect(site.started == ["links:0", "page:40"])
 
         resolver.setFocus(80)
         resolver.need([80, 81])
-        await readerEventually { resolver.state(of: 80) != .pending && resolver.state(of: 81) != .pending }
+        await eventually { resolver.state(of: 80) != .pending && resolver.state(of: 81) != .pending }
         #expect(Set(site.started.filter { $0.hasPrefix("links") }) == ["links:0", "links:1", "links:2"])
         #expect(resolver.state(of: 81) == .image(site.image(81)))
     }
@@ -148,7 +148,7 @@ import Testing
         resolver.setFocus(25)
         resolver.need([25])
 
-        await readerEventually { resolver.state(of: 25) != .pending }
+        await eventually { resolver.state(of: 25) != .pending }
 
         #expect(resolver.state(of: 25) == .image(site.image(25)))
         #expect(site.started == ["links:0", "links:1", "page:25"])
@@ -161,7 +161,7 @@ import Testing
         resolver.setFocus(25)
         resolver.need([25])
 
-        await readerEventually { resolver.state(of: 25) != .pending }
+        await eventually { resolver.state(of: 25) != .pending }
 
         // Preview page 1 was asked for (20 per page) and started at 41: the size is 40.
         #expect(resolver.state(of: 25) == .image(site.image(25)))

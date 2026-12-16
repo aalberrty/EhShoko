@@ -107,7 +107,7 @@ extension TranslationStoreHarness {
     func installPublicSet() async throws {
         try copyIn([.v4s, .cpt2, .jmtFast1, .lamaManga])
         await store.refresh()
-        await waitFor("the public set is installed") {
+        await eventually("the public set is installed") {
             self.copied.allSatisfy { self.store.state(of: $0) == .installed }
         }
     }

@@ -33,12 +33,12 @@ import Testing
         let (harness, model) = try await longWait()
 
         harness.service.yield(1, .translating)
-        await readerEventually { model.translation.status == .translating(page: 1) }
+        await eventually { model.translation.status == .translating(page: 1) }
         #expect(!model.translation.isGettingReadyLong)
 
         // Loading again later is a new wait of its own.
         harness.service.yield(1, .loadingModels)
-        await readerEventually { model.translation.status == .gettingReady }
+        await eventually { model.translation.status == .gettingReady }
         #expect(!model.translation.isGettingReadyLong)
     }
 
@@ -46,7 +46,7 @@ import Testing
         let (harness, model) = try await longWait()
 
         harness.service.yield(1, .failed(.pipelineFailed))
-        await readerEventually { model.translation.status == .failed(page: 1) }
+        await eventually { model.translation.status == .failed(page: 1) }
         #expect(!model.translation.isGettingReadyLong)
     }
 
@@ -54,15 +54,15 @@ import Testing
         let (harness, model) = try await longWait()
 
         model.toggleTranslation()
-        await readerEventually { !model.translation.isOn }
+        await eventually { !model.translation.isOn }
         #expect(!model.translation.isGettingReadyLong)
         #expect(model.translation.longWait.task == nil)
 
         // On again, the wait starts from nothing.
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         harness.service.yield(1, .loadingModels)
-        await readerEventually { model.translation.status == .gettingReady }
+        await eventually { model.translation.status == .gettingReady }
         await harness.reader.clock.advance(by: Self.justBefore)
         await readerSettle()
         #expect(!model.translation.isGettingReadyLong)
@@ -84,7 +84,7 @@ import Testing
         // Page 1 was translated in an earlier reader; page 2 waits for the models.
         harness.service.yield(2, .loadingModels)
         harness.service.yield(1, .translated(ReaderTranslationHarness.overlay(1)))
-        await readerEventually { model.translation.status == .translated }
+        await eventually { model.translation.status == .translated }
 
         await harness.reader.clock.advance(by: ReaderTranslationLongWait.delay)
         await clockEventually(harness.reader.clock) { model.translation.longWait.hasLasted }
@@ -105,9 +105,9 @@ import Testing
         try await harness.storeImageURLs()
         let model = await harness.openedModel()
         model.toggleTranslation()
-        await readerEventually { harness.service.lastWindow != nil }
+        await eventually { harness.service.lastWindow != nil }
         harness.service.yield(1, .loadingModels)
-        await readerEventually { model.translation.status == .gettingReady }
+        await eventually { model.translation.status == .gettingReady }
         return (harness, model)
     }
 

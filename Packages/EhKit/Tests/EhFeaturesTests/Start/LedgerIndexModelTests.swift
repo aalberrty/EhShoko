@@ -75,14 +75,14 @@ import Testing
             history.cancel()
             words.cancel()
         }
-        try await eventually { model.historyCount == 0 }
+        await eventually { model.historyCount == 0 }
 
         try await database.recordOpened(makeGallery(gid: "1"))
         try await database.recordOpened(makeGallery(gid: "2"))
-        try await eventually { model.historyCount == 2 }
+        await eventually { model.historyCount == 2 }
 
         let word = QuickSearchWord(name: "Glasses", content: "female:glasses$")
         try await database.insertQuickSearchWord(word)
-        try await eventually { model.quickSearches == [word] }
+        await eventually { model.quickSearches == [word] }
     }
 }

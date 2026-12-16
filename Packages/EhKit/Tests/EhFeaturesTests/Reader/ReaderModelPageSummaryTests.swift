@@ -19,7 +19,7 @@ import Testing
 
         harness.site.fail("page:2")
         model.pagesNeeded([1, 2])
-        await readerEventually { model.pageState(at: 2) == .failed }
+        await eventually { model.pageState(at: 2) == .failed }
 
         #expect(model.failureReason(at: 2) == .networkingFailed)
         #expect(model.failureReason(at: 1) == nil)
@@ -32,7 +32,7 @@ import Testing
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel()
         model.pagesNeeded([3])
-        await readerEventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
+        await eventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
 
         model.imageDidFail(page: 3)
 
@@ -51,7 +51,7 @@ import Testing
         changes.watch { _ = model.failedPageCount }
         harness.site.fail("page:2")
         model.pagesNeeded([1, 2])
-        await readerEventually { model.pageState(at: 2) == .failed }
+        await eventually { model.pageState(at: 2) == .failed }
 
         #expect(changes.count == 1)
         #expect(model.failedPageCount == 1)
@@ -67,7 +67,7 @@ import Testing
         changes.watch { _ = model.pageSummary }
         harness.site.fail("page:2")
         model.pagesNeeded([1, 2])
-        await readerEventually { model.pageState(at: 2) == .failed }
+        await eventually { model.pageState(at: 2) == .failed }
 
         #expect(model.pageSummary.failedPageCount == 1)
         #expect(model.pageSummary.currentPageHasImage)
@@ -81,7 +81,7 @@ import Testing
 
         changes.watch { _ = model.failedPageCount }
         model.pagesNeeded([1, 2, 3, 4])
-        await readerEventually { (1...4).allSatisfy { model.pageState(at: $0) == .image(harness.site.image($0)) } }
+        await eventually { (1...4).allSatisfy { model.pageState(at: $0) == .image(harness.site.image($0)) } }
         for page in 1...4 {
             model.imageDidLoad(page: page, pixelSize: CGSize(width: 1_280, height: 1_810))
         }
@@ -95,7 +95,7 @@ import Testing
         let model = await harness.startedModel()
         harness.site.fail("page:2")
         model.pagesNeeded([1, 2, 3])
-        await readerEventually {
+        await eventually {
             model.pageState(at: 2) == .failed && model.pageState(at: 3) == .image(harness.site.image(3))
         }
         model.imageDidFail(page: 3)
@@ -107,7 +107,7 @@ import Testing
         #expect(model.failedPageCount == 0)
         #expect(harness.engineCount("reload:2") == 1)
         #expect(harness.engineCount("reload:3") == 1)
-        await readerEventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
+        await eventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
         #expect(model.failedPageCount == 0)
     }
 
@@ -115,7 +115,7 @@ import Testing
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel()
         model.pagesNeeded([3])
-        await readerEventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
+        await eventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
         model.imageDidFail(page: 3)
         #expect(model.failedPageCount == 1)
 
@@ -134,7 +134,7 @@ import Testing
 
         changes.watch { _ = model.currentPageHasImage }
         model.pagesNeeded([1, 2])
-        await readerEventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
+        await eventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
 
         #expect(model.currentPageHasImage)
         // Page 2 resolving is not the current page's news.
@@ -145,7 +145,7 @@ import Testing
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel()
         model.pagesNeeded([1])
-        await readerEventually { model.currentPageHasImage }
+        await eventually { model.currentPageHasImage }
 
         model.currentPageDidChange(50)
         #expect(!model.currentPageHasImage)
@@ -169,7 +169,7 @@ import Testing
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel()
         model.pagesNeeded([1])
-        await readerEventually { model.currentPageHasImage }
+        await eventually { model.currentPageHasImage }
 
         model.reloadAllImages()
 

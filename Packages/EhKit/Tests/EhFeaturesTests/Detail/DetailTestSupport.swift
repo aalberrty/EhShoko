@@ -113,22 +113,6 @@ struct DetailEnvironment {
     }
 }
 
-/// Waits until `condition` holds, failing the test after two minutes. Generous because every
-/// test of the package starts at once: on a slow machine a test's own tasks can wait most of
-/// a minute for their turn, and the limit is only there for a test that hangs.
-@MainActor
-func pollUntil(
-    _ comment: Comment? = nil, sourceLocation: SourceLocation = #_sourceLocation,
-    _ condition: () async -> Bool
-) async {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(120))
-    while ContinuousClock.now < deadline {
-        if await condition() { return }
-        try? await Task.sleep(for: .milliseconds(10))
-    }
-    Issue.record(comment ?? "Condition never became true", sourceLocation: sourceLocation)
-}
-
 /// A clock whose sleeps end at once. `ImmediateClock` yields through background-priority tasks,
 /// which starve while the machine is busy; this one only checks for cancellation.
 struct InstantClock: Clock {

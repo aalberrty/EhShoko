@@ -37,13 +37,8 @@ public final class DesignSetupModel {
     }
 
     /// The pages the wizard asks about, in its order: colours and type first, because every
-    /// later preview is drawn in what is chosen there, then the others as
-    /// `DesignPart.choosable` lists them. Generated from `choosable`, so a page that leaves it
-    /// leaves the wizard.
-    public static let parts: [DesignPart] = {
-        let choosable = DesignPart.choosable
-        return choosable.filter { $0 == .look } + choosable.filter { $0 != .look }
-    }()
+    /// later preview is drawn in what is chosen there, then the others.
+    public static let parts: [DesignPart] = [.look] + DesignPart.allCases.filter { $0 != .look }
 
     /// The number of steps the wizard counts: the start and one per page. The summary is not
     /// counted.

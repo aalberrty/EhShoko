@@ -10,9 +10,7 @@ struct DesignLookSection: View {
 
     var body: some View {
         Section {
-            if DesignPart.choosable.contains(.look) {
-                DesignPartRow(part: .look, choices: settings.designChoices)
-            }
+            DesignPartRow(part: .look, choices: settings.designChoices)
             DesignThemeRow()
             DesignAccentRow()
         } header: {
@@ -30,7 +28,7 @@ struct DesignPagesSection: View {
     var body: some View {
         let choices = settings.designChoices
         Section {
-            ForEach(DesignPart.choosable.filter { $0 != .look }, id: \.self) { part in
+            ForEach(DesignPart.allCases.filter { $0 != .look }, id: \.self) { part in
                 DesignPartRow(part: part, choices: choices)
             }
         } header: {

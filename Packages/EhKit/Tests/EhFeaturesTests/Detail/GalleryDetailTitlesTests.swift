@@ -99,7 +99,7 @@ import Testing
         let model = env.makeDetailModel()
         let loading = Task { await model.load() }
 
-        await pollUntil { model.detail?.title == "[Stored Circle] Stored title" }
+        await eventually { model.detail?.title == "[Stored Circle] Stored title" }
         #expect(model.titles.title == "[Stored Circle] Stored title")
         #expect(model.titles.parsedTitle.core == "Stored title")
         #expect(model.titles.japaneseTitle == "保存された題名")

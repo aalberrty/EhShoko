@@ -98,15 +98,6 @@ extension Gallery {
     }
 }
 
-/// Lets other tasks on the main actor run until `condition` holds (or gives up).
-@MainActor
-func waitUntil(_ condition: () -> Bool) async {
-    for _ in 0..<1000 where !condition() {
-        await Task.yield()
-        try? await Task.sleep(for: .milliseconds(1))
-    }
-}
-
 /// Stands in for the list wrapper's `.task(id: feed.source.feedLoadTrigger) { await feed.source.feedLoad() }`:
 /// like SwiftUI, it runs the load when first rendered and again only when the id changed. Tests
 /// that switch lists render through it instead of calling `loadIfNeeded()`, so a switch the view

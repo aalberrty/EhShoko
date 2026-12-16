@@ -21,7 +21,7 @@ import Testing
         #expect(harness.settings.pageTranslationPendingTranslator == .galTransl4B)
         #expect(harness.settings.pageTranslationPendingDetector == nil)
         harness.release(.galTransl4B)
-        await waitFor("the language model is chosen") { harness.settings.pageTranslationTranslator == .galTransl4B }
+        await eventually("the language model is chosen") { harness.settings.pageTranslationTranslator == .galTransl4B }
         #expect(harness.settings.pageTranslationPendingTranslator == nil)
     }
 
@@ -62,12 +62,12 @@ import Testing
         let model = harness.makeModel()
         await model.load()
         await model.choose(.translator(.galTransl4B))
-        await waitFor("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
+        await eventually("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
 
         // Delete All, or anything else that stops it, ends the download without an install.
         await harness.store.delete([.galTransl4B])
 
-        await waitFor("the choice is given up") { model.pending.isEmpty }
+        await eventually("the choice is given up") { model.pending.isEmpty }
         #expect(harness.settings.pageTranslationPendingTranslator == nil)
         #expect(harness.settings.pageTranslationTranslator == .jmtFast1)
     }
@@ -94,7 +94,7 @@ import Testing
         harness.hold(.yolo26s)
         // The store goes on with what was asked for before the app was closed.
         harness.store.download([.yolo26s])
-        await waitFor("the detector is being fetched") { harness.isWaiting(.yolo26s) }
+        await eventually("the detector is being fetched") { harness.isWaiting(.yolo26s) }
         harness.settings.pageTranslationPendingDetector = .yolo26s
 
         let model = harness.makeModel()
@@ -104,7 +104,7 @@ import Testing
         #expect(harness.settings.pageTranslationDetector == .k2xl)
         #expect(harness.settings.pageTranslationPendingDetector == .yolo26s)
         harness.release(.yolo26s)
-        await waitFor("the detector is chosen") { harness.settings.pageTranslationDetector == .yolo26s }
+        await eventually("the detector is chosen") { harness.settings.pageTranslationDetector == .yolo26s }
         #expect(harness.settings.pageTranslationPendingDetector == nil)
     }
 

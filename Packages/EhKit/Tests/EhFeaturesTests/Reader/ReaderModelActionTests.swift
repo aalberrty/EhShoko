@@ -10,7 +10,7 @@ import Testing
     private func modelWithPage2(_ harness: ReaderModelHarness) async -> ReaderModel {
         let model = await harness.startedModel()
         model.pagesNeeded([2])
-        await readerEventually { model.pageState(at: 2) != .pending }
+        await eventually { model.pageState(at: 2) != .pending }
         return model
     }
 
@@ -33,7 +33,7 @@ import Testing
 
         model.perform(.copy, page: 2)
 
-        await readerEventually { model.notice == .copiedToClipboard }
+        await eventually { model.notice == .copiedToClipboard }
         #expect(harness.requestedImages.value == [harness.site.image(2)])
         #expect(harness.copied.value == [ReaderModelHarness.imageData(for: harness.site.image(2))])
     }
@@ -43,10 +43,10 @@ import Testing
         let model = await modelWithPage2(harness)
 
         model.perform(.save, page: 2)
-        await readerEventually { model.notice == .savedToPhotoLibrary }
+        await eventually { model.notice == .savedToPhotoLibrary }
         model.notice = nil
         model.perform(.saveOriginal, page: 2)
-        await readerEventually { model.notice == .savedToPhotoLibrary }
+        await eventually { model.notice == .savedToPhotoLibrary }
 
         #expect(harness.saved.value == [
             ReaderModelHarness.imageData(for: harness.site.image(2)),
@@ -60,13 +60,13 @@ import Testing
 
         harness.savesSucceed.setValue(false)
         model.perform(.save, page: 2)
-        await readerEventually { model.notice == .error }
+        await eventually { model.notice == .error }
         #expect(harness.saved.value.isEmpty)
 
         model.notice = nil
         harness.imageDataFails.setValue(true)
         model.perform(.copy, page: 2)
-        await readerEventually { model.notice == .error }
+        await eventually { model.notice == .error }
         #expect(harness.copied.value.isEmpty)
     }
 
@@ -77,7 +77,7 @@ import Testing
 
         model.perform(.share, page: 2)
 
-        await readerEventually { model.destination != nil }
+        await eventually { model.destination != nil }
         guard case .share(let file) = model.destination else {
             Issue.record("Expected the share sheet")
             return
@@ -88,7 +88,7 @@ import Testing
 
         // The file does not outlive the reader.
         model.close()
-        await readerEventually { !FileManager.default.fileExists(atPath: file.path) }
+        await eventually { !FileManager.default.fileExists(atPath: file.path) }
     }
 
     @Test func actionsOnAPageWithoutAnImageDoNothing() async throws {
@@ -112,17 +112,17 @@ import Testing
         model.perform(.reload, page: 2)
 
         #expect(model.pageState(at: 2) == .pending)
-        await readerEventually { model.pageState(at: 2) == .image(harness.site.reloadedImage(2)) }
+        await eventually { model.pageState(at: 2) == .image(harness.site.reloadedImage(2)) }
         #expect(harness.engineLog == ["reload:2", "reload:2"])
         #expect(harness.site.started.last == "reload:2")
 
         // On a page that has no image yet, "Reload" resolves it.
         harness.site.hold("page:8")
         model.pagesNeeded([8])
-        await readerEventually { harness.site.inFlight.contains("page:8") }
+        await eventually { harness.site.inFlight.contains("page:8") }
         model.perform(.reload, page: 8)
         harness.site.release("page:8")
-        await readerEventually { model.pageState(at: 8) == .image(harness.site.image(8)) }
+        await eventually { model.pageState(at: 8) == .image(harness.site.image(8)) }
         #expect(harness.site.count(of: "reload:8") == 0)
     }
 

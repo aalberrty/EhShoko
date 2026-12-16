@@ -44,7 +44,7 @@ import Testing
         // arrives and is shown all the same.
         try await env.database.whileWriterIsBusy {
             loading = Task { await model.load() }
-            await pollUntil { model.detail?.title == "[Artist] mks" && model.comments.count == 10 }
+            await eventually { model.detail?.title == "[Artist] mks" && model.comments.count == 10 }
             #expect(env.detailFetchCount == 1)
             #expect(model.loadingState == .idle)
         }
@@ -82,10 +82,10 @@ import Testing
         ])
         let model = env.makeDetailModel()
         let loading = Task { await model.load() }
-        await pollUntil { model.detail != nil && model.loadingState == .idle }
+        await eventually { model.detail != nil && model.loadingState == .idle }
 
         model.refetch()
-        await pollUntil { env.detailFetchCount == 2 && model.loadingState == .idle && model.comments.count == 10 }
+        await eventually { env.detailFetchCount == 2 && model.loadingState == .idle && model.comments.count == 10 }
         await loading.value
 
         #expect(model.comments.count == 10)

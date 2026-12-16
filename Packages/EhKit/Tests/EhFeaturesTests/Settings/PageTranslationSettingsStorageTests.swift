@@ -133,7 +133,7 @@ import Testing
 
         try harness.copyIn([.v4s])
         await model.load()
-        await waitFor("the detector is installed") { harness.store.state(of: .v4s) == .installed }
+        await eventually("the detector is installed") { harness.store.state(of: .v4s) == .installed }
         #expect(model.credits.filter(\.hasLicenceFile).map(\.id) == [.v4s])
 
         await model.showLicence(of: .v4s)
