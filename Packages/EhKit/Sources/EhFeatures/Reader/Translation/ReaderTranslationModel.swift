@@ -196,8 +196,7 @@ public final class ReaderTranslationModel {
     /// The first page is on screen: the one read of the mark's count. Not for a gallery in
     /// another language, which shows no Translate control.
     func firstPageDidShow(isOtherLanguage: Bool) {
-        guard !hasLookedAtStore, !isClosed, !isOtherLanguage else { return }
-        hasLookedAtStore = true
+        guard countTask == nil, !hasLookedAtStore, !isClosed, !isOtherLanguage else { return }
         countTask = Task { [weak self] in await self?.readCount() }
     }
 
@@ -395,12 +394,22 @@ public final class ReaderTranslationModel {
     }
 
     private func readCount() async {
-        // The store is made here, not before: it opens the download session. It reads no
-        // folder (which models the choices resolve to needs none), only a kept check result.
+        // The store is made here, not before. It reads no folder (which models the choices
+        // resolve to needs none), only a kept check result.
+        await withDependencies(from: self) { await Self.makeStore() }
+        hasLookedAtStore = true
         await store.readKeptDeviceCheck()
         guard let key = store.resolvedModelSet?.key else { return }
         let count = (try? await database.pageTranslationCount(gid: gid, modelSetKey: key)) ?? 0
         guard !isClosed, count != pagesTranslatedBefore else { return }
         pagesTranslatedBefore = count
+    }
+
+    /// Makes the store off the main actor: opening its download session takes 16 to 27 ms on
+    /// the phone, and the first page may already be moving under a finger.
+    @concurrent
+    nonisolated private static func makeStore() async {
+        @Dependency(\.pageTranslationModelStore) var store
+        _ = store
     }
 }

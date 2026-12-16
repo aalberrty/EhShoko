@@ -18,7 +18,7 @@ import Testing
         harness.models.deviceCheck = FeatureDeviceCheck().environment(modelIdentifier: "iPad8,7")
         let model = await harness.openedModel()
 
-        #expect(model.translationAvailability == .notCapable(.chip("A12X")))
+        await readerEventually { model.translationAvailability == .notCapable(.chip("A12X")) }
         model.toggleTranslation()
 
         #expect(model.translationNote == .chip("A12X"))
