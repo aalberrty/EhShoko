@@ -1417,7 +1417,7 @@ internal enum L10n {
           }
         }
         internal enum General {
-          internal static let desc = L10n.tr("Localizable", "settings.row.general.desc", fallback: "Language, app icon, tags, links, lock, cache, logs")
+          internal static let desc = L10n.tr("Localizable", "settings.row.general.desc", fallback: "Language, tags, links, lock, cache, logs")
         }
         internal enum Laboratory {
           internal static let desc = L10n.tr("Localizable", "settings.row.laboratory.desc", fallback: "Network option for blocked regions")

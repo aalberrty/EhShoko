@@ -777,7 +777,7 @@
 "settings.design.lists.header" = "In lists";
 "settings.design.lists.tags_note" = "Ledger’s rows never show tags.";
 "settings.design.gallery.header" = "On this page";
-"settings.row.general.desc" = "Language, app icon, tags, links, lock, cache, logs";
+"settings.row.general.desc" = "Language, tags, links, lock, cache, logs";
 "settings.design.caption.bar" = "How you move between lists and reach search, Continue and Settings.";
 "settings.design.caption.start" = "What you see first, before or above the first list.";
 "settings.design.caption.list" = "Every list of galleries: Frontpage, Watched, Toplists, History, favorites folders and search results.";

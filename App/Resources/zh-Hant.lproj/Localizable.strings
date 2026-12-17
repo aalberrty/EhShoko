@@ -777,7 +777,7 @@
 "settings.design.lists.header" = "列表中";
 "settings.design.lists.tags_note" = "Ledger 的列表列不顯示標籤。";
 "settings.design.gallery.header" = "此頁面";
-"settings.row.general.desc" = "語言、App 圖示、標籤、連結、鎖定、快取、記錄";
+"settings.row.general.desc" = "語言、標籤、連結、鎖定、快取、記錄";
 "settings.design.caption.bar" = "在各列表間切換，以及進入搜尋、繼續閱讀和設定的方式。";
 "settings.design.caption.start" = "最先看到的內容，位於第一個列表之前或上方。";
 "settings.design.caption.list" = "所有畫廊列表：最新、訂閱、排行榜、瀏覽紀錄、收藏夾和搜尋結果。";

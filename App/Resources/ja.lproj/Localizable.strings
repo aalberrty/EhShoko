@@ -777,7 +777,7 @@
 "settings.design.lists.header" = "リスト内";
 "settings.design.lists.tags_note" = "Ledger の行にはタグが表示されません。";
 "settings.design.gallery.header" = "このページ";
-"settings.row.general.desc" = "言語、アプリアイコン、タグ、リンク、ロック、キャッシュ、ログ";
+"settings.row.general.desc" = "言語、タグ、リンク、ロック、キャッシュ、ログ";
 "settings.design.caption.bar" = "リスト間の移動と、検索・続きから読む・設定への入り口。";
 "settings.design.caption.start" = "最初に表示される画面。最初のリストの前、または上に表示されます。";
 "settings.design.caption.list" = "すべてのギャラリーリスト：新着、フォロー中、ランキング、履歴、お気に入りフォルダ、検索結果。";
