@@ -3,22 +3,26 @@ import EhModels
 import SwiftUI
 
 // The groups shown before anything is typed (`shelf.md` section 6). Each is absent when it
-// has nothing to show. Tapping a quick search or a recent search searches it at once, as the
-// old app did.
+// has nothing to show, but for the quick searches' heading. Tapping a quick search or a recent
+// search searches it at once, as the old app did.
 
 /// "Quick searches" with Edit, over a scrolling row of chips: a bookmark in the tint and the
-/// words. Shown while typing too, as drawn.
+/// words. Shown while typing too, as drawn. With none saved, the heading and Edit stay before
+/// anything is typed, so that the first one can be saved here (I40).
 struct ShelfQuickSearches: View {
     let model: SearchSurfaceModel
+    let isTyping: Bool
 
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
         let keywords = model.root.quickSearchKeywords
-        if !keywords.isEmpty {
+        if !keywords.isEmpty || !isTyping {
             ShelfSearchHeading(title: L10n.Localizable.SearchView.Section.Title.quickSearch) {
                 ShelfSearchEditButton(action: model.root.showQuickSearch)
             }
+        }
+        if !keywords.isEmpty {
             ShelfQuickSearchChips(keywords: keywords) { field.search($0.keyword) }
                 .shelfSearchRow(insets: EdgeInsets())
         }

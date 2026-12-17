@@ -3,22 +3,26 @@ import EhModels
 import SwiftUI
 
 // The groups of Wall's surface that do not depend on the typed text (`wall.md` section 6).
-// Each is absent when it has nothing to show. Tapping a quick search or a recent search
-// searches it at once, as the old app did.
+// Each is absent when it has nothing to show, but for the quick searches' heading. Tapping a
+// quick search or a recent search searches it at once, as the old app did.
 
 /// "Quick searches" with Edit, over a scrolling row of chips: a bookmark and the words in the
-/// search syntax's face. Shown before and while typing.
+/// search syntax's face. Shown before and while typing. With none saved, the heading and Edit
+/// stay before anything is typed, so that the first one can be saved here (I40).
 struct WallQuickSearches: View {
     let model: SearchSurfaceModel
+    let isTyping: Bool
 
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
         let keywords = model.root.quickSearchKeywords
-        if !keywords.isEmpty {
+        if !keywords.isEmpty || !isTyping {
             WallSearchHeading(title: L10n.Localizable.SearchView.Section.Title.quickSearch) {
                 WallSearchEditButton(action: model.root.showQuickSearch)
             }
+        }
+        if !keywords.isEmpty {
             WallQuickSearchChips(keywords: keywords) { field.search($0.keyword) }
                 .padding(.top, 4)
                 .padding(.bottom, 10)

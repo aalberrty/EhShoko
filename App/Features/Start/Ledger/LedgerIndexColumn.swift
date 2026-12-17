@@ -137,22 +137,21 @@ private struct LedgerIndexColumnQuickSearches: View {
     let edit: () -> Void
 
     var body: some View {
-        let words = model.quickSearches
-        if !words.isEmpty {
-            Section {
-                ForEach(words) { word in
-                    Button { navigation.run(word.content) } label: {
-                        LedgerLine(
-                            mark: .symbol("magnifyingglass"), title: word.content,
-                            value: word.name.isEmpty ? nil : word.name, isSyntax: true, showsChevron: false
-                        )
-                    }
-                    .buttonStyle(.plain)
+        // With none saved, the heading and Edit alone, so that the first one can be saved
+        // here (I40).
+        Section {
+            ForEach(model.quickSearches) { word in
+                Button { navigation.run(word.content) } label: {
+                    LedgerLine(
+                        mark: .symbol("magnifyingglass"), title: word.content,
+                        value: word.name.isEmpty ? nil : word.name, isSyntax: true, showsChevron: false
+                    )
                 }
-            } header: {
-                LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-                    LedgerIndexEditButton(action: edit)
-                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
+                LedgerIndexEditButton(action: edit)
             }
         }
     }
