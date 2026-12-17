@@ -13,7 +13,7 @@ import Testing
 
         model.loadStripThumbnails()
 
-        await readerEventually { model.previewURLs[10] != nil }
+        await eventually { model.previewURLs[10] != nil }
         #expect(harness.site.started == ["links:0"])
         #expect(model.previewURLs[6] == harness.site.preview(6))
         #expect(model.previewURLs[14] == harness.site.preview(14))
@@ -27,7 +27,7 @@ import Testing
         let model = await harness.startedModel(initialPage: 30)
         model.previewStripLength = 9
         model.loadStripThumbnails()
-        await readerEventually { model.previewURLs[30] != nil }
+        await eventually { model.previewURLs[30] != nil }
         model.loadStripThumbnails()
         await readerSettle()
         #expect(harness.site.started == ["links:0"])
@@ -36,7 +36,7 @@ import Testing
         model.currentPageDidChange(41)
         model.loadStripThumbnails()
 
-        await readerEventually { model.previewURLs[45] != nil }
+        await eventually { model.previewURLs[45] != nil }
         #expect(harness.site.started == ["links:0", "links:1"])
         model.loadStripThumbnails()
         await readerSettle()
@@ -50,12 +50,12 @@ import Testing
         model.previewStripLength = 9
 
         model.loadStripThumbnails()
-        await readerEventually { !model.previewURLs.isEmpty }
+        await eventually { !model.previewURLs.isEmpty }
         #expect(model.previewURLs[30] == nil)
         // The design calls again when the preview page arrives.
         model.loadStripThumbnails()
 
-        await readerEventually { model.previewURLs[30] != nil }
+        await eventually { model.previewURLs[30] != nil }
         #expect(harness.site.started == ["links:0", "links:1"])
         #expect(model.previewURLs[30] == harness.site.preview(30))
     }
@@ -65,7 +65,7 @@ import Testing
         let model = await harness.startedModel()
         model.previewStripLength = 9
         model.sliderEditingChanged(true)
-        await readerEventually { model.previewURLs[1] != nil }
+        await eventually { model.previewURLs[1] != nil }
 
         // Pages 176 to 184 are all listed on the fifth preview page.
         model.setSliderPage(180)
@@ -74,7 +74,7 @@ import Testing
         #expect(harness.site.started == ["links:0"])
 
         await harness.clock.advance(by: ReaderModel.previewDelay)
-        await readerEventually { model.previewURLs[180] != nil }
+        await eventually { model.previewURLs[180] != nil }
         #expect(harness.site.started == ["links:0", "links:4"])
     }
 
@@ -85,7 +85,7 @@ import Testing
         harness.site.fail("links:0")
 
         model.loadStripThumbnails()
-        await readerEventually { harness.site.started == ["links:0"] && harness.site.inFlight.isEmpty }
+        await eventually { harness.site.started == ["links:0"] && harness.site.inFlight.isEmpty }
         await readerSettle()
         model.currentPageDidChange(2)
         model.loadStripThumbnails()

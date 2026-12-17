@@ -99,8 +99,7 @@ extension ReaderHarnessModel {
         translation.startMaking(pages: [page]) { proxy.reloadTranslation($0) }
     }
 
-    // Not recorded: it is not a page call, and a record must stay comparable with one made
-    // before the engine reported it.
+    // Not recorded: it is not a page call.
     func readerDidChangePagesOnScreen(_ pages: [Int]) {
         pagesOnScreen = pages
     }

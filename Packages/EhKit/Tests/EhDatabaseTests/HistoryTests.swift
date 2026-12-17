@@ -167,27 +167,22 @@ import Testing
             gid: "0", index: 2, translation: String(repeating: "\(textMarker) ", count: 600)
         )])
         // The text is on disk before the clear, so finding none after it means something.
-        #expect(try Self.filesHold(textMarker, in: directory))
+        #expect(try !Self.filesHolding(textMarker, in: directory).isEmpty)
 
         try await database.clearHistory()
 
         // The deleted rows must be gone from the main file and from the write-ahead log.
-        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-        #expect(!files.isEmpty)
-        for file in files {
-            let data = try Data(contentsOf: file)
-            #expect(data.range(of: Data(marker.utf8)) == nil, "\(file.lastPathComponent) still holds a cleared title")
-            #expect(
-                data.range(of: Data(textMarker.utf8)) == nil,
-                "\(file.lastPathComponent) still holds a cleared page's text"
-            )
-        }
+        #expect(try Self.filesHolding(marker, in: directory) == [], "a cleared title is still on disk")
+        #expect(try Self.filesHolding(textMarker, in: directory) == [], "a cleared page's text remains")
     }
 
-    /// Whether any of the database's files in `directory` holds `marker`.
-    static func filesHold(_ marker: String, in directory: URL) throws -> Bool {
-        try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).contains { file in
-            try Data(contentsOf: file).range(of: Data(marker.utf8)) != nil
-        }
+    /// The names of the database's files in `directory` that hold `marker`.
+    static func filesHolding(_ marker: String, in directory: URL) throws -> [String] {
+        let files = try FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil
+        )
+        try #require(!files.isEmpty)
+        return try files.filter { try Data(contentsOf: $0).range(of: Data(marker.utf8)) != nil }
+            .map(\.lastPathComponent)
     }
 }

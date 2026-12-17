@@ -1,7 +1,7 @@
 import Dependencies
 import EhDatabase
 import EhFeatures
-import EhModels
+@testable import EhModels
 import EhTestSupport
 import Foundation
 import Testing

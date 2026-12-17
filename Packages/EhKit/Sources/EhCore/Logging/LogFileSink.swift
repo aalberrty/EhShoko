@@ -81,15 +81,6 @@ final class LogFileSink: @unchecked Sendable {
         }
     }
 
-    func deleteAll() async {
-        await onQueue {
-            self.closeCurrentFile()
-            for file in LogFileNaming.list(in: self.directory, formatter: self.state.nameFormatter) {
-                try? FileManager.default.removeItem(at: file.url)
-            }
-        }
-    }
-
     // MARK: Queue-confined
 
     private func onQueue<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {

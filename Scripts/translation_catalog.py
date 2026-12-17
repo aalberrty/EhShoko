@@ -67,10 +67,7 @@ def model_scope(repository):
 
 
 # In the order choices fall back: of a kind, an earlier model is preferred when the chosen
-# one cannot be had. `listed: False` keeps an artifact out of the catalog: a language model
-# is listed only after it ran on the iPhone inside the app's pipeline. The two 4B models
-# did and are not offered there (they leave the other models too little memory);
-# `--include <id>` adds one for a build that tries it on another device.
+# one cannot be had.
 #
 # sharing: fromPublisher (downloaded where its author offers it), publicStore (the project
 # may pass a copy on), privateOnly (it may not).
@@ -180,66 +177,6 @@ ARTIFACTS = [
             "name": "JMangaTranslator-Fast v1", "author": "muscgab",
             "source": "https://huggingface.co/muscgab/JMangaTranslator-Fast",
             "licence": "CC BY-NC-SA 4.0", "licenceText": CC_BY_NC_SA, "changes": None, "nonCommercial": True,
-        },
-    },
-    {
-        "id": "mt-galtransl-v4-4b", "version": "1", "role": "translator", "sharing": "publicStore",
-        "loading": {"languageModel": "galtransl"}, "listed": False,
-        "credit": {
-            "name": "GalTransl-v4-4B-2601", "author": "SakuraLLM",
-            "source": "https://huggingface.co/SakuraLLM/GalTransl-v4-4B-2601",
-            "licence": "CC BY-NC-SA 4.0 (SakuraLLM adds that no commercial use of any kind is allowed)",
-            "licenceText": CC_BY_NC_SA,
-            "changes": "Re-quantized by this project from the author's official 3.31 GB GGUF file to Q4_K_M "
-                       "(Galtransl-v4-4B-2601-Q4_K_M-requant.gguf).",
-            "nonCommercial": True,
-        },
-    },
-    {
-        # The judged file is a third party's quantization whose repository states no
-        # licence. We pass nothing on: the app downloads it where the third party offers it,
-        # which serves the same bytes (size and SHA-256 compared on 2026-11-22 and on
-        # 2026-12-05, when it was listed after its run on the iPhone).
-        "id": "mt-sakura-1.5b", "version": "1", "role": "translator", "sharing": "fromPublisher",
-        "loading": {"languageModel": "sakura"},
-        "publisher": [
-            hugging_face("shing3232/Sakura-1.5B-Qwen2.5-v1.0-GGUF-IMX", "6b704808673c735e326dfa25fe6fe62ac6ebc401"),
-        ],
-        "credit": {
-            "name": "Sakura-1.5B-Qwen2.5-v1.0 (Q5_K_S quantization)",
-            "author": "SakuraLLM (model); shing3232 (this quantized file)",
-            "source": "https://huggingface.co/shing3232/Sakura-1.5B-Qwen2.5-v1.0-GGUF-IMX",
-            "licence": "CC BY-NC-SA 4.0 (SakuraLLM's official repository); the third party's repository "
-                       "states no licence",
-            "licenceText": CC_BY_NC_SA, "changes": None, "nonCommercial": True,
-        },
-    },
-    {
-        # Listed after its run on the iPhone (2026-12-05): the Q4_K_M file the phone ran.
-        # Its accuracy was judged on the larger Q6_K file, which the app never downloads.
-        "id": "mt-hy-mt2-1.8b", "version": "1", "role": "translator", "sharing": "fromPublisher",
-        "loading": {"languageModel": "hymt2"},
-        "publisher": [
-            hugging_face("tencent/Hy-MT2-1.8B-GGUF", "a0c709d9fac510f2c807aa3af52872340dc37a4a"),
-            model_scope("Tencent-Hunyuan/Hy-MT2-1.8B-GGUF"),
-        ],
-        "credit": {
-            "name": "Hy-MT2 1.8B (GGUF)", "author": "Tencent",
-            "source": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF",
-            "licence": "Apache-2.0", "licenceText": APACHE, "changes": None, "nonCommercial": False,
-        },
-    },
-    {
-        "id": "mt-qwen3.5-4b", "version": "1", "role": "translator", "sharing": "fromPublisher",
-        "loading": {"languageModel": "qwen35"}, "listed": False,
-        "publisher": [
-            hugging_face("unsloth/Qwen3.5-4B-GGUF", "e87f176479d0855a907a41277aca2f8ee7a09523"),
-            model_scope("unsloth/Qwen3.5-4B-GGUF"),
-        ],
-        "credit": {
-            "name": "Qwen3.5 4B (IQ4_XS GGUF)", "author": "Alibaba (model); unsloth (quantization)",
-            "source": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF",
-            "licence": "Apache-2.0", "licenceText": APACHE, "changes": None, "nonCommercial": False,
         },
     },
     {
@@ -431,12 +368,10 @@ def ordered(files):
     return sorted(files, key=lambda item: last.get(item[0], 0))
 
 
-def build(sources, include, only, catalog_version, recipes):
+def build(sources, only, catalog_version, recipes):
     artifacts = []
     for spec in ARTIFACTS:
         if only and spec["id"] not in only:
-            continue
-        if not spec.get("listed", True) and spec["id"] not in include | only:
             continue
         if spec["id"] not in sources:
             fail(f"no files were given for {spec['id']}")
@@ -514,9 +449,7 @@ def swift_string(text):
 
 
 def swift_loading(loading):
-    if "coreML" in loading:
-        return f".coreML(.{loading['coreML']})"
-    return f".languageModel(promptFamily: {swift_string(loading['languageModel'])})"
+    return f".coreML(.{loading['coreML']})"
 
 
 def swift_file(path, size, digest, indent):
@@ -609,9 +542,7 @@ def swift(catalog):
 def codable(catalog):
     """The catalog as `JSONDecoder` reads the app's `ModelCatalog`."""
     def loading(value):
-        if "coreML" in value:
-            return {"coreML": {"_0": value["coreML"]}}
-        return {"languageModel": {"promptFamily": value["languageModel"]}}
+        return {"coreML": {"_0": value["coreML"]}}
 
     def file(entry):
         return {"path": entry[0], "size": entry[1], "sha256": entry[2]}
@@ -661,8 +592,6 @@ def main():
     parser.add_argument("--files", action="append", default=[], metavar="ARTIFACT=DIR",
                         help="the files of one artifact its author hosts")
     parser.add_argument("--manifest", type=Path, help="a Markdown manifest with sizes and checksums")
-    parser.add_argument("--include", action="append", default=[], metavar="ARTIFACT",
-                        help="also list an artifact that is not listed yet")
     parser.add_argument("--only", action="append", default=[], metavar="ARTIFACT",
                         help="list these artifacts and no others: a small catalog for trying a store out")
     parser.add_argument("--credits", type=Path, metavar="DIR",
@@ -682,7 +611,7 @@ def main():
 
     if not (arguments.folder or arguments.manifest or arguments.files):
         parser.error("give --folder, --files or --manifest")
-    for artifact in arguments.include + arguments.only:
+    for artifact in arguments.only:
         if artifact not in KNOWN:
             fail(f"{artifact}: no such artifact")
 
@@ -704,7 +633,7 @@ def main():
             fail(f"--recipe {pair}: expected <artifact>=<folder>")
         recipes[artifact] = Path(folder)
 
-    catalog = build(sources, set(arguments.include), set(arguments.only), arguments.catalog_version, recipes)
+    catalog = build(sources, set(arguments.only), arguments.catalog_version, recipes)
     print(table(catalog), file=sys.stderr)
     if arguments.credits:
         check_credits(arguments.credits, catalog)

@@ -9,7 +9,7 @@ import Testing
         defer { directory.cleanUp() }
         let logger = directory.makeLogger()
 
-        logger.debug("debug message")
+        logger.log(.debug, "debug message")
         logger.info("info message", category: "Reader")
         logger.warning("warning message")
         logger.error("multi\nline")
@@ -41,7 +41,7 @@ import Testing
             return text
         }
 
-        logger.debug(message("debug"))
+        logger.log(.debug, message("debug"))
         logger.info(message("info"))
         logger.warning(message("warning"))
         logger.error(message("error"))
@@ -58,7 +58,7 @@ import Testing
         defer { directory.cleanUp() }
         let logger = directory.makeLogger(fileLevel: .error)
 
-        logger.debug("a")
+        logger.log(.debug, "a")
         logger.info("b")
         logger.warning("c")
         await logger.flush()
@@ -139,7 +139,7 @@ import Testing
         #expect(remaining.contains("other.log"))
     }
 
-    @Test func deletesOneOrAllFilesAndKeepsLogging() async throws {
+    @Test func deletesAFileAndKeepsLogging() async throws {
         let directory = TemporaryLogDirectory()
         defer { directory.cleanUp() }
         let earlier = "Log-20240102-100000-000.log"
@@ -157,11 +157,6 @@ import Testing
         await logger.flush()
         #expect(await logger.logFiles().count == 2)
 
-        await logger.deleteAllLogFiles()
-        #expect(await logger.logFiles().isEmpty)
-
-        logger.info("after delete all")
-        await logger.flush()
         let file = try #require(await logger.logFiles().first)
         #expect(try await logger.lines(of: file).count == 1)
     }

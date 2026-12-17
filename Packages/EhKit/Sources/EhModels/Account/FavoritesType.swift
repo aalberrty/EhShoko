@@ -14,10 +14,6 @@ public enum FavoritesType: String, Codable, Sendable, Hashable, CaseIterable {
     case favorite8 = "favorite_8"
     case favorite9 = "favorite_9"
 
-    public static func getTypeFrom(index: Int) -> FavoritesType {
-        allCases.first(where: { $0.index == index }) ?? .all
-    }
-
     /// The folder number 0–9, or `-1` for `.all`.
     public var index: Int {
         Int(rawValue.replacingOccurrences(of: "favorite_", with: "")) ?? -1

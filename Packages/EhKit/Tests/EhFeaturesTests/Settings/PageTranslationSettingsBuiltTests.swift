@@ -1,5 +1,5 @@
 import EhCore
-import EhFeatures
+@testable import EhFeatures
 import EhModels
 import Foundation
 import Testing
@@ -94,7 +94,7 @@ import Testing
 
         #expect(model.builtOffer == nil)
         #expect(model.pending[.detector] == detector)
-        await waitFor("the author's file is being fetched") {
+        await eventually("the author's file is being fetched") {
             harness.transport.isWaiting(at: BuiltDetectorSamples.sourceAddress)
         }
         // The detector in use keeps working until the built one is installed.
@@ -111,7 +111,7 @@ import Testing
         #expect(model.builtOffer == nil)
 
         harness.transport.release(BuiltDetectorSamples.sourceAddress)
-        await waitFor("the built detector is in use") {
+        await eventually("the built detector is in use") {
             model.current(.detector) == self.detector && model.pending.isEmpty
         }
 
@@ -142,7 +142,7 @@ import Testing
         #expect(model.current(.detector) == .detector(.v4s))
         #expect(!harness.store.requiredArtifacts.contains(.k2xl))
         harness.transport.release(BuiltDetectorSamples.sourceAddress)
-        await waitFor("the built detector is in use") { model.current(.detector) == self.detector }
+        await eventually("the built detector is in use") { model.current(.detector) == self.detector }
         #expect(harness.store.requiredArtifacts.contains(.k2xl))
     }
 
@@ -155,7 +155,7 @@ import Testing
         await model.load()
         await model.choose(detector)
         await model.accept(try #require(model.builtOffer))
-        await waitFor("the author's file is being fetched") {
+        await eventually("the author's file is being fetched") {
             harness.transport.isWaiting(at: BuiltDetectorSamples.sourceAddress)
         }
 
@@ -185,7 +185,7 @@ import Testing
 
         await model.choose(detector)
         await model.accept(try #require(model.builtOffer))
-        await waitFor("the built detector is in use") { model.current(.detector) == self.detector }
+        await eventually("the built detector is in use") { model.current(.detector) == self.detector }
 
         credit = try #require(model.credits.first { $0.id == .k2xl })
         #expect(credit.buildNotice == BuiltDetectorSamples.noticeName)

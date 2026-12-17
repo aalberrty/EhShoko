@@ -3,11 +3,11 @@ import CoreGraphics
 /// Geometry of the vertical reader: every page stacked top to bottom at full width, with a gap
 /// in between. Pages are 1-based; all values are in the strip's own (unzoomed) coordinates.
 ///
-/// A page whose aspect ratio is not known yet takes the legacy placeholder shape. When the
+/// A page whose aspect ratio is not known yet takes the placeholder shape. When the
 /// ratio arrives the strip is re-stacked from that page on, and `scrollAdjustment` says how far
 /// to move the scroll position so that what the reader is looking at stays where it is.
 nonisolated public struct ReaderStripLayout: Sendable, Equatable {
-    /// Width / height of a page whose image size is unknown (legacy `Defaults.ImageSize.contentAspect`).
+    /// Width / height of a page whose image size is unknown.
     public static let placeholderAspectRatio: CGFloat = 0.7
 
     /// A scroll position that survives width and height changes: a page and how far down it.
@@ -109,7 +109,7 @@ nonisolated public struct ReaderStripLayout: Sendable, Equatable {
         max(pagesHeight - viewportHeight, 0)
     }
 
-    /// Where to scroll to show `page`: centred when it fits in the viewport (as legacy does),
+    /// Where to scroll to show `page`: centred when it fits in the viewport,
     /// top-aligned when it is taller. Clamped to the range of the pages, so going to the last
     /// page does not bring the trailer in under it.
     public func offset(forPage page: Int, viewportHeight: CGFloat) -> CGFloat {
@@ -139,8 +139,8 @@ nonisolated public struct ReaderStripLayout: Sendable, Equatable {
         return isAtEnd && viewportMinY + viewportHeight > frame.minY
     }
 
-    /// The page reported as "current": the one under the middle of the viewport, as legacy
-    /// does. Resting against the top or bottom of the strip reports the first or last page, so
+    /// The page reported as "current": the one under the middle of the viewport.
+    /// Resting against the top or bottom of the strip reports the first or last page, so
     /// short pages at either end can still become current.
     public func currentPage(viewportMinY: CGFloat, viewportHeight: CGFloat) -> Int? {
         guard !heights.isEmpty else { return nil }

@@ -114,6 +114,7 @@ if [[ "$build" == YES ]]; then
     -skipMacroValidation -quiet -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
     "APP_BUNDLE_ID=$bundle_id" "DEVELOPMENT_TEAM=$team" CODE_SIGN_STYLE=Automatic PROVISIONING_PROFILE_SPECIFIER= \
     "CODE_SIGN_IDENTITY=Apple Development" 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HARNESS' \
+    STRIP_INSTALLED_PRODUCT=NO \
     > "$out/build.log" 2>&1 || { tail -30 "$out/build.log" >&2; die "the build failed (build.log)"; }
 fi
 

@@ -78,7 +78,7 @@ extension TranslationStoreHarness {
         }
         let store = store
         await store.refresh()
-        await waitFor("the packages are installed") {
+        await eventually("the packages are installed") {
             DeviceCheckFeatureSamples.contents.keys.allSatisfy { store.state(of: $0) == .installed }
         }
     }

@@ -24,7 +24,3 @@ func waitUntil(_ condition: () -> Bool) async throws {
         try await Task.sleep(for: .milliseconds(1))
     }
 }
-
-extension Error {
-    var urlErrorCode: URLError.Code? { (self as? URLError)?.code }
-}

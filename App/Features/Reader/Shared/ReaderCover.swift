@@ -2,49 +2,39 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// How the reader is presented (`Design/designs/README.md` section 5.5, spike S4): whoever
-// opens it, a gallery page, a list or the shell, presents it with `readerCover`, and it zooms
-// out of the control that opened it when that control marked itself with `readerSource`.
+// How the reader is presented: whoever opens it, a gallery page, a list or the shell, presents it
+// with `readerCover`, and it zooms out of the control that opened it when that control marked
+// itself with `readerSource`.
 
 /// The control a reader zooms out of and back into. One zoom namespace from the root serves
 /// every presenter, because the dock and the tab accessory sit outside the stacks, so an id
 /// must be unique across the app: each names its place and its gallery.
 enum ReaderSourceID: Hashable, Sendable {
-    /// The gallery page's Read pill in the dock.
     case dock(gid: String)
-    /// The Continue bar or accessory.
     case continueBar(gid: String)
-    /// A Continue card on a first screen.
     case continueCard(gid: String)
-    /// A row's cover in a list (Read from the long-press menu).
     case row(gid: String)
-    /// A page's preview on the gallery page or in the previews grid.
     case preview(gid: String, page: Int)
 }
 
-/// Where the closing page sends the reader (`Design/designs/closing-page.md`). The reader
-/// closes, and once it has gone its presenter goes there, so the reader never navigates by
-/// itself.
+/// Where the closing page sends the reader. The reader closes, and once it has gone its presenter
+/// goes there, so the reader never navigates by itself.
 enum ReaderExit: Hashable, Sendable {
-    /// The gallery's page.
     case gallery
-    /// The gallery's comments, from the top.
     case comments
-    /// A search, such as the circle or artist of "More by".
     case search(keyword: String)
     case signIn
 }
 
 extension View {
-    /// Marks this view, the content of a control that opens the reader, as where the reader
-    /// zooms out of. On iOS 26 a marker around glass does nothing, so it goes on the label,
-    /// **inside** the glass: `Text(…).readerSource(.dock(gid: gid)).glassSurface(in: .capsule)`.
-    /// Never on an empty shape (spike S4).
+    /// Marks this view, the content of a control that opens the reader, as where the reader zooms
+    /// out of. On iOS 26 a marker around glass does nothing, so it goes on the label, **inside**
+    /// the glass: `Text(…).readerSource(.dock(gid: gid)).glassSurface(in: .capsule)`. Never on an
+    /// empty shape.
     func readerSource(_ id: ReaderSourceID) -> some View {
         modifier(ReaderSourceMarker(id: id))
     }
 
-    /// Presents the reader for `item` over the whole screen.
     ///
     /// - Parameters:
     ///   - detail: the gallery page's model, when a gallery page presents it. The closing page
@@ -68,7 +58,6 @@ extension View {
         modifier(ReaderCover(item: item, detail: detail, source: source, onExit: onExit, onDismiss: onDismiss))
     }
 
-    /// Presents the reader a gallery page asked for in its full-screen destination.
     func readerCover(
         destination: Binding<DetailDestination?>,
         of model: GalleryDetailModel,
@@ -142,8 +131,8 @@ private struct ReaderZoom: ViewModifier {
         if let sourceID, let namespace {
             content
                 .navigationTransition(.zoom(sourceID: sourceID, in: namespace))
-                // The zoom's pull-down, pinch and edge-swipe dismissals would take the page's
-                // own drags and pinches (spike S4). Leaving is Close's job.
+                // The zoom's pull-down, pinch and edge-swipe dismissals would take the page's own
+                // drags and pinches. Leaving is Close's job.
                 .interactiveDismissDisabled()
         } else {
             content

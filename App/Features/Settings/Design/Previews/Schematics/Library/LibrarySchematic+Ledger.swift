@@ -1,9 +1,7 @@
 import SwiftUI
 
 nonisolated extension LibrarySchematic {
-    /// Ledger's library: the title, a row for every folder with the total trailing, then a
-    /// two-column grid of the ten folder cells with their counts; under them, a folder's plain
-    /// list sliding in as the next screen (`ledger.md` section 7, `06-library-dark`).
+    /// Under the folder cells, a folder's plain list slides in as the next screen.
     static func ledger(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         canvas.box(6, 10, 40, 7, palette.label, 1.5)
@@ -22,9 +20,7 @@ nonisolated extension LibrarySchematic {
         folderList(canvas, left: 22, top: 99)
     }
 
-    /// A folder's list as the screen a cell pushes, its leading part over the library: the
-    /// folder's name as a menu over its count and order, then rows without covers, each a
-    /// square in its folder's colour, the title and the metadata line.
+    /// A folder's list as the screen a cell pushes, its leading part over the library.
     private static func folderList(_ canvas: SchematicCanvas, left: CGFloat, top: CGFloat) {
         let palette = canvas.palette
         let width = 100 - left + 4

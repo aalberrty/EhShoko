@@ -1,10 +1,10 @@
 import EhModels
 import SwiftUI
 
-// The density's controls besides the pinch (`wall.md` section 3): its three choices in the More
-// menu, and the capsule that names the columns after a change.
+// The density's controls besides the pinch: its three choices in the More menu, and the
+// capsule that names the columns after a change.
 
-/// The three densities in the More menu, for people who cannot pinch (`wall.md` section 3).
+/// The three densities in the More menu, for people who cannot pinch.
 struct WallDensityMenu: View {
     let density: WallDensity
     let choose: (WallDensity) -> Void
@@ -83,8 +83,8 @@ struct WallDensityHint: Equatable {
 }
 
 /// The capsule at the top of the wall after a density change, for a second and a half. It
-/// floats above the covers for a moment, so it is glass (`Design/designs/README.md`
-/// section 13): one shape of its own, outside the scrolling content.
+/// floats above the covers for a moment, so it is glass: one shape of its own, outside the
+/// scrolling content.
 struct WallDensityHintView: View {
     let hint: WallDensityHint?
 

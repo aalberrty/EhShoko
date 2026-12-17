@@ -4,11 +4,9 @@ import EhModels
 
 /// Finds the text on a page (stage 1 of the pipeline) and groups it into blocks (stage 2).
 ///
-/// A detector holds its loaded model and nothing that changes, so it is `Sendable`: the
-/// pipeline keeps one and calls it from its actor, and the work runs off that actor.
+/// A detector holds its loaded model and nothing that changes, so it is `Sendable`; its work
+/// runs off the actor that calls it.
 public protocol TextDetector: Sendable {
-    var choice: TextDetectorChoice { get }
-
     /// The blocks of text in `region` of `page`, in page-bitmap pixels. A tall page's tiles are
     /// regions of it.
     func detect(_ page: PageBitmap, in region: PixelRect) async throws -> DetectedText
@@ -27,12 +25,7 @@ public struct DetectedText: Sendable, Equatable {
     /// bottom). A block in a balloon carries the balloon, with its mask when the detector gives
     /// masks; so does a sound effect whose centre is in a balloon.
     public var blocks: [TextBlock]
-    public var timings: DetectionTimings
-
-    public init(blocks: [TextBlock], timings: DetectionTimings = DetectionTimings()) {
-        self.blocks = blocks
-        self.timings = timings
-    }
+    public var timings: DetectionTimings = DetectionTimings()
 }
 
 /// Where a detector's time went on one page.
@@ -92,10 +85,10 @@ public enum TextDetectors {
     ) async throws -> any TextDetector {
         let units = computeUnits ?? preferredComputeUnits(for: choice)
         switch choice {
-        case .k2xl: return try await KoharuLayoutDetector.load(compiledModel: url, computeUnits: units)
-        case .yolo26s: return try await KoharuYOLODetector.load(compiledModel: url, computeUnits: units)
-        case .v4s: return try await OgkaluDetector.load(compiledModel: url, computeUnits: units)
-        case .rtmdet2: return try await RTMDetDetector.load(compiledModel: url, computeUnits: units)
+        case .k2xl: return try await NetworkDetector<KoharuLayoutDecoder>.load(compiledModel: url, computeUnits: units)
+        case .yolo26s: return try await NetworkDetector<KoharuYOLODecoder>.load(compiledModel: url, computeUnits: units)
+        case .v4s: return try await NetworkDetector<OgkaluDecoder>.load(compiledModel: url, computeUnits: units)
+        case .rtmdet2: return try await NetworkDetector<RTMDetDecoder>.load(compiledModel: url, computeUnits: units)
         }
     }
 }

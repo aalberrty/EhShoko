@@ -3,7 +3,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Settings › General › Logs (legacy `LogsView`), on the look's colours.
 struct LogsScreen: View {
     @State private var model = LogsModel()
     @Environment(StackRouter.self) private var stack
@@ -94,8 +93,4 @@ private struct LogRow: View {
     private var dateRange: String {
         "\(log.firstDate ?? "") - \(log.lastDate ?? "")"
     }
-}
-
-#Preview {
-    SettingsPreview { LogsScreen() }
 }

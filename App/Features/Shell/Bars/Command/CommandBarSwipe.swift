@@ -1,7 +1,6 @@
 import CoreGraphics
 
-/// The sideways swipe along the command bar, which goes to the next or the previous place
-/// (`wall.md` section 1). The numbers are the ones the bottom chrome spike settled on: the
+/// The sideways swipe along the command bar, which goes to the next or the previous place. The
 /// drag starts after 14 pt, so a tap on the menu, the field or the trailing control stays a
 /// tap, and it changes the place when it would come to rest more than 60 pt away.
 nonisolated enum CommandBarSwipe {

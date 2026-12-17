@@ -1,9 +1,9 @@
 import SwiftUI
 
 nonisolated extension ListSchematic {
-    /// Wall's wall: columns of 7:10 covers. At two columns (the Large density) each has a title,
-    /// a credit and a line of facts after the category's dot; at three or four (Medium) a title
-    /// and the facts; from five (Small) the covers stand alone, closer together.
+    /// Columns of 7:10 covers. At two columns (the Large density) each has a title, a credit and
+    /// a line of facts; at three or four (Medium) a title and the facts; from five (Small) the
+    /// covers stand alone, closer together.
     static func wall(_ canvas: SchematicCanvas, top: CGFloat, first: Int, columns: Int) {
         let palette = canvas.palette
         let count = CGFloat(max(columns, 1))

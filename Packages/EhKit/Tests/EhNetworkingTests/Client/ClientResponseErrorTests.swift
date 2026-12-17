@@ -9,55 +9,51 @@ struct ClientResponseErrorTests {
     // MARK: ExHentai refused the session
 
     @Test func frontpageOnExhentaiWithAnEmptyBody() async {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .html("", headers: ["Content-Type": "text/html; charset=UTF-8"]))
+        let harness = ClientHarness(
+            host: .exhentai, reply: .html("", headers: ["Content-Type": "text/html; charset=UTF-8"])
+        )
 
-        let error = await thrownError { try await harness.client.frontpage(filter: Filter()) }
-
-        #expect(error as? AppError == .exhentaiAccessDenied)
+        await #expect(throws: AppError.exhentaiAccessDenied) {
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
+        }
     }
 
     @Test func favoritesOnExhentaiWithAnEmptyBodyIsNotAnEmptyList() async {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .status(200))
+        let harness = ClientHarness(host: .exhentai, reply: .status(200))
 
-        let error = await thrownError { try await harness.client.favorites(category: -1) }
-
-        #expect(error as? AppError == .exhentaiAccessDenied)
+        await #expect(throws: AppError.exhentaiAccessDenied) {
+            try await harness.client.galleryList { $0.favoritesGalleries(favIndex: -1) }
+        }
     }
 
     @Test func favoriteCategoriesOnExhentaiWithAnEmptyBody() async {
-        // The owner's report: this logged only `parseFailed`.
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .status(200, headers: ["Content-Type": "text/html; charset=UTF-8"]))
+        let harness = ClientHarness(
+            host: .exhentai, reply: .status(200, headers: ["Content-Type": "text/html; charset=UTF-8"])
+        )
 
-        let error = await thrownError { try await harness.client.favoriteCategories() }
-
-        #expect(error as? AppError == .exhentaiAccessDenied)
+        await #expect(throws: AppError.exhentaiAccessDenied) { try await harness.client.favoriteCategories() }
         #expect(harness.failures.all.count == 1)
         #expect(harness.failures.all.first?.description == "favoriteCategories() failed: exhentaiAccessDenied "
             + "(recognised before parsing); GET exhentai.org/uconfig.php, status 200, text/html, 0 bytes")
     }
 
     @Test func exhentaiRedirectLoopWithoutCookies() async {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .error(URLError(.httpTooManyRedirects)))
+        let harness = ClientHarness(host: .exhentai, reply: .error(URLError(.httpTooManyRedirects)))
 
-        let error = await thrownError { try await harness.client.frontpage(filter: Filter()) }
-
-        #expect(error as? AppError == .exhentaiAccessDenied)
+        await #expect(throws: AppError.exhentaiAccessDenied) {
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
+        }
         #expect(harness.failures.all.map(\.description) == [
-            "frontpage(filter:after:) failed: exhentaiAccessDenied (redirect loop); GET exhentai.org/"
+            "galleryList(_:) failed: exhentaiAccessDenied (redirect loop); GET exhentai.org/"
         ])
     }
 
     @Test func redirectLoopElsewhereIsANetworkError() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(.httpTooManyRedirects)))
+        let harness = ClientHarness(reply: .error(URLError(.httpTooManyRedirects)))
 
-        let error = await thrownError { try await harness.client.frontpage(filter: Filter()) }
-
-        #expect(error as? AppError == .networkingFailed)
+        await #expect(throws: AppError.networkingFailed) {
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
+        }
         #expect(harness.failures.all.isEmpty)
     }
 
@@ -72,70 +68,56 @@ struct ClientResponseErrorTests {
 
     // MARK: Login required
 
-    @Test func favoritesRedirectedToTheLoginPage() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .handler { _ in
-            try HTTPResponse(
-                data: Fixture.data(ClientFixture.loginRequired),
-                response: #require(HTTPURLResponse(
-                    url: clientURL("https://e-hentai.org/bounce_login.php?b=d&bt=1-6"), statusCode: 200,
-                    httpVersion: nil, headerFields: ["Content-Type": "text/html; charset=UTF-8"]
-                ))
-            )
-        })
+    @Test func favoritesRedirectedToTheLoginPage() async throws {
+        let harness = ClientHarness(reply: .redirected(
+            to: "https://e-hentai.org/bounce_login.php?b=d&bt=1-6", status: 200,
+            headers: ["Content-Type": "text/html; charset=UTF-8"],
+            body: try Fixture.data(ClientFixture.loginRequired)
+        ))
 
-        let error = await thrownError { try await harness.client.favorites(category: -1) }
-
-        #expect(error as? AppError == .loginRequired)
+        await #expect(throws: AppError.loginRequired) {
+            try await harness.client.galleryList { $0.favoritesGalleries(favIndex: -1) }
+        }
         #expect(harness.failures.all.first?.description.contains("e-hentai.org/favorites.php?favcat → "
             + "e-hentai.org/bounce_login.php, status 200, text/html, 1307 bytes") == true)
     }
 
     @Test func settingsAnsweredWithTheLoginPrompt() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.loginRequired))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.loginRequired))
 
-        let error = await thrownError { try await harness.client.ehSetting() }
-
-        #expect(error as? AppError == .loginRequired)
+        await #expect(throws: AppError.loginRequired) { try await harness.client.ehSetting() }
     }
 
     // MARK: IP ban
 
     @Test func banOnAnOperationWhoseParserDoesNotKnowIt() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ipBanned))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
-        let error = await thrownError { try await harness.client.favoriteCategories() }
-
-        #expect(error as? AppError == .ipBanned(.minutes(59, seconds: 48)))
+        await #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
+            try await harness.client.favoriteCategories()
+        }
         #expect(harness.failures.all.first?.description
             .hasPrefix("favoriteCategories() failed: ipBanned") == true)
     }
 
     @Test func banOnAListIsStillReportedByItsParser() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ipBanned))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
-        let error = await thrownError { try await harness.client.frontpage(filter: Filter()) }
-
-        #expect(error as? AppError == .ipBanned(.minutes(59, seconds: 48)))
+        await #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
+            try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
+        }
     }
 
     // MARK: Server errors
 
     @Test func serverErrorPage() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html><body>502 Bad Gateway</body></html>", status: 502))
+        let harness = ClientHarness(reply: .html("<html><body>502 Bad Gateway</body></html>", status: 502))
 
-        let error = await thrownError { try await harness.client.ehSetting() }
-
-        #expect(error as? AppError == .serverError(502))
+        await #expect(throws: AppError.serverError(502)) { try await harness.client.ehSetting() }
     }
 
     @Test func readablePageWithAnErrorStatusIsStillRead() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detail, status: 404))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.detail, status: 404))
 
         let detail = try await harness.client.galleryDetail(
             gid: "3103480", galleryURL: clientURL("https://e-hentai.org/g/3103480/0000000000/")
@@ -153,22 +135,17 @@ struct ClientResponseErrorTests {
             + "</div></body></html>"
         harness.transport.on(.any, reply: .html(notice, status: 404))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.expunged("This gallery has been removed or is unavailable.")) {
             try await harness.client.galleryDetail(gid: "1", galleryURL: clientURL("https://exhentai.org/g/1/a/"))
         }
-
-        #expect(error as? AppError == .expunged("This gallery has been removed or is unavailable."))
     }
 
     // MARK: Unrecognised and normal responses
 
     @Test func unknownPageStaysAParseFailureAndIsLogged() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html><body>Something new</body></html>"))
+        let harness = ClientHarness(reply: .html("<html><body>Something new</body></html>"))
 
-        let error = await thrownError { try await harness.client.ehSetting() }
-
-        #expect(error as? AppError == .parseFailed)
+        await #expect(throws: AppError.parseFailed) { try await harness.client.ehSetting() }
         #expect(harness.failures.all.map(\.description) == [
             "ehSetting() failed: parseFailed (unrecognised response); GET e-hentai.org/uconfig.php, "
                 + "status 200, no content type, 39 bytes"
@@ -176,31 +153,30 @@ struct ClientResponseErrorTests {
     }
 
     @Test func normalPageOnExhentaiIsUnaffected() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .fixture(ClientFixture.list("FrontPageCompactList")))
+        let harness = ClientHarness(
+            host: .exhentai, reply: .fixture(ClientFixture.list("FrontPageCompactList"))
+        )
 
-        let page = try await harness.client.frontpage(filter: Filter())
+        let page = try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
 
         #expect(!page.galleries.isEmpty)
         #expect(harness.failures.all.isEmpty)
     }
 
     @Test func networkFailuresAreNotLogged() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(.timedOut)))
+        let harness = ClientHarness(reply: .error(URLError(.timedOut)))
 
-        _ = await thrownError { try await harness.client.ehSetting() }
+        _ = try? await harness.client.ehSetting()
 
         #expect(harness.failures.all.isEmpty)
     }
 
     @Test func cancellationAfterARefusedSessionIsStillCancellation() async {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .status(200))
+        let harness = ClientHarness(host: .exhentai, reply: .status(200))
 
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            return try await harness.client.frontpage(filter: Filter())
+            return try await harness.client.galleryList { $0.frontpageGalleries(filter: Filter()) }
         }
         let result = await task.result
 

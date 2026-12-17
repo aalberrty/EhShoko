@@ -2,12 +2,9 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// Colours and type. The drawing is the same for the three looks: what differs is the
-/// palette it is drawn with (each option in its own look) and the face of "Aa".
+/// The drawing is the same for the three looks: what differs is the palette it is drawn with
+/// and the face of "Aa".
 nonisolated enum LookSchematic {
-    /// "Aa" in the title face (the only lettering in any preview), a card with a cover and
-    /// capsules, six swatches (ground, surface, raised, fill, label, tint), text lines and a
-    /// pill in the tint.
     static func draw(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         sample(canvas)
@@ -34,10 +31,8 @@ nonisolated enum LookSchematic {
         canvas.box(34, 142.2, 32, 2.8, palette.onAccent)
     }
 
-    /// "Aa", 30 units, bold, in the look's title face, as the glyphs' outlines. Drawing it as
-    /// `Text` ran it through attribute resolution and the typesetter on every drawing, which
-    /// was two thirds of the three previews' time; the outlines need only the font, which the
-    /// system already caches.
+    /// Drawn as the glyphs' outlines: as `Text` it ran through attribute resolution and the
+    /// typesetter on every drawing, which was two thirds of the three previews' time.
     private static func sample(_ canvas: SchematicCanvas) {
         let size: CGFloat = 30
         let bold = UIFont.systemFont(ofSize: size, weight: .bold)

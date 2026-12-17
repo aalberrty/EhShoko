@@ -24,7 +24,7 @@ import Testing
         let task = Task { await model.observe() }
         defer { task.cancel() }
 
-        try await eventually {
+        await eventually {
             !model.historyKeywords.isEmpty && !model.quickSearchWords.isEmpty && !model.recentGalleries.isEmpty
         }
 
@@ -41,7 +41,7 @@ import Testing
         defer { task.cancel() }
 
         try await database.recordSearchKeyword("tag")
-        try await eventually { model.historyKeywords == ["tag"] }
+        await eventually { model.historyKeywords == ["tag"] }
     }
 
     @Test func removingAHistoryKeywordDeletesIt() async throws {
@@ -50,11 +50,11 @@ import Testing
         let model = makeModel(database)
         let task = Task { await model.observe() }
         defer { task.cancel() }
-        try await eventually { model.historyKeywords.count == 2 }
+        await eventually { model.historyKeywords.count == 2 }
 
         await model.removeHistoryKeyword("a")
 
-        try await eventually { model.historyKeywords == ["b"] }
+        await eventually { model.historyKeywords == ["b"] }
         #expect(try await storedHistory(database) == ["b"])
     }
 
@@ -66,40 +66,12 @@ import Testing
         let model = makeModel(database)
         let task = Task { await model.observe() }
         defer { task.cancel() }
-        try await eventually { model.quickSearchWords.count == 3 }
+        await eventually { model.quickSearchWords.count == 3 }
 
         #expect(model.quickSearchKeywords == [
             SearchKeyword(keyword: "a", title: "a"),
             SearchKeyword(keyword: "a", title: "Named")
         ])
-    }
-
-    @Test func submittingPushesATypedSearch() {
-        let model = SearchRootModel()
-        let stack = StackRouter()
-        model.keyword = "language:english"
-
-        model.submit(on: stack)
-
-        #expect(stack.path == [.typedSearch(keyword: "language:english")])
-    }
-
-    @Test func pickingAKeywordPushesATypedSearchAndFillsTheField() {
-        let model = SearchRootModel()
-        let stack = StackRouter()
-
-        model.search("f:glasses$", on: stack)
-
-        #expect(model.keyword == "f:glasses$")
-        #expect(stack.path == [.typedSearch(keyword: "f:glasses$")])
-    }
-
-    @Test func searchingTheSameKeywordTwicePushesTwoScreens() {
-        let model = SearchRootModel()
-        let stack = StackRouter()
-        model.search("a", on: stack)
-        model.search("a", on: stack)
-        #expect(stack.path == [.typedSearch(keyword: "a"), .typedSearch(keyword: "a")])
     }
 
     @Test func aQuickSearchPickIsTakenOnceForTheSurface() {

@@ -1,10 +1,8 @@
 import EhModels
 
-/// The circle and the artists a gallery's parsed title names, each as a search: what the
-/// lists' menus and swipe actions, the gallery pages and the reader's closing page offer as
+/// The circle and the artists a gallery's parsed title names, each as a search, offered as
 /// "Search <name>".
 nonisolated public struct GalleryCreditSearch: Identifiable, Equatable, Sendable {
-    /// Whom the search is for. The app gives each its symbol.
     public enum Kind: Sendable {
         case circle, artist
     }
@@ -14,12 +12,6 @@ nonisolated public struct GalleryCreditSearch: Identifiable, Equatable, Sendable
     public let kind: Kind
 
     public var id: String { keyword }
-
-    public init(name: String, keyword: String, kind: Kind) {
-        self.name = name
-        self.keyword = keyword
-        self.kind = kind
-    }
 
     /// At most the circle and three artists. A name that matches one of the gallery's tags in
     /// the same namespace searches that tag exactly; otherwise the name in quotes.

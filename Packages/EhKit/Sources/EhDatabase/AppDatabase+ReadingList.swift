@@ -10,12 +10,6 @@ public struct ReadingListItem: Sendable, Equatable, Identifiable {
     public let pageCount: Int
 
     public var id: String { gallery.gid }
-
-    public init(gallery: Gallery, page: Int, pageCount: Int) {
-        self.gallery = gallery
-        self.page = page
-        self.pageCount = pageCount
-    }
 }
 
 // MARK: - Reading list

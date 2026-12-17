@@ -10,8 +10,7 @@ public final class ReadingSettingsModel {
 
     public init() {}
 
-    /// Turning landscape off on iPhone rotates the interface back to portrait at once
-    /// (legacy `SettingReducer` `onChange(of: \.setting.enablesLandscape)`).
+    /// Turning landscape off on iPhone rotates the interface back to portrait at once.
     public func setEnablesLandscape(_ isOn: Bool) {
         settings.enablesLandscape = isOn
         if !isOn && !application.isPad() {

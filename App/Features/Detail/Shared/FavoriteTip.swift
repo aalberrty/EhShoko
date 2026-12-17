@@ -4,8 +4,8 @@ import SwiftUI
 import TipKit
 import UIKit
 
-/// The tip that teaches Favourite's folder menu (`Design/designs/README.md` section 5.4):
-/// "Touch and hold to choose a folder", pointing at the dock's Favourite button.
+/// The tip that teaches Favourite's folder menu: "Touch and hold to choose a folder",
+/// pointing at the dock's Favourite button.
 ///
 /// It is earned by the first one-tap Favourite the site accepts, anywhere (a list's menu or
 /// swipe, a gallery page's dock), and shows once, the next time the Favourite button is on

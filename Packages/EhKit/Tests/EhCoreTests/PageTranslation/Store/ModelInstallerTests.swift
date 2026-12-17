@@ -36,6 +36,29 @@ import Testing
 
     // MARK: Installing
 
+    /// What a device downloaded of the language models the app no longer offers goes, a
+    /// part file and all; what the catalog lists stays, and a second run finds nothing.
+    @Test func theRetiredLanguageModelsAreDeleted() async throws {
+        try copyIn(.cpt2)
+        for artifact in ModelStoreLayout.retiredArtifacts {
+            for path in ["model.gguf", "model.gguf.part", "installed.json"] {
+                let url = layout.url(ofPath: path, in: artifact)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("weights".utf8).write(to: url)
+            }
+        }
+
+        await layout.removeRetiredArtifacts()
+        await layout.removeRetiredArtifacts()
+
+        #expect(ModelStoreLayout.retiredArtifacts.map(\.rawValue)
+            == ["mt-sakura-1.5b", "mt-hy-mt2-1.8b", "mt-galtransl-v4-4b", "mt-qwen3.5-4b"])
+        for artifact in ModelStoreLayout.retiredArtifacts {
+            #expect(!ModelFiles.exists(layout.folder(of: artifact)), "\(artifact)")
+        }
+        #expect(exists("vocab.txt", in: .cpt2))
+    }
+
     @Test func aPackageIsCompiledMovedIntoPlaceAndDeleted() async throws {
         try copyIn(.cpt2)
         let artifact = StoreSamples.artifact(.cpt2)
@@ -76,10 +99,10 @@ import Testing
         #expect((json["items"] as? [[String: Any]])?.count == 3)
     }
 
-    /// A language-model file is one file: neither compiled nor prepared.
-    @Test func aLanguageModelFileIsLeftAsItIs() async throws {
-        try copyIn(.galTransl4B)
-        let artifact = StoreSamples.artifact(.galTransl4B)
+    /// An artifact without a package is neither compiled nor prepared.
+    @Test func aFileThatIsNoPackageIsLeftAsItIs() async throws {
+        try copyIn(StoreSamples.singleFile)
+        let artifact = StoreSamples.artifact(StoreSamples.singleFile)
         let installer = installer
 
         let record = try await installer.install(artifact)
@@ -89,9 +112,9 @@ import Testing
         #expect(compiler.prepared.isEmpty)
         #expect(record.isPrepared)
         #expect(prepared == record)
-        #expect(record.items.map(\.path) == ["model.gguf", "LICENSE", "CREDITS.md"])
-        #expect(try Data(contentsOf: layout.url(ofPath: "model.gguf", in: .galTransl4B))
-            == StoreSamples.data("model.gguf", of: .galTransl4B))
+        #expect(record.items.map(\.path) == ["model.bin", "LICENSE", "CREDITS.md"])
+        #expect(try Data(contentsOf: layout.url(ofPath: "model.bin", in: StoreSamples.singleFile))
+            == StoreSamples.data("model.bin", of: StoreSamples.singleFile))
     }
 
     @Test func preparingLoadsEachModelOnceWithItsComputeUnits() async throws {
@@ -156,12 +179,12 @@ import Testing
     }
 
     @Test func aSurveyCountsWhatADownloadLeft() async throws {
-        let artifact = StoreSamples.artifact(.galTransl4B)
+        let artifact = StoreSamples.artifact(StoreSamples.singleFile)
         let file = artifact.files[0]
-        try copyIn(.galTransl4B, except: ["model.gguf"])
-        let data = StoreSamples.data("model.gguf", of: .galTransl4B)
-        try data.prefix(2 * 1024).write(to: layout.partURL(of: file, in: .galTransl4B))
-        try data.subdata(in: 4096..<5120).write(to: layout.chunkURL(of: file, in: .galTransl4B, index: 4))
+        try copyIn(StoreSamples.singleFile, except: ["model.bin"])
+        let data = StoreSamples.data("model.bin", of: StoreSamples.singleFile)
+        try data.prefix(2 * 1024).write(to: layout.partURL(of: file, in: StoreSamples.singleFile))
+        try data.subdata(in: 4096..<5120).write(to: layout.chunkURL(of: file, in: StoreSamples.singleFile, index: 4))
 
         let survey = await installer.survey(artifact)
 
@@ -251,19 +274,6 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: layout.folder(of: .v4s).path(percentEncoded: false)))
         #expect(exists("vocab.txt", in: .cpt2))
         #expect(await installer.survey(StoreSamples.artifact(.v4s)) == ModelArtifactSurvey())
-    }
-
-    @Test func discardingADownloadKeepsWholeFiles() async throws {
-        let artifact = StoreSamples.artifact(.galTransl4B)
-        let file = artifact.files[0]
-        try copyIn(.galTransl4B, except: ["model.gguf"])
-        try Data(count: 2048).write(to: layout.partURL(of: file, in: .galTransl4B))
-        try Data(count: 1024).write(to: layout.chunkURL(of: file, in: .galTransl4B, index: 7))
-
-        await installer.discardPartialDownloads(of: artifact)
-
-        #expect(try FileManager.default.contentsOfDirectory(atPath: layout.folder(of: .galTransl4B).path(percentEncoded: false))
-            .sorted() == ["CREDITS.md", "LICENSE"])
     }
 
     // MARK: What was asked for

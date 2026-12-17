@@ -137,7 +137,6 @@ final class LocalServer: Sendable {
 
     var record: Record { connections.record }
 
-    /// What arrived, as text.
     var receivedText: String { String(decoding: record.received, as: UTF8.self) }
 
     func stop() {

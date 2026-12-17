@@ -13,13 +13,13 @@ import Testing
         #expect(!model.canClear)
 
         var task = Task { await model.observe() }
-        await waitUntil { model.entries.galleries.count == 2 }
+        await eventually { model.entries.galleries.count == 2 }
         #expect(model.entries.galleries.map(\.gid) == ["2", "1"])
         #expect(model.loadingState == .idle)
         #expect(model.canClear)
 
         try await env.database.recordOpened(.stub("3"), at: Date(timeIntervalSince1970: 30))
-        await waitUntil { model.entries.galleries.count == 3 }
+        await eventually { model.entries.galleries.count == 3 }
         #expect(model.entries.galleries.first?.gid == "3")
 
         // The view restarts the observation when the query changes.
@@ -28,13 +28,13 @@ import Testing
         #expect(model.query != query)
         task.cancel()
         task = Task { await model.observe() }
-        await waitUntil { model.entries.galleries.count == 1 }
+        await eventually { model.entries.galleries.count == 1 }
         #expect(model.entries.galleries.map(\.gid) == ["1"])
         #expect(model.canClear)
 
         model.isClearConfirmationPresented = true
         await model.clear()
-        await waitUntil { model.entries.galleries.isEmpty }
+        await eventually { model.entries.galleries.isEmpty }
         #expect(model.entries.galleries.isEmpty)
         #expect(model.isHistoryEmpty)
         #expect(!model.isClearConfirmationPresented)

@@ -1,6 +1,6 @@
 import EhCore
 import EhFeatures
-import EhModels
+@testable import EhModels
 import Foundation
 import Testing
 
@@ -26,19 +26,16 @@ import Testing
 
     @Test func choosingAMissingModelDownloadsItAndAppliesOnceInstalled() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .narSmall)
 
-        await model.choose(.translator(.galTransl4B))
+        await model.choose(.reader(.narSmall))
 
-        // The current translator keeps working while the other one downloads.
-        #expect(harness.settings.pageTranslationTranslator == .jmtFast1)
-        #expect(model.pending[.translator] == .translator(.galTransl4B))
+        // The current reader keeps working while the other one downloads.
+        #expect(harness.settings.pageTranslationReader == .cpt2)
+        #expect(model.pending[.reader] == .reader(.narSmall))
         #expect(model.setState == .ready)
-        await waitFor("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
-        let card = try #require(model.cards(for: .translator).first { $0.choice == .translator(.galTransl4B) })
+        await eventually("the second reader is being fetched") { harness.isWaiting(.narSmall) }
+        let card = try #require(model.cards(for: .reader).first { $0.choice == .reader(.narSmall) })
         #expect(card.isPending)
         #expect(!card.isSelected)
         guard case .downloading = card.availability else {
@@ -46,11 +43,11 @@ import Testing
             return
         }
 
-        harness.release(.galTransl4B)
-        await waitFor("the language model is chosen") { harness.settings.pageTranslationTranslator == .galTransl4B }
-        #expect(harness.store.state(of: .galTransl4B) == .installed)
+        harness.release(.narSmall)
+        await eventually("the second reader is chosen") { harness.settings.pageTranslationReader == .narSmall }
+        #expect(harness.store.state(of: .narSmall) == .installed)
         #expect(model.pending.isEmpty)
-        #expect(model.cards(for: .translator).first { $0.isSelected }?.choice == .translator(.galTransl4B))
+        #expect(model.cards(for: .reader).first { $0.isSelected }?.choice == .reader(.narSmall))
     }
 
     @Test func aChoiceAppliesWhenItsInstallFinishesAfterTheScreenClosed() async throws {
@@ -64,13 +61,13 @@ import Testing
             await model.load()
             await model.choose(.detector(.v4s))
         }
-        await waitFor("the detector is being fetched") { harness.isWaiting(.v4s) }
+        await eventually("the detector is being fetched") { harness.isWaiting(.v4s) }
         // The watch keeps the model while its choice waits.
         #expect(released != nil)
 
         harness.release(.v4s)
-        await waitFor("the detector is chosen") { harness.settings.pageTranslationDetector == .v4s }
-        await waitFor("the model is released once nothing waits") { released == nil }
+        await eventually("the detector is chosen") { harness.settings.pageTranslationDetector == .v4s }
+        await eventually("the model is released once nothing waits") { released == nil }
     }
 
     @Test func choosingWhileNothingIsInstalledAppliesAtOnceAndFetchesNothing() async {
@@ -94,7 +91,7 @@ import Testing
         let model = harness.makeModel()
         await model.load()
         model.performTopAction()
-        await waitFor("the detector and the reader are being fetched") {
+        await eventually("the detector and the reader are being fetched") {
             harness.isWaiting(.k2xl) && harness.isWaiting(.cpt2)
         }
 
@@ -102,7 +99,7 @@ import Testing
 
         #expect(harness.settings.pageTranslationDetector == .v4s)
         harness.release(.cpt2)
-        await waitFor("the new set is ready") { model.setState == .ready }
+        await eventually("the new set is ready") { model.setState == .ready }
         // The detector it replaced was not kept.
         #expect(harness.store.state(of: .k2xl) == .missing)
         #expect(!harness.folderExists(of: .k2xl))
@@ -110,53 +107,46 @@ import Testing
 
     @Test func choosingTheCurrentModelAgainGivesUpTheOneThatWaited() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
-        let model = harness.makeModel()
-        await model.load()
-        await model.choose(.translator(.galTransl4B))
-        await waitFor("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
+        let model = try await harness.loadedModel(holding: .narSmall)
+        await model.choose(.reader(.narSmall))
+        await eventually("the second reader is being fetched") { harness.isWaiting(.narSmall) }
 
-        await model.choose(.translator(.jmtFast1))
+        await model.choose(.reader(.cpt2))
 
         #expect(model.pending.isEmpty)
-        #expect(harness.settings.pageTranslationTranslator == .jmtFast1)
-        #expect(harness.store.state(of: .galTransl4B) == .missing)
-        #expect(!harness.folderExists(of: .galTransl4B))
+        #expect(harness.settings.pageTranslationReader == .cpt2)
+        #expect(harness.store.state(of: .narSmall) == .missing)
+        #expect(!harness.folderExists(of: .narSmall))
     }
 
     @Test func choosingAnotherMissingModelGivesUpTheFirst() async throws {
         let harness = TranslationStoreHarness()
-        try await harness.installDefaultSet()
-        harness.hold(.v4s)
-        harness.hold(.yolo26s)
-        let model = harness.makeModel()
-        await model.load()
+        let model = try await harness.loadedModel(holding: .v4s, .yolo26s)
         await model.choose(.detector(.v4s))
-        await waitFor("the first detector is being fetched") { harness.isWaiting(.v4s) }
+        await eventually("the first detector is being fetched") { harness.isWaiting(.v4s) }
 
         await model.choose(.detector(.yolo26s))
 
         #expect(model.pending[.detector] == .detector(.yolo26s))
         #expect(harness.store.state(of: .v4s) == .missing)
         harness.release(.yolo26s)
-        await waitFor("the second detector is chosen") { harness.settings.pageTranslationDetector == .yolo26s }
+        await eventually("the second detector is chosen") { harness.settings.pageTranslationDetector == .yolo26s }
     }
 
     @Test func aDownloadUnderWayWhenTheScreenOpensIsTakenAsThatChoice() async throws {
         let harness = TranslationStoreHarness()
         try await harness.installDefaultSet()
-        harness.hold(.galTransl4B)
+        harness.hold(.narSmall)
         // Asked for on a screen that has closed: the store goes on with it.
-        harness.store.download([.galTransl4B])
-        await waitFor("the language model is being fetched") { harness.isWaiting(.galTransl4B) }
+        harness.store.download([.narSmall])
+        await eventually("the second reader is being fetched") { harness.isWaiting(.narSmall) }
 
         let model = harness.makeModel()
         await model.load()
 
-        #expect(model.pending[.translator] == .translator(.galTransl4B))
-        harness.release(.galTransl4B)
-        await waitFor("the language model is chosen") { harness.settings.pageTranslationTranslator == .galTransl4B }
+        #expect(model.pending[.reader] == .reader(.narSmall))
+        harness.release(.narSmall)
+        await eventually("the second reader is chosen") { harness.settings.pageTranslationReader == .narSmall }
     }
 
     @Test func aChoiceTheSourcesCannotProvideIsListedAndCannotBeChosen() async {
@@ -192,7 +182,7 @@ import Testing
         try harness.copyIn([.v4s])
         let model = harness.makeModel()
         await model.load()
-        await waitFor("the copied detector is installed") { harness.store.state(of: .v4s) == .installed }
+        await eventually("the copied detector is installed") { harness.store.state(of: .v4s) == .installed }
 
         let cards = model.cards(for: .detector)
         #expect(cards.filter(\.isDefault).map(\.choice) == [.detector(.v4s)])
@@ -207,8 +197,8 @@ import Testing
         let model = harness.makeModel()
         await model.load()
 
-        #expect(model.cards(for: .reader).map(\.choice) == [.reader(.cpt2)])
-        #expect(model.cards(for: .translator).map(\.choice) == [.translator(.jmtFast1), .translator(.galTransl4B)])
+        #expect(model.cards(for: .reader).map(\.choice) == [.reader(.cpt2), .reader(.narSmall)])
+        #expect(model.cards(for: .translator).map(\.choice) == [.translator(.jmtFast1)])
         // Off needs no model, so it is always there.
         #expect(model.cards(for: .repaint).map(\.choice) == [.repaint(.off), .repaint(.lamaManga)])
         #expect(model.cards(for: .repaint).first?.availability == .noDownload)
@@ -226,30 +216,27 @@ import Testing
 
     @Test func eachKindChoosesItsOwnSetting() async throws {
         let harness = TranslationStoreHarness()
-        try harness.copyIn([.yolo26s, .galTransl4B])
+        try harness.copyIn([.yolo26s, .narSmall])
         try await harness.installDefaultSet()
         let model = harness.makeModel()
         await model.load()
 
         await model.choose(.detector(.yolo26s))
-        await model.choose(.translator(.galTransl4B))
+        await model.choose(.reader(.narSmall))
         await model.choose(.repaint(.off))
-        await model.choose(.reader(.cpt2))
+        await model.choose(.translator(.jmtFast1))
 
-        #expect(harness.settings.pageTranslationModelSet == PageTranslationModelSet(
-            detector: .yolo26s, reader: .cpt2, translator: .galTransl4B
-        ))
+        #expect(harness.settings.pageTranslationModelSet == PageTranslationModelSet(detector: .yolo26s, reader: .narSmall))
         #expect(harness.settings.pageTranslationRepaint == .off)
-        #expect(harness.store.requiredArtifacts == [.yolo26s, .cpt2, .galTransl4B])
+        #expect(harness.store.requiredArtifacts == [.yolo26s, .narSmall, .jmtFast1])
     }
 
     @Test func figuresAreGroupedByWhatTheyWereMeasuredOn() {
         let detector = MeasuredFigureGroup.grouping(PageTranslationMeasurements.figures(for: TextDetectorChoice.rtmdet2))
         #expect(detector.map(\.basis) == [.pagesMac, .phone])
         #expect(detector.map(\.figures.count) == [2, 3])
-        let translator = MeasuredFigureGroup.grouping(PageTranslationMeasurements.figures(for: TranslatorChoice.hyMT2))
+        let translator = MeasuredFigureGroup.grouping(PageTranslationMeasurements.figures(for: TranslatorChoice.jmtFast1))
         #expect(translator.map(\.basis) == [.pagesMac, .phone])
-        #expect(translator[0].figures.allSatisfy { $0.note == .largerFile })
         let off = MeasuredFigureGroup.grouping(PageTranslationMeasurements.figures(for: RepaintChoice.off))
         #expect(off.map(\.basis) == [.phone])
         #expect(off[0].figures.map(\.value) == [.notMeasured])
@@ -338,12 +325,12 @@ import Testing
 
         #expect(!model.canDeleteAll)
         model.performTopAction()
-        await waitFor("the translator is being fetched") { harness.isWaiting(.jmtFast1) }
+        await eventually("the translator is being fetched") { harness.isWaiting(.jmtFast1) }
         #expect(model.topAction == .pause)
         #expect(model.canDeleteAll)
 
         model.performTopAction()
-        await waitFor("the download is paused") { model.topAction == .resume }
+        await eventually("the download is paused") { model.topAction == .resume }
         guard case .paused = model.setState else {
             Issue.record("Expected a paused set, got \(model.setState)")
             return
@@ -351,7 +338,7 @@ import Testing
 
         harness.release(.jmtFast1)
         model.performTopAction()
-        await waitFor("the set is ready") { model.setState == .ready }
+        await eventually("the set is ready") { model.setState == .ready }
         #expect(model.topAction == nil)
     }
 }

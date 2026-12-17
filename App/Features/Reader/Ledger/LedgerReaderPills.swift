@@ -1,9 +1,9 @@
 import EhFeatures
 import SwiftUI
 
-/// The actions of the page on screen as four pills: Save, Copy, Share and Reload. Save, Copy
-/// and Share wait for the page's image. Reload is this page's; held, it offers v3's "Retry
-/// failed pages" and "Reload all pages", which have no other place in this design.
+/// The actions of the page on screen as four pills: Save, Copy, Share and Reload. Save, Copy and
+/// Share wait for the page's image. Reload is this page's; held, it offers "Retry failed pages" and
+/// "Reload all pages", which have no other place in this design.
 ///
 /// The pills name themselves where every name fits its column, and otherwise show their
 /// symbols alone: all four the same way.

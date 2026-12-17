@@ -1,9 +1,9 @@
 import EhFeatures
 import SwiftUI
 
-/// The row above the cluster while Translate is on (`wall.md` section 5): at the leading
-/// side the pill that chooses what the pages show, at the trailing side the toast with the
-/// current page's status. Both are glass shapes of Wall's one container.
+/// The row above the cluster while Translate is on: at the leading side the pill that chooses what
+/// the pages show, at the trailing side the toast with the current page's status. Both are glass
+/// shapes of Wall's one container.
 ///
 /// The row is not in the hierarchy while Translate is off, so it takes no room. While it
 /// shows, the filmstrip's place stands above it: the thumbnails rise over the row as they do
@@ -42,10 +42,10 @@ struct WallReaderTranslationRow: View {
     }
 }
 
-/// The pill: Original, Compare and Translated, the one chosen filled with the tint. Its labels
-/// are the wipe's 原文 and 译文, as drawn (they name the two sides of the page in every
-/// language), with the split rectangle for Compare between them; VoiceOver reads the full
-/// words. Compare puts the wipe over the page (`ReaderTranslationWipe`).
+/// The pill: Original, Compare and Translated, the one chosen filled with the tint. Its labels are
+/// the wipe's 原文 and 译文 (they name the two sides of the page in every language), with the split
+/// rectangle for Compare between them; VoiceOver reads the full words. Compare puts the wipe over
+/// the page (`ReaderTranslationWipe`).
 private struct WallReaderTranslationPill: View {
     let model: ReaderModel
 
@@ -83,7 +83,6 @@ private struct WallReaderPillSegment: View {
     @Environment(\.lookTint) private var tint
     @Environment(\.onTint) private var onTint
 
-    /// Between the pill's edge and its segments.
     static let inset: CGFloat = 4
     private static let minimumWidth: CGFloat = 52
 
@@ -105,7 +104,7 @@ private struct WallReaderPillSegment: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityLabel(accessibilityTitle)
+        .accessibilityLabel(mode.localizedName)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
@@ -114,14 +113,6 @@ private struct WallReaderPillSegment: View {
         case .original: Text(L10n.Localizable.Reader.Translate.Wipe.original)
         case .compare: Image(systemName: "rectangle.split.2x1")
         case .translated: Text(L10n.Localizable.Reader.Translate.Wipe.translated)
-        }
-    }
-
-    private var accessibilityTitle: String {
-        switch mode {
-        case .original: L10n.Localizable.Reader.Translate.original
-        case .translated: L10n.Localizable.Reader.Translate.translated
-        case .compare: L10n.Localizable.Reader.Translate.compare
         }
     }
 }
@@ -191,7 +182,6 @@ private struct WallReaderTranslationToast: View {
         .animation(.smooth(duration: 0.25), value: note != nil)
     }
 
-    /// Retry, a small capsule in the tint on the toast's glass.
     private var retry: some View {
         Button(action: model.retryTranslation) {
             Text(ReaderTranslationStatus.retryTitle)

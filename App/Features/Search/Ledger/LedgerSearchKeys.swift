@@ -1,13 +1,13 @@
 import EhModels
 import SwiftUI
 
-/// Ledger's keys on top of the keyboard (`ledger.md` section 6): the namespaces people search
-/// by most, then `-` (exclude) and `$` (exact match), each inserting its text at the caret.
+/// Ledger's keys on top of the keyboard: the namespaces people search by most, then `-`
+/// (exclude) and `$` (exact match), each inserting its text at the caret.
 ///
-/// The field hosts this row as its input accessory (`spikes/S6.md` section 4): it moves with
-/// the keyboard, 48 pt high growing to 60 with Dynamic Type, and scrolls sideways. Each key is
-/// its own glass capsule on iOS 26 (a material capsule on iOS 18, on the keyboard's band);
-/// the row itself is clear, so no glass sits on glass.
+/// The field hosts this row as its input accessory: it moves with the keyboard, 48 pt high
+/// growing to 60 with Dynamic Type, and scrolls sideways. Each key is its own glass capsule on
+/// iOS 26 (a material capsule on iOS 18, on the keyboard's band); the row itself is clear, so
+/// no glass sits on glass.
 struct LedgerSearchKeys: View {
     @Environment(\.searchFieldController) private var field
 
@@ -26,11 +26,9 @@ struct LedgerSearchKeys: View {
     }
 }
 
-/// The keys, in the order drawn.
 nonisolated enum LedgerSearchKey: CaseIterable, Hashable {
     case artist, female, male, parody, group, character, exclude, exact
 
-    /// What the key inserts.
     var text: String {
         if let namespace { namespace.rawValue + ":" } else if self == .exclude { "-" } else { "$" }
     }

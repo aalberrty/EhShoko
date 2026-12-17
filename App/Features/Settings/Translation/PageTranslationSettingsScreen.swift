@@ -3,10 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Settings › Translation (`README.md` section 9.1): where the models of the current choices
-/// stand and their one button, the four choices, the switch for drawn sound effects, storage,
-/// the private model source, and the credits. There is no switch for translation itself here:
-/// it is pressed in the reader.
+/// There is no switch for translation itself here: it is pressed in the reader.
 ///
 /// Opening it reads nothing from disk on the main actor: the model asks the store to look at
 /// its folder, which it does elsewhere, and the figures are a static table.
@@ -49,11 +46,6 @@ struct PageTranslationSettingsScreen: View {
             }
         } header: {
             Text(Strings.models).settingsSectionHeader()
-        } footer: {
-            // Why Repaint artwork reads "Off" although a repaint model is chosen.
-            if let translator = model.translatorKeepingRepaintOff {
-                Text(translator.repaintOffText).settingsFootnote()
-            }
         }
         .settingsRow()
     }
@@ -75,8 +67,7 @@ struct PageTranslationSettingsScreen: View {
 }
 
 extension PageTranslationSettingsModel {
-    /// The screen's model; in debug builds launched with `-PageTranslationSample`, one over the
-    /// sample store.
+    /// In debug builds launched with `-PageTranslationSample`, a model over the sample store.
     static func forScreen() -> PageTranslationSettingsModel {
         #if DEBUG
         if let model = PageTranslationSample.makeModel() { return model }
@@ -85,15 +76,14 @@ extension PageTranslationSettingsModel {
     }
 }
 
-/// The first card: "Japanese → 简体中文, on this iPhone", where the current models stand, the one
-/// button (Download with the size, Pause, Resume or Try again), and under it what the current
-/// detector and reader read together on the test pages, as the switch for sound effects has
-/// them read.
+/// Where the current models stand, their one button (Download with the size, Pause, Resume or
+/// Try again), and under it what the current detector and reader read together on the test
+/// pages, as the switch for sound effects has them read.
 private struct PageTranslationTopCard: View {
     let model: PageTranslationSettingsModel
 
     @Environment(\.look) private var look
-    /// The title colour on the tint: black on Wall's white tint in dark mode.
+    /// Black on Wall's white tint in dark mode.
     @Environment(\.onTint) private var onTint
 
     var body: some View {
@@ -148,8 +138,6 @@ private struct PageTranslationTopCard: View {
     }
 }
 
-/// Models on this device with the total and a Delete for each (swipe) and for all; the
-/// translated pages with their size and Clear.
 private struct PageTranslationStorageSection: View {
     let model: PageTranslationSettingsModel
 
@@ -232,9 +220,9 @@ private struct PageTranslationStorageSection: View {
     }
 }
 
-/// The private store's address and access token (`README.md` section 5.6). Optional: what
-/// is missing shows in the row (an address that cannot be a store, no token) and, when no
-/// source offers the models at all, on the top card. The token is never shown back.
+/// Optional: what is missing shows in the row (an address that cannot be a store, no token)
+/// and, when no source offers the models at all, on the top card. The token is never shown
+/// back.
 private struct PageTranslationSourceSection: View {
     @Bindable var model: PageTranslationSettingsModel
 

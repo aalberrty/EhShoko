@@ -1,13 +1,12 @@
 import EhCore
-import Kingfisher
+import EhModels
 import SwiftUI
 
-/// What the card stands on (`wall.md` section 4): the ground, and over its top a still mesh of
+/// What the card stands on: the ground, and over its top a still mesh of
 /// the cover's colours that fades into it. Until the colours are known it is the ground alone.
 /// Content, not glass, and it never moves: the panel scrolls over it.
 struct WallGalleryBackdrop: View, Equatable {
     let palette: CoverPalette?
-    /// How far down the colours reach.
     let height: CGFloat
     let ground: Color
 
@@ -46,7 +45,7 @@ struct WallGalleryBackdrop: View, Equatable {
             + middle.map { color($0, opacity: 0) }
     }
 
-    private static func color(_ rgb: CoverPalette.RGB, opacity: Double) -> Color {
+    private static func color(_ rgb: RGBColor, opacity: Double) -> Color {
         Color(.sRGB, red: rgb.red, green: rgb.green, blue: rgb.blue, opacity: opacity)
     }
 }
@@ -116,16 +115,11 @@ struct WallGalleryCover: View {
 
 /// Takes a cover's palette from the bitmap `CoverImage` shows, away from the main actor.
 nonisolated enum WallCoverPalette {
-    /// The palette of the cover at `url`. The options are `CoverImage`'s, so this finds the
-    /// cover's one decoded bitmap in the cache, or joins the load the cover view started:
+    /// The palette of the cover at `url`, from the cover view's load when it is still running:
     /// nothing is decoded a second time.
     static func load(_ url: URL) async -> CoverPalette? {
-        let options: KingfisherOptionsInfo = [.processor(CoverProcessor.shared), .cacheOriginalImage, .cacheMemoryOnly]
-        guard let result = try? await KingfisherManager.shared.retrieveImage(with: url, options: options),
-              !Task.isCancelled,
-              let image = result.image.cgImage
-        else { return nil }
-        return await extract(image)
+        guard case .image(let image) = await CoverLoads.shared.load(url), let bitmap = image.cgImage else { return nil }
+        return await extract(bitmap)
     }
 
     @concurrent

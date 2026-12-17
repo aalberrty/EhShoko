@@ -1,7 +1,7 @@
 import SwiftUI
 
-// The type tokens of `Design/designs/README.md` section 7. Every text uses a Dynamic Type
-// style; the point sizes in the design files are that style's default size.
+// The type tokens. Every text uses a Dynamic Type style; the point sizes given are that style's
+// default size.
 
 nonisolated extension Look {
     /// The face of gallery titles: New York under Ledger, which falls back to the system face

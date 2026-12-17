@@ -33,11 +33,9 @@ struct WallReaderFilmstrip: View {
         reduceMotion ? .opacity : .offset(y: Self.rise).combined(with: .opacity)
     }
 
-    /// Above and below the thumbnails, for their shadow.
     static let shadowRoom: CGFloat = 8
     /// The current thumbnail, which is the tallest (50 pt wide), and the shadow's room.
     private static let height: CGFloat = 70 + shadowRoom * 2
-    /// How far the strip rises as it appears.
     private static let rise: CGFloat = 24
 }
 

@@ -6,15 +6,14 @@ import Foundation
 import Testing
 @testable import EhCore
 
-/// The stages an environment has when none is given: the real ones, which the service's
-/// other tests replace. They are run here because they were once wrong without anyone
-/// calling them: written as default arguments, their closures were miscompiled.
+/// The stages an environment has when none is given: the real ones. They are run here because,
+/// written as default arguments, their closures were miscompiled.
 @Suite struct PageTranslationEnvironmentTests {
     static func environment() async throws -> PageTranslationEnvironment {
         let database = try await TestDatabase.inMemory()
         return PageTranslationEnvironment(
             setup: { nil }, imageData: { _ in Data() },
-            loadPipeline: { _ in throw PageTranslatorError.unavailable(.hyMT2) },
+            loadPipeline: { _ in throw CocoaError(.fileNoSuchFile) },
             writer: PageTranslationResultWriter(database: database, logger: .console()),
             patchStore: PageTranslationPatchStore(directory: URL.temporaryDirectory.appending(path: UUID().uuidString)),
             logger: .console()
@@ -51,7 +50,7 @@ import Testing
         let bitmap = try await environment.decode(TranslationWorld.png(of: 60))
         // White paper and a box of text that is not there: the renderer has nothing to find
         // and still answers with what it drew, which is all this asks of it.
-        let drawing = try await environment.draw(TranslationWorld.storedPage(60), bitmap, nil)
+        let drawing = try await environment.draw(TranslationWorld.storedPage(60), bitmap, nil) { _ in }
         #expect(drawing.patches.count <= 1 && drawing.failedRepaints == 0)
         #expect(drawing.patches.allSatisfy { $0.rect.x1 <= bitmap.width && $0.rect.y1 <= bitmap.height })
     }

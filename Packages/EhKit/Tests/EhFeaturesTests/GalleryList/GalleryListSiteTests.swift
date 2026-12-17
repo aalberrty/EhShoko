@@ -10,8 +10,7 @@ import Testing
 @MainActor @Suite struct GalleryListSiteTests {
     @Test func aListStartsOverOnTheOtherSite() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
+        let model = env.list()
         var screen = ListScreenTask()
         await screen.render(model)
         let trigger = model.loadTrigger
@@ -50,8 +49,7 @@ import Testing
 
     @Test func toplistsStayWhereTheyAre() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.toplists))
-        let model = env.make { GalleryListModel(source: .toplists(.yesterday)) }
+        let model = env.list(.toplists(.yesterday), serving: ListFixture.toplists)
         var screen = ListScreenTask()
         await screen.render(model)
         let trigger = model.loadTrigger
@@ -67,21 +65,18 @@ import Testing
 
     @Test func noNextPageFromTheOtherSite() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         #expect(model.hasNextPage)
 
         env.settings.galleryHost = .exhentai
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(env.transport.requests.count == 1)
     }
 
     @Test func aListThatNeedsASignInSettles() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.watched))
-        let model = env.make { GalleryListModel(source: .watched(keyword: "")) }
+        let model = env.list(.watched(keyword: ""), serving: ListFixture.watched)
         var screen = ListScreenTask()
         await screen.render(model)
         #expect(model.phase == .content)

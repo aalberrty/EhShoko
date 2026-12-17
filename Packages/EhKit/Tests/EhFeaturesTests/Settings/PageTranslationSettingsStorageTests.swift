@@ -1,6 +1,6 @@
 import Dependencies
-import EhCore
-import EhFeatures
+@testable import EhCore
+@testable import EhFeatures
 import EhModels
 import EhTestSupport
 import Foundation
@@ -59,7 +59,7 @@ import Testing
         #expect(model.translatedPagesBytes == 0)
         #expect(!model.isClearingTranslatedPages)
         #expect(!FileManager.default.fileExists(atPath: patch.path(percentEncoded: false)))
-        #expect(try await writer.translatedPageCount(gid: "1", modelSetKey: key) == 0)
+        #expect(try await writer.translatedPageIndices(gid: "1", modelSetKey: key).isEmpty)
     }
 
     // MARK: The private model source
@@ -133,7 +133,7 @@ import Testing
 
         try harness.copyIn([.v4s])
         await model.load()
-        await waitFor("the detector is installed") { harness.store.state(of: .v4s) == .installed }
+        await eventually("the detector is installed") { harness.store.state(of: .v4s) == .installed }
         #expect(model.credits.filter(\.hasLicenceFile).map(\.id) == [.v4s])
 
         await model.showLicence(of: .v4s)
@@ -144,16 +144,13 @@ import Testing
         #expect(model.licence == nil)
     }
 
-    @Test func theNoticesAreLlamaCppsItsPartsAndTheFonts() async {
+    @Test func theNoticesAreTheFonts() async {
         let model = TranslationStoreHarness().makeModel()
         #expect(model.notices.isEmpty)
 
         await model.loadNotices()
 
-        #expect(model.notices.first == .llama)
-        let parts = Array(model.notices.dropFirst().prefix(PageTranslationNotice.llamaParts.count))
-        #expect(parts == PageTranslationNotice.llamaParts)
-        let fonts = model.notices.dropFirst(1 + parts.count)
+        let fonts = model.notices
         #expect(fonts.map(\.name) == ["Noto Sans SC", "Noto Serif SC", "EhShoko Kai"])
         for font in fonts {
             #expect(font.copyright?.hasPrefix("Copyright") == true)

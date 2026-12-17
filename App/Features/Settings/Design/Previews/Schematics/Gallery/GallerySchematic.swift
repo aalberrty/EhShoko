@@ -1,7 +1,6 @@
 import EhModels
 import SwiftUI
 
-/// The gallery pages, each with the dock its bottom actions are shown in.
 nonisolated enum GallerySchematic {
     static func draw(_ canvas: SchematicCanvas, _ style: DesignStyle) {
         switch style {
@@ -11,10 +10,8 @@ nonisolated enum GallerySchematic {
         }
     }
 
-    /// What the dock's trailing button shows.
     enum Trailing { case comment, more }
 
-    /// The dock: a round button, the prominent pill in the tint, and a round trailing button.
     static func dock(_ canvas: SchematicCanvas, trailing: Trailing = .comment) {
         let palette = canvas.palette
         canvas.fade(from: 124)
@@ -34,8 +31,6 @@ nonisolated enum GallerySchematic {
         }
     }
 
-    /// The round back button and the capsule of trailing buttons at the top of Shelf's and
-    /// Ledger's pages.
     static func topButtons(_ canvas: SchematicCanvas) {
         canvas.circle(6, 7, 11, canvas.palette.fill)
         canvas.box(72, 7, 22, 11, canvas.palette.fill, 5.5)

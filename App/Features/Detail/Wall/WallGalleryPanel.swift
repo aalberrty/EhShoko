@@ -3,7 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The card's panel (`wall.md` section 4): rounded at its top, on the ground, scrolling up
+/// The card's panel: rounded at its top, on the ground, scrolling up
 /// over the cover. A grabber, the title, the credit, a line of facts, then the page: five
 /// round actions, the tags, the previews and the other title.
 ///
@@ -19,7 +19,7 @@ struct WallGalleryPanel: View {
 
     var body: some View {
         // Parsed by the model, the list's title before the first frame.
-        let titles = WallGalleryTitles(model.titles.shown(prefersJapanese: settings.displaysJapaneseTitle))
+        let title = model.titles.shown(prefersJapanese: settings.displaysJapaneseTitle)
         VStack(alignment: .leading, spacing: 0) {
             if metrics.showsGrabber {
                 Capsule()
@@ -30,8 +30,8 @@ struct WallGalleryPanel: View {
                     .padding(.bottom, 12)
                     .accessibilityHidden(true)
             }
-            WallGalleryHeading(model: model, metrics: metrics, titles: titles, actions: actions)
-            WallGallerySections(model: model, metrics: metrics, otherTitle: titles.other, actions: actions)
+            WallGalleryHeading(model: model, metrics: metrics, title: title, actions: actions)
+            WallGallerySections(model: model, metrics: metrics, otherTitle: title.other, actions: actions)
         }
         .padding(.horizontal, metrics.margin)
         .padding(.top, metrics.showsGrabber ? 0 : 16)
@@ -53,7 +53,7 @@ struct WallGalleryPanel: View {
 private struct WallGalleryHeading: View {
     let model: GalleryDetailModel
     let metrics: WallGalleryMetrics
-    let titles: WallGalleryTitles
+    let title: ShownGalleryTitle
     let actions: WallGalleryPanelActions
 
     @Environment(\.look) private var look
@@ -61,7 +61,7 @@ private struct WallGalleryHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(titles.heading)
+            Text(title.parsed.core)
                 .font(metrics.titleFont)
                 .lookTitleDesign()
                 .foregroundStyle(look.label)
@@ -70,13 +70,17 @@ private struct WallGalleryHeading: View {
                 .accessibilityAddTraits(.isHeader)
                 // A long press copies either title: the other one is at the panel's foot.
                 .contextMenu {
-                    Button(titles.shown, systemImage: "doc.on.doc") { actions.copy(titles.shown) }
-                    if let other = titles.other {
+                    Button(title.full, systemImage: "doc.on.doc") { actions.copy(title.full) }
+                    if let other = title.other {
                         Button(other, systemImage: "doc.on.doc") { actions.copy(other) }
                     }
                 }
-            if let credit = titles.credit {
-                WallGalleryCredit(model: model, titles: titles, credit: credit, search: actions.search)
+            if let credit = title.parsed.dottedCredit {
+                GalleryCredit(model: model, title: title, search: actions.search) {
+                    creditLabel(credit)
+                }
+                .menuOrder(.fixed)
+                .hitAreaOutsetReturned()
             }
             WallGalleryFacts(
                 facts: WallGalleryFacts.Values(
@@ -95,46 +99,8 @@ private struct WallGalleryHeading: View {
             .equatable()
         }
     }
-}
 
-/// The credit with a small chevron. A tap searches the one name it holds; with several, it
-/// offers each.
-private struct WallGalleryCredit: View {
-    let model: GalleryDetailModel
-    let titles: WallGalleryTitles
-    let credit: String
-    let search: (String) -> Void
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Group {
-            if titles.creditHasSeveralNames {
-                Menu {
-                    // Built when the menu opens.
-                    ForEach(searches) { target in
-                        Button(L10n.Localizable.List.Action.searchArtist(target.name), systemImage: target.systemImage) {
-                            search(target.keyword)
-                        }
-                    }
-                } label: {
-                    label
-                }
-                .menuStyle(.button)
-                .menuOrder(.fixed)
-            } else {
-                Button {
-                    if let target = searches.first { search(target.keyword) }
-                } label: {
-                    label
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .hitAreaOutsetReturned()
-    }
-
-    private var label: some View {
+    private func creditLabel(_ credit: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
             Text(credit)
                 .font(.subheadline.weight(.semibold))
@@ -147,10 +113,6 @@ private struct WallGalleryCredit: View {
                 .accessibilityHidden(true)
         }
         .hitAreaOutset()
-    }
-
-    private var searches: [GalleryCreditSearch] {
-        titles.creditSearches(in: model.gallery, tags: model.tagRows.map(\.tag))
     }
 }
 
@@ -244,7 +206,6 @@ private struct WallGalleryFacts: View, Equatable {
         return value + ", " + Self.votes(count)
     }
 
-    /// "1 vote", "318 votes".
     private static func votes(_ count: Int) -> String {
         count == 1 ? L10n.Localizable.Gallery.Figure.vote(count) : L10n.Localizable.Gallery.Figure.votes(count)
     }
@@ -264,7 +225,7 @@ private struct WallGallerySections: View {
                 .padding(.top, Tokens.Spacing.xxLarge)
         } else if model.detail != nil {
             if let failure = model.loadingState.failed {
-                ListOfflineBanner(form: .line(banner(for: failure)), retry: model.refetch)
+                ListOfflineBanner(form: .line(failure.savedPageNotice), retry: model.refetch)
                     .padding(.top, 14)
             }
             WallGalleryActions(model: model, metrics: metrics, signIn: actions.signIn)
@@ -278,10 +239,6 @@ private struct WallGallerySections: View {
             WallGalleryPlaceholder(metrics: metrics)
                 .padding(.top, 16)
         }
-    }
-
-    private func banner(for failure: AppError) -> String {
-        failure == .networkingFailed ? L10n.Localizable.Gallery.offline : failure.headline ?? L10n.Localizable.Gallery.offline
     }
 }
 
@@ -349,18 +306,16 @@ private struct WallGalleryOtherTitle: View {
 }
 
 /// The page could not be loaded and nothing is stored: what went wrong, under the heading,
-/// with Retry where trying again can help. It scrolls with the panel, so its button is a
-/// fill, not glass.
+/// with Retry where trying again can help.
 private struct WallGalleryFailure: View {
     let error: AppError
     let retry: (() -> Void)?
 
     @Environment(\.look) private var look
-    @Environment(\.onTint) private var onTint
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.medium) {
-            Image(systemName: error.symbol.rawValue)
+            Image(systemName: error.symbol)
                 .font(.largeTitle)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(look.tertiaryLabel)
@@ -378,19 +333,30 @@ private struct WallGalleryFailure: View {
             }
             .multilineTextAlignment(.center)
             if let retry {
-                Button(action: retry) {
-                    Text(L10n.Localizable.ErrorView.Button.retry)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(onTint)
-                        .padding(.horizontal, Tokens.Spacing.xLarge)
-                        .frame(minHeight: 36)
-                        .background(.tint, in: .capsule)
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.plain)
+                WallRetryButton(retry: retry)
                 .padding(.top, Tokens.Spacing.xSmall)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// A fill, not glass: it scrolls with the panel, or is on a sheet that is glass itself.
+struct WallRetryButton: View {
+    let retry: () -> Void
+
+    @Environment(\.onTint) private var onTint
+
+    var body: some View {
+        Button(action: retry) {
+            Text(L10n.Localizable.ErrorView.Button.retry)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(onTint)
+                .padding(.horizontal, Tokens.Spacing.xLarge)
+                .frame(minHeight: 36)
+                .background(.tint, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
     }
 }

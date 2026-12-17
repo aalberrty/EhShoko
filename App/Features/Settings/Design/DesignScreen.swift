@@ -3,12 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Settings › Experience (`settings.md`, "The Experience screen"): the current choices with
-/// three pictures of them and the presets as chips; Look (colours and type, theme, accent);
-/// and one row per page, each pushing that page's options.
-///
-/// Every change applies at once, behind the sheet. The screen is still: its previews draw
-/// again only when a choice, the look, the theme or the accent changes.
+/// Every change applies at once, behind the sheet. The screen is still: its previews draw again
+/// only when a choice, the look, the theme or the accent changes.
 struct DesignScreen: View {
     var body: some View {
         List {
@@ -19,14 +15,9 @@ struct DesignScreen: View {
         .settingsFormStyle()
         .navigationTitle(L10n.Localizable.Settings.design)
         .navigationBarTitleDisplayMode(.inline)
-        #if DEBUG
-        .settingsProbe()
-        #endif
     }
 }
 
-/// "Your experience": the state, what it is, three pictures of it, and the chips that apply a
-/// preset or bring the remembered mix back.
 private struct DesignSummaryCard: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
@@ -51,7 +42,10 @@ private struct DesignSummaryCard: View {
                         .foregroundStyle(look.secondaryLabel)
                 }
                 .accessibilityElement(children: .combine)
-                DesignPictures(choices: choices)
+                DesignPictures(choices: choices, width: 66, height: 106)
+                    // Beyond this size the captions break inside their words; the row above
+                    // says the same in full.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 DesignPresetChips(choices: choices, remembered: settings.designCustom)
             }
             .padding(.vertical, Tokens.Spacing.small)
@@ -60,12 +54,14 @@ private struct DesignSummaryCard: View {
     }
 }
 
-/// The first screen, the gallery page and the reader of a set of choices, side by side.
-private struct DesignPictures: View {
+/// The first screen, a gallery and the reader as the choices draw them, with their names.
+struct DesignPictures: View {
     let choices: DesignChoices
+    let width: CGFloat
+    let height: CGFloat
+    var captionWeight = Font.Weight.regular
 
     @Environment(\.look) private var look
-    private static let size = CGSize(width: 66, height: 106)
 
     var body: some View {
         HStack(alignment: .top, spacing: Tokens.Spacing.medium) {
@@ -79,17 +75,14 @@ private struct DesignPictures: View {
     private func picture(_ subject: DesignPreview.Subject, caption: String) -> some View {
         VStack(spacing: Tokens.Spacing.xSmall) {
             DesignPreview(subject)
-                .frame(width: Self.size.width, height: Self.size.height)
+                .frame(width: width, height: height)
             Text(caption)
-                .font(.caption2)
-                // A caption under a picture of fixed width: beyond this size its words break
-                // in the middle. The row above says the same in full.
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .font(.caption2.weight(captionWeight))
                 .foregroundStyle(look.secondaryLabel)
                 .multilineTextAlignment(.center)
                 .accessibilityHidden(true)
         }
-        .frame(minWidth: Self.size.width)
+        .frame(minWidth: width)
         // One element, the picture's, over the caption too: hidden text outside every element
         // is what the accessibility audit reports as "potentially inaccessible text".
         .accessibilityElement(children: .combine)
@@ -97,7 +90,7 @@ private struct DesignPictures: View {
 }
 
 /// Shelf, Wall, Ledger and, when a mix is current or remembered, Custom. The current preset is
-/// filled with the tint; Custom is outlined in it. A tap applies at once.
+/// filled with the tint; Custom is outlined in it.
 private struct DesignPresetChips: View {
     let choices: DesignChoices
     let remembered: DesignChoices?

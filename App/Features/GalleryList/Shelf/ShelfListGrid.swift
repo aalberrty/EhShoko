@@ -2,27 +2,27 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Two or three columns, on a container 700 pt wide or more (`shelf.md` section 3): a lazy grid
-/// of the same rows, which keep their form. Shelf has no swipe actions, so a grid loses nothing.
+/// Two or three columns, on a container 700 pt wide or more: a lazy grid of the same rows,
+/// which keep their form. Shelf has no swipe actions, so a grid loses nothing.
 ///
-/// The grid holds the rows, and they are its own items, not a section's content: a lazy grid
-/// whose cells are a `Section`'s content builds rows at twice the scroll offset while a
-/// finger scrolls it, cells nobody sees that are built once more when their turn comes. The
-/// header, the filter line and the offline banner stand before the grid and the footer row
-/// after it, in the stack around it.
+/// The rows are the grid's own items, not a section's content: a lazy grid whose cells are a
+/// `Section`'s content builds rows at twice the scroll offset while a finger scrolls it, cells
+/// nobody sees that are built once more when their turn comes. The header, the filter line and
+/// the offline banner stand before the grid and the footer row after it, in the stack around it.
 ///
-/// Toplists' pages keep the form all lists had (`numbered`): one grid whose sections are the
-/// pages, each under its divider, with the header, the filter line and the footer row as
-/// sections of their own; its cells are built ahead as described. The dividers have to be
-/// among the grid's rows, and as headers of sections that hold nothing, with the cells as
-/// the grid's items, the grid on iOS 18 ends before its last row.
+/// Toplists' pages (`numbered`) are one grid whose sections are the pages, each under its
+/// divider, with the header, the filter line and the footer row as sections of their own, so
+/// its cells are built ahead as described. The dividers have to be among the grid's rows: as
+/// headers of sections that hold nothing, with the cells as the grid's items, the grid on iOS 18
+/// ends before its last row.
 struct ShelfListGrid<Header: View>: View {
     let input: ListDesignInput
     let header: Header
     let style: ShelfRowStyle
     let columns: Int
     let headerLine: ListPrimaryControl?
-    let prefetcher: ListCoverPrefetcher
+    let prefetcher: ListPrefetcher
+    @State private var end = ListEndWatch()
 
     @Environment(\.openGallery) private var openGallery
     @Environment(\.look) private var look
@@ -43,6 +43,9 @@ struct ShelfListGrid<Header: View>: View {
         }
         .background(look.background)
         .refreshable { await feed.refresh() }
+        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
+            if end.isReached(geometry) { feed.loadNextPageAhead() }
+        }
         .onChange(of: ListEntriesKey(entries), initial: true) { prefetcher.update(entries) }
     }
 
@@ -60,7 +63,6 @@ struct ShelfListGrid<Header: View>: View {
         }
     }
 
-    /// Every list but Toplists with its pages: the rows alone in the grid.
     private func plain(_ entries: [GalleryEntry], phase: ListFeed.Phase) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // A child of the scroll view's content itself, so a first screen's scroll to its
@@ -92,7 +94,7 @@ struct ShelfListGrid<Header: View>: View {
         }
     }
 
-    /// Toplists' pages, in the form all lists had: sections of one grid.
+    /// Toplists' pages: sections of one grid.
     private func numbered(_ pages: RankedPages) -> some View {
         LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 0) {
             Section {} header: { header }
@@ -105,7 +107,7 @@ struct ShelfListGrid<Header: View>: View {
                 Section {
                     rankedCells(page.rows)
                 } header: {
-                    ShelfListPageDivider(page: page.number)
+                    ListPageDivider(page: page.number)
                         .padding(ShelfListLayout.dividerInsets)
                 }
             }
@@ -115,10 +117,9 @@ struct ShelfListGrid<Header: View>: View {
         }
     }
 
-    /// The least the footer of a phase is high.
     private static func footerMinimum(_ phase: ListFeed.Phase) -> CGFloat {
         switch phase {
-        case .content: ShelfListFooterRow.minimumHeight
+        case .content: ListFooter.minimumHeight
         case .signedOut, .empty, .failed: ShelfListLayout.stateHeight
         case .loading: 0
         }
@@ -135,11 +136,10 @@ struct ShelfListGrid<Header: View>: View {
     private func footer(phase: ListFeed.Phase) -> some View {
         switch phase {
         case .content:
-            ShelfListFooterRow(footer: input.feed.footer, retry: input.feed.retryNextPage)
-                .loadsNextPage(of: input.feed)
+            ListFooter(feed: input.feed)
         case .signedOut, .empty, .failed:
             // Under a header, in the scroll view: its buttons are filled, not glass.
-            ShelfListState(input: input)
+            ListPhaseState(input: input)
                 .statusActionForm(.filled)
                 .frame(maxWidth: .infinity, minHeight: ShelfListLayout.stateHeight)
         case .loading:

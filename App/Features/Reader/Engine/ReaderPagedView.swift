@@ -4,9 +4,9 @@ import UIKit
 /// The horizontal reading modes: a paging scroll view that shows one spread at a time and keeps
 /// the neighbouring spreads ready on either side.
 ///
-/// It tiles by hand instead of using a collection view. Only three or four spread views ever
-/// exist, and placing them is a few lines of arithmetic that can be redone in one step when the
-/// size, the direction or the page layout changes, which is what keeps rotation from jumping.
+/// It tiles by hand instead of using a collection view. Only three or four spread views ever exist,
+/// and placing them is a few lines of arithmetic that can be redone in one step when the size,
+/// direction or page layout changes, which keeps rotation from jumping.
 final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentView {
     weak var host: ReaderContentHost?
 
@@ -77,7 +77,6 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         }
     }
 
-    /// Going to a page leaves a trailer that has a slot of its own, also for the last page.
     func scroll(toPage page: Int, animated: Bool) {
         scroll(toSpread: spreads.spreadIndex(forPage: page), animated: animated)
     }
@@ -109,8 +108,8 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         UIView.performWithoutAnimation { layoutPages(in: view) }
     }
 
-    /// Only a spread zooms. The trailer has no spread view under it, alone or beside the last
-    /// page, so a double tap on it finds nothing here.
+    /// Only a spread zooms: the trailer has no spread view under it, so a double tap on it finds
+    /// nothing here.
     func toggleZoom(at point: CGPoint) {
         guard let view = tiled.values.first(where: { $0.frame.contains(point) }) else { return }
         view.toggleZoom(at: convert(point, to: view), configuration: configuration)
@@ -246,9 +245,9 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         placeTrailer()
     }
 
-    /// Puts the trailer's view in its place while that place is among the tiled slots, and
-    /// takes it out otherwise. Until its content exists the host is asked for it here, and
-    /// may answer that this is not the moment (`ReaderContentHost.trailerView`).
+    /// Puts the trailer's view in its place while that place is among the tiled slots, and takes it
+    /// out otherwise. Until its content exists the host is asked for it here, and may answer that
+    /// this is not the moment.
     private func placeTrailer() {
         guard let tiledSlots, let index = spreads.trailerSlot, tiledSlots.contains(slot(forSpread: index)),
               let frame = trailerFrame
@@ -283,8 +282,8 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         view.layoutPages(aspectRatios: view.pageViews.map { host?.aspectRatio(forPage: $0.page) })
     }
 
-    /// A page is decoded for the part of the viewport it can fill, one of `columns`; zoomed
-    /// in, for up to three times that (the pixel budget of the target still applies).
+    /// A page is decoded for the part of the viewport it can fill, one of `columns`; zoomed in, for
+    /// up to three times that (the target's pixel budget still applies).
     private func decodeRequest(columns: Int, zoomed: Bool) -> ReaderDecodeRequest {
         let box = CGSize(width: viewportSize.width / CGFloat(max(columns, 1)), height: viewportSize.height)
         let zoom = zoomed ? min(configuration.sanitizedMaximumZoomScale, 3) : 1

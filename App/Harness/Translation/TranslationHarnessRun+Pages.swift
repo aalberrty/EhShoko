@@ -25,7 +25,7 @@ extension TranslationHarnessRun {
         let store = try await waitForStore()
         let options = options
         let setup = try await MainActor.run { try TranslationHarnessEnvironment.setup(options, store: store) }
-        result.setup = Self.record(of: setup, options: options)
+        result.setup = Self.record(of: setup)
         let cache = try await TranslationHarnessCache.open(keeping: options.keepsCache, droppingPatches: options.dropsPatches)
         return Ground(setup: setup, cache: cache)
     }
@@ -141,7 +141,7 @@ extension TranslationHarnessRun {
             endedAtS: TranslationHarnessCalls.milliseconds(final.at - start) / 1_000, event: final.event,
             calls: taken.tallies, memory: sampler.takeWindow(), thermal: thermal.harnessName, recorded: taken.text
         )
-        if !taken.languageModel.isEmpty { record.languageModel = taken.languageModel }
+        record.balloonsAtS = final.balloonsAt.map { TranslationHarnessCalls.milliseconds($0 - start) / 1_000 }
         if case let .translated(overlay) = final.event.status {
             record.patchFileSHA256 = await Self.sha256(of: overlay.patchFile)
         }
@@ -165,27 +165,36 @@ extension TranslationHarnessRun {
         return nil
     }
 
+    /// Reads the file eight megabytes at a time, each piece freed before the next, so a model
+    /// file never sits in memory while a run measures it.
     @concurrent
     static func sha256(of file: URL) async -> String? {
-        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        guard let input = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? input.close() }
+        var hasher = SHA256()
+        while true {
+            let more = try? autoreleasepool { () throws -> Bool in
+                guard let data = try input.read(upToCount: 8 << 20), !data.isEmpty else { return false }
+                hasher.update(data: data)
+                return true
+            }
+            guard let more else { return nil }
+            if !more { break }
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    nonisolated static func record(
-        of setup: PageTranslationSetup, options: TranslationHarnessOptions
-    ) -> TranslationHarnessResult.Setup {
+    nonisolated static func record(of setup: PageTranslationSetup) -> TranslationHarnessResult.Setup {
         let pipeline = setup.pipeline
         let set = setup.modelSet
         return TranslationHarnessResult.Setup(
             modelSetKey: set.key, detector: set.detector.rawValue, reader: set.reader.rawValue,
             translator: set.translator.rawValue, translatesSoundEffects: set.translatesSoundEffects,
-            readsSoundEffects: set.readsSoundEffects, translatorFile: options.modelFile, repaint: setup.repaint.key,
+            readsSoundEffects: set.readsSoundEffects, repaint: setup.repaint.key,
             detectorUnits: pipeline?.detectorUnits?.harnessName ?? "preferred",
             readerUnits: pipeline?.readerUnits?.harnessName ?? "preferred",
-            translatorUnits: set.translator.engine == .languageModel
-                ? "llama.cpp" : pipeline?.translatorUnits?.harnessName ?? "preferred",
-            repaintUnits: setup.repaintUnits.harnessName, contextLength: options.contextLength,
-            contextLengthApplied: options.contextLength != nil && TranslationHarnessLanguageModel.appliesContextLength
+            translatorUnits: pipeline?.translatorUnits?.harnessName ?? "preferred",
+            repaintUnits: setup.repaintUnits.harnessName
         )
     }
 }

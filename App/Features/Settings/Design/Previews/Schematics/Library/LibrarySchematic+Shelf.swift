@@ -1,8 +1,6 @@
 import SwiftUI
 
 nonisolated extension LibrarySchematic {
-    /// Shelf's library: a title, a segmented bar, a filled "All" chip and two folder chips, each
-    /// with its count, a sort line, and Shelf's rows with their folder under each.
     static func shelf(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         canvas.box(6, 12, 34, 7, palette.label, 1.5)

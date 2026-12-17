@@ -74,31 +74,15 @@ import Testing
         #expect(try await writer.translation(gid: "1", pageIndex: 1, modelSetKey: Self.modelSet) != nil)
         #expect(try await writer.translation(gid: "1", pageIndex: 3, modelSetKey: Self.modelSet) == nil)
         #expect(try await writer.translatedPageIndices(gid: "1", modelSetKey: Self.modelSet) == [1, 2, 4])
-        #expect(try await writer.translatedPageCount(gid: "1", modelSetKey: Self.modelSet) == 3)
-        #expect(try await writer.translatedPageCount(gid: "1", modelSetKey: Self.otherModelSet) == 1)
-        #expect(try await writer.translatedPageCount(gid: "2", modelSetKey: Self.modelSet) == 0)
+        #expect(try await writer.translatedPageIndices(gid: "1", modelSetKey: Self.otherModelSet) == [3])
+        #expect(try await writer.translatedPageIndices(gid: "2", modelSetKey: Self.modelSet).isEmpty)
 
         // While the batch is being written, and after.
         await writer.flush()
         #expect(try await writer.translatedPageIndices(gid: "1", modelSetKey: Self.modelSet) == [1, 2, 4])
         await writer.waitUntilWritten()
-        #expect(try await writer.translatedPageCount(gid: "1", modelSetKey: Self.modelSet) == 3)
+        #expect(try await writer.translatedPageIndices(gid: "1", modelSetKey: Self.modelSet) == [1, 2, 4])
         #expect(try await writer.translation(gid: "1", pageIndex: 2, modelSetKey: Self.modelSet) == queued)
-    }
-
-    @Test func deletingAGalleryForgetsItsQueuedResults() async throws {
-        let database = try await TestDatabase.inMemory()
-        try await database.savePageTranslations([Self.page(gid: "1", index: 1), Self.page(gid: "2", index: 1)])
-        let writer = Self.writer(database)
-        await writer.add(Self.page(gid: "1", index: 2))
-        await writer.add(Self.page(gid: "2", index: 2))
-
-        await writer.deleteTranslations(gid: "1")
-        #expect(try await writer.translatedPageCount(gid: "1", modelSetKey: Self.modelSet) == 0)
-        await writer.flush()
-        await writer.waitUntilWritten()
-        #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.modelSet) == 0)
-        #expect(try await database.translatedPageIndices(gid: "2", modelSetKey: Self.modelSet) == [1, 2])
     }
 
     @Test func aDeleteIsNotOvertakenByAnEarlierSave() async throws {
@@ -106,7 +90,7 @@ import Testing
         let writer = Self.writer(database)
         await writer.add(Self.page(gid: "1", index: 1))
         await writer.flush()
-        await writer.deleteTranslations(gid: "1")
+        await writer.removeExpired(keepingModelSetKey: Self.otherModelSet)
         await writer.waitUntilWritten()
         #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.modelSet) == 0)
         #expect(await writer.writeCount == 2)
@@ -117,7 +101,7 @@ import Testing
         let writer = Self.writer(database)
         await writer.add(Self.page(gid: "1", index: 1))
         await writer.discardUnwritten()
-        #expect(try await writer.translatedPageCount(gid: "1", modelSetKey: Self.modelSet) == 0)
+        #expect(try await writer.translatedPageIndices(gid: "1", modelSetKey: Self.modelSet).isEmpty)
         await writer.flush()
         await writer.waitUntilWritten()
         #expect(await writer.writeCount == 0)
@@ -157,7 +141,7 @@ import Testing
 
         try await writer.removeAll(patchStore: patches)
 
-        #expect(try await writer.translatedPageCount(gid: "2", modelSetKey: Self.modelSet) == 0)
+        #expect(try await writer.translatedPageIndices(gid: "2", modelSetKey: Self.modelSet).isEmpty)
         await writer.flush()
         await writer.waitUntilWritten()
         #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.modelSet) == 0)
@@ -189,7 +173,7 @@ import Testing
         await writer.add(Self.page(gid: "3", index: 2, modelSet: Self.otherModelSet, createdAt: recent))
 
         await writer.removeExpired(keepingModelSetKey: Self.modelSet, now: now)
-        #expect(try await writer.translatedPageCount(gid: "3", modelSetKey: Self.otherModelSet) == 0)
+        #expect(try await writer.translatedPageIndices(gid: "3", modelSetKey: Self.otherModelSet).isEmpty)
         await writer.waitUntilWritten()
         #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.modelSet) == 0)
         #expect(try await database.pageTranslationCount(gid: "2", modelSetKey: Self.otherModelSet) == 0)

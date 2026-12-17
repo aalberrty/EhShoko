@@ -1,8 +1,7 @@
 import EhModels
 import SwiftUI
 
-/// The three presets as small still tiles under the stage. The one playing has a grey ring;
-/// the selected one has the tint's ring and a check instead. A tap selects a preset.
+/// The one playing has a grey ring; the selected one has the tint's ring and a check instead.
 ///
 /// Compared without its action, so the stage's beats, which run through it every two
 /// seconds, draw the tiles again only when the preset playing or the selection changes.
@@ -35,7 +34,6 @@ private struct StageTile: View {
     let action: () -> Void
 
     @Environment(\.look) private var look
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let gap: CGFloat = 3
     private static let ringWidth: CGFloat = 2
@@ -55,11 +53,7 @@ private struct StageTile: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(style.localizedName))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .designChoice(isSelected: isSelected, label: style.localizedName)
     }
 
     private var playingRing: some View {

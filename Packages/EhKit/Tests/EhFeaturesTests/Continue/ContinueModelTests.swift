@@ -1,5 +1,5 @@
 import Dependencies
-import EhDatabase
+@testable import EhDatabase
 @testable import EhFeatures
 import EhModels
 import Foundation
@@ -30,7 +30,7 @@ import Testing
         #expect(model.items.isEmpty && model.first == nil)
 
         let task = Task { await model.observe() }
-        await waitUntil { model.loadingState == .idle }
+        await eventually { model.loadingState == .idle }
         #expect(model.items.map(\.id) == ["1"])
         #expect(model.first == ContinueItem(
             gallery: gallery("1").withOpenDate(10), page: 23, pageCount: 48
@@ -40,16 +40,16 @@ import Testing
         // Reading the second gallery puts it first.
         try await env.database.updateReadingProgress(gid: "2", progress: 5)
         try await env.database.recordOpened(gallery("2"), at: Date(timeIntervalSince1970: 30))
-        await waitUntil { model.first?.id == "2" }
+        await eventually { model.first?.id == "2" }
         #expect(model.items.map(\.id) == ["2", "1"])
 
         // Finishing it takes it out: Continue shows the next unfinished gallery.
         try await env.database.updateReadingProgress(gid: "2", progress: 48)
-        await waitUntil { model.items.count == 1 }
+        await eventually { model.items.count == 1 }
         #expect(model.first?.id == "1")
 
         try await env.database.clearHistory()
-        await waitUntil { model.items.isEmpty }
+        await eventually { model.items.isEmpty }
         #expect(model.first == nil)
         #expect(model.loadingState == .idle)
         task.cancel()
@@ -64,14 +64,14 @@ import Testing
         }
         let model = env.make { ContinueModel() }
         let task = Task { await model.observe() }
-        await waitUntil { model.loadingState == .idle }
+        await eventually { model.loadingState == .idle }
         #expect(model.items.count == ContinueModel.defaultLimit)
         #expect(model.first?.id == "12")
         task.cancel()
 
         let small = env.make { ContinueModel(limit: 3) }
         let smallTask = Task { await small.observe() }
-        await waitUntil { small.loadingState == .idle }
+        await eventually { small.loadingState == .idle }
         #expect(small.items.map(\.id) == ["12", "11", "10"])
         smallTask.cancel()
     }
@@ -80,7 +80,7 @@ import Testing
         let env = try ListTestEnvironment()
         let model = env.make { ContinueModel() }
         let task = Task { await model.observe() }
-        await waitUntil { model.loadingState == .idle }
+        await eventually { model.loadingState == .idle }
         #expect(model.items.isEmpty)
         #expect(model.first == nil)
         task.cancel()
@@ -93,12 +93,12 @@ import Testing
         try await open("2", at: 2, page: 4, in: env.database)
         let model = env.make { ContinueModel() }
         let task = Task { await model.observe() }
-        await waitUntil { model.items.count == 2 }
+        await eventually { model.items.count == 2 }
 
         let firstChanged = Flag()
         withObservationTracking { _ = model.first } onChange: { firstChanged.set() }
         try await env.database.updateReadingProgress(gid: "1", progress: 9)
-        await waitUntil { model.items.last?.page == 9 }
+        await eventually { model.items.last?.page == 9 }
         #expect(model.items.last?.page == 9)
         #expect(!firstChanged.value)
         task.cancel()

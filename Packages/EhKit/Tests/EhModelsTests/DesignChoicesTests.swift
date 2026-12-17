@@ -125,10 +125,6 @@ import Testing
         #expect(choices.differences(from: .shelf) == [.bar, .list, .reader, .look])
     }
 
-    @Test func choosableListsEveryPartInOrder() {
-        #expect(DesignPart.choosable == DesignPart.allCases)
-    }
-
     @Test func codableRoundTrip() throws {
         let choices = DesignChoices(
             bar: .command, start: .shelf, list: .ledger, gallery: .wall,

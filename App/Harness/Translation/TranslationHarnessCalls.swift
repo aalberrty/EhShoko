@@ -47,17 +47,9 @@ nonisolated final class TranslationHarnessCalls: Sendable {
         var translations: [Translation] = []
     }
 
-    /// The call under way when `cancelled` was noted, and when the last call returned.
-    struct Cancel: Sendable, Codable, Equatable {
-        var stagesUnderWay: [Stage]
-        var msUntilIdle: Double
-    }
-
     private struct State {
         var tallies: [Stage: Tally] = [:]
         var text = Text()
-        var languageModel: [TranslationHarnessLanguageModel.Page] = []
-        var generations: [TranslationHarnessLanguageModel.Generation] = []
         var underWay: [Int: Stage] = [:]
         var nextCall = 0
         var lastReturn: ContinuousClock.Instant?
@@ -100,29 +92,14 @@ nonisolated final class TranslationHarnessCalls: Sendable {
         state.withLock { update(&$0.text) }
     }
 
-    func record(_ page: TranslationHarnessLanguageModel.Page) {
-        state.withLock { $0.languageModel.append(page) }
-    }
-
-    func record(_ generation: TranslationHarnessLanguageModel.Generation) {
-        state.withLock { $0.generations.append(generation) }
-    }
-
     /// What was counted since the last call, which starts again from nothing.
-    func take() -> (
-        tallies: [String: Tally], text: Text?, languageModel: [TranslationHarnessLanguageModel.Page],
-        generations: [TranslationHarnessLanguageModel.Generation]
-    ) {
+    func take() -> (tallies: [String: Tally], text: Text?) {
         state.withLock { state in
             let tallies = Dictionary(uniqueKeysWithValues: state.tallies.map { ($0.key.rawValue, $0.value) })
             let text = recordsText ? state.text : nil
-            let languageModel = state.languageModel
-            let generations = state.generations
             state.tallies = [:]
             state.text = Text()
-            state.languageModel = []
-            state.generations = []
-            return (tallies, text, languageModel, generations)
+            return (tallies, text)
         }
     }
 
@@ -143,8 +120,7 @@ nonisolated final class TranslationHarnessCalls: Sendable {
     }
 
     static func milliseconds(_ duration: Duration) -> Double {
-        let parts = duration.components
-        return Double(parts.seconds) * 1_000 + Double(parts.attoseconds) / 1e15
+        duration / .milliseconds(1)
     }
 }
 
@@ -153,8 +129,6 @@ nonisolated final class TranslationHarnessCalls: Sendable {
 nonisolated struct TimedDetector: TextDetector {
     let inner: any TextDetector
     let calls: TranslationHarnessCalls
-
-    var choice: TextDetectorChoice { inner.choice }
 
     @concurrent
     func detect(_ page: PageBitmap, in region: PixelRect) async throws -> DetectedText {
@@ -167,8 +141,6 @@ nonisolated struct TimedDetector: TextDetector {
 nonisolated struct TimedReader: TextReader {
     let inner: any TextReader
     let calls: TranslationHarnessCalls
-
-    var choice: TextReaderChoice { inner.choice }
 
     @concurrent
     func read(_ crop: CGImage) async throws -> String {
@@ -184,15 +156,7 @@ nonisolated struct TimedTranslator: PageTranslator {
 
     @concurrent
     func translate(_ lines: [String]) async throws -> [String?] {
-        let results: [String?]
-        if let model = inner as? LanguageModelTranslator {
-            // The same call the translator makes for `translate`, with its requests kept.
-            let page = try await calls.measure(.translate) { try await model.translateRecording(lines) }
-            calls.record(TranslationHarnessLanguageModel.Page(page))
-            results = page.lines
-        } else {
-            results = try await calls.measure(.translate) { try await inner.translate(lines) }
-        }
+        let results = try await calls.measure(.translate) { try await inner.translate(lines) }
         calls.record { $0.translations.append(.init(lines: lines, results: results)) }
         return results
     }

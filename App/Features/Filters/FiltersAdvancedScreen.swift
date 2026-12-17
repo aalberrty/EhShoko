@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The advanced options other than the rating and the page range, pushed from the sheet's
-/// card: what the search looks in, and the account's default filters it skips. Like every
-/// advanced option they apply only while advanced settings are on, and are disabled otherwise.
+/// The advanced options other than the rating and the page range. Like every advanced option
+/// they apply only while advanced settings are on, and are disabled otherwise.
 struct FiltersAdvancedScreen: View {
     @Bindable var model: FiltersModel
 

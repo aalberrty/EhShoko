@@ -32,11 +32,11 @@ import Testing
         }
 
         model.perform(model.content.primary)
-        await waitFor("the detector is being fetched") { harness.isWaiting(.k2xl) }
+        await eventually("the detector is being fetched") { harness.isWaiting(.k2xl) }
         #expect(model.content.secondary == .pause)
 
         model.perform(.pause)
-        await waitFor("the download is paused") {
+        await eventually("the download is paused") {
             if case .paused = harness.store.requiredModelsState { true } else { false }
         }
         #expect(model.content.primary == .resume)

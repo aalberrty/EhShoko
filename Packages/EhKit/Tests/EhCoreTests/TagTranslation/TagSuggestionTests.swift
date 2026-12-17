@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import EhCore
 
-/// Expected orders follow legacy's weight, `namespace.weight * (keyword.count + 1) / text.count`,
+/// Expected orders follow the weight `namespace.weight * (keyword.count + 1) / text.count`,
 /// doubled for a prefix match, summed over the key and the raw value.
 @MainActor
 @Suite struct TagSuggestionTests {
@@ -47,7 +47,7 @@ import Testing
             #expect(keys(suggestions) == ["female:big ass", "female:big breasts"], "\(text)")
             #expect(suggestions.allSatisfy { $0.matchesNamespace })
         }
-        // `temp` has no abbreviation, so legacy treated `temp:` as part of the keyword.
+        // `temp` has no abbreviation, so `temp:` is part of the keyword.
         #expect(await service.suggestions(for: "temp:big").isEmpty)
     }
 
@@ -91,18 +91,5 @@ import Testing
         #expect(TagSuggestionEngine.tokens(of: #"a:"b c" "d e" f:g h"#) == [#"a:"b c""#, #""d e""#, "f:g", "h"])
         #expect(TagSuggestionEngine.keywords(of: "a b c") == ["a b c", "b c", "c"])
         #expect(TagSuggestionEngine.keywords(of: "a$ b c") == ["a$ b c", "b c", "c"])
-    }
-
-    @Test func autoCompleteReplacesTheTypedKeyword() async throws {
-        let service = try await makeService()
-        let text = "search f:big b"
-        let suggestions = await service.suggestions(for: text)
-        let bigBreasts = try #require(suggestions.first {
-            $0.tag.key == "big breasts" && $0.originalKeyword == "f:big b"
-        })
-        #expect(TagSuggestionEngine.autoComplete(bigBreasts, in: text) == #"search f:"big breasts$" "#)
-
-        let chinese = try #require(await service.suggestions(for: "chi").first)
-        #expect(TagSuggestionEngine.autoComplete(chinese, in: "chi") == "l:chinese$ ")
     }
 }

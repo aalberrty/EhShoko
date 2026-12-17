@@ -6,7 +6,7 @@ import SwiftUI
 typealias Category = EhModels.Category
 
 extension Category {
-    /// The category colour from the asset catalog; each host has its own palette.
+    /// Each host has its own palette.
     func color(for host: GalleryHost) -> Color {
         Color("\(host.rawValue)/\(rawValue)")
     }

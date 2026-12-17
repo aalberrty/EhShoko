@@ -9,7 +9,7 @@ import Testing
         let columns = try await database.schemaColumns()
         #expect(Set(columns.keys) == [
             "gallery", "galleryDetail", "galleryState", "galleryPage",
-            "tagTranslation", "searchHistory", "quickSearchWord", "pageTranslation"
+            "tagTranslation", "searchHistory", "quickSearchWord", "pageTranslation", "listPage"
         ])
         #expect(columns["gallery"] == [
             "gid", "token", "title", "rating", "category", "uploader", "pageCount", "postedDate",
@@ -25,6 +25,7 @@ import Testing
         ])
         #expect(columns["searchHistory"] == ["keyword", "lastUsedAt"])
         #expect(columns["quickSearchWord"] == ["id", "name", "content", "position"])
+        #expect(columns["listPage"] == ["list", "request", "page"])
         #expect(columns["galleryDetail"]?.count == 20)
 
         let indexes = try await database.indexNames()

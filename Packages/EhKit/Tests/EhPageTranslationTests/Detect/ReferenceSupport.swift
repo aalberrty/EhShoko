@@ -39,7 +39,7 @@ enum ReferenceSupport {
     static let pagesFolder = "research/mt-spike/ocr/pages"
 
     static func ms(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
+        duration / .milliseconds(1)
     }
 
     static func report(_ line: String) {

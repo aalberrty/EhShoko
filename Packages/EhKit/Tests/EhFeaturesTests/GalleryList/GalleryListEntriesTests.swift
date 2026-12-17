@@ -9,10 +9,7 @@ import Testing
 @Suite struct GalleryListEntriesTests {
     @Test func entriesCarryParsedTitlesAndLanguageCodes() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
 
         let entry = try #require(model.entries.first { $0.gallery.title == "[ROM宅 (ROM)] せめぱん3 (ドラゴンボールGT) [DL版]" })
         #expect(entry.title.core == "せめぱん3")
@@ -81,8 +78,8 @@ import Testing
         #expect(perPage > 0)
         #expect(model.pageStarts == [PageStart(page: 1, index: 0)])
 
-        await model.loadMore()
-        await model.loadMore()
+        await model.loadMore()?.value
+        await model.loadMore()?.value
 
         #expect(model.pageStarts == [
             PageStart(page: 1, index: 0), PageStart(page: 2, index: perPage), PageStart(page: 3, index: 2 * perPage)
@@ -95,13 +92,13 @@ import Testing
         try serveToplists(on: env)
         let model = env.make { GalleryListModel(source: .toplists(.yesterday)) }
         await model.loadIfNeeded()
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.jumpToPage("5"))
         #expect(model.pageStarts.isEmpty)
         await model.loadIfNeeded()
         let perPage = model.entries.count
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.pageStarts == [PageStart(page: 5, index: 0), PageStart(page: 6, index: perPage)])
     }
@@ -113,16 +110,14 @@ import Testing
         let model = env.make { GalleryListModel(source: .toplists(.yesterday)) }
         await model.loadIfNeeded()
 
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.pageStarts == [PageStart(page: 1, index: 0)])
     }
 
     @Test func cursorListsPublishNoPageStarts() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         #expect(model.pageStarts.isEmpty)
     }
 

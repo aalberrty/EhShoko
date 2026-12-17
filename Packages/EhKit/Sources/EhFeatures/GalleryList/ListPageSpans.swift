@@ -13,20 +13,15 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
     public let columns: Int
     public let rowHeight: CGFloat
     public let dividerHeight: CGFloat
-    /// The index of each page's first entry.
     let starts: [Int]
-    /// The top edge of each page's first row.
     let tops: [CGFloat]
-    /// How many entries the pages hold together.
     let entryCount: Int
     /// From the first row's top edge to under the last row.
     public let height: CGFloat
 
-    /// - Parameters:
-    ///   - pages: how many entries each page holds, in order.
-    ///   - columns: how many entries share a row.
-    ///   - rowHeight: from one row's top edge to the next row's.
-    ///   - dividerHeight: the height of what stands above each page but the first.
+    /// `pages` is how many entries each page holds, in order; `rowHeight` runs from one row's
+    /// top edge to the next row's; `dividerHeight` is the height of what stands above each page
+    /// but the first.
     public init(pages: [Int], columns: Int, rowHeight: CGFloat, dividerHeight: CGFloat = 0) {
         self.columns = max(columns, 1)
         self.rowHeight = rowHeight
@@ -51,22 +46,12 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
         height = y
     }
 
-    /// How many pages there are.
-    public var count: Int { starts.count }
-
-    /// How many entries `page` holds.
     public func entries(inPage page: Int) -> Int {
         guard starts.indices.contains(page) else { return 0 }
         return (page + 1 < starts.count ? starts[page + 1] : entryCount) - starts[page]
     }
 
-    /// The top edge of `page`'s first row.
-    public func top(ofPage page: Int) -> CGFloat {
-        guard !tops.isEmpty else { return 0 }
-        return tops[min(max(page, 0), tops.count - 1)]
-    }
-
-    /// How high `page`'s rows are together, without its divider.
+    /// Without its divider.
     public func height(ofPage page: Int) -> CGFloat {
         CGFloat(Self.rows(entries(inPage: page), columns: columns)) * rowHeight
     }
@@ -99,7 +84,7 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
     /// How far beyond the screen's edges a page is drawn: this share of the screen's height,
     /// and `leastReach` at least. Far enough that a page is there before a scroll brings it
     /// on screen, and no further: a page's grid measures its first row when it is made, and
-    /// made much before that row is needed, the work came on top of another row's.
+    /// made much earlier the work would come on top of another row's.
     public static let reachScreens: CGFloat = 0.25
     public static let leastReach: CGFloat = 200
 
@@ -116,7 +101,6 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
         return pages
     }
 
-    /// What a list of pages draws for where its scroll view is.
     public struct Drawn: Equatable, Sendable {
         /// The pages that are drawn; the others are blank space.
         public var pages = IndexSet()
@@ -128,7 +112,6 @@ nonisolated public struct ListPageSpans: Sendable, Equatable {
 
     /// How many screens' heights before the end of the pages reaches the screen's lower edge
     /// the next page is asked for: early enough that someone who scrolls on finds it there.
-    /// The one grid a numbered list had before built its footer about as far ahead.
     public static let leadScreens: CGFloat = 1.5
 
     /// What to draw for a scroll view `height` high that shows the content from each of `tops`

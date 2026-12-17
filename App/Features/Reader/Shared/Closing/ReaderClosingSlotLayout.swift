@@ -7,15 +7,15 @@ import SwiftUI
 /// while Ledger's open sheet has already shortened the slot.
 ///
 /// - Where the slot holds the content, the scroll view is exactly as tall as the content and
-///   centred, so the column is centred in the space above the reserve. It cannot scroll then,
-///   and leaves vertical drags to the engine's strip.
-/// - Otherwise the scroll view fills the slot and the content scrolls inside it, from the
-///   column's top: in landscape, beside the last page, and above Ledger's open sheet the
-///   column does not fit (spike S7, section 8; the owner's default is that it scrolls).
+///   centred, so the column is centred in the space above the reserve. It cannot scroll then, and
+///   leaves vertical drags to the engine's strip.
+/// - Otherwise the scroll view fills the slot and the content scrolls inside it, from the column's
+///   top: in landscape, beside the last page, and above Ledger's open sheet where the column does
+///   not fit.
 ///
-/// The engine measures the page for the vertical strip by proposing a height of 0. The answer
-/// is then the content's own height, which does not depend on the height it is given (spike
-/// S7, rule 3), so the strip's block holds the column and the reserve under it.
+/// The engine measures the page for the vertical strip by proposing a height of 0. The answer is
+/// then the content's own height, which does not depend on the height it is given, so the strip's
+/// block holds the column and the reserve under it.
 struct ReaderClosingSlotLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let content = subviews.first else { return .zero }

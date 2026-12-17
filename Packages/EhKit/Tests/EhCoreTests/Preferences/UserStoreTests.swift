@@ -57,7 +57,7 @@ import Testing
         store.apply(User(displayName: "panda", greeting: Greeting(updateTime: Self.day)))
         store.updateGalleryFunds(galleryPoints: "500", credits: "700")
         #expect(store.galleryPoints == "500" && store.credits == "700")
-        // A later, unrelated update must not overwrite the funds (legacy bug).
+        // A later, unrelated update must not overwrite the funds.
         store.updateFavoriteCategories([1: "Stories"])
         let reloaded = reload(store, storage)
         #expect(reloaded.galleryPoints == "500" && reloaded.credits == "700")

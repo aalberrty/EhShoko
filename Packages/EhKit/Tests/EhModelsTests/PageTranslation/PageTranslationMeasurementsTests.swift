@@ -32,12 +32,17 @@ import Testing
         TextReaderChoice.allCases.map { Subject.pair(detector, $0) }
     }
 
+    private static let checkStages = TextDetectorChoice.allCases.map(CheckPageStage.detector)
+        + TextReaderChoice.allCases.map(CheckPageStage.reader)
+        + TranslatorChoice.allCases.map(CheckPageStage.translator)
+        + RepaintChoice.allCases.map(CheckPageStage.drawing)
+
     private static let subjects: [Subject] = TextDetectorChoice.allCases.map(Subject.detector)
         + TextReaderChoice.allCases.map(Subject.reader)
         + TranslatorChoice.allCases.map(Subject.translator)
         + RepaintChoice.allCases.map(Subject.repaint)
         + pairs
-        + CheckPageStage.allCases.map(Subject.checkPage)
+        + checkStages.map(Subject.checkPage)
         + MeasuredDevice.allCases.map(Subject.device)
 
     private static func expectedRows(_ subject: Subject) -> [Kind] {
@@ -111,7 +116,6 @@ import Testing
             case (.memory, let .megabytes(mb)): mb > 0
             case (.graphicsMemory, let .megabytes(mb)): mb >= 0
             case (.heat, let .coolFor(pages)): pages > 0
-            case (.heat, let .hotFrom(page)): page > 0
             case (_, .tally): Self.totals[figure.kind] != nil
             default: false
             }
@@ -129,12 +133,10 @@ import Testing
         }
     }
 
-    /// What the app reads with the default pair on the 17 pages, as the opt-in tier scored it:
-    /// more with the switch for sound effects on.
     /// The check's reference is a sum of measured stages, never a guess: while one stage of a set
     /// is not measured, the set has none.
     @Test func theCheckPagesReferenceIsTheSumOfMeasuredStages() {
-        for stage in CheckPageStage.allCases {
+        for stage in Self.checkStages {
             #expect(PageTranslationMeasurements.checkPageTime(stage).basis == .phone, "\(stage)")
         }
         let set = PageTranslationModelSet.default

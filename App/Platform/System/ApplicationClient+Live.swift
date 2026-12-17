@@ -10,15 +10,6 @@ extension ApplicationClient: @retroactive DependencyKey {
             guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
             await UIApplication.shared.open(url)
         },
-        alternateIconName: { UIApplication.shared.alternateIconName },
-        setAlternateIconName: { name in
-            do {
-                try await UIApplication.shared.setAlternateIconName(name)
-                return true
-            } catch {
-                return false
-            }
-        },
         setOrientationLock: { lock in AppDelegate.setOrientationLock(lock) },
         isInForeground: { UIApplication.shared.applicationState == .active },
         foregroundChanges: {

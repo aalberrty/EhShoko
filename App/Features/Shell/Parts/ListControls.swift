@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// A list screen's controls (`Design/designs/README.md` section 5.3, item 6). The shared
-// wrapper computes them once per change of its model and performs what is chosen; a list
-// design only places them, in the three standard places:
+// A list screen's controls. The shared wrapper computes them once per change of its model and
+// performs what is chosen; a list design only places them, in the three standard places:
 // - all of them, always, in the More menu of the screen's top bar (`ListMoreMenu` takes
 //   `menu` as it is, and the design adds its own form choices to it);
 // - the primary one where the bar puts it: the command bar's trailing circle, which the
@@ -21,13 +20,7 @@ nonisolated struct ListControls: Equatable, Sendable {
     var primary: ListPrimaryControl?
     /// "Find in this list" was chosen: the design shows the find field above its rows, bound
     /// to `ListFeed.findText`.
-    var isFinding: Bool
-
-    init(menu: ListMenuControls, primary: ListPrimaryControl? = nil, isFinding: Bool = false) {
-        self.menu = menu
-        self.primary = primary
-        self.isFinding = isFinding
-    }
+    var isFinding: Bool = false
 }
 
 nonisolated enum ListPrimaryControl: Equatable, Sendable {
@@ -38,7 +31,7 @@ nonisolated enum ListPrimaryControl: Equatable, Sendable {
     case sort(ListMenuPicker)
 }
 
-/// What a screen puts in the command bar's trailing circle (`wall.md` section 1).
+/// What a screen puts in the command bar's trailing circle.
 nonisolated enum BarControl: Equatable, Sendable {
     /// A button: the filter, with a dot and VoiceOver's value (what it narrows) when it is not
     /// the default; Ledger's paste button.
@@ -80,8 +73,8 @@ extension ListControls {
 ///
 /// A value around the shared models, with no state of its own: reading a property reads the
 /// model's, so a view observes exactly what it reads. The shared wrapper runs the first load;
-/// a design refreshes with `refresh()` and asks for the next page from its footer
-/// (`loadsNextPage(of:)`).
+/// a design refreshes with `refresh()` and asks for the next page a screen before
+/// its end (`loadNextPageAhead()`) and from its footer (`loadsNextPage(of:)`).
 struct ListFeed {
     /// What the list area shows.
     enum Phase: Equatable {
@@ -156,6 +149,11 @@ struct ListFeed {
     /// Retry of the failed first page.
     func retry() { source.feedRetry() }
 
+    /// A list the person scrolls nears its end. A page that failed is left to its Retry.
+    func loadNextPageAhead() {
+        if footer != .failed { source.feedLoadNextPage() }
+    }
+
     /// Retry of the failed next page.
     func retryNextPage() { source.feedRetryNextPage() }
 
@@ -202,7 +200,7 @@ protocol ListFeedSource: AnyObject {
     /// Changes when another page should be asked for.
     var feedNextPageTrigger: ListFeedTrigger { get }
     func feedLoad() async
-    func feedLoadNextPage() async
+    func feedLoadNextPage()
     func feedRefresh() async
     func feedRetry()
     func feedRetryNextPage()
@@ -251,7 +249,7 @@ extension GalleryListModel: ListFeedSource {
     var feedLoadTrigger: ListFeedTrigger { .load(loadTrigger) }
     var feedNextPageTrigger: ListFeedTrigger { .page(paginationTrigger) }
     func feedLoad() async { await loadIfNeeded() }
-    func feedLoadNextPage() async { await loadMore() }
+    func feedLoadNextPage() { loadMore() }
     func feedRefresh() async { await refresh() }
     func feedRetry() { retry() }
     func feedRetryNextPage() { retryLoadMore() }
@@ -283,7 +281,7 @@ extension HistoryModel: ListFeedSource {
     var feedLoadTrigger: ListFeedTrigger { .history(query) }
     var feedNextPageTrigger: ListFeedTrigger { .count(entries.count) }
     func feedLoad() async { await observe() }
-    func feedLoadNextPage() async { loadMore() }
+    func feedLoadNextPage() { loadMore() }
     func feedRefresh() async { await refresh() }
     func feedRetry() {}
     func feedRetryNextPage() {}
@@ -299,6 +297,16 @@ extension View {
         modifier(NextPageLoader(feed: feed))
     }
 
+    /// On a `List` whose rows tell `prefetcher` when they appear: asks for the next page about a
+    /// screen before the footer is reached, so that the footer is rarely seen at work. (A lazy grid
+    /// asks from where it is, see `ListEndWatch`; following that costs a `List` a few tenths of a
+    /// millisecond a frame.)
+    func loadsNextPageAhead(of feed: ListFeed, with prefetcher: ListPrefetcher) -> some View {
+        onScrollPhaseChange { _, phase in
+            if phase.isScrolling { prefetcher.scrolled { feed.loadNextPageAhead() } }
+        }
+    }
+
     /// On the shared wrapper, outside the design's switch, so that a change of design or of
     /// phase does not cancel the load it started: performs the first load, and loads again
     /// when the list asks for it.
@@ -311,7 +319,7 @@ private struct NextPageLoader: ViewModifier {
     let feed: ListFeed
 
     func body(content: Content) -> some View {
-        content.task(id: feed.source.feedNextPageTrigger) { await feed.source.feedLoadNextPage() }
+        content.task(id: feed.source.feedNextPageTrigger) { feed.source.feedLoadNextPage() }
     }
 }
 
@@ -320,5 +328,23 @@ private struct ListLoader: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task(id: feed.source.feedLoadTrigger) { await feed.source.feedLoad() }
+    }
+}
+
+/// Tells when a lazy grid the person scrolls asks for its next page: within a screen of its end,
+/// and once the page it asked for before is on screen. Its cells cannot tell, as a `List`'s rows
+/// do: a lazy grid builds some of them long before they are seen.
+final class ListEndWatch {
+    /// How high the content was when the last page was asked for.
+    private var asked: CGFloat = 0
+
+    func isReached(_ geometry: ScrollGeometry) -> Bool {
+        let content = geometry.contentSize.height
+        let bottom = geometry.contentOffset.y + geometry.containerSize.height
+        if content < asked { asked = 0 }
+        guard geometry.contentOffset.y > 0, bottom > asked, content - bottom < geometry.containerSize.height
+        else { return false }
+        asked = content
+        return true
     }
 }

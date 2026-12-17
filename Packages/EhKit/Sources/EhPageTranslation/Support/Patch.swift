@@ -20,11 +20,6 @@ public struct Patch: Sendable, Equatable {
 
     public static let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
 
-    /// The patch's rectangle as fractions of a page of the given size.
-    public func fractionalRect(imageWidth: Int, imageHeight: Int) -> FractionalRect {
-        rect.fractional(imageWidth: imageWidth, imageHeight: imageHeight)
-    }
-
     /// Whether every pixel is fully transparent: nothing to draw.
     public var isTransparent: Bool {
         pixels.withUnsafeBytes { raw in

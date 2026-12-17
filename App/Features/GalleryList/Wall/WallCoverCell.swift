@@ -5,7 +5,6 @@ import SwiftUI
 /// What `WallListView` works out once per screen and hands to every cell, so a cell reads
 /// nothing from the environment or a store and measures nothing.
 struct WallCellStyle: Equatable {
-    /// What the line under the title says.
     enum Facts: Equatable {
         /// The category's dot, the language, the pages and the rating.
         case standard
@@ -18,9 +17,7 @@ struct WallCellStyle: Equatable {
     var density: WallDensity
     /// The cover's height, from the grid's layout: the cell's width at 7:10.
     var coverHeight: CGFloat
-    /// The caption's height at the current text size; 0 at Small, which has none.
     var captionHeight: CGFloat
-    /// The space under the cell, which is the grid's space between rows.
     var rowSpacing: CGFloat
     var facts: Facts
     /// Chips on Large's tag line: at most three, the setting and what fits; 0 hides the line.
@@ -29,9 +26,7 @@ struct WallCellStyle: Equatable {
     var isDimmed: Bool
     /// VoiceOver is on: a cell then says everything its caption shows, at every density.
     var isSpoken: Bool
-    /// The app's zoom namespace, read once by the list view.
     var zoom: Namespace.ID
-    /// The strings, colours and fonts cells look up, owned by the list view.
     var texts: WallCellTexts
     /// Changes when `texts` was cleared, so that cells show the new strings.
     var textsRevision: Int
@@ -46,10 +41,10 @@ struct WallCellStyle: Equatable {
     }
 }
 
-/// Wall's cell (`wall.md` section 3): the cover at 7:10 with a hairline edge, and under it a
-/// caption that depends on the density. Large: the title on two lines, the credit, a line of
-/// facts and, when tags are shown in lists, up to three tag chips. Medium: the title on one
-/// line and the facts. Small: no caption. Toplists' covers carry their rank.
+/// Wall's cell: the cover at 7:10 with a hairline edge, and under it a caption that depends on
+/// the density. Large: the title on two lines, the credit, a line of facts and, when tags are
+/// shown in lists, up to three tag chips. Medium: the title on one line and the facts. Small:
+/// no caption. Toplists' covers carry their rank.
 ///
 /// One cell type for the three densities: the cover is the same view in each and only the
 /// caption switches, so a density change keeps each cover's view and its bitmap. An
@@ -59,7 +54,6 @@ struct WallCoverCell: View, Equatable {
     let entry: GalleryEntry
     /// Toplists' rank, 1-based; `nil` elsewhere, and while a ranked list is narrowed by Find.
     var rank: Int?
-    /// The gallery is the one open in the side pane.
     var isSelected = false
     let style: WallCellStyle
 
@@ -124,7 +118,7 @@ private struct WallCellCover: View {
                 // No placeholder of its own, so the tile shows through while the image is on
                 // its way.
                 CoverImage(
-                    url: entry.gallery.coverURL, fillingCornerRadius: WallCellMetrics.coverRadius,
+                    url: entry.gallery.coverURL, size: nil, cornerRadius: WallCellMetrics.coverRadius,
                     placeholder: .clear, failureCaption: texts.coverMissing
                 )
                 .opacity(style.isDimmed ? 0.5 : 1)
@@ -303,12 +297,11 @@ private struct WallCellTagLine: View {
         .clipped()
     }
 
-    /// Text on a watched tag's light colour.
     private static let onLight = Color.black.opacity(0.72)
 }
 
 /// A cell while the first page, or the next one, is on its way: a flat tile on the look's
-/// surface with the caption as bars (`wall.md` section 3, "States"). Nothing in it moves.
+/// surface with the caption as bars. Nothing in it moves.
 struct WallPlaceholderCell: View {
     let style: WallCellStyle
 

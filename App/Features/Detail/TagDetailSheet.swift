@@ -17,10 +17,12 @@ struct TagDetailSheet: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal)
-                    SubSection(title: L10n.Localizable.TagDetailView.Section.Title.images, showsAll: false) {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
+                        header(L10n.Localizable.TagDetailView.Section.Title.images)
                         images
                     }
-                    SubSection(title: L10n.Localizable.TagDetailView.Section.Title.links, showsAll: false) {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
+                        header(L10n.Localizable.TagDetailView.Section.Title.links)
                         links
                     }
                 }
@@ -32,17 +34,23 @@ struct TagDetailSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.bold())
+            .padding(.horizontal)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     @ViewBuilder
     private var images: some View {
         if detail.imageURLs.isEmpty {
             EmptyStateView()
         } else {
-            let range = Tokens.ImageSize.previewWidths(for: sizeClass)
-            let width = (range.lowerBound + range.upperBound) / 2
+            let width: CGFloat = sizeClass == .regular ? 200 : 110
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Tokens.Spacing.small) {
                     ForEach(detail.imageURLs, id: \.self) { url in
-                        RemoteImage(url: url, size: CGSize(width: width, height: width / Tokens.Aspect.preview))
+                        RemoteImage(url: url, width: width, height: width / Tokens.Aspect.preview)
                     }
                 }
             }

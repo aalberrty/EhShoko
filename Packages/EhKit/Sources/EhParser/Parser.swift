@@ -36,6 +36,7 @@ extension Parser {
 extension Parser {
     /// Parses a site timestamp, which is always UTC and English.
     public static func parseDate(time: String, format: String) throws -> Date {
+        if format == DateFormat.publish, let date = DateFormatters.publishDate(time) { return date }
         guard let date = DateFormatters.formatter(format: format).date(from: time)
         else { throw AppError.parseFailed }
         return date
@@ -45,46 +46,33 @@ extension Parser {
 // MARK: Rating
 
 extension Parser {
-    /// Returns ratings parsed from stars image / text and if the return contains a userRating.
+    /// The rating of the stars' image and of the text, and whether the stars show the user's own.
     public static func parseRating(node: Kanna.XMLElement) throws -> (Float, Float?, Bool) {
-        func parseTextRating(node: Kanna.XMLElement) throws -> Float {
-            guard let ratingString = node
-                .at_xpath("//td [@id='rating_label']")?.text?
-                .replacingOccurrences(of: "Average: ", with: "")
-                .replacingOccurrences(of: "Not Yet Rated", with: "0"),
-                let rating = Float(ratingString)
-            else { throw AppError.parseFailed }
+        let (stars, isUserRating) = try parseStars(node: node)
+        let text = node.descendants("td").first { $0["id"] == "rating_label" }?.text?
+            .replacingOccurrences(of: "Average: ", with: "")
+            .replacingOccurrences(of: "Not Yet Rated", with: "0")
+        return (stars, text.flatMap(Float.init), isUserRating)
+    }
 
-            return rating
+    /// The stars are a strip of images, moved by 16 pixels for each star missing and up by one
+    /// row for a half one.
+    static func parseStars(node: Kanna.XMLElement) throws -> (rating: Float, isUserRating: Bool) {
+        let strip = node.descendants("div").first {
+            $0.className?.contains("ir") == true && $0["style"]?.isEmpty == false
         }
+        guard let strip, let style = strip["style"] else { throw AppError.parseFailed }
 
-        var tmpRatingString: String?
-        var containsUserRating = false
+        var stars: Float?
+        if style.contains("0px") { stars = 5.0 }
+        if style.contains("-16px") { stars = 4.0 }
+        if style.contains("-32px") { stars = 3.0 }
+        if style.contains("-48px") { stars = 2.0 }
+        if style.contains("-64px") { stars = 1.0 }
+        if style.contains("-80px") { stars = 0.0 }
 
-        for link in node.xpath("//div") where
-            link.className?.contains("ir") == true
-            && link["style"]?.isEmpty == false
-        {
-            if tmpRatingString != nil { break }
-            tmpRatingString = link["style"]
-            containsUserRating = link.className != "ir"
-        }
-
-        guard let ratingString = tmpRatingString
-        else { throw AppError.parseFailed }
-
-        var tmpRating: Float?
-        if ratingString.contains("0px") { tmpRating = 5.0 }
-        if ratingString.contains("-16px") { tmpRating = 4.0 }
-        if ratingString.contains("-32px") { tmpRating = 3.0 }
-        if ratingString.contains("-48px") { tmpRating = 2.0 }
-        if ratingString.contains("-64px") { tmpRating = 1.0 }
-        if ratingString.contains("-80px") { tmpRating = 0.0 }
-
-        guard var rating = tmpRating
-        else { throw AppError.parseFailed }
-
-        if ratingString.contains("-21px") { rating -= 0.5 }
-        return (rating, try? parseTextRating(node: node), containsUserRating)
+        guard var rating = stars else { throw AppError.parseFailed }
+        if style.contains("-21px") { rating -= 0.5 }
+        return (rating, strip.className != "ir")
     }
 }

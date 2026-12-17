@@ -142,14 +142,13 @@ extension PageTranslationService {
 
     /// The pages that may be worked on now, in the order they are served: session by session,
     /// each session's window as far as the policy lets it go.
-    private func workable(_ setup: PageTranslationSetup) -> [PageKey] {
+    private func workable() -> [PageKey] {
         let heat = environment.heat(), isLowPower = environment.isLowPowerModeEnabled()
         var keys: [PageKey] = []
         for id in sessionOrder {
             guard let session = sessions[id] else { continue }
             let policy = PageTranslationPolicy.current(
-                translator: setup.modelSet.translator, heat: heat, isLowPowerModeEnabled: isLowPower,
-                isUnderMemoryPressure: session.isUnderMemoryPressure
+                heat: heat, isLowPowerModeEnabled: isLowPower, isUnderMemoryPressure: session.isUnderMemoryPressure
             )
             keys += policy.pages(of: session.window).map { PageKey(session: id, index: $0.index) }
         }
@@ -160,7 +159,7 @@ extension PageTranslationService {
     /// half that ended, the models.
     func pump() {
         guard let setup else { return }
-        let queue = workable(setup)
+        let queue = workable()
         let queued = Set(queue)
         // A page that is held back gives up the bitmap it kept for drawing: nothing may keep
         // the first half waiting for a page that is not drawn next.
@@ -176,30 +175,48 @@ extension PageTranslationService {
     }
 
     private func startDrawing(_ queue: [PageKey], _ setup: PageTranslationSetup) {
-        guard drawSlot == nil else { return }
+        guard drawSlot == nil else { return giveWayToThePageOnScreen(queue) }
         for key in queue {
-            guard var work = sessions[key.session]?.pages[key.index],
+            guard let session = sessions[key.session], var work = session.pages[key.index],
                   case let .needsDrawing(translation, bitmap) = work.phase
             else { continue }
             work.phase = .inDrawing(translation)
             if work.began == nil { work.began = clock.now }
             if work.interval == nil { work.interval = PerformanceSignposts.begin(.pageTranslate, "redraw") }
             let (page, generation, token) = (work.page, work.generation, modelToken)
+            let file = environment.patchStore.fileURL(gid: session.gid, pageIndex: key.index, variant: setup.variant)
             // Only a page with text on artwork asks for the repaint model, and only then is
             // it loaded. A stored page that will ask starts the load now, while its image is
             // fetched and looked at.
             let inpainter: (any Inpainter)? = setup.repaintModel == nil
                 ? nil : LazyInpainter { try await self.repaintModel(token: token) }
-            if translation.hasTranslatedTextOutsideBalloons { readyRepaintModel(token: token) }
-            let task = Task(priority: .utility) { [environment] in
+            let repaints = inpainter != nil && translation.hasTranslatedTextOutsideBalloons
+            if repaints { readyRepaintModel(token: token) }
+            // Painting over notes is seconds of the GPU's work: a higher priority does not
+            // shorten it and only warms the device.
+            let task = Task(priority: repaints ? .utility : priority(of: key)) { [environment, events = session.events] in
                 let outcome = await Self.draw(
                     page, translation: translation, bitmap: bitmap, inpainter: inpainter, environment: environment
-                )
+                ) { patches in
+                    let drawn = PageTranslationOverlay(patchFile: file, variant: setup.variant.folderName, drawn: patches)
+                    events.yield(PageTranslationEvent(pageIndex: key.index, status: .translating, drawn: drawn))
+                }
                 await self.drawEnded(key, generation, outcome)
             }
             work.task = task
             store(work, key)
             drawSlot = Slot(key: key, generation: generation, task: task)
+            return
+        }
+    }
+
+    /// A page that was turned away from can have seconds of painting left: it gives way to a
+    /// page on screen that waits to be drawn, and is drawn again after it.
+    private func giveWayToThePageOnScreen(_ queue: [PageKey]) {
+        guard let slot = drawSlot, !isOnScreen(slot.key) else { return }
+        for key in queue where isOnScreen(key) {
+            guard case .needsDrawing = sessions[key.session]?.pages[key.index]?.phase else { continue }
+            current(slot.key, slot.generation)?.task?.cancel()
             return
         }
     }
@@ -217,7 +234,7 @@ extension PageTranslationService {
         }
         switch pipelineState {
         case .unloaded:
-            startLoadingPipeline(configuration)
+            startLoadingPipeline(configuration, priority: priority(of: key))
             markPagesWaitingForModels()
         case .loading:
             markPagesWaitingForModels()
@@ -231,7 +248,7 @@ extension PageTranslationService {
             let interval = PerformanceSignposts.begin(.pageTranslate, "new")
             work.interval = interval
             let (page, generation, token) = (work.page, work.generation, modelToken)
-            let task = Task(priority: .utility) { [environment] in
+            let task = Task(priority: priority(of: key)) { [environment] in
                 let outcome = await Self.text(page, pipeline: pipeline, environment: environment, interval: interval) {
                     Task(priority: .utility) { await self.readyRepaintModel(token: token) }
                 }
@@ -242,6 +259,16 @@ extension PageTranslationService {
             textSlot = Slot(key: key, generation: generation, task: task)
             emit(key, .translating)
         }
+    }
+
+    /// A page on screen is what the reader waits for. One ahead stays below the reader's own
+    /// work: image decoding and everything the next turn needs.
+    private func priority(of key: PageKey) -> TaskPriority {
+        isOnScreen(key) ? .userInitiated : .utility
+    }
+
+    private func isOnScreen(_ key: PageKey) -> Bool {
+        sessions[key.session]?.window.onScreen.contains { $0.index == key.index } ?? false
     }
 
     /// Whether a page whose text was just made waits for the second half with its bitmap.
@@ -337,6 +364,8 @@ extension PageTranslationService {
         work.task = nil
         switch outcome {
         case .ended(.cancelled):
+            // A drawing that gave way to the page on screen; drawn again, it begins a new interval.
+            work.interval?.end("gave way")
             store(requeued(work, phase: .needsDrawing(translation, nil)), key)
         case .ended(.skipped):
             sessions[key.session]?.skipped.insert(key.index)

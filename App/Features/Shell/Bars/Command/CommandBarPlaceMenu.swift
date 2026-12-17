@@ -1,9 +1,9 @@
 import EhFeatures
 import SwiftUI
 
-/// The command bar's leading capsule: where the user is, and the menu of the places to go to
-/// (`wall.md` section 1). Its label slides sideways when the place changes, the way the place
-/// lies in the menu's order, and gives way under a finger that swipes the bar.
+/// The command bar's leading capsule: where the user is, and the menu of the places to go to.
+/// Its label slides sideways when the place changes, the way the place lies in the menu's
+/// order, and gives way under a finger that swipes the bar.
 struct CommandBarPlaceMenu: View {
     let places: CommandBarPlaces
     /// The place the bar names.

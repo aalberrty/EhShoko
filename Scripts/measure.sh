@@ -102,8 +102,9 @@
 #
 # The harness and the launch arguments above exist in Debug builds, and in any build compiled
 # with the HARNESS condition, which measures optimised code: add
-#   'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HARNESS'
-# to the Release xcodebuild command that builds the app for the device.
+#   'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HARNESS' STRIP_INSTALLED_PRODUCT=NO
+# to the Release xcodebuild command that builds the app for the device (a Release build is
+# stripped; the recording names the app's functions only from symbols kept in the build).
 #
 # Example, from the repository root, with a Debug build installed on the iOS 26 simulator:
 #   Scripts/measure.sh --device 37B2537D-E570-4030-B731-E2857E827B7E list shelf

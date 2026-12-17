@@ -2,9 +2,8 @@ import SwiftUI
 
 // The one place that picks Liquid Glass (iOS 26) or its iOS 18 stand-in. Call sites use these
 // instead of `glassEffect`, `GlassEffectContainer` or the `.glass` button styles directly.
-// On iOS 26 every helper here is glass: none swaps it for a material
-// (`Design/designs/README.md` sections 9.4 and 13). Glass never goes inside scrolling content
-// and never on glass; the helpers cannot check that, the call sites must.
+// On iOS 26 every helper here is glass: none swaps it for a material. Glass never goes inside
+// scrolling content and never on glass; the helpers cannot check that, the call sites must.
 
 /// The material a glass surface falls back to on iOS 18.
 enum GlassFallback {
@@ -51,13 +50,8 @@ extension View {
 /// A `GlassEffectContainer`, so neighbouring glass shapes blend and morph; a plain group on
 /// iOS 18.
 struct GlassGroup<Content: View>: View {
-    private let spacing: CGFloat?
-    private let content: Content
-
-    init(spacing: CGFloat? = nil, @ViewBuilder content: () -> Content) {
-        self.spacing = spacing
-        self.content = content()
-    }
+    var spacing: CGFloat?
+    @ViewBuilder let content: Content
 
     var body: some View {
         if #available(iOS 26, *) {

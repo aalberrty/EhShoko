@@ -45,8 +45,7 @@ extension View {
     /// title (also the inline large one). The list is laid out at the animation's in-between
     /// sizes; the bar's height follows the list's offset and the list's top inset follows the
     /// bar's height, and the two flip between the expanded and the collapsed bar inside one
-    /// layout pass, which never ends. A scroll view, or a small title, does not do it. On iOS
-    /// 26.0 it happened in three of four pushes of a list over a gallery under `tabs`.
+    /// layout pass, which never ends. A scroll view, or a small title, does not do it.
     func bottomBarHeightChangesAtOnce(_ height: CGFloat) -> some View {
         modifier(BottomBarHeightChange(height: height))
     }

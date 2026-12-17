@@ -52,7 +52,6 @@ final class ReaderEngineBridge: ReaderEngineDataSource, ReaderEngineDelegate {
         model.failureReason(at: page)
     }
 
-    /// Outside observation: the engine reads it while SwiftUI makes it (`ReaderPageSummary`).
     var failedPageCount: Int { model.pageSummary.failedPageCount }
 
     /// Asked once per engine, after the first page and at rest within one page of the end:
@@ -113,11 +112,6 @@ final class ReaderEngineBridge: ReaderEngineDataSource, ReaderEngineDelegate {
     }
 
     func readerContextMenu(for page: Int) -> UIMenu? {
-        let actions = model.imageActions(for: page).map { action in
-            UIAction(title: action.localizedName, image: UIImage(systemName: action.symbolName)) { [weak model] _ in
-                model?.perform(action, page: page)
-            }
-        }
-        return UIMenu(children: actions)
+        UIMenu(children: model.menuElements(for: model.imageActions(for: page), page: page))
     }
 }

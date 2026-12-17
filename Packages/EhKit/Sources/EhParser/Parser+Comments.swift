@@ -89,8 +89,7 @@ extension Parser {
 extension Parser {
     /// Splits a comment body into runs of text, links and images.
     ///
-    /// - Note: Mutates `node`: removes its `div` descendants, `span` children, and every
-    ///   link and image as it consumes them.
+    /// - Note: Mutates `node`: removes its `div` descendants and `span` children.
     public static func parseCommentContent(node: Kanna.XMLElement) -> [CommentContent] {
         var contents = [CommentContent]()
 
@@ -101,57 +100,23 @@ extension Parser {
             node.removeChild(span)
         }
 
-        guard var rawContent = node.innerHTML?
-            .replacingOccurrences(of: "<br>", with: "\n")
-            .replacingOccurrences(of: "</span>", with: "")
-        else { return [] }
+        func withLineBreaks(_ html: String?) -> String? {
+            html?.replacingOccurrences(of: "<br>", with: "\n").replacingOccurrences(of: "</span>", with: "")
+        }
+        guard var rest = withLineBreaks(node.innerHTML) else { return [] }
 
-        while (node.xpath("//a").count + node.xpath("//img").count) > 0 {
-            guard let link = firstLinkOrImage(in: node, rawContent: rawContent),
-                  let html = link.toHTML?
-                    .replacingOccurrences(of: "<br>", with: "\n")
-                    .replacingOccurrences(of: "</span>", with: ""),
-                  let range = rawContent.range(of: html)
-            // Legacy `continue`d here, which never terminates: nothing changed for the next pass.
-            else { break }
-
-            let text = String(rawContent[..<range.lowerBound])
-            appendPlainText(text, to: &contents)
+        // An image inside a link belongs to the link.
+        for link in node.xpath(".//*[self::a or self::img[not(ancestor::a)]]") {
+            guard let html = withLineBreaks(link.toHTML), let range = rest.range(of: html) else {
+                if contents.isEmpty { appendPlainText(rest, to: &contents) }
+                return contents
+            }
+            appendPlainText(String(rest[..<range.lowerBound]), to: &contents)
             appendLinkOrImage(link, to: &contents)
-
-            rawContent.removeSubrange(..<range.upperBound)
-            node.removeChild(link)
-
-            if (node.xpath("//a").count + node.xpath("//img").count) <= 0 {
-                appendPlainText(rawContent, to: &contents)
-            }
+            rest.removeSubrange(..<range.upperBound)
         }
-
-        if !rawContent.isEmpty && contents.isEmpty {
-            appendPlainText(rawContent, to: &contents)
-        }
-
+        appendPlainText(rest, to: &contents)
         return contents
-    }
-
-    /// Whichever of the first `a` and first `img` comes first in `rawContent`.
-    private static func firstLinkOrImage(in node: Kanna.XMLElement, rawContent: String) -> Kanna.XMLElement? {
-        var tmpLink: Kanna.XMLElement?
-        let links = [node.at_xpath("//a"), node.at_xpath("//img")].compactMap { $0 }
-
-        for newLink in links {
-            if tmpLink == nil {
-                tmpLink = newLink
-            } else if let tmpHTML = tmpLink?.toHTML,
-                      let newHTML = newLink.toHTML,
-                      let tmpBound = rawContent.range(of: tmpHTML)?.lowerBound,
-                      let newBound = rawContent.range(of: newHTML)?.lowerBound,
-                      newBound < tmpBound
-            {
-                tmpLink = newLink
-            }
-        }
-        return tmpLink
     }
 
     /// Appends a run of the body's HTML between links and images as text.

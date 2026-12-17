@@ -3,9 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A search that found nothing (`ledger.md` section 3, `09-empty-results-light`): the query's
-/// tags as chips, the Search filter in words, "No galleries match", and up to three ways to
-/// loosen the search, each one tap. No counts are shown: each would be another search.
+/// A search that found nothing: the query's tags as chips, the Search filter in words, "No
+/// galleries match", and up to three ways to loosen the search, each one tap. No counts are
+/// shown: each would be another search.
 ///
 /// It takes the screen's place, not a row's, and scrolls when the text is large; nothing in it
 /// is glass. Dropping the minimum rating or including every category changes the Search
@@ -210,7 +210,7 @@ struct LedgerInlineState: View {
     private var symbol: String {
         switch phase {
         case .signedOut(let kind): kind == .watched ? "eye" : "heart"
-        case .failed(let error): error.symbol.rawValue
+        case .failed(let error): error.symbol
         default: "square.stack.3d.up.slash"
         }
     }

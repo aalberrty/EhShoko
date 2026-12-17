@@ -30,10 +30,6 @@ struct DeviceCheckAttempts {
     /// finish, which "Check again" runs anew.
     static let hotRunLimit = 3
 
-    init(reference: Double?) {
-        self.reference = reference
-    }
-
     /// What follows a run that ended with `outcome`, the conditions then asking for `wait`.
     mutating func next(after outcome: DeviceCheckOutcome, wait: PageTranslationCheckWait?) -> Next {
         switch outcome {
@@ -47,7 +43,7 @@ struct DeviceCheckAttempts {
             let failures = PageTranslationDeviceCheckRecord.failures(of: measurement, reference: reference)
             // The footprint is the whole app's: pages a reader decodes while the sheet offers
             // Keep Reading count too. A run over the limit is run again at once, and the second
-            // run's figures are kept, whatever they say (the owner's decision, 2026-12-09).
+            // run's figures are kept, whatever they say (the owner's decision).
             if !ranAgainForMemory, failures.contains(where: \.isTooMuchMemory) {
                 ranAgainForMemory = true
                 return .runAgain

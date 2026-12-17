@@ -6,9 +6,9 @@ import Foundation
 /// Core ML builds the models' programs again after either changes.
 ///
 /// Any install of the app counts, also of the same build: an install over models that were
-/// there makes their next load a first load (README section 12, measured four times on the
-/// phone). The system gives each install of an app a new folder, so the folder's name tells
-/// one install from the next.
+/// there makes their next load a first load (measured four times on the phone). The system
+/// gives each install of an app a new folder, so the folder's name tells one install from the
+/// next.
 public struct PageTranslationInstall: Codable, Sendable, Hashable {
     /// The app's version and build ("1.0 (42)").
     public var app: String
@@ -16,12 +16,6 @@ public struct PageTranslationInstall: Codable, Sendable, Hashable {
     public var folder: String
     /// The system's version and build ("18.5.0 (22F76)").
     public var system: String
-
-    public init(app: String, folder: String, system: String) {
-        self.app = app
-        self.folder = folder
-        self.system = system
-    }
 
     /// The running app and system.
     public static var current: PageTranslationInstall {
@@ -79,12 +73,6 @@ public enum PageTranslationDeviceRefusal: Sendable, Hashable {
     case chip(String)
     /// The check failed; one entry for each part of it that did, never empty.
     case check([PageTranslationCheckFailure])
-
-    /// The failure the reader's note names: the first.
-    public var firstFailure: PageTranslationCheckFailure? {
-        if case let .check(failures) = self { return failures.first }
-        return nil
-    }
 }
 
 /// What was measured in one check.
@@ -99,20 +87,6 @@ public struct PageTranslationCheckMeasurement: Codable, Sendable, Hashable {
     public var loadSeconds: Double
     /// The footprint's highest reading over its reading before the models were loaded.
     public var memoryAdded: Int64
-    /// Whether the translator is a language model, whose memory the budget does not cover.
-    public var translatorIsLanguageModel: Bool
-
-    public init(
-        grade: CheckPageGrade, warmUp: CheckPageTimes, timed: CheckPageTimes, loadSeconds: Double, memoryAdded: Int64,
-        translatorIsLanguageModel: Bool
-    ) {
-        self.grade = grade
-        self.warmUp = warmUp
-        self.timed = timed
-        self.loadSeconds = loadSeconds
-        self.memoryAdded = memoryAdded
-        self.translatorIsLanguageModel = translatorIsLanguageModel
-    }
 }
 
 /// The result of a device check, kept beside the models (`device-check.json`).

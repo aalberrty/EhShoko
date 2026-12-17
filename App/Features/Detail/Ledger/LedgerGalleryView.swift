@@ -6,7 +6,7 @@ import SwiftUI
 
 private typealias Action = L10n.Localizable.Gallery.Action
 
-/// Ledger's gallery page (`ledger.md` section 4): it reads like a document. The header, a
+/// Ledger's gallery page: it reads like a document. The header, a
 /// ruled table of facts, the tags as text and a strip of previews, with Share and More in the
 /// top bar and Favourite, Read and Comments in the dock.
 ///
@@ -133,7 +133,6 @@ struct LedgerGalleryView: View {
         }
     }
 
-    /// Rate, Archive, Torrents, Gallery infos, Similar galleries.
     @ViewBuilder
     private func moreMenu(rate: @escaping () -> Void) -> some View {
         let hasPage = model.detail != nil
@@ -141,10 +140,8 @@ struct LedgerGalleryView: View {
             .disabled(!model.isLoggedIn || !hasPage)
         Button(Action.archive, systemImage: "doc.zipper") { model.showArchives() }
             .disabled(!model.canOpenArchives)
-        Button(
-            model.torrentCount > 0 ? Action.Torrents.count(model.torrentCount) : Action.torrents, systemImage: "leaf"
-        ) { model.showTorrents() }
-        .disabled(model.torrentCount == 0)
+        Button(model.torrentsTitle, systemImage: "leaf") { model.showTorrents() }
+            .disabled(model.torrentCount == 0)
         Button(L10n.Localizable.GalleryInfosView.Title.galleryInfos, systemImage: "info.circle") {
             model.destination = .galleryInfos
         }

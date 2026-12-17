@@ -28,11 +28,11 @@ private typealias T = RequestTesting
     @Test(arguments: GalleryHost.allCases)
     func moreFrontpagePutsCursorBeforeFilter(host: GalleryHost) {
         T.expectGET(
-            T.builder(host).moreFrontpageGalleries(filter: categories, lastID: "2345678"),
+            T.builder(host).frontpageGalleries(filter: categories, after: "2345678"),
             T.origin(host) + "/?next=2345678&f_cats=6"
         )
         T.expectGET(
-            T.builder(host).moreFrontpageGalleries(filter: Filter(), lastID: "1"),
+            T.builder(host).frontpageGalleries(filter: Filter(), after: "1"),
             T.origin(host) + "/?next=1"
         )
     }
@@ -68,11 +68,11 @@ private typealias T = RequestTesting
     @Test(arguments: GalleryHost.allCases)
     func moreSearchSendsKeywordThenCursor(host: GalleryHost) {
         T.expectGET(
-            T.builder(host).moreSearchGalleries(keyword: "x", filter: categories, lastID: "99"),
+            T.builder(host).searchGalleries(keyword: "x", filter: categories, after: "99"),
             T.origin(host) + "/?f_search=x&next=99&f_cats=6"
         )
         T.expectGET(
-            T.builder(host).moreSearchGalleries(keyword: "", filter: Filter(), lastID: "99"),
+            T.builder(host).searchGalleries(keyword: "", filter: Filter(), after: "99"),
             T.origin(host) + "/?f_search=&next=99"
         )
     }
@@ -102,11 +102,11 @@ private typealias T = RequestTesting
     @Test(arguments: GalleryHost.allCases)
     func moreWatchedPutsCursorBeforeKeyword(host: GalleryHost) {
         T.expectGET(
-            T.builder(host).moreWatchedGalleries(filter: categories, lastID: "7", keyword: "k"),
+            T.builder(host).watchedGalleries(filter: categories, keyword: "k", after: "7"),
             T.origin(host) + "/watched?next=7&f_search=k&f_cats=6"
         )
         T.expectGET(
-            T.builder(host).moreWatchedGalleries(filter: Filter(), lastID: "7"),
+            T.builder(host).watchedGalleries(filter: Filter(), after: "7"),
             T.origin(host) + "/watched?next=7"
         )
     }
@@ -151,11 +151,11 @@ private typealias T = RequestTesting
     @Test(arguments: GalleryHost.allCases)
     func moreFavoritesJoinsCursorWithTimestamp(host: GalleryHost) {
         T.expectGET(
-            T.builder(host).moreFavoritesGalleries(favIndex: -1, lastID: "123", lastTimestamp: "1700000000"),
+            T.builder(host).favoritesGalleries(favIndex: -1, after: ("123", "1700000000")),
             T.origin(host) + "/favorites.php?next=123-1700000000&favcat=all"
         )
         T.expectGET(
-            T.builder(host).moreFavoritesGalleries(favIndex: 4, lastID: "123", lastTimestamp: "17", keyword: "k"),
+            T.builder(host).favoritesGalleries(favIndex: 4, keyword: "k", after: ("123", "17")),
             T.origin(host) + "/favorites.php?next=123-17&favcat=4&f_search=k&sn=on&st=on&sf=on"
         )
     }

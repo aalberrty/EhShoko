@@ -1,6 +1,6 @@
 import EhCore
 
-/// What the current page's translation control says (`README` 7.5). `nil` on the model
+/// What the current page's translation control says. `nil` on the model
 /// while Translate is off, on the closing page, before the service has said anything about
 /// the page, and for an animated page, which is never translated.
 nonisolated public enum ReaderTranslationStatus: Hashable, Sendable {
@@ -29,14 +29,14 @@ nonisolated public enum ReaderTranslationStatus: Hashable, Sendable {
     }
 }
 
-/// How the reader shows its pages while Translate is on (`README` 7.4). Each design drives it
+/// How the reader shows its pages while Translate is on. Each design drives it
 /// with its own controls: Shelf's hold, Wall's pill, Ledger's segmented control.
 nonisolated public enum ReaderTranslationDisplayMode: Hashable, Sendable, CaseIterable {
     /// The page as the site sent it. Translation goes on, so switching back is instant.
     case original
     /// What a press of Translate shows.
     case translated
-    /// The overlay masked at a line the finger drags (Wall's wipe, Ledger's Compare; MT17).
+    /// The overlay masked at a line the finger drags (Wall's wipe, Ledger's Compare).
     case compare
 }
 

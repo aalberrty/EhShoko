@@ -1,8 +1,7 @@
 import EhModels
 import SwiftUI
 
-/// The app's colours and type: one look for the whole app (`Design/designs/README.md`
-/// section 7).
+/// The app's colours and type: one look for the whole app.
 ///
 /// The shell sets it once, at the root, with `lookEnvironment(_:accent:)`; every view reads
 /// `\.look` and takes its tokens from it. Tokens are static tables, so reading one is a
@@ -28,8 +27,8 @@ extension EnvironmentValues {
     @Entry var onTint: Color = .white
     /// The tint as a concrete colour, for a surface that must keep it where the inherited
     /// accent does not reach: on iOS 26 a prominent glass button in an inspector shown as a
-    /// sheet turns grey with the inherited tint and stays tinted with an explicit one
-    /// (`spikes/S5.md`). Set with `onTint` by `lookEnvironment(_:accent:)`.
+    /// sheet turns grey with the inherited tint and stays tinted with an explicit one. Set with
+    /// `onTint` by `lookEnvironment(_:accent:)`.
     @Entry var lookTint: Color = .accentColor
 }
 

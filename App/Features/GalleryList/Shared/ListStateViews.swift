@@ -2,17 +2,17 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// The states every list design shows (`Design/designs/README.md` section 5.3, item 5), in
-// the look's colours. A design decides where each goes. In place of its scroll view their
-// buttons are glass; a list that keeps a header above them (a first screen, the library)
-// draws them as a row of its scroll view, under `statusActionForm(.filled)`, where the buttons
-// are filled instead: glass is never in scrolling content (section 13). The banner and the
-// next-page row are always inside the scroll view, and nothing in them is glass.
+// The states every list design shows, in the look's colours. A design decides where each goes.
+// In place of its scroll view their buttons are glass; a list that keeps a header above them
+// (a first screen, the library) draws them as a row of its scroll view, under
+// `statusActionForm(.filled)`, where the buttons are filled instead: glass is never in
+// scrolling content. The banner and the next-page row are always inside the scroll view, and
+// nothing in them is glass.
 
 /// Signed out, on a list that needs an account (Watched, favourites): a symbol in a circle,
 /// what the list is, a Sign In pill in the tint, "Use cookies instead", and what else needs an
-/// account (`shelf/10-watched-signed-out-light`). Sign In opens Settings › Sign in
-/// (`AppRouter.presentSignIn`), the link Settings › Cookies.
+/// account. Sign In opens Settings › Sign in (`AppRouter.presentSignIn`), the link Settings ›
+/// Cookies.
 struct ListSignInState: View {
     enum Kind: Equatable, Sendable {
         case watched
@@ -138,9 +138,12 @@ struct ListEmptyState: View {
             }
         } actions: {
             if let filters {
-                FiltersButton(action: filters)
-                    .statusSecondaryButtonStyle(actionForm)
-                    .buttonBorderShape(.capsule)
+                Button(
+                    L10n.Localizable.ToolbarItem.Button.filters, systemImage: "line.3.horizontal.decrease",
+                    action: filters
+                )
+                .statusSecondaryButtonStyle(actionForm)
+                .buttonBorderShape(.capsule)
             }
         }
     }
@@ -149,18 +152,12 @@ struct ListEmptyState: View {
 /// The first page failed: the shared error view with Retry and, when the design offers it and
 /// the error is a network error, "Open History" (Wall).
 struct ListFailedState: View {
-    private let error: AppError
-    private let retry: () -> Void
-    private let openHistory: (() -> Void)?
+    let error: AppError
+    let retry: () -> Void
+    var openHistory: (() -> Void)?
     @Environment(\.look) private var look
     @Environment(\.statusActionForm) private var actionForm
     @Environment(\.onTint) private var onTint
-
-    init(error: AppError, retry: @escaping () -> Void, openHistory: (() -> Void)? = nil) {
-        self.error = error
-        self.retry = retry
-        self.openHistory = openHistory
-    }
 
     var body: some View {
         if let openHistory, error.isNetworkError {
@@ -170,7 +167,7 @@ struct ListFailedState: View {
                         Text(headline).fontDesign(look.titleDesign).foregroundStyle(look.label)
                     }
                 } icon: {
-                    Image(systemName: error.symbol.rawValue)
+                    Image(systemName: error.symbol)
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(look.tertiaryLabel)
                 }

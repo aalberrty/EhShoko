@@ -7,7 +7,7 @@ extension String {
         prefix(1).capitalized + dropFirst()
     }
 
-    /// Whether the whole string is one link, as `NSDataDetector` sees it (legacy `isValidURL`).
+    /// Whether the whole string is one link, as `NSDataDetector` sees it.
     package var isValidURL: Bool {
         guard let detector = LinkDetector.shared,
               let match = detector.firstMatch(in: self, options: [], range: NSRange(location: 0, length: utf16.count))
@@ -38,10 +38,9 @@ private enum LinkDetector {
 }
 
 extension URL {
-    /// Appends query items the way the legacy `URL.appending(queryItems:)` did: through
-    /// `URLComponents.queryItems`, which escapes `&`, `=` and `#` in values but leaves `+`
-    /// as is, keeping any items already present. An empty list, or a URL that cannot be
-    /// decomposed, leaves the URL untouched (no trailing `?`).
+    /// Appends query items through `URLComponents.queryItems`, which escapes `&`, `=` and `#`
+    /// in values but leaves `+` as is, keeping any items already present. An empty list, or a
+    /// URL that cannot be decomposed, leaves the URL untouched (no trailing `?`).
     package func appendingQueryItems(_ queryItems: [URLQueryItem]) -> URL {
         guard !queryItems.isEmpty,
               var components = URLComponents(url: self, resolvingAgainstBaseURL: false)

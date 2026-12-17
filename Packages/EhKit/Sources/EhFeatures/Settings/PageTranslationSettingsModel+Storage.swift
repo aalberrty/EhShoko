@@ -14,7 +14,7 @@ nonisolated public struct InstalledPageTranslationModel: Identifiable, Equatable
     public var bytes: Int64
 }
 
-/// What one model's licence asks the app to show (`README.md` section 15.4).
+/// What one model's licence asks the app to show.
 nonisolated public struct PageTranslationModelCredit: Identifiable, Equatable, Sendable {
     public var id: ModelArtifactID
     public var choice: PageTranslationChoice?
@@ -34,12 +34,6 @@ nonisolated public struct LicenceText: Identifiable, Equatable, Sendable {
     /// The model's name, as its credit gives it.
     public var name: String
     public var text: String
-
-    public init(id: ModelArtifactID, name: String, text: String) {
-        self.id = id
-        self.name = name
-        self.text = text
-    }
 }
 
 extension PageTranslationSettingsModel {

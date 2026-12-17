@@ -5,9 +5,8 @@ import Foundation
 
 /// The words a list's rows make from numbers and keys, for every list design: page counts,
 /// ages, category names and tag texts, each made the first time a row asks and looked up after
-/// that, so a row's body formats nothing (`spikes/S1.md`, rule 3; `Design/designs/README.md`
-/// section 9.1). An entry carries its ages as a count and a unit and its page count as a
-/// number; these turn into "2h ago", "added 2d ago", "48 p" once per value.
+/// that, so a row's body formats nothing. An entry carries its ages as a count and a unit and
+/// its page count as a number; these turn into "2h ago", "added 2d ago", "48 p" once per value.
 ///
 /// Each list view holds one, through its design's own table of words, colours and fonts, so it
 /// goes away with the list. A plain class: filling it while the list builds rows invalidates

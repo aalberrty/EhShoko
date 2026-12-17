@@ -77,7 +77,7 @@ import Testing
         #expect(fp32.total == 316 && fp32.tokens == 316 && fp32.texts == 316)
         let fp16 = try await Self.onResearchInputs(Self.cptReader("fp16"))
         ReferenceSupport.report("cpt2 fp16, research inputs: \(fp16.tokens)/\(fp16.total) token lists, \(fp16.texts) texts equal")
-        // Measured on 2026-11-19: half precision on this Mac's CPU reads exactly what single precision does.
+        // Measured: half precision on this Mac's CPU reads exactly what single precision does.
         #expect(fp16.tokens == 316 && fp16.texts == 316)
     }
 
@@ -100,7 +100,7 @@ import Testing
                 + String(format: "%.0f ms a crop (median, CPU)", DetectorsPrivateTests.median(seconds))
         )
         #expect(lines.count == 149)
-        // Measured on 2026-11-19, as the research found with Swift's resize: 311 of 316, 143 of 149.
+        // Measured, as the research found with Swift's resize: 311 of 316, 143 of 149.
         #expect(same >= 311 && exact >= 143)
     }
 
@@ -131,7 +131,7 @@ import Testing
                 + String(format: "%.0f ms a crop (median, CPU)", DetectorsPrivateTests.median(seconds))
         )
         #expect(research.count == 316)
-        // Measured on 2026-11-19 (the research's ONNX run read 126 of the 149 lines exactly).
+        // Measured (the research's ONNX run read 126 of the 149 lines exactly).
         #expect(same >= 304 && exact >= 127)
     }
 }

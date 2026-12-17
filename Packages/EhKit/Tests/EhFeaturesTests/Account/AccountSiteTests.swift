@@ -116,7 +116,7 @@ import Testing
         harness.transport.on(Self.ehSettingsPage, reply: AccountFixture.settings)
 
         await #expect(throws: AppError.exhentaiAccessDenied) { try await harness.client.favoriteCategories() }
-        await waitUntil { harness.settings.galleryHost == .ehentai }
+        await eventually { harness.settings.galleryHost == .ehentai }
 
         #expect(harness.settings.galleryHost == .ehentai)
         #expect(harness.session.isExhentaiRefused)
@@ -155,7 +155,7 @@ import Testing
         ))
 
         await #expect(throws: AppError.challenged) { try await harness.client.favoriteCategories() }
-        await waitUntil { harness.settings.galleryHost == .ehentai }
+        await eventually { harness.settings.galleryHost == .ehentai }
 
         #expect(harness.session.isExhentaiRefused)
     }
@@ -166,7 +166,8 @@ import Testing
         harness.transport.on(Self.exSettingsPage, reply: .html("<html><body>Something else</body></html>"))
 
         await #expect(throws: AppError.parseFailed) { try await harness.client.favoriteCategories() }
-        await waitUntil { harness.session.isExhentaiRefused }
+        // Time enough for a refusal to arrive.
+        try await Task.sleep(for: .milliseconds(500))
 
         #expect(harness.settings.galleryHost == .exhentai)
         #expect(!harness.session.isExhentaiRefused)

@@ -3,17 +3,14 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Look: the three settings that together decide the colours, each changing one thing, in
-/// this order: colours and type pick the palette and the typefaces, the theme its light or
-/// dark version, the accent replaces the look's own colour.
+/// The three settings that together decide the colours: colours and type pick the palette and
+/// the typefaces, the theme its light or dark version, the accent replaces the look's own colour.
 struct DesignLookSection: View {
     @Environment(SettingsStore.self) private var settings
 
     var body: some View {
         Section {
-            if DesignPart.choosable.contains(.look) {
-                DesignPartRow(part: .look, choices: settings.designChoices)
-            }
+            DesignPartRow(part: .look, choices: settings.designChoices)
             DesignThemeRow()
             DesignAccentRow()
         } header: {
@@ -25,14 +22,13 @@ struct DesignLookSection: View {
     }
 }
 
-/// The pages: one row per part other than the look, each pushing that page's options.
 struct DesignPagesSection: View {
     @Environment(SettingsStore.self) private var settings
 
     var body: some View {
         let choices = settings.designChoices
         Section {
-            ForEach(DesignPart.choosable.filter { $0 != .look }, id: \.self) { part in
+            ForEach(DesignPart.allCases.filter { $0 != .look }, id: \.self) { part in
                 DesignPartRow(part: part, choices: choices)
             }
         } header: {
@@ -44,9 +40,7 @@ struct DesignPagesSection: View {
     }
 }
 
-/// One page: a thumbnail of the current choice, the page's name, the choice's description,
-/// and its name, in the tint when it differs from the nearest preset. To VoiceOver: the page,
-/// the choice and its description.
+/// The choice's name is in the tint when it differs from the nearest preset.
 private struct DesignPartRow: View {
     let part: DesignPart
     let choices: DesignChoices
@@ -92,8 +86,7 @@ private struct DesignPartRow: View {
     }
 }
 
-/// System, Light or Dark, in the row (`preferredColorScheme`); under the label at the
-/// accessibility sizes.
+/// Under the label at the accessibility sizes.
 private struct DesignThemeRow: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
@@ -105,9 +98,9 @@ private struct DesignThemeRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.small))
             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.medium))
         layout {
-            // The label takes the room the control leaves, with one gap between them and no
-            // spacer, which would add a second gap: iOS 18's segmented control is wider than
-            // iOS 26's and left the label too little room, so it broke inside the word.
+            // The label takes the room the control leaves, with no spacer, which would add a
+            // second gap: iOS 18's segmented control is wider than iOS 26's and left the label
+            // too little room, so it broke inside the word.
             Text(L10n.Localizable.AppearanceSettingView.Title.theme)
                 .foregroundStyle(look.label)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -123,9 +116,8 @@ private struct DesignThemeRow: View {
     }
 }
 
-/// The accent: a swatch of the tint in use and a menu, "Look's own" or "Custom…", which opens
-/// the system's colour picker. A chosen colour replaces every look's own accent until "Look's
-/// own" stores system blue again (`README.md` section 7).
+/// A chosen colour replaces every look's own accent until "Look's own" stores system blue
+/// again.
 private struct DesignAccentRow: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look

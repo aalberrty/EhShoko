@@ -1,8 +1,8 @@
 import EhModels
 import Foundation
 
-/// What the stage plays and how far it has got: a clock over playback time that runs or
-/// holds, and the rule that turns a time into the preset and moment to draw.
+/// A clock over playback time that runs or holds, and the rule that turns a time into the
+/// preset and moment to draw.
 ///
 /// Playback time starts at 0 on the first beat `first` plays. Taking turns, each preset's turn
 /// passes to the next in the order Shelf, Wall, Ledger; otherwise the stage stays on `first`
@@ -11,24 +11,17 @@ import Foundation
 /// `@State` and the canvas reads it on any thread.
 nonisolated struct StagePlayback: Equatable, Sendable {
     static let order: [DesignStyle] = [.shelf, .wall, .ledger]
-    /// About three rounds of the three presets: after this much playing without a touch the
-    /// stage stops on the first beat.
+    /// About three rounds of the three presets.
     static let idleLimit: TimeInterval = 72
-    /// How long a preset takes to dissolve into the next at the end of its turn.
     static let dissolve: TimeInterval = 0.35
 
-    /// The preset at time 0.
     private(set) var first: DesignStyle
-    /// Whether the presets take turns; otherwise the stage stays on `first`.
     private(set) var takesTurns: Bool
     /// Whether the tab bar tucks away as a list scrolls on this system, which Shelf's first
     /// beat shows. Fixed for the playback's life, so a time always gives the same picture.
     let tabBarTucks: Bool
-    /// When time 0 was, while running.
     private(set) var anchor = Date.distantPast
-    /// The time held while stopped; `nil` while running.
     private(set) var held: TimeInterval? = 0
-    /// The time of the last touch, from which the idle limit is counted.
     private(set) var lastTouch: TimeInterval = 0
 
     init(
@@ -46,7 +39,6 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         held ?? max(date.timeIntervalSince(anchor), 0)
     }
 
-    /// The date the stage stops by itself, while it runs.
     var idleStop: Date? {
         isRunning ? anchor.addingTimeInterval(lastTouch + Self.idleLimit) : nil
     }
@@ -57,14 +49,12 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         Storyboard.of(style, tabBarTucks: tabBarTucks)
     }
 
-    /// The presets in the order they play from time 0.
     var turns: [DesignStyle] {
         guard takesTurns else { return [first] }
         let start = Self.order.firstIndex(of: first) ?? 0
         return Self.order.indices.map { Self.order[(start + $0) % Self.order.count] }
     }
 
-    /// The preset whose turn it is at `time`, and the time its turn began.
     func turn(at time: TimeInterval) -> (style: DesignStyle, began: TimeInterval) {
         let time = max(time, 0)
         let turns = turns
@@ -83,8 +73,8 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         turn(at: time).style
     }
 
-    /// The preset and the beat (0 to 3) at `time`. A moment a hair past a beat's start counts
-    /// as that beat, so a timeline entry that lands on the boundary shows the new one.
+    /// A moment a hair past a beat's start counts as that beat, so a timeline entry that lands
+    /// on the boundary shows the new one.
     func beat(at time: TimeInterval) -> (style: DesignStyle, beat: Int) {
         let time = max(time, 0) + 0.01
         let (style, began) = turn(at: time)
@@ -92,9 +82,8 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         return (style, min(Int(local / Storyboard.beat), Storyboard.beats - 1))
     }
 
-    /// The scenes at `time`, bottom to top. In its last moments a preset dissolves into what
-    /// follows it, drawn underneath at its first beat, so no moment of the cycle is blank and
-    /// time 0 is a whole picture to hold.
+    /// In its last moments a preset dissolves into what follows it, drawn underneath at its
+    /// first beat, so no moment of the cycle is blank and time 0 is a whole picture to hold.
     func frame(at time: TimeInterval) -> StageFrame {
         let time = max(time, 0)
         let (style, began) = turn(at: time)
@@ -109,7 +98,6 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         return StageFrame(scenes: [next, scene(style, at: current.time, opacity: opacity)])
     }
 
-    /// `style` at a time of its storyboard.
     func scene(_ style: DesignStyle, at time: TimeInterval, opacity: Double = 1) -> StageScene {
         StageScene(style: style, time: time, opacity: opacity, tabBarTucks: tabBarTucks)
     }
@@ -127,14 +115,12 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         self.held = nil
     }
 
-    /// Plays `style` from its first beat, staying on it or taking turns from it.
     mutating func show(_ style: DesignStyle, takesTurns: Bool, at date: Date) {
         first = style
         self.takesTurns = takesTurns
         set(0, at: date)
     }
 
-    /// Takes turns again from the preset now showing, at the same moment of it.
     mutating func takeTurns(at date: Date) {
         let (style, began) = turn(at: time(at: date))
         let elapsed = time(at: date) - began
@@ -143,12 +129,11 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         set(elapsed, at: date)
     }
 
-    /// Counts the idle limit from now.
     mutating func touch(at date: Date) {
         lastTouch = time(at: date)
     }
 
-    /// Back to the first beat, held: where the stage rests after the idle limit.
+    /// Where the stage rests after the idle limit.
     mutating func rewind() {
         held = 0
         lastTouch = 0
@@ -164,7 +149,6 @@ nonisolated struct StagePlayback: Equatable, Sendable {
     }
 }
 
-/// What the canvas draws at one moment: one or two presets, each at its own time.
 nonisolated struct StageFrame: Equatable, Sendable {
     /// Bottom to top.
     var scenes: [StageScene]
@@ -172,10 +156,8 @@ nonisolated struct StageFrame: Equatable, Sendable {
 
 nonisolated struct StageScene: Equatable, Sendable {
     let style: DesignStyle
-    /// Seconds into its storyboard.
     let time: TimeInterval
     let opacity: Double
-    /// Which of the preset's storyboards (`Storyboard.of(_:tabBarTucks:)`).
     let tabBarTucks: Bool
 
     var storyboard: Storyboard { Storyboard.of(style, tabBarTucks: tabBarTucks) }

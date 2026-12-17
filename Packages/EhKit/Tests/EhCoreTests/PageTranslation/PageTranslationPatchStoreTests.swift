@@ -85,15 +85,11 @@ import Testing
         #expect(date.contentModificationDate == Self.day(95))
     }
 
-    @Test func removesOneGalleryOrEverything() async throws {
+    @Test func removesEverything() async throws {
         let (store, directory) = try Self.makeStore()
         defer { try? FileManager.default.removeItem(at: directory) }
         try await Self.write(store, gid: "1", pages: 1...2)
         try await Self.write(store, gid: "2", pages: 1...1)
-        await store.removeGallery(gid: "1")
-        #expect(Self.galleries(in: directory) == ["2"])
-        #expect(await store.size() == Self.fileSize)
-
         await store.removeAll()
         #expect(await store.size() == 0)
         // Writing after a clear makes the folders again.

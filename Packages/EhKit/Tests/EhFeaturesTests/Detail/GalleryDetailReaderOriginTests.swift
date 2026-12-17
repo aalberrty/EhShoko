@@ -5,7 +5,6 @@ import Foundation
 import Testing
 
 /// What opened the reader, for the zoom that grows out of it.
-@MainActor
 @Suite struct GalleryDetailReaderOriginTests {
     @Test func readOpensFromTheReadButton() async throws {
         let env = try await DetailEnvironment()
@@ -41,7 +40,7 @@ import Testing
     @Test func aLinkToAPageOpensFromTheReadButton() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .read(page: 12))
-        await pollUntil { model.destination == .reader(page: 12) }
+        await eventually { model.destination == .reader(page: 12) }
         #expect(model.readerOrigin == .readButton)
     }
 }

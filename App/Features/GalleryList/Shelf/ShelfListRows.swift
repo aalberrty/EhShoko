@@ -5,16 +5,16 @@ import SwiftUI
 /// One column: a plain `List`, the header as its first row, then the filter or sort line, the
 /// offline banner, the rows and the footer row.
 ///
-/// Inside each `ForEach` the row and its modifiers are written out without a condition
-/// (`spikes/S1.md`, rule 1): with one, the list would walk its rows from the start of the
-/// section for every row it sets up. What differs between lists is decided around the
-/// `ForEach`es: Toplists' pages each get one, after their divider.
+/// Inside each `ForEach` the row and its modifiers are written out without a condition: with
+/// one, the list would walk its rows from the start of the section for every row it sets up.
+/// What differs between lists is decided around the `ForEach`es: Toplists' pages each get one,
+/// after their divider.
 struct ShelfListRows<Header: View>: View {
     let input: ListDesignInput
     let header: Header
     let style: ShelfRowStyle
     let headerLine: ListPrimaryControl?
-    let prefetcher: ListCoverPrefetcher
+    let prefetcher: ListPrefetcher
 
     @Environment(\.openGallery) private var openGallery
     @Environment(\.look) private var look
@@ -54,14 +54,12 @@ struct ShelfListRows<Header: View>: View {
                 } else {
                     rows(entries[...])
                 }
-                ShelfListFooterRow(footer: feed.footer, retry: feed.retryNextPage)
-                    .loadsNextPage(of: feed)
+                ListFooter(feed: feed)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             case .signedOut, .empty, .failed:
-                // Under a header: the state below it, as `shelf.md` asks for Home. In the
-                // list, so its buttons are filled, not glass.
-                ShelfListState(input: input)
+                // Under a header: the state below it. In the list, so its buttons are filled, not glass.
+                ListPhaseState(input: input)
                     .statusActionForm(.filled)
                     .frame(minHeight: ShelfListLayout.stateHeight)
                     .listRowSeparator(.hidden)
@@ -72,6 +70,7 @@ struct ShelfListRows<Header: View>: View {
         .scrollContentBackground(.hidden)
         .background(look.background)
         .refreshable { await feed.refresh() }
+        .loadsNextPageAhead(of: feed, with: prefetcher)
         .onChange(of: ListEntriesKey(entries), initial: true) { prefetcher.update(entries) }
     }
 
@@ -98,7 +97,7 @@ struct ShelfListRows<Header: View>: View {
     private func rankedRows(_ pages: RankedPages) -> some View {
         rankedRows(pages.first)
         ForEach(pages.later) { page in
-            ShelfListPageDivider(page: page.number)
+            ListPageDivider(page: page.number)
                 .listRowInsets(ShelfListLayout.dividerInsets)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)

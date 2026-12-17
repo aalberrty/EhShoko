@@ -12,11 +12,6 @@ public struct ModelSourceTokenStore: Sendable {
     /// Stores `token`; `nil` or an empty string removes it.
     public var write: @Sendable (String?) throws -> Void
 
-    public init(read: @escaping @Sendable () -> String?, write: @escaping @Sendable (String?) throws -> Void) {
-        self.read = read
-        self.write = write
-    }
-
     /// The Keychain: one generic password of this app, on this device only, never synced
     /// and never in a backup that is restored elsewhere. Readable after the first unlock,
     /// so a download that goes on while the phone is locked can still be continued.

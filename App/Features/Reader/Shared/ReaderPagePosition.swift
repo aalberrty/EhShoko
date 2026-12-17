@@ -1,8 +1,8 @@
 import EhFeatures
 
-/// Where the reader is, as every design labels it: the slider's page (so a label follows a
-/// scrub), the page count, and whether the closing page is current, where each design shows
-/// "End" in place of the page (`Design/designs/closing-page.md`).
+/// Where the reader is, as every design labels it: the slider's page (so a label follows a scrub),
+/// the page count, and whether the closing page is current, where each design shows "End" in place
+/// of the page.
 ///
 /// A value, so a label view that takes it redraws only when what it shows changes.
 struct ReaderPagePosition: Equatable {

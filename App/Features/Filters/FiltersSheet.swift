@@ -2,13 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Edits the search filter of one `FilterRange` (legacy `FiltersView`), in Shelf's drawn layout
-/// (`Design/designs/mockups/shelf/09-filters-dark.html`) on the look's tokens: Reset, the title
-/// and Done in the bar; the set; the categories as tiles; one card for what narrows the results;
-/// the other advanced options one push away.
-///
-/// Opens on the range of the list that presented it; legacy always opened on "Search". Every
-/// change is saved as it is made, so Done only closes the sheet.
+/// Edits the search filter of one `FilterRange`. Opens on the range of the list that presented
+/// it. Every change is saved as it is made, so Done only closes the sheet.
 struct FiltersSheet: View {
     @State private var model: FiltersModel
     @FocusState private var focusedBound: FiltersModel.Bound?
@@ -47,8 +42,7 @@ struct FiltersSheet: View {
     }
 }
 
-/// Resets the edited range after a confirmation, from the bar's leading side: "Reset", as
-/// drawn.
+/// Resets the edited range after a confirmation.
 private struct FiltersResetButton: View {
     @Bindable var model: FiltersModel
 
@@ -65,11 +59,9 @@ private struct FiltersResetButton: View {
     }
 }
 
-/// Which of the three filters the sheet edits, as a segmented control on the sheet's ground.
 private struct FiltersRangeSection: View {
     @Bindable var model: FiltersModel
 
-    /// The drawing's order: the lists' filter, then Watched, then Search.
     private static let ranges: [FilterRange] = [.global, .watched, .search]
 
     var body: some View {
@@ -85,11 +77,5 @@ private struct FiltersRangeSection: View {
         }
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets())
-    }
-}
-
-#Preview {
-    Color.clear.sheet(isPresented: .constant(true)) {
-        FiltersSheet(range: .global)
     }
 }

@@ -100,13 +100,20 @@ public struct PageTranslationWindow: Sendable, Equatable {
 public struct PageTranslationEvent: Sendable, Equatable {
     public var pageIndex: Int
     public var status: PageTranslationStatus
+    /// With `.translating`, while notes over the artwork are still being painted over: what is
+    /// drawn already, to show until the page is done.
+    public var drawn: PageTranslationOverlay?
     /// What the page took, with the status that ends its work. For measuring; the reader's
     /// model ignores it.
     public var report: PageTranslationReport?
 
-    public init(pageIndex: Int, status: PageTranslationStatus, report: PageTranslationReport? = nil) {
+    public init(
+        pageIndex: Int, status: PageTranslationStatus, drawn: PageTranslationOverlay? = nil,
+        report: PageTranslationReport? = nil
+    ) {
         self.pageIndex = pageIndex
         self.status = status
+        self.drawn = drawn
         self.report = report
     }
 }
@@ -135,16 +142,19 @@ public enum PageTranslationStatus: Sendable, Equatable {
 }
 
 /// A page's translation, drawn: one file of patches to lay over the page's image.
-public struct PageTranslationOverlay: Sendable, Hashable {
+public struct PageTranslationOverlay: Sendable, Equatable {
     /// `PatchFile.read(from:)` reads it.
     public var patchFile: URL
     /// Names the drawing: the models, the repaint choice and the drawing rules it was made
     /// with. Two overlays of a page with the same variant show the same picture.
     public var variant: String
+    /// The patches there are while the page is still being drawn and has no file yet.
+    public var drawn: PageTranslationPatches?
 
-    public init(patchFile: URL, variant: String) {
+    public init(patchFile: URL, variant: String, drawn: PageTranslationPatches? = nil) {
         self.patchFile = patchFile
         self.variant = variant
+        self.drawn = drawn
     }
 }
 
@@ -189,7 +199,7 @@ public struct PageTranslationReport: Sendable, Equatable {
     /// Stages 1 to 4, for a page translated now.
     public var text: PageTextTimings?
     /// Stages 5 and 6, for a page that was drawn.
-    public var drawing: PageDrawingTimings?
+    public var drawing: RenderTimings?
     /// Encoding and writing the patch file.
     public var writing: Duration
     public var patches: Int

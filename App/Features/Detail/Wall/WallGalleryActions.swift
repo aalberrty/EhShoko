@@ -5,10 +5,10 @@ import SwiftUI
 
 private typealias Action = L10n.Localizable.Gallery.Action
 
-/// The five round actions (`wall.md` section 4, item 4): Rate, Archive, Torrents, the comments
-/// under their count, and Info, each a 50 pt circle on a fill with its label beneath. Signed
-/// out, Rate and Archive are dimmed and a tap asks the user to sign in; Torrents is dimmed
-/// when there are none. They scroll with the panel, so none is glass.
+/// The five round actions: Rate, Archive, Torrents, the comments under their count, and Info,
+/// each a 50 pt circle on a fill with its label beneath. Signed out, Rate and Archive are
+/// dimmed and a tap asks the user to sign in; Torrents is dimmed when there are none. They
+/// scroll with the panel, so none is glass.
 struct WallGalleryActions: View {
     let model: GalleryDetailModel
     let metrics: WallGalleryMetrics
@@ -55,22 +55,10 @@ struct WallGalleryActions: View {
         ) {
             model.isLoggedIn ? model.toggleRatingControl() : signIn()
         }
-        .popover(isPresented: ratingIsShown, arrowEdge: .bottom) {
-            WallRatingPopover(model: model)
-        }
-    }
-
-    private var ratingIsShown: Binding<Bool> {
-        Binding(
-            get: { model.showsRatingControl },
-            set: { isShown in
-                if !isShown, model.showsRatingControl { model.toggleRatingControl() }
-            }
-        )
+        .galleryRatingPopover(model)
     }
 }
 
-/// A symbol in a circle with its label under it.
 private struct WallRoundAction: View {
     let title: String
     let systemImage: String
@@ -105,22 +93,5 @@ private struct WallRoundAction: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-    }
-}
-
-/// Five stars that follow a sideways drag in half steps and commit on release.
-private struct WallRatingPopover: View {
-    @Bindable var model: GalleryDetailModel
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        RatingControl(rating: $model.userRating) { model.rate($0) }
-            .font(.title)
-            .foregroundStyle(look.rating)
-            .padding(.horizontal, Tokens.Spacing.xLarge)
-            .padding(.vertical, Tokens.Spacing.large)
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: model.ratingCommitCount)
-            .presentationCompactAdaptation(.popover)
     }
 }

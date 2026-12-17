@@ -13,7 +13,7 @@ import Observation
 /// logout, account upkeep, or a screen reporting edited cookies with `cookiesDidChange()`.
 /// One shared instance lives in `\.accountSession`.
 @Observable public final class AccountSession {
-    /// Whether the stored cookies form a signed-in session (legacy `didLogin` rules).
+    /// Whether the stored cookies form a signed-in session (`CookieStore.didLogin`).
     public private(set) var isLoggedIn: Bool
     /// Bumped every time the cookies may have changed, including changes that keep
     /// `isLoggedIn` as it was (an `igneous` fetch), so screens showing cookies can reload them.
@@ -76,8 +76,8 @@ import Observation
         _ = await (categories, profile)
     }
 
-    /// Everything legacy does on logout: forgets the stored user, deletes every cookie, the
-    /// stored image URLs and the image disk cache. The site goes back to E-Hentai.
+    /// Forgets the stored user and deletes every cookie, the stored image URLs and the image
+    /// disk cache. The site goes back to E-Hentai.
     public func logout() async {
         loginUpkeep?.cancel()
         loginUpkeep = nil
@@ -141,7 +141,7 @@ private extension AccountSession {
         }
     }
 
-    /// Legacy `fetchEhProfileIndex`: browse with the "EhShoko" profile, creating it if missing.
+    /// Browses with the "EhShoko" profile, creating it if missing.
     func pinAppProfile() async {
         do {
             let response = try await client.verifyEhProfile()
@@ -185,7 +185,6 @@ private extension AccountSession {
 nonisolated private enum AccountSessionKey: DependencyKey {
     static let liveValue = AccountSession()
     static var testValue: AccountSession { AccountSession() }
-    static var previewValue: AccountSession { AccountSession() }
 }
 
 nonisolated extension DependencyValues {

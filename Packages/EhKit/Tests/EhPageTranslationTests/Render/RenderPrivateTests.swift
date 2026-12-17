@@ -9,8 +9,7 @@ import Testing
 /// Nothing here prints or stores a page's text, and the pictures it makes go to the private
 /// reports folder only.
 @Suite(.privateFolder, .serialized) struct RenderPrivateTests {
-    /// Where this task's private results go: beside the translation folder, never inside
-    /// the repository.
+    /// Where private results go: beside the translation folder, never inside the repository.
     static func reports(_ folder: PrivateFolder) throws -> URL {
         let url = folder.root.deletingLastPathComponent().appending(path: "reports/MT5")
         try FileManager.default.createDirectory(at: url.appending(path: "pages"), withIntermediateDirectories: true)
@@ -147,7 +146,7 @@ import Testing
             }
             results.append(TileResult(
                 tile: number, units: name,
-                seconds: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18,
+                seconds: elapsed / .seconds(1),
                 largestDifference: largest, farOff: farOff, psnr: psnr(squares, 512 * 512),
                 psnrInMask: psnr(squaresInMask, masked)
             ))
@@ -180,7 +179,7 @@ import Testing
         }
     }
 
-    /// Measured on the development Mac: see the task's report.
+    /// Measured on the development Mac.
     static let minimumPSNROnCPU = 50.0
     static let largestDifferenceOnCPU = 2
     static let minimumPSNROnGPU = 32.0
@@ -221,7 +220,7 @@ import Testing
             let image = try #require(render.composited(over: bitmap))
             try #require(PatchBuilder.pngData(of: image)).write(to: reports.appending(path: "pages/\(name).png"))
             func ms(_ duration: Duration) -> Double {
-                Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
+                duration / .milliseconds(1)
             }
             summaries.append(PageSummary(
                 page: name, blocks: blocks.count, drawn: render.blocks.count,

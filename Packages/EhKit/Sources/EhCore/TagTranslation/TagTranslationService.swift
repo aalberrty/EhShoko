@@ -55,8 +55,6 @@ public final class TagTranslationService {
         storedMetadata = TagTranslationMetadata(defaults: defaults)
     }
 
-    public var language: TranslatableLanguage? { metadata.language }
-    public var updatedDate: Date { metadata.updatedDate }
     public var hasCustomTranslations: Bool { metadata.hasCustomTranslations }
     /// Legacy's "translator is empty", which hides the translation toggles in settings.
     public var isEmpty: Bool { translations.isEmpty }

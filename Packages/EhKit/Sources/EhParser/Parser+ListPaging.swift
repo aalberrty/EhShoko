@@ -22,7 +22,7 @@ extension Parser {
                     timestamp = aLink["href"]
                         .flatMap(URLComponents.init(string:))?
                         .queryItems?
-                        .first(where: { $0.name == QueryKey.next })?
+                        .first(where: { $0.name == "next" })?
                         .value?
                         .split(separator: "-")
                         .last
@@ -58,13 +58,12 @@ extension Parser {
     /// The favorites page's current sort order, read from its "Use Posted / Use Favorited"
     /// toggle (which names the order you would switch to).
     public static func parseFavoritesSortOrder(doc: HTMLDocument) -> FavoritesSortOrder? {
-        guard let idoNode = doc.at_xpath("//div [@class='ido']") else { return nil }
-        for link in idoNode.xpath("//div") where link.className == nil {
-            guard let aText = link.at_xpath("//div")?.at_xpath("//a")?.text else { continue }
-            if aText == "Use Posted" {
-                return .favoritedTime
-            } else if aText == "Use Favorited" {
-                return .lastUpdateTime
+        guard let ido = doc.at_xpath("//div[@class='ido']") else { return nil }
+        for link in ido.xpath(".//a") {
+            switch link.text {
+            case "Use Posted": return .favoritedTime
+            case "Use Favorited": return .lastUpdateTime
+            default: continue
             }
         }
         return nil

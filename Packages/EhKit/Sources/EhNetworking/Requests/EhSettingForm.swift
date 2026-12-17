@@ -1,7 +1,7 @@
 import EhModels
 import Foundation
 
-/// The `uconfig.php` form fields for an `EhSetting` (legacy `SubmitEhSettingChangesRequest`).
+/// The `uconfig.php` form fields for an `EhSetting`.
 ///
 /// Unchecked checkboxes are omitted, as a browser would. Several booleans are inverted
 /// because the site's radio buttons ask the opposite question.

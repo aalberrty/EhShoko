@@ -12,12 +12,6 @@ public enum CheckPageStage: Sendable, Hashable {
     /// Erasing, repainting and lettering, with the repaint choice.
     case drawing(RepaintChoice)
 
-    /// Every stage of every choice, in the table's order.
-    public static let allCases: [CheckPageStage] = TextDetectorChoice.allCases.map(Self.detector)
-        + TextReaderChoice.allCases.map(Self.reader)
-        + TranslatorChoice.allCases.map(Self.translator)
-        + RepaintChoice.allCases.map(Self.drawing)
-
     /// The four stages a model set and a repaint choice run.
     public static func stages(of modelSet: PageTranslationModelSet, repaint: RepaintChoice) -> [CheckPageStage] {
         [.detector(modelSet.detector), .reader(modelSet.reader), .translator(modelSet.translator), .drawing(repaint)]

@@ -1,16 +1,14 @@
 import EhModels
 import Foundation
 
-// The history's record of the gallery: written when the page opens, and again with the
-// gallery's new address when the client found it on exhentai.org, so that history and
-// Continue reopen it there.
+// The history's record of the gallery: written when the page opens, and again with the new
+// address when the client found it on exhentai.org.
 extension GalleryDetailModel {
     /// Writes `gallery` to the history, after any earlier write of this screen, so the
     /// history ends with the latest address.
     func record(_ gallery: Gallery) {
         let previous = recording
-        let database = database
-        recording = Task {
+        recording = Task { [database] in
             await previous?.value
             try? await database.recordOpened(gallery)
         }

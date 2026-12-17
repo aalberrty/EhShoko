@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// The card's measures (`wall.md` section 4). Pushed or in the gallery sheet it is the card as
-/// drawn for a phone; in the side pane it is the smaller card of the iPad drawing, on the
-/// look's surface.
+/// The card's measures. Pushed or in the gallery sheet it is the card as drawn for a phone; in
+/// the side pane it is the smaller card of the iPad drawing, on the look's surface.
 ///
 /// The drawing counts from the top of a phone with a 54 pt status bar: the cover 70 pt down,
 /// the panel 318. The page counts from the bottom edge of its top bar instead, which every
@@ -12,7 +11,6 @@ nonisolated struct WallGalleryMetrics: Equatable, Sendable {
     /// In the side pane: the panel is on the surface, and fills that sit on it are the
     /// look's faintest fill.
     let isPane: Bool
-    /// How far the backdrop's colours reach down from the top edge.
     let backdropHeight: CGFloat
     let coverSize: CGSize
     /// How far the cover's top is above the bottom of the top bar.
@@ -20,7 +18,6 @@ nonisolated struct WallGalleryMetrics: Equatable, Sendable {
     /// From the cover's bottom to the panel's top.
     let panelGap: CGFloat
     let panelCorner: CGFloat
-    /// The panel's side margins.
     let margin: CGFloat
     let showsGrabber: Bool
 
@@ -45,7 +42,6 @@ nonisolated struct WallGalleryMetrics: Equatable, Sendable {
         showsGrabber = !isPane
     }
 
-    /// The widest the panel's content is laid out.
     static let readableWidth: CGFloat = 640
 
     /// The clear stretch at the top of the scrolling content, through which the cover shows:

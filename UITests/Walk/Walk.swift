@@ -10,13 +10,6 @@ struct Walk: Sendable {
     /// The launch arguments every `launch` step of this walk starts with.
     var launch: [String]
     var steps: [Step]
-
-    init(id: String, title: String, launch: [String], steps: [Step]) {
-        self.id = id
-        self.title = title
-        self.launch = launch
-        self.steps = steps
-    }
 }
 
 /// What the app runs on during a walk, from the runner's environment.

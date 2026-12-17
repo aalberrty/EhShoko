@@ -3,12 +3,10 @@ import EhFeatures
 import UIKit
 
 /// What the engine decides by itself, which no data-source or delegate call shows. The reader
-/// harness records these beside the calls, so that a run with the trailer can be compared with
-/// one without it. Nothing is reported unless a probe is attached, which the reader never does.
+/// harness records these; nothing is reported unless a probe is attached, which the reader
+/// never does.
 enum ReaderEngineProbeEvent {
-    /// The page ranges handed to the prefetcher after the tiling changed.
     case prefetch(visible: ClosedRange<Int>?, loaded: ClosedRange<Int>?)
-    /// A page view was given a page, to decode for `request`.
     case configure(page: Int, request: ReaderDecodeRequest)
     /// A page view is about to be told its page's content: the `pageState(at:)` call that
     /// follows is that view's, not one of the prefetcher's passes.
@@ -19,7 +17,6 @@ enum ReaderEngineProbeEvent {
 struct ReaderEngineSnapshot {
     var currentPage: Int
     var isTrailerCurrent: Bool
-    /// Whether the trailer's content has been asked for.
     var isTrailerMade: Bool
     /// The trailer's frame in the engine's view while it is in a scroll view.
     var trailerFrame: CGRect?
@@ -50,7 +47,6 @@ extension ReaderEngineViewController {
         )
     }
 
-    /// A step forwards or backwards, as a tap in a page-turn zone makes it.
     func step(by offset: Int, animated: Bool) -> Bool {
         content?.advance(by: offset, animated: animated) ?? false
     }

@@ -14,7 +14,6 @@ nonisolated public struct SearchToken: Hashable, Sendable, Identifiable {
 
     public var id: String { term }
 
-    /// `term` as a token, or `nil` when it is not an exact tag term.
     public init?(term: String) {
         var body = Substring(term)
         let isExcluded = body.first == "-"
@@ -46,14 +45,9 @@ nonisolated public struct SearchToken: Hashable, Sendable, Identifiable {
 /// A search keyword as the search field shows it: the accepted tags as tokens, and the rest as
 /// text.
 nonisolated public struct SearchTokens: Hashable, Sendable {
-    public var tokens: [SearchToken]
+    public var tokens: [SearchToken] = []
     /// The terms that are not exact tags, in their order, separated by single spaces.
-    public var remainder: String
-
-    public init(tokens: [SearchToken] = [], remainder: String = "") {
-        self.tokens = tokens
-        self.remainder = remainder
-    }
+    public var remainder: String = ""
 
     /// Splits `keyword` into its exact tag terms, wherever they are, and the other terms.
     /// The site matches every term whatever their order, so moving the tags first keeps the
@@ -71,12 +65,10 @@ nonisolated public struct SearchTokens: Hashable, Sendable {
         return SearchTokens(tokens: tokens, remainder: rest.joined(separator: " "))
     }
 
-    /// The keyword the site receives: the tokens' terms, then the remainder.
     public var keyword: String {
         (tokens.map(\.term) + [remainder]).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
-    /// The terms of `keyword`, split at whitespace outside double quotes.
     static func terms(of keyword: String) -> [String] {
         var terms = [String]()
         var current = ""

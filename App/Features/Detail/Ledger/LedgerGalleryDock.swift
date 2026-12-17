@@ -2,7 +2,7 @@ import EhCore
 import EhFeatures
 import EhModels
 
-/// The bottom actions Ledger's gallery page declares (`ledger.md` section 4, dock):
+/// The bottom actions Ledger's gallery page declares:
 /// Favourite · "Continue page 23 of 48" (or "Read", "Read again") · Comments, with Rate
 /// between the pill and Comments on regular width. Declared from the first frame, before the
 /// page has loaded, so that the command bar turns into it instead of fading out.

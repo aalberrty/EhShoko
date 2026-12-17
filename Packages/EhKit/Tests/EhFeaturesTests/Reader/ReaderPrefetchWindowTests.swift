@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ReaderPrefetchWindowTests {
     @Test func reachMatchesLegacyRanges() {
-        // Legacy reached from `page - 2 - limit / 2` to `page + 2 + limit / 2`.
+        // The reach is 2 + limit / 2 pages each way.
         #expect(ReaderPrefetchWindow.reach(forLimit: 10) == 7)
         #expect(ReaderPrefetchWindow.reach(forLimit: 6) == 5)
         #expect(ReaderPrefetchWindow.reach(forLimit: 18) == 11)

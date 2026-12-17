@@ -2,13 +2,12 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The daily "New Dawn" reward (legacy `NewDawnView`): the sun (with rays in light mode) in the
+/// The daily "New Dawn" reward: the sun (with rays in light mode) in the
 /// top-trailing corner, two title lines and the rewards.
 ///
-/// A sheet below full height on the look's tokens (`Design/designs/README.md` section 13): the
-/// system's sheet is the ground, so its glass shows on iOS 26, where legacy filled it with a sky
-/// gradient. The sun takes the look's rating colour, the text its label colours and its title
-/// face. The text scrolls when it does not fit, at large text sizes.
+/// A sheet below full height on the look's tokens: the system's sheet is the ground, so its
+/// glass shows on iOS 26. The sun takes the look's rating colour, the text its label colours and
+/// its title face. The text scrolls when it does not fit, at large text sizes.
 struct NewDawnSheet: View {
     let greeting: Greeting
 
@@ -16,13 +15,12 @@ struct NewDawnSheet: View {
     @Environment(\.look) private var look
     @State private var width: CGFloat = 0
 
-    /// Centred on the sheet's top-trailing corner, so a quarter of it shows. Legacy sized the
-    /// sun from the window width; this uses the sheet's own width.
+    /// Centred on the sheet's top-trailing corner, so a quarter of it shows.
     private var sunWidth: CGFloat { width * 0.4 }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            // Rays are a shape, not a colour: legacy drew them only in the light appearance.
+            // Rays are a shape, not a colour: they are drawn only in the light appearance.
             Sun(width: sunWidth, color: look.rating, showsRays: colorScheme == .light)
                 .offset(x: sunWidth / 2, y: -sunWidth / 2)
                 .accessibilityHidden(true)
@@ -66,7 +64,7 @@ private struct Sun: View {
                 .fill(color)
                 .frame(width: width, height: width)
             if showsRays {
-                // Turned half a step from legacy's, so that with the sun centred on the sheet's
+                // Turned half a step, so that with the sun centred on the sheet's
                 // corner no ray lies along an edge, half cut off.
                 ForEach(0..<8, id: \.self) { index in
                     ray(at: Double(index) * 45 + 22.5)
@@ -123,11 +121,4 @@ private struct NewDawnPresenter: ViewModifier {
             set: { if $0 == nil, isTopmost { router.presentedGreeting = nil } }
         )
     }
-}
-
-#Preview {
-    Text(verbatim: "")
-        .sheet(isPresented: .constant(true)) {
-            NewDawnSheet(greeting: .mock)
-        }
 }

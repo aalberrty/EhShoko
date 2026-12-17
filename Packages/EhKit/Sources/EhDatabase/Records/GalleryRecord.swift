@@ -47,7 +47,7 @@ struct GalleryRecord: Codable, FetchableRecord, PersistableRecord {
             title: title,
             rating: Float(rating),
             tags: JSONColumn.decode([GalleryTag].self, from: tags) ?? [],
-            // Legacy maps unknown categories to `.private` as well.
+            // Unknown categories map to `.private` as well.
             category: Category(rawValue: category) ?? .private,
             uploader: uploader,
             pageCount: pageCount,

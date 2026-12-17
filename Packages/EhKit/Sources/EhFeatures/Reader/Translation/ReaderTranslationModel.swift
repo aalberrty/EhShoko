@@ -5,7 +5,7 @@ import EhModels
 import Foundation
 import Observation
 
-/// Page translation in one reader (`README` 4.1, 4.2, 7.4, 7.5 and 8).
+/// Page translation in one reader.
 ///
 /// - **Off until pressed.** A new reader is off. It creates no service and loads nothing;
 ///   after the first page is on screen it reads once how many pages of the gallery were
@@ -196,8 +196,7 @@ public final class ReaderTranslationModel {
     /// The first page is on screen: the one read of the mark's count. Not for a gallery in
     /// another language, which shows no Translate control.
     func firstPageDidShow(isOtherLanguage: Bool) {
-        guard !hasLookedAtStore, !isClosed, !isOtherLanguage else { return }
-        hasLookedAtStore = true
+        guard countTask == nil, !hasLookedAtStore, !isClosed, !isOtherLanguage else { return }
         countTask = Task { [weak self] in await self?.readCount() }
     }
 
@@ -332,6 +331,11 @@ public final class ReaderTranslationModel {
         sentWindow = window
         let wanted = Set(window.pages.map(\.index))
         pageStatuses.keep(only: wanted)
+        // A page that is no longer wanted is not finished: its patches are not kept in memory,
+        // and its view, if it still has one, lets them go.
+        let unfinished = overlays.filter { !wanted.contains($0.key) && $0.value.drawn != nil }.keys
+        overlays = overlays.filter { !unfinished.contains($0.key) }
+        for page in unfinished { host.engine?.reloadTranslation(page) }
         session.setWindow(window)
     }
 
@@ -342,28 +346,34 @@ public final class ReaderTranslationModel {
     private func handle(_ event: PageTranslationEvent) {
         guard !isClosed else { return }
         let page = event.pageIndex
+        let isWanted = sentWindow.pages.contains { $0.index == page }
         switch event.status {
         case .translated(let overlay):
-            if overlays[page] != overlay {
-                overlays[page] = overlay
-                // While off the engine is given nothing; turning on gives it every overlay.
-                if isOn { host?.engine?.reloadTranslation(page) }
-            }
+            show(overlay, on: page)
         case .nothingToDraw, .skipped, .failed:
             if overlays.removeValue(forKey: page) != nil {
                 host?.engine?.reloadTranslation(page)
             }
         case .loadingModels, .translating:
-            break
+            // The balloons of a page whose notes are still being painted over, unless the page
+            // has left the window, which gave its unfinished patches up.
+            if let drawn = event.drawn, isWanted { show(drawn, on: page) }
         }
         // A late event of a page that left the window, or of a reader that turned it off.
-        guard isOn, sentWindow.pages.contains(where: { $0.index == page }) else { return }
+        guard isOn, isWanted else { return }
         pageStatuses.record(event.status, of: page)
         if page == host?.currentPage || pagesOnScreen.contains(page) {
             refreshStatus()
         } else {
             refreshLongWait()
         }
+    }
+
+    private func show(_ overlay: PageTranslationOverlay, on page: Int) {
+        guard overlays[page] != overlay else { return }
+        overlays[page] = overlay
+        // While off the engine is given nothing; turning on gives it every overlay.
+        if isOn { host?.engine?.reloadTranslation(page) }
     }
 
     private func refreshStatus() {
@@ -395,12 +405,22 @@ public final class ReaderTranslationModel {
     }
 
     private func readCount() async {
-        // The store is made here, not before: it opens the download session. It reads no
-        // folder (which models the choices resolve to needs none), only a kept check result.
+        // The store is made here, not before. It reads no folder (which models the choices
+        // resolve to needs none), only a kept check result.
+        await withDependencies(from: self) { await Self.makeStore() }
+        hasLookedAtStore = true
         await store.readKeptDeviceCheck()
         guard let key = store.resolvedModelSet?.key else { return }
         let count = (try? await database.pageTranslationCount(gid: gid, modelSetKey: key)) ?? 0
         guard !isClosed, count != pagesTranslatedBefore else { return }
         pagesTranslatedBefore = count
+    }
+
+    /// Makes the store off the main actor: opening its download session takes 16 to 27 ms on
+    /// the phone, and the first page may already be moving under a finger.
+    @concurrent
+    nonisolated private static func makeStore() async {
+        @Dependency(\.pageTranslationModelStore) var store
+        _ = store
     }
 }

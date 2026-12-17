@@ -140,7 +140,8 @@ out="$(cd "$out" && pwd)"
 
 build_settings=()
 if [[ "$configuration" == Release ]]; then
-  build_settings=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HARNESS')
+  # Unstripped, so that a trace of it names the app's functions.
+  build_settings=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HARNESS' STRIP_INSTALLED_PRODUCT=NO)
 fi
 
 if [[ "$kind" == simulator ]]; then

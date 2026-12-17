@@ -137,7 +137,7 @@ import Testing
         }
     }
 
-    /// Two pages laid out as one spread report page 1, as legacy does, so the gallery would
+    /// Two pages laid out as one spread report page 1, so the gallery would
     /// never count as read. On the trailer it does.
     @Test func aGalleryOfTwoPagesInOneSpreadIsFinishedOnTheTrailer() {
         let (off, on) = Self.layouts(2, true, false)

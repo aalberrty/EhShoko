@@ -49,9 +49,8 @@ enum PushWalks {
         push + [.back, .wait(Screens.readPill), .screenshot("back-on-gallery")]
     }
 
-    /// The interactive back swipe while the bottom inset changes with it (F29's fix is the
-    /// update that changes it without its animation): let go early, which must leave the
-    /// list, then all the way; the gallery and its dock come back.
+    /// The interactive back swipe while the bottom inset changes with it: let go early, which must
+    /// leave the list, then all the way; the gallery and its dock come back.
     private static var pushAndSwipeBack: [Step] {
         push + [
             .backSwipe(.letGoEarly), .pause(seconds: 1), .screenshot("let-go-early"),

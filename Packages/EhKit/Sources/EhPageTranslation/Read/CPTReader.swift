@@ -3,15 +3,14 @@ import CoreML
 import EhModels
 import Foundation
 
-/// manga-ocr-base CPT v2, the default reader, as converted by the research
-/// (`convert_cpt.py`): an encoder from a 224 × 224 crop to the decoder's cross-attention keys
-/// and values, and a decoder that takes one token and a cache of the earlier positions' keys
-/// and values, which this type keeps. Greedy decoding, then manga-ocr's post-processing.
+/// manga-ocr-base CPT v2, the default reader, as converted by the research: an encoder from a
+/// 224 × 224 crop to the decoder's cross-attention keys and values, and a decoder that takes
+/// one token and a cache of the earlier positions' keys and values, which this type keeps.
+/// Greedy decoding, then manga-ocr's post-processing.
 public struct CPTReader: TextReader {
     public static let startToken = 2
     public static let endToken = 3
 
-    public var choice: TextReaderChoice { .cpt2 }
     let encoder: CoreMLModel
     let decoder: CoreMLModel
     let text: CPTText

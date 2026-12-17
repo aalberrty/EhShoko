@@ -1,13 +1,11 @@
 import EhCore
-import EhFeatures
 import EhModels
 import SwiftUI
 
-/// What is at the root before, or above, the first list (`Design/designs/README.md`
-/// sections 4 and 5.2). The first screen part's switch point: it takes no parameters and
-/// reads `designStart`.
+/// What is at the root before, or above, the first list. The first screen part's switch point:
+/// it takes no parameters and reads `designStart`.
 ///
-/// A first screen relies on its surroundings only through the contract: under `tabs` it is
+/// A first screen relies on its surroundings only in these ways: under `tabs` it is
 /// the Home tab's root and `chrome.continueIsInChrome` tells it not to draw Continue; under
 /// `command` the bar sits below it and the place menu moves between places with
 /// `AppRouter.go(to:start:)`.
@@ -31,8 +29,17 @@ enum StartStructure {
         settings.designStart
     }
 
+    /// The lists the first screen loads as it appears: the launch asks for them ahead.
+    static func firstLists(_ settings: SettingsStore) -> [GalleryListKind] {
+        switch settings.designStart {
+        case .shelf: [.frontpage, .popular]
+        case .wall: [.frontpage]
+        case .ledger: settings.lastPlace.map { [$0] } ?? []
+        }
+    }
+
     /// Whether the first screen stands beside the stack as a leading column on regular width:
-    /// Ledger's Index (`README.md` section 5.8, rule 2). It decides the tab view's style too,
+    /// Ledger's Index. It decides the tab view's style too,
     /// from the setting alone and never from the width.
     static func hasLeadingColumn(_ settings: SettingsStore) -> Bool {
         settings.designStart == .ledger

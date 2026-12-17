@@ -2,12 +2,11 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The privacy blur over the whole app and, when the auto-lock expired, the lock control
-/// (legacy: the blurred tab view with an 80 pt `lock.fill` button).
+/// The privacy blur over the whole app and, when the auto-lock expired, the lock control.
 ///
-/// Not glass (`Design/designs/README.md` section 13: a cover, not a control): the existing blur
-/// over the look's ground, and the lock on the look's fill. The look changes only colours: the
-/// blur, its radius and the material that hide the app are the same in every look.
+/// Not glass (a cover, not a control): the existing blur over the look's ground, and the lock on
+/// the look's fill. The look changes only colours: the blur, its radius and the material that
+/// hide the app are the same in every look.
 struct PrivacyOverlayView: View {
     let lock: AppLockModel
     let snapshot: PrivacySnapshot
@@ -23,7 +22,10 @@ struct PrivacyOverlayView: View {
                 // The ground shows at the blurred edges instead of the sharp window below.
                 look.background
                 SnapshotView(view: view)
-                    .autoBlur(radius: lock.blurRadius)
+                    .blur(radius: lock.blurRadius)
+                    .allowsHitTesting(lock.blurRadius < 1)
+                    .accessibilityHidden(lock.blurRadius >= 1)
+                    .animation(.linear(duration: 0.1), value: lock.blurRadius)
             } else {
                 Rectangle()
                     .fill(.ultraThickMaterial)

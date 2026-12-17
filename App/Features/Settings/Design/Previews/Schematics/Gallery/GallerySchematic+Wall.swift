@@ -1,13 +1,10 @@
 import SwiftUI
 
 nonisolated extension GallerySchematic {
-    /// Wall's page: a backdrop in the cover's colours, the cover centred on it between Close
-    /// and Share, a panel with the title, five round actions and the first tag chips with the
-    /// count of the rest, and the dock with "More".
     static func wall(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         let cover = SchematicPalette.cover(4)
-        // The CSS gradient at 160° across a 100 × 74 box runs between these two points.
+        // A gradient at 160° across a 100 × 74 box runs between these two points.
         let backdrop = Gradient(stops: [
             .init(color: cover, location: 0),
             .init(color: Color(.sRGB, red: 0x7A / 255, green: 0x3A / 255, blue: 0x5A / 255), location: 0.55),

@@ -1,8 +1,7 @@
 import EhCore
 import SwiftUI
 
-/// Why this device cannot translate pages, in the top card of Settings › Translation: each
-/// reason the check found, and under it what was measured.
+/// Each reason the check found, and under it what was measured.
 struct PageTranslationRefusalReasons: View {
     let refusal: PageTranslationDeviceRefusal
 

@@ -2,8 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The five figures in a ruled row (`shelf.md` section 4, item 4): rating, pages, language,
-/// size and how many people favourited it. At the accessibility text sizes the row wraps to two.
+/// The five figures in a ruled row: rating, pages, language, size and how many people
+/// favourited it. At the accessibility text sizes the row wraps to two.
 struct ShelfGalleryFigures: View {
     let detail: GalleryDetail
     /// The page last read, for "23 read"; 0 or `nil` when there is none.

@@ -1,15 +1,19 @@
+import EhCore
 import EhFeatures
 
-/// Which pages a page label names: the page, or the two pages of a spread when the engine lays
-/// out two side by side (`ReaderConfiguration.usesDualPage(in:)`). Shelf's capsule and Ledger's
-/// open sheet read "Pages 22–23 of 48" with it.
+/// Which pages a page label names: the page, or the two pages of a spread when the engine lays out
+/// two side by side (`ReaderConfiguration.usesDualPage(in:)`).
 struct ReaderSpreads: Equatable {
     /// In landscape, in a paged direction: where two pages can show.
     let offersDualPage: Bool
-    let enablesDualPage: Bool
-    let exceptCover: Bool
+    private let isDualPage: Bool
+    private let exceptCover: Bool
 
-    var isDualPage: Bool { offersDualPage && enablesDualPage }
+    init(isLandscape: Bool, settings: SettingsStore) {
+        offersDualPage = isLandscape && settings.readingDirection != .vertical
+        isDualPage = offersDualPage && settings.enablesDualPageMode
+        exceptCover = settings.exceptCover
+    }
 
     func text(for position: ReaderPagePosition) -> String {
         guard isDualPage, !position.isAtEnd else { return position.long }

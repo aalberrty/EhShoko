@@ -116,8 +116,6 @@ public struct ModelStoreEnvironment: Sendable {
     public var builder: ModelBuilder
     public var tokens: ModelSourceTokenStore
     public var publicStore: URL?
-    /// Which translators leave no room for the repaint model on this device.
-    public var memoryFit: PageTranslationMemoryFit
     /// The free bytes of the volume that holds a folder.
     public var freeSpace: @Sendable (URL) -> Int64
     /// Whether there is a network, now and each time that changes.
@@ -142,7 +140,6 @@ public struct ModelStoreEnvironment: Sendable {
         builder: ModelBuilder = .recipes,
         tokens: ModelSourceTokenStore,
         publicStore: URL? = ModelCatalog.publicStoreAddress,
-        memoryFit: PageTranslationMemoryFit = .measured(deviceMemory: ProcessInfo.processInfo.physicalMemory),
         freeSpace: @escaping @Sendable (URL) -> Int64,
         connectivity: @escaping @Sendable () -> AsyncStream<Bool> = { AsyncStream { $0.finish() } },
         log: @escaping @Sendable (String) -> Void = { _ in },
@@ -158,7 +155,6 @@ public struct ModelStoreEnvironment: Sendable {
         self.builder = builder
         self.tokens = tokens
         self.publicStore = publicStore
-        self.memoryFit = memoryFit
         self.freeSpace = freeSpace
         self.connectivity = connectivity
         self.log = log

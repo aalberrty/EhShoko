@@ -1,14 +1,11 @@
 import SwiftUI
 
 nonisolated extension ReaderSchematic {
-    /// Wall's controls: the close button and one cluster at the bottom: a round Translate, a
-    /// capsule with the page number, ticks and a needle in the tint, and a round "More". The
-    /// pill and the status toast show only while Translate is on, so they are not drawn.
+    /// The pill and the status toast show only while Translate is on, so they are not drawn.
     static func wallControls(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         closeButton(canvas)
         canvas.chrome(6, 138, 16, 16, 8)
-        // Translate's symbol: a character over a letter, the two squares overlapping.
         canvas.box(9.6, 141.6, 5.6, 5.2, palette.label, 1.2)
         canvas.box(12.8, 144.8, 5.6, 5.2, palette.tertiary, 1.2)
         canvas.chrome(25, 138, 51, 16, 8)

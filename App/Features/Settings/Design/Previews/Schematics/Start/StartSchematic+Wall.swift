@@ -2,7 +2,6 @@ import EhModels
 import SwiftUI
 
 nonisolated extension StartSchematic {
-    /// Wall's first screen is the list itself, under the Continue banner when there is one.
     static func wall(_ canvas: SchematicCanvas, list: DesignStyle, showsContinue: Bool) {
         let palette = canvas.palette
         var top: CGFloat = 6

@@ -8,9 +8,7 @@ import UIKit
 nonisolated enum ReaderImageFailure: Equatable, Sendable {
     case timedOut
     case unreachable
-    /// The server answered with this HTTP status instead of the image.
     case status(Int)
-    /// The bytes arrived but are not an image the system can read.
     case unreadable
 
     /// The reason for an error of `ImagePipeline.image(for:…)`; `nil` when it says nothing
@@ -39,7 +37,6 @@ nonisolated enum ReaderImageFailure: Equatable, Sendable {
 
 @MainActor
 extension ReaderImageFailure {
-    /// The line under "This page didn't load".
     var text: String {
         switch self {
         case .timedOut: L10n.Localizable.Reader.Page.Reason.timedOut

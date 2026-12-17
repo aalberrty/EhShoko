@@ -1,8 +1,6 @@
 import SwiftUI
 
 nonisolated extension ListSchematic {
-    /// Shelf's rows: a tall cover, two title lines, a meta line, three capsules (the first in
-    /// the category's hue), and the rating, or the folder in the library.
     static func shelf(_ canvas: SchematicCanvas, top: CGFloat, first: Int, footer: Footer) {
         let palette = canvas.palette
         var index = first

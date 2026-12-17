@@ -108,7 +108,7 @@ import Testing
         #expect(recipe.blobs.reduce(0) { $0 + $1.corrections.count } == 56)
         #expect(recipe.inline.reduce(0) { $0 + $1.count } == 19)
         #expect(Int64(source.size) == recipe.source.bytes)
-        #expect(source.names.count == 600)
+        #expect(source.tensors.count == 600)
         // The template holds nothing where a trained number goes.
         let template = try Data(contentsOf: folder.appending(path: "model.mlmodel.template"))
         for entry in recipe.inline {

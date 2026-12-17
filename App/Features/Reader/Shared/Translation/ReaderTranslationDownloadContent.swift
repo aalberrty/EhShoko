@@ -46,7 +46,6 @@ extension ReaderTranslationDownloadContent.Detail {
 }
 
 extension Duration {
-    /// "about 2 min left".
     var downloadRemainingText: String {
         Download.remaining(formatted(.units(allowed: [.hours, .minutes], width: .abbreviated, maximumUnitCount: 2)))
     }

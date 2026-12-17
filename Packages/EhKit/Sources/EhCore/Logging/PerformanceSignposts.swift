@@ -2,7 +2,7 @@ import EhNetworking
 import Foundation
 import os
 
-/// The timings the performance budgets are measured with (`Design/designs/README.md` 9.5).
+/// The timings the performance budgets are measured with.
 ///
 /// Each is an `os_signpost` interval under subsystem `app.ehshoko`, category `Performance`,
 /// which Instruments shows in its os_signpost and Points of Interest tracks and
@@ -15,7 +15,7 @@ import os
 /// | `FirstContent` | `MainApp.init` | the first screen's rows are in its model (event `LaunchReady` in between) |
 /// | `GalleryOpen` | the gallery page's first load | its fetched page is applied (event `Stored` when the database's copy is) |
 /// | `ReaderOpen` | the reader starts | its first page is shown |
-/// | `ListPage` | a list page is requested | its galleries are applied |
+/// | `ListPage` | a list page is requested | its galleries are applied (event `Stored` when the front page's kept rows are) |
 /// | `PageTranslate` | a page's translation is begun | its patch file is written, or found (events `Found`, `Read`, `Translated`, `Text`, `Drawn`) |
 /// | `PageTranslateLoad` | the translation models start loading | they are loaded |
 /// | `CompareDrag` | a finger comes down on the Compare line's handle | it lifts |
@@ -29,29 +29,18 @@ public enum PerformanceSignposts {
 
     static let signposter = OSSignposter(subsystem: subsystem, category: category)
 
-    public enum Name: String, Sendable, CaseIterable {
-        case launch = "Launch"
-        case firstContent = "FirstContent"
-        case galleryOpen = "GalleryOpen"
-        case readerOpen = "ReaderOpen"
-        case listPage = "ListPage"
-        case pageTranslate = "PageTranslate"
-        case pageTranslateLoad = "PageTranslateLoad"
-        case compareDrag = "CompareDrag"
+    /// `OSSignposter` takes names as static strings only.
+    public struct Name: Sendable {
+        let text: StaticString
 
-        /// `OSSignposter` takes names as static strings only.
-        var staticName: StaticString {
-            switch self {
-            case .launch: "Launch"
-            case .firstContent: "FirstContent"
-            case .galleryOpen: "GalleryOpen"
-            case .readerOpen: "ReaderOpen"
-            case .listPage: "ListPage"
-            case .pageTranslate: "PageTranslate"
-            case .pageTranslateLoad: "PageTranslateLoad"
-            case .compareDrag: "CompareDrag"
-            }
-        }
+        public static let launch = Name(text: "Launch")
+        public static let firstContent = Name(text: "FirstContent")
+        public static let galleryOpen = Name(text: "GalleryOpen")
+        public static let readerOpen = Name(text: "ReaderOpen")
+        public static let listPage = Name(text: "ListPage")
+        public static let pageTranslate = Name(text: "PageTranslate")
+        public static let pageTranslateLoad = Name(text: "PageTranslateLoad")
+        public static let compareDrag = Name(text: "CompareDrag")
     }
 
     /// Begins an interval. `detail` says which one it is (a list's source, "first" or "next");
@@ -106,7 +95,7 @@ public final class PerformanceInterval: Sendable {
         self.detail = detail
         self.signposter = signposter
         let id = signposter.makeSignpostID()
-        let begun = signposter.beginInterval(name.staticName, id: id, "\(detail, privacy: .public)")
+        let begun = signposter.beginInterval(name.text, id: id, "\(detail, privacy: .public)")
         state = OSAllocatedUnfairLock(uncheckedState: begun)
     }
 
@@ -118,7 +107,7 @@ public final class PerformanceInterval: Sendable {
     /// Marks a moment inside the interval, such as "the stored copy is on screen".
     public func event(_ message: String) {
         guard !isEnded else { return }
-        signposter.emitEvent(name.staticName, "\(message, privacy: .public)")
+        signposter.emitEvent(name.text, "\(message, privacy: .public)")
     }
 
     /// Runs `operation`, marking the moment each request it sends through `EhClient` is
@@ -145,7 +134,7 @@ public final class PerformanceInterval: Sendable {
             return state
         }
         guard let begun else { return }
-        signposter.endInterval(name.staticName, begun, "\(outcome, privacy: .public)")
+        signposter.endInterval(name.text, begun, "\(outcome, privacy: .public)")
     }
 
     deinit {

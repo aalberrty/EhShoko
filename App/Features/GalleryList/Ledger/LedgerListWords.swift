@@ -2,16 +2,15 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The words a Ledger list shows, looked up instead of formatted while it scrolls
-/// (`ledger.md` section 3): each row's line of facts, kept until the values in it change, and
-/// the day headings. The words in a line ("2h ago", "added 2d ago", "48 p") are the ones every
-/// list makes once per value (`ListRowWords`).
+/// The words a Ledger list shows, looked up instead of formatted while it scrolls: each row's
+/// line of facts, kept until the values in it change, and the day headings. The words in a
+/// line ("2h ago", "added 2d ago", "48 p") are the ones every list makes once per value
+/// (`ListRowWords`).
 ///
 /// One per list screen, held as `@State` of `LedgerListView`, so it goes with the screen and
 /// no other design pays for it. It is a plain class: filling it while the list builds rows
 /// invalidates nothing.
 final class LedgerListWords {
-    /// Which age a row's line ends with.
     nonisolated enum AgeKind: Hashable {
         /// "2h ago": when the gallery was posted.
         case posted

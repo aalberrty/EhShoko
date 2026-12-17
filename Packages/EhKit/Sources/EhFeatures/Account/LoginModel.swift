@@ -72,7 +72,7 @@ import Observation
 
     /// The web sign-in has finished (`WebSignIn`): adopts the sign-in cookies its web view
     /// holds, each on its site's domain, so that the forum's reach forums.e-hentai.org (where
-    /// ExHentai now asks about the user) and ExHentai's `igneous` reaches its image host.
+    /// ExHentai asks about the user) and ExHentai's `igneous` reaches its image host.
     public func webLoginDidFinish(cookies webCookies: [WebCookie]) {
         webLoginURL = nil
         for cookie in webCookies {

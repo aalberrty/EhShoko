@@ -56,7 +56,6 @@ import Testing
 }
 
 /// The model's parsed titles: the list's in the first frame, then the page's.
-@MainActor
 @Suite struct GalleryDetailTitlesTests {
     @Test func theListTitleIsParsedBeforeAnythingLoads() async throws {
         let env = try await DetailEnvironment()
@@ -83,11 +82,8 @@ import Testing
 
     @Test func theStoredPageBringsItsTitlesBeforeTheFetch() async throws {
         let env = try await DetailEnvironment()
-        let stored = GalleryDetail(
-            gid: DetailEnvironment.gid, title: "[Stored Circle] Stored title", jpnTitle: "保存された題名",
-            isFavorited: false, visibility: .yes, rating: 3, userRating: 0, ratingCount: 1, category: .nonH,
-            language: .japanese, uploader: "Stored uploader", postedDate: .now, coverURL: nil, favoritedCount: 1,
-            pageCount: 156, sizeCount: 1, sizeType: "MiB", torrentCount: 0
+        let stored = DetailEnvironment.storedDetail(
+            title: "[Stored Circle] Stored title", jpnTitle: "保存された題名", userRating: 0
         )
         try await env.database.saveDetail(stored, state: GalleryState(gid: DetailEnvironment.gid))
 
@@ -99,7 +95,7 @@ import Testing
         let model = env.makeDetailModel()
         let loading = Task { await model.load() }
 
-        await pollUntil { model.detail?.title == "[Stored Circle] Stored title" }
+        await eventually { model.detail?.title == "[Stored Circle] Stored title" }
         #expect(model.titles.title == "[Stored Circle] Stored title")
         #expect(model.titles.parsedTitle.core == "Stored title")
         #expect(model.titles.japaneseTitle == "保存された題名")

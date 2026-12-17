@@ -1,9 +1,6 @@
 import SwiftUI
 
 nonisolated extension ListSchematic {
-    /// Ledger's dense rows under a day heading: a category bar at the leading edge, a small
-    /// cover, a meta line, one or two title lines, and the category in its hue with the rest
-    /// of the line.
     static func ledger(_ canvas: SchematicCanvas, top: CGFloat, first: Int) {
         let palette = canvas.palette
         canvas.box(6, top, 14, 2.2, palette.tertiary)

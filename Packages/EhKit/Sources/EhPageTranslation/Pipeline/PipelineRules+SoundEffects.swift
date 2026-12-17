@@ -9,9 +9,9 @@ extension PipelineRules {
     /// The sound effects among `blocks` that are read and lie mostly on another block that
     /// is read, by index. The detector often gives two boxes for one drawn effect (the whole
     /// of it and a part), or a box for an effect drawn across a line of text; read, each
-    /// would be erased and lettered, one over the other. Text is kept before a sound effect,
-    /// and of two effects the one the detector is surer of. Nothing is dropped while sound
-    /// effects are not read, so the rule changes nothing with the switch for them off.
+    /// would be erased and lettered over the other. Text is kept before a sound effect, and
+    /// of two effects the one the detector is surer of. Nothing is dropped while sound
+    /// effects are not read.
     public func soundEffectsOnOtherBlocks(in blocks: [TextBlock]) -> Set<Int> {
         guard dropsOverlappingSoundEffects, kindsRead.contains(.soundEffect) else { return [] }
         let order = blocks.indices.filter { kindsRead.contains(blocks[$0].kind) }.sorted { first, second in

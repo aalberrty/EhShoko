@@ -6,7 +6,7 @@ import Foundation
 import Synchronization
 
 /// The model store of a `download` run: the app's store class over the app's own folder and
-/// its own background session, with three differences.
+/// its own background session, with four differences.
 ///
 /// - Its choices are the run's, and it has no private source unless the run names one, so by
 ///   default it downloads what someone who built the app gets: publishers and the public
@@ -207,7 +207,7 @@ nonisolated final class TranslationHarnessBuildLog: Sendable {
             for file in request.files {
                 // The catalog's path starts with the package's name; the built one has its own.
                 let inside = file.package.map { String(file.path.dropFirst($0.count + 1)) } ?? file.path
-                let hash = try? await TranslationHarnessRun.sha256(ofLargeFile: package.appending(path: inside))
+                let hash = await TranslationHarnessRun.sha256(of: package.appending(path: inside))
                 record.files.append(
                     Build.File(path: file.path, bytes: file.size, sha256: hash, isTheCatalogs: hash == file.sha256.lowercased())
                 )

@@ -6,7 +6,6 @@ import EhNetworking
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct GalleryActionsModelTests {
     private let settings = SettingsStore(defaults: UserDefaults(suiteName: "F5Tests-\(UUID().uuidString)")!)
 
@@ -76,27 +75,9 @@ import Testing
         #expect(request.url?.query?.contains("gid=7") == true)
         #expect(body(request).contains("favcat=4"))
         #expect(model.favoriteReport == FavoriteReport(id: 1, gid: "7", folder: 4, kind: .quick))
-        #expect(model.favoriteReport?.isQuick == true)
         #expect(model.favoriteChanges == ["7": .added(folder: 4)])
         #expect(model.feedback?.kind == .success)
         #expect(settings.lastFavoriteFolder == 4)
-    }
-
-    @Test func aChosenFolderIsStoredForTheNextOneTapFavourite() async throws {
-        let env = try ListTestEnvironment()
-        env.transport.on(.method("POST"), reply: .status(200))
-        let model = makeModel(env)
-
-        model.favorite(.stub("7"), folder: 6)
-        await model.lastOperation?.value
-        #expect(settings.lastFavoriteFolder == 6)
-        #expect(model.favoriteReport?.kind == .chosen)
-        #expect(model.favoriteReport?.folder == 6)
-
-        model.favorite(.stub("8"))
-        await model.lastOperation?.value
-        #expect(body(try #require(favoriteRequests(env).last)).contains("favcat=6"))
-        #expect(model.favoriteReport == FavoriteReport(id: 2, gid: "8", folder: 6, kind: .quick))
     }
 
     @Test func movingChangesTheFolderButNotTheStoredOne() async throws {
@@ -137,7 +118,7 @@ import Testing
         let model = makeModel(env)
         let entry = GalleryEntry(gallery: .stub("7"), favorite: FavoriteMark(folder: 2))
 
-        model.favorite(entry.gallery, folder: 8)
+        model.move(entry.gallery, to: 8)
         await model.lastOperation?.value
         #expect(model.feedback?.kind == .failure)
         #expect(settings.lastFavoriteFolder == 3)
@@ -156,7 +137,7 @@ import Testing
         let model = makeModel(env)
 
         model.favorite(.stub("7"))
-        await waitUntil { !favoriteRequests(env).isEmpty }
+        await eventually { !favoriteRequests(env).isEmpty }
         model.tasks.cancel("favorite-7")
         await model.lastOperation?.value
         #expect(model.feedback == nil)
@@ -177,7 +158,7 @@ import Testing
     @Test func aFolderOutsideTheTenIsNotSent() async throws {
         let env = try ListTestEnvironment()
         let model = makeModel(env)
-        model.favorite(.stub("7"), folder: 10)
+        model.move(.stub("7"), to: 10)
         #expect(model.lastOperation == nil)
     }
 }

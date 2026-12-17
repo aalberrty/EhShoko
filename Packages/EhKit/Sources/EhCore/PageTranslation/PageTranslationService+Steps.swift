@@ -100,7 +100,7 @@ extension PageTranslationService {
     /// Stages 5 and 6, and stage 0 first for a stored page, which comes without its bitmap.
     static func draw(
         _ page: PageTranslationPage, translation: PageTranslation, bitmap: PageBitmap?, inpainter: (any Inpainter)?,
-        environment: PageTranslationEnvironment
+        environment: PageTranslationEnvironment, onDrawn: @Sendable (PageTranslationPatches) -> Void
     ) async -> DrawOutcome {
         let image: DecodedPage
         if let bitmap {
@@ -115,7 +115,9 @@ extension PageTranslationService {
         }
         let drawing: PageDrawing
         do {
-            drawing = try await environment.draw(translation, image.bitmap, inpainter)
+            drawing = try await environment.draw(translation, image.bitmap, inpainter) {
+                onDrawn(PageTranslationPatches($0, on: image.bitmap))
+            }
         } catch {
             return .ended(StepEnd(error, as: .pipelineFailed))
         }

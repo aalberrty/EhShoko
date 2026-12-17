@@ -9,17 +9,10 @@ nonisolated struct LedgerRowStyle: Equatable {
     var look: Look
 }
 
-/// Ledger's row (`ledger.md` section 3), in two forms:
-/// - with a cover: a 3 pt bar in the category's colour down the leading edge, the cover
-///   (54 × 77), the credit in small capitals, the parsed title on up to two lines in the title
-///   face, and one line of facts;
-/// - titles only: a 10 pt square in the folder's colour (favourites) or the category's, the
-///   title and the same line of facts.
-///
-/// A value of the entry, its line of facts (looked up by the list in `LedgerListWords`) and
-/// the screen's style: its body formats nothing and reads nothing from the environment. The
-/// list puts the tap, the swipe actions, the menu and the prefetch hook around it. Its height
-/// follows the title's one or two lines.
+/// Ledger's row, with a cover or titles only (`ledgerShowsCovers` off). It is a value of the
+/// entry, its line of facts (looked up by the list in `LedgerListWords`) and the screen's
+/// style: its body formats nothing and reads nothing from the environment. The list puts the
+/// tap, the swipe actions, the menu and the prefetch hook around it.
 struct LedgerGalleryRow: View, Equatable {
     let entry: GalleryEntry
     let facts: AttributedString
@@ -31,20 +24,16 @@ struct LedgerGalleryRow: View, Equatable {
     let style: LedgerRowStyle
 
     static let coverSize = CGSize(width: 54, height: 77)
-    static let barWidth: CGFloat = 3
-    /// Where the cover starts: the bar and its gap.
     static let coverLeading: CGFloat = 17
     static let textSpacing: CGFloat = 12
     static let squareSize: CGFloat = 10
     static let squareLeading: CGFloat = 20
     static let squareSpacing: CGFloat = 11
-    /// The list's inset after the row's text.
     nonisolated static let trailingInset: CGFloat = 16
 
     static let creditFont = Font.caption2.weight(.semibold)
     static let titleFont = Font.callout.weight(.semibold)
     static let factsFont = Font.caption.monospacedDigit()
-    /// The category's name in the line of facts.
     static let factsEmphasisFont = Font.caption.weight(.semibold).monospacedDigit()
 
     /// Where the text starts, which is where the separator starts.
@@ -142,7 +131,7 @@ private struct LedgerRowSpeech: ViewModifier {
 }
 
 /// A row while the list's first page or its next one is on its way: a cover block and three
-/// bars in the look's faintest fill, no shimmer (`ledger.md` section 3).
+/// bars in the look's faintest fill, no shimmer.
 struct LedgerSkeletonRow: View {
     let style: LedgerRowStyle
 
@@ -168,7 +157,6 @@ struct LedgerSkeletonRow: View {
         .accessibilityHidden(true)
     }
 
-    /// A bar as wide as `fraction` of the list.
     private func bar(_ fraction: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 6, style: .continuous)
             .fill(style.look.fill3)
@@ -177,8 +165,8 @@ struct LedgerSkeletonRow: View {
     }
 }
 
-/// A day's or a page's heading between the rows: small capitals, not pinned (spike S1: pinned
-/// section headers cost every frame of scrolling).
+/// A day's or a page's heading between the rows: small capitals, not pinned (pinned section
+/// headers cost every frame of scrolling).
 ///
 /// The row keeps the list’s standard minimum height of 44 (a smaller `defaultMinListRowHeight` made
 /// the `List` estimate its content too short to scroll), so the text sits at the row's foot,

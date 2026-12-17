@@ -6,7 +6,7 @@ import CoreGraphics
 /// sides; the best 5,000 anchors by their best class score; suppression for each class (an
 /// overlap above 0.6 suppresses, scores above 0.05, at most 200 a class); the best 100 overall.
 /// Classes: 0 balloon, 1 panel, 2 text line, 3 other text (sound effects and some handwriting).
-struct RTMDetDecoder: Sendable {
+struct RTMDetDecoder: DetectionDecoder {
     static let strides = [8, 16, 32]
     /// The first layer's 80 weights, the second's 64, the third's 8, then their 8, 8 and 1 biases.
     static let maskParameterCount = 169

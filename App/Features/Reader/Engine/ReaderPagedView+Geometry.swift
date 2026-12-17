@@ -5,7 +5,6 @@ import UIKit
 // `spreads.spreadCount` for a trailer that has a slot of its own. A slot is counted from the
 // left edge of the scroll view, so right-to-left reading reverses the two.
 extension ReaderPagedView {
-    /// The slots under the visible part of the scroll view, plus `margin` on each side.
     func slots(margin: Int) -> ClosedRange<Int>? {
         ReaderGeometry.slots(
             fromX: bounds.minX, toX: bounds.maxX, pageWidth: viewportSize.width,
@@ -40,7 +39,6 @@ extension ReaderPagedView {
         return frame
     }
 
-    /// The trailer's slot, or the half of it that the last page leaves.
     var trailerFrame: CGRect? {
         guard let index = spreads.trailerSlot else { return nil }
         var frame = CGRect(origin: CGPoint(x: offsetX(forSpread: index), y: 0), size: viewportSize)
@@ -53,7 +51,6 @@ extension ReaderPagedView {
         return frame
     }
 
-    /// Half the viewport, on a whole pixel.
     private var pageHalfWidth: CGFloat {
         let scale = max(traitCollection.displayScale, 1)
         return (viewportSize.width / 2 * scale).rounded() / scale
@@ -65,17 +62,16 @@ extension ReaderPagedView {
         spreads.trailerPlacement == .besideLastPage(spread: index) ? 2 : spreads.pages(inSpread: index).count
     }
 
-    /// The pages of the place the reader is on, in reading order: one, or the two of a
-    /// spread. None on a trailer that has a slot of its own.
+    /// The pages of the place the reader is on, in reading order. None on a trailer that has a slot
+    /// of its own.
     var pagesOnScreen: [Int] {
         guard spreads.spreadCount > 0, trailerState != .alone else { return [] }
         return Array(spreads.pages(inSpread: spreads.spreadIndex(forPage: currentPage)))
     }
 
-    /// The pages of a range of slots. This is the one place where something that works in
-    /// page numbers meets the trailer: its own slot shows no page, and counts as the last
-    /// spread, so that arriving on it and leaving it move neither the visible pages nor the
-    /// prefetch window.
+    /// This is the one place where something that works in page numbers meets the trailer: its own
+    /// slot shows no page, and counts as the last spread, so that arriving on it and leaving it
+    /// move neither the visible pages nor the prefetch window.
     func pages(inSlots slots: ClosedRange<Int>?) -> ClosedRange<Int>? {
         guard let slots, spreads.spreadCount > 0 else { return nil }
         let first = min(spread(forSlot: slots.lowerBound), spreads.spreadCount - 1)

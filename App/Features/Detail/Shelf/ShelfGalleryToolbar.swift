@@ -2,12 +2,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The page's top bar (`shelf.md` section 4, item 1): the system's Back, then Share and More,
+/// The page's top bar: the system's Back, then Share and More,
 /// which the system draws as one glass group. More holds Gallery infos, Similar galleries,
 /// Archive and Torrents; it opens once the page has loaded.
-///
-/// v3 has no tag-voting screen to list here: tags are voted on from each tag's long-press
-/// menu, as in v3.
 struct ShelfGalleryToolbar: ToolbarContent {
     let model: GalleryDetailModel
     let similar: (String) -> Void
@@ -21,7 +18,7 @@ struct ShelfGalleryToolbar: ToolbarContent {
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            ToolbarFeaturesMenu {
+            Menu {
                 Button(L10n.Localizable.GalleryInfosView.Title.galleryInfos, systemImage: "info.circle") {
                     model.destination = .galleryInfos
                 }
@@ -33,18 +30,16 @@ struct ShelfGalleryToolbar: ToolbarContent {
                         model.showArchives()
                     }
                     .disabled(!model.canOpenArchives)
-                    Button(torrentsTitle, systemImage: "square.and.arrow.down") {
+                    Button(model.torrentsTitle, systemImage: "square.and.arrow.down") {
                         model.showTorrents()
                     }
                     .disabled(model.torrentCount == 0)
                 }
+            } label: {
+                // The symbol carries the system's localized "More" label for VoiceOver.
+                Image(systemName: "ellipsis")
             }
             .disabled(!model.isMenuEnabled)
         }
-    }
-
-    private var torrentsTitle: String {
-        let count = model.torrentCount
-        return count > 0 ? L10n.Localizable.Gallery.Action.Torrents.count(count) : L10n.Localizable.Gallery.Action.torrents
     }
 }

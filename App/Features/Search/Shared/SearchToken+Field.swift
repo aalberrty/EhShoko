@@ -50,6 +50,5 @@ extension SearchToken {
 }
 
 extension UISearchToken {
-    /// The term this token stands for, when the field made it.
     var searchToken: SearchToken? { representedObject as? SearchToken }
 }

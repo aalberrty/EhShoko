@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Five stars for each rating in half stars (0 to 10), as one template image each: one image
-/// in a row or a cell instead of five symbols (`spikes/S1.md`: about a tenth of Shelf's row).
-/// Tinted where it is drawn.
+/// in a row or a cell instead of five symbols (about a tenth of Shelf's row). Tinted where it is
+/// drawn.
 ///
 /// The eleven strips of one symbol configuration are drawn once and kept: a few kilobytes per
 /// text size and scale the app shows stars at.

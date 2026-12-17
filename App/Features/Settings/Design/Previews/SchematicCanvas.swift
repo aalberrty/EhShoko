@@ -1,39 +1,27 @@
 import SwiftUI
 
 /// What a schematic draws into: a `GraphicsContext` scaled so that one unit is a hundredth of
-/// the preview's width (the grid of `tools/schematics.py`: 100 wide, 160 high), and the
-/// palette.
+/// the preview's width (100 wide, 160 high), and the palette.
 ///
-/// Everything is a flat fill. Where the generator has a shadow, a drawing has a `drop`: a
-/// flat, offset shape under the floating one. Blurs, materials and glass are never drawn.
+/// Everything is a flat fill. A shadow is a `drop`: a flat, offset shape under the floating
+/// one. Blurs, materials and glass are never drawn.
 nonisolated struct SchematicCanvas {
     var context: GraphicsContext
     let palette: SchematicPalette
     /// The height to fill, in grid units: 160 for a preview, more for a layer that scrolls.
     let height: CGFloat
-    /// Half a point, in grid units.
     let hairline: CGFloat
-
-    init(context: GraphicsContext, palette: SchematicPalette, height: CGFloat, hairline: CGFloat) {
-        self.context = context
-        self.palette = palette
-        self.height = height
-        self.hairline = hairline
-    }
 
     // MARK: Shapes
 
-    /// A filled rounded rectangle; the generator's `r`.
     func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color, _ radius: CGFloat = 1.2) {
         context.fill(Self.shape(CGRect(x: x, y: y, width: w, height: h), radius), with: .color(color))
     }
 
-    /// A filled circle of diameter `d` whose bounding box starts at `x`, `y`; the generator's `c`.
     func circle(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat, _ color: Color) {
         context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d)), with: .color(color))
     }
 
-    /// A circle's outline drawn inside its bounds.
     func ring(_ x: CGFloat, _ y: CGFloat, _ d: CGFloat, _ color: Color, _ width: CGFloat = 1.2) {
         let rect = CGRect(x: x, y: y, width: d, height: d).insetBy(dx: width / 2, dy: width / 2)
         context.stroke(Path(ellipseIn: rect), with: .color(color), lineWidth: width)
@@ -53,12 +41,11 @@ nonisolated struct SchematicCanvas {
         context.stroke(Self.shape(rect, max(radius - width / 2, 0)), with: .color(color), lineWidth: width)
     }
 
-    /// A ruled line `w` long; the generator's 0.4-high separators.
+    /// A ruled line `w` long.
     func rule(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) {
         box(x, y, w, 0.4, palette.separator, 0)
     }
 
-    /// A vertical ruled line.
     func ruleDown(_ x: CGFloat, _ y: CGFloat, _ h: CGFloat) {
         box(x, y, 0.4, h, palette.separator, 0)
     }
@@ -73,15 +60,14 @@ nonisolated struct SchematicCanvas {
         context.fill(Self.shape(rect, radius + spread), with: .color(palette.drop.opacity(strength)))
     }
 
-    /// A floating bar or button: glass in the app, here a near-opaque fill with a hairline and
-    /// a drop.
+    /// A floating bar or button: glass in the app, a near-opaque fill with a hairline and a
+    /// drop here.
     func chrome(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ radius: CGFloat) {
         drop(x, y, w, h, radius, dy: 0.8, strength: 0.7)
         box(x, y, w, h, palette.chrome, radius)
         outline(x, y, w, h, radius, palette.separator, hairline)
     }
 
-    /// The ground fading in under a bottom bar, from `top` to the bottom edge.
     func fade(from top: CGFloat) {
         let ground = palette.background
         let gradient = Gradient(stops: [
@@ -96,7 +82,6 @@ nonisolated struct SchematicCanvas {
         )
     }
 
-    /// Draws `body` with the canvas turned by `degrees` about the centre of `rect`.
     func rotated(_ degrees: Double, about rect: CGRect, _ body: (SchematicCanvas) -> Void) {
         var turned = self
         turned.context.translateBy(x: rect.midX, y: rect.midY)

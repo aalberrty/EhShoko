@@ -8,8 +8,7 @@ struct OperationClientTests {
     private let galleryURL = clientURL("https://e-hentai.org/g/3103480/0000000000/")
 
     @Test func addFavoriteIgnoresTheResponseBody() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html>anything</html>"))
+        let harness = ClientHarness(reply: .html("<html>anything</html>"))
 
         try await harness.client.addFavorite(gid: "1", token: "t", category: 4, galleryURL: nil)
 
@@ -20,8 +19,7 @@ struct OperationClientTests {
     }
 
     @Test func removeFavorite() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .status(500))
+        let harness = ClientHarness(host: .exhentai, reply: .status(500))
 
         try await harness.client.removeFavorite(gid: "1", galleryURL: nil)
 
@@ -52,17 +50,14 @@ struct OperationClientTests {
     @Test func rateWithoutLoginSendsNothing() async throws {
         let harness = ClientHarness()
 
-        let error = await thrownError {
+        await #expect(throws: AppError.unknown) {
             try await harness.client.rate(gid: "1", token: "t", apiKey: "k", rating: 10, galleryURL: nil)
         }
-
-        #expect(error as? AppError == .unknown)
         #expect(harness.requests.isEmpty)
     }
 
     @Test func postAndEditComment() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .status(200))
+        let harness = ClientHarness(reply: .status(200))
 
         try await harness.client.postComment("Hi\nthere", galleryURL: galleryURL)
         try await harness.client.editComment(id: "99", content: "Edited", galleryURL: galleryURL)
@@ -112,19 +107,17 @@ struct OperationClientTests {
     }
 
     @Test func mutatingOperationSurfacesTransportFailure() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(.timedOut)))
+        let harness = ClientHarness(reply: .error(URLError(.timedOut)))
 
-        let error = await thrownError { try await harness.client.postComment("Hi", galleryURL: galleryURL) }
-
-        #expect(error as? AppError == .networkingFailed)
+        await #expect(throws: AppError.networkingFailed) {
+            try await harness.client.postComment("Hi", galleryURL: galleryURL)
+        }
     }
 }
 
 struct TagTranslationClientTests {
     @Test func releaseDate() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .body(Data(#"{"published_at":"2024-01-02T03:04:05Z"}"#.utf8)))
+        let harness = ClientHarness(reply: .body(Data(#"{"published_at":"2024-01-02T03:04:05Z"}"#.utf8)))
 
         let date = try await harness.client.tagTranslationReleaseDate(language: .japanese, after: .distantPast)
 
@@ -134,21 +127,17 @@ struct TagTranslationClientTests {
     }
 
     @Test func noNewerRelease() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .body(Data(#"{"published_at":"2024-01-02T03:04:05Z"}"#.utf8)))
+        let harness = ClientHarness(reply: .body(Data(#"{"published_at":"2024-01-02T03:04:05Z"}"#.utf8)))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.noUpdates) {
             try await harness.client.tagTranslationReleaseDate(
                 language: .english, after: Date(timeIntervalSince1970: 1_704_164_645)
             )
         }
-
-        #expect(error as? AppError == .noUpdates)
     }
 
     @Test func translations() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .body(Data("""
+        let harness = ClientHarness(reply: .body(Data("""
         {"data":[{"namespace":"female","data":{"big breasts":{"name":"巨乳","intro":"Large.","links":""}}}]}
         """.utf8)))
 
@@ -160,20 +149,18 @@ struct TagTranslationClientTests {
     }
 
     @Test func unreadableNotFoundPageIsAServerError() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .response(status: 404, body: Data("Not Found".utf8)))
+        let harness = ClientHarness(reply: .response(status: 404, body: Data("Not Found".utf8)))
 
-        let error = await thrownError { try await harness.client.tagTranslations(language: .english) }
-
-        #expect(error as? AppError == .serverError(404))
+        await #expect(throws: AppError.serverError(404)) {
+            try await harness.client.tagTranslations(language: .english)
+        }
     }
 
     @Test func unreadableReleaseWithASuccessStatusIsAParseFailure() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .body(Data("not json".utf8)))
+        let harness = ClientHarness(reply: .body(Data("not json".utf8)))
 
-        let error = await thrownError { try await harness.client.tagTranslations(language: .english) }
-
-        #expect(error as? AppError == .parseFailed)
+        await #expect(throws: AppError.parseFailed) {
+            try await harness.client.tagTranslations(language: .english)
+        }
     }
 }

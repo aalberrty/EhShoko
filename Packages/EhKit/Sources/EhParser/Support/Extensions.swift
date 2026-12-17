@@ -14,12 +14,6 @@ extension Data {
     }
 }
 
-/// Query keys the parser reads or writes (legacy `Defaults.URL.Component.Key`).
-enum QueryKey {
-    static let next = "next"
-    static let skipServerIdentifier = "nl"
-}
-
 /// Site images the list parser must not mistake for covers (legacy `Defaults.URL`).
 enum SiteImageURL {
     static let torrentDownload = "https://ehgt.org/g/t.png"

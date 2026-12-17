@@ -3,15 +3,11 @@ import ImageIO
 import Kingfisher
 import UIKit
 
-/// Turns image data into something that is ready to draw. Everything here is synchronous and
-/// CPU-bound; call it off the main actor.
+/// Everything here is synchronous and CPU-bound; call it off the main actor.
 nonisolated enum ImageDecoder {
-    /// Decodes `data`, reduced to what `target` allows.
-    ///
     /// ImageIO scales while it decodes, so a large original never exists as a full bitmap, and
     /// the result is fully decoded: drawing it later costs nothing on the main thread.
-    /// Animated GIFs are returned undecoded for Kingfisher's `AnimatedImageView`, which decodes
-    /// a few frames at a time at the size it is shown.
+    /// Animated GIFs are returned undecoded for Kingfisher's `AnimatedImageView`.
     static func decode(_ data: Data, target: ImageDecodeTarget, displayScale: CGFloat) -> UIImage? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
@@ -39,13 +35,12 @@ nonisolated enum ImageDecoder {
         return UIImage(cgImage: image, scale: displayScale, orientation: .up)
     }
 
-    /// The pixel size of an image, read from its header.
     static func pixelSize(of data: Data) -> CGSize? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         return CGImageSourceCreateWithData(data as CFData, options).flatMap(pixelSize(of:))
     }
 
-    /// The pixel size of an image file, read from its header without loading the file.
+    /// Read from the header without loading the file.
     static func pixelSize(ofFileAt url: URL) -> CGSize? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         return CGImageSourceCreateWithURL(url as CFURL, options).flatMap(pixelSize(of:))
@@ -66,7 +61,6 @@ nonisolated enum ImageDecoder {
 }
 
 nonisolated extension UIImage {
-    /// The size of the bitmap, as opposed to `size`, which is in points.
     var pixelSize: CGSize {
         CGSize(width: size.width * scale, height: size.height * scale)
     }

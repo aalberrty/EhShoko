@@ -12,11 +12,11 @@ struct DetectorNetwork: Sendable {
     /// Loads the compiled model at `url` and checks that it has one image input and the
     /// multi-array `outputs` (name and rank) the detector reads.
     static func load(
-        _ url: URL, computeUnits: MLComputeUnits, outputs: KeyValuePairs<String, Int>
+        _ url: URL, computeUnits: MLComputeUnits, outputs: (CoreMLModel) -> KeyValuePairs<String, Int>
     ) async throws -> DetectorNetwork {
         let model = try await CoreMLModel.load(contentsOf: url, computeUnits: computeUnits)
         let input = try model.imageInput()
-        for (name, rank) in outputs { _ = try model.outputShape(name, rank: rank) }
+        for (name, rank) in outputs(model) { _ = try model.outputShape(name, rank: rank) }
         return DetectorNetwork(model: model, inputName: input.name, inputWidth: input.width, inputHeight: input.height)
     }
 
@@ -30,8 +30,8 @@ struct DetectorNetwork: Sendable {
         let start = clock.now
         let region = region.clamped(width: page.width, height: page.height)
         guard !region.isEmpty else { throw TextDetectorError.emptyRegion }
-        // A new IOSurface-backed buffer for each page: it costs a fraction of a millisecond and
-        // keeps the detector free of shared mutable state.
+        // A new IOSurface-backed buffer per page costs a fraction of a millisecond and keeps the
+        // detector free of shared mutable state.
         let buffer = try ModelInputBuffer(width: inputWidth, height: inputHeight)
         let letterbox = try buffer.render(page, region: region, placement: placement, padding: padding, resampling: resampling)
         let networkStart = clock.now

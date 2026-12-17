@@ -51,7 +51,7 @@ struct Choices: Equatable, Sendable {
     /// Ledger's rows without covers (`ledgerShowsCovers` off).
     var hidesLedgerCovers = false
 
-    /// A preset, as `DesignChoices(preset:)` sets it (`README.md` section 2).
+    /// A preset, as `DesignChoices(preset:)` sets it.
     init(preset: Style) {
         bar = preset == .shelf ? .tabs : .command
         start = preset

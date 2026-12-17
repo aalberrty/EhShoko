@@ -14,10 +14,7 @@ import Testing
     // MARK: Heat and power
 
     @Test func atSeriousHeatOnlyThePagesOnScreenAreTranslated() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.heat = .serious }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.heat = .serious }
 
         await service.show(session, onScreen: [5], ahead: [6, 7], behind: [4])
         try await eventually("page 5 to be translated") { session.events.isTranslated(5) }
@@ -32,9 +29,7 @@ import Testing
     }
 
     @Test func heatThatRisesWhileReadingStopsTheWorkAhead() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
         world.textGates.hold(5)
 
         await service.show(session, onScreen: [5], ahead: [6, 7])
@@ -48,10 +43,7 @@ import Testing
     }
 
     @Test func inLowPowerModeOnePageAheadAtMostAndNotThePageBefore() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.isLowPower = true }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.isLowPower = true }
 
         await service.show(session, onScreen: [5], ahead: [6, 7], behind: [4])
         try await eventually("pages 5 and 6 to be translated") { session.events.isTranslated(5) && session.events.isTranslated(6) }
@@ -64,10 +56,7 @@ import Testing
         let world = try await TranslationWorld()
         world.set { $0.heat = .critical }
         await world.writer.add(TranslationWorld.storedPage(7))
-        let patch = Patch(rect: PixelRect(x: 1, y: 1, width: 2, height: 2), pixels: Data(repeating: 255, count: 16))
-        _ = try await PatchFile.write(
-            [patch], imageWidth: 47, imageHeight: 64, colorSpace: CGColorSpaceCreateDeviceRGB(), to: world.patchFile(of: 7)
-        )
+        try await world.writePatchFile(of: 7)
         let service = world.service()
         let session = await service.open()
 
@@ -81,10 +70,9 @@ import Testing
     // MARK: Memory
 
     @Test func aMemoryWarningLetsTheRepaintModelGoAndKeepsOnlyThePagesOnScreen() async throws {
-        let world = try await TranslationWorld(setup: TranslationWorld.setup(repaint: .lamaManga))
-        world.set { $0.drawingAsksForTheRepaintModel = true }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+            $0.drawingAsksForTheRepaintModel = true
+        }
         world.textGates.hold(6)
 
         await service.show(session, onScreen: [5], ahead: [6, 7])
@@ -115,9 +103,7 @@ import Testing
     }
 
     @Test func aPageWithoutTextOnArtworkNeverLoadsTheRepaintModel() async throws {
-        let world = try await TranslationWorld(setup: TranslationWorld.setup(repaint: .lamaManga))
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga)
 
         await service.show(session, onScreen: [1], ahead: [2])
         try await eventually("both pages to be translated") { session.events.isTranslated(1) && session.events.isTranslated(2) }
@@ -127,10 +113,9 @@ import Testing
     }
 
     @Test func aPageWhoseRepaintFailedIsNotKeptAsTheRepaintModelsDrawing() async throws {
-        let world = try await TranslationWorld(setup: TranslationWorld.setup(repaint: .lamaManga))
-        world.set { $0.failedRepaints = 1 }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+            $0.failedRepaints = 1
+        }
 
         await service.show(session, onScreen: [1])
         try await eventually("page 1 to be shown") { session.events.isTranslated(1) }
@@ -146,11 +131,8 @@ import Testing
     // MARK: A changed choice
 
     @Test func aChangedModelSetStartsAgainAndNeverMixesResults() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        let (world, service, session) = try await TranslationWorld.opened()
+        try await service.translate(session, page: 1)
 
         let other = PageTranslationModelSet(detector: .v4s)
         world.set { $0.setup = TranslationWorld.setup(other) }
@@ -169,11 +151,8 @@ import Testing
     }
 
     @Test func modelsAboutToBeDeletedAreLetGoFirst() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        let (world, service, session) = try await TranslationWorld.opened()
+        try await service.translate(session, page: 1)
 
         // Another model's deletion is none of the service's business.
         await service.perform(.unload([.bigLama]))
@@ -183,18 +162,14 @@ import Testing
         if case .unloaded = await service.pipelineState {} else { Issue.record("a model about to be deleted is still loaded") }
 
         // Still installed after all: the next page loads them again.
-        await service.show(session, onScreen: [2])
-        try await eventually("page 2 to be translated") { session.events.isTranslated(2) }
+        try await service.translate(session, page: 2)
         #expect(world.pipelineLoads.count == 2)
     }
 
     // MARK: Failures
 
     @Test func aPageWhoseImageCannotBeFetchedFailsAndRetryTriesAgain() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.unavailablePages = [1] }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.unavailablePages = [1] }
 
         await service.show(session, onScreen: [1], ahead: [2])
         try await eventually("page 1 to fail") { session.events.status(of: 1) == .failed(.imageUnavailable) }
@@ -209,10 +184,7 @@ import Testing
     }
 
     @Test func modelsThatDoNotLoadFailTheirPagesAndRetryLoadsThemAgain() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.failsToLoadModels = true }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.failsToLoadModels = true }
 
         await service.show(session, onScreen: [1], ahead: [2])
         try await eventually("both pages to fail") {
@@ -227,10 +199,7 @@ import Testing
     }
 
     @Test func anAnimatedPageIsSkippedAndNotFetchedAgain() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.animatedPages = [3] }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.animatedPages = [3] }
 
         await service.show(session, onScreen: [3])
         try await eventually("page 3 to be skipped") { session.events.status(of: 3) == .skipped }
@@ -244,10 +213,7 @@ import Testing
     }
 
     @Test func bytesThatAreNoImageFailThePage() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.unreadablePages = [1] }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.unreadablePages = [1] }
 
         await service.show(session, onScreen: [1])
         try await eventually("page 1 to fail") { session.events.status(of: 1) == .failed(.imageUnreadable) }
@@ -256,11 +222,8 @@ import Testing
     }
 
     @Test func retryOnATranslatedPageDrawsItAgainFromItsText() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        let (world, service, session) = try await TranslationWorld.opened()
+        try await service.translate(session, page: 1)
         // The reader could not show the file.
         try Data("damaged".utf8).write(to: world.patchFile(of: 1))
 
@@ -275,9 +238,7 @@ import Testing
     }
 
     @Test func retryOnAPageThatIsNotWantedOrNotDoneDoesNothing() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
         world.textGates.hold(1)
         await service.show(session, onScreen: [1])
         try await eventually("page 1 to be in work") { world.log.contains("text 1") }

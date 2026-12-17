@@ -1,16 +1,12 @@
 import EhFeatures
 import SwiftUI
 
-/// What Shelf's list puts around its rows (`shelf.md` section 3, `Design/designs/README.md`
-/// section 5.3): the title, unless a first screen draws it; the More menu with every list
-/// control, always, in the top bar; Toplists' "Page 1" menu beside it and its period control
-/// pinned under the title; and the find field when "Find in this list" is on.
-///
-/// The bars and their controls are the system's (`README.md` section 13): toolbar items, a
-/// segmented control in a top bar. The list draws no bottom bar.
+/// What Shelf's list puts around its rows: the title, unless a first screen draws it; the More
+/// menu with every list control, always, in the top bar; Toplists' "Page 1" menu beside it and
+/// its period control pinned under the title; and the find field when "Find in this list" is
+/// on. The bars and their controls are the system's; the list draws no bottom bar.
 struct ShelfListChrome: ViewModifier {
     let input: ListDesignInput
-    /// The list's width, for the period control's form.
     let width: CGFloat
     /// A favourites folder on a screen of its own: More holds a menu of the folders.
     let ownFolder: Int?
@@ -20,7 +16,7 @@ struct ShelfListChrome: ViewModifier {
     func body(content: Content) -> some View {
         let menu = input.controls.menu
         content
-            .listFindBar(isPresented: isFinding, text: findText)
+            .listFindBar(input)
             // Above the find field: the period control belongs to the title.
             .topBar(isPresented: menu.period != nil, spacing: 0) {
                 if let period = menu.period {
@@ -53,20 +49,6 @@ struct ShelfListChrome: ViewModifier {
     /// At accessibility sizes or under 380 pt, five segments do not fit: a row of chips.
     private var usesChips: Bool {
         typeSize.isAccessibilitySize || (width > 0 && width < 380)
-    }
-
-    private var isFinding: Binding<Bool> {
-        Binding(
-            get: { input.controls.isFinding },
-            set: { isFinding in
-                // The list toggles it, and clears the text when it closes.
-                if isFinding != input.controls.isFinding { input.perform(.find) }
-            }
-        )
-    }
-
-    private var findText: Binding<String> {
-        Binding(get: { input.feed.findText }, set: { input.feed.findText = $0 })
     }
 }
 
@@ -153,22 +135,15 @@ struct ShelfListPeriodBar: View {
     }
 }
 
-/// "Page 1 ⌄": where a paged list is, with Next, Previous and Jump to page (`shelf.md`
-/// section 3). The same entries are in the More menu.
+/// "Page 1 ⌄": where a paged list is, with Next, Previous and Jump to page. The same entries
+/// are in the More menu.
 struct ShelfListPageMenu: View {
     let page: ListMenuPage
     let perform: (ListMenuAction) -> Void
 
     var body: some View {
         Menu {
-            Section(L10n.Localizable.List.Page.menu(page.title, page.current, page.maximum)) {
-                Button(L10n.Localizable.List.Page.next, systemImage: "chevron.forward") { perform(.nextPage) }
-                    .disabled(page.current >= page.maximum)
-                Button(L10n.Localizable.List.Page.previous, systemImage: "chevron.backward") { perform(.previousPage) }
-                    .disabled(page.current <= 1)
-                Button(L10n.Localizable.List.Page.jump, systemImage: "arrowshape.bounce.forward") { perform(.jumpToPage) }
-                    .disabled(page.maximum <= 1)
-            }
+            ListPageEntries(page: page, perform: perform)
         } label: {
             HStack(spacing: 4) {
                 Text(L10n.Localizable.List.Page.divider(page.current))

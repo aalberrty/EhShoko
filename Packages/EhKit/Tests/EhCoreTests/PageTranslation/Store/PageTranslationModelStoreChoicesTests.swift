@@ -12,8 +12,7 @@ import Testing
 
     @Test func withAPrivateStoreTheChoicesAreTakenAsTheyAre() async {
         let harness = StoreHarness()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.privateStoreAddress == StoreSamples.privateStore)
         #expect(store.resolvedDetector == .k2xl)
@@ -30,8 +29,7 @@ import Testing
     /// hold; the setting itself is not touched.
     @Test func withAPublicStoreTheDefaultDetectorIsTheOneEveryoneMayHave() async {
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(harness.settings.modelSet.detector == .k2xl)
         #expect(store.resolvedDetector == .v4s)
@@ -47,8 +45,7 @@ import Testing
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
         for id in [ModelArtifactID.v4s, .cpt2, .lamaManga] { harness.publish(id, at: StoreSamples.publicStore) }
         harness.publish(.jmtFast1, atPublisher: StoreSamples.publisher)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         store.downloadRequiredModels()
         await store.waitUntilIdle()
@@ -62,8 +59,7 @@ import Testing
     /// the screens say a source is needed.
     @Test func withNoStoreAtAllASourceIsNeeded() async {
         let harness = StoreHarness(privateStore: false)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.privateStoreAddress == nil)
         #expect(store.resolvedDetector == nil)
@@ -95,14 +91,13 @@ import Testing
 
     @Test func aChosenModelIsKeptWhenItCanBeHad() async {
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
-        harness.settings.modelSet = PageTranslationModelSet(detector: .v4s, reader: .cpt2, translator: .galTransl4B)
+        harness.settings.modelSet = PageTranslationModelSet(detector: .v4s, reader: .cpt2, translator: .jmtFast1)
         harness.settings.repaint = .off
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.resolvedModelSet == harness.settings.modelSet)
         #expect(store.resolvedRepaint == .off)
-        #expect(store.requiredArtifacts == [.v4s, .cpt2, .galTransl4B])
+        #expect(store.requiredArtifacts == [.v4s, .cpt2, .jmtFast1])
     }
 
     /// The switch for sound effects is part of the resolved set, so the reader's count of
@@ -111,8 +106,7 @@ import Testing
     @Test func theResolvedSetCarriesTheSwitchForSoundEffects() async {
         let harness = StoreHarness()
         harness.settings.modelSet = PageTranslationModelSet(translatesSoundEffects: true)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(store.resolvedModelSet == PageTranslationModelSet(translatesSoundEffects: true))
         #expect(store.resolvedModelSet?.key == "k2xl768.cpt2.jmt1.t1.sfx")
         #expect(store.requiredArtifacts == [.k2xl, .cpt2, .jmtFast1, .lamaManga])
@@ -124,18 +118,17 @@ import Testing
         #expect(everyone.store.resolvedModelSet?.key == PageTranslationModelSet(detector: .v4s).key)
     }
 
-    /// A translator is offered once it has an entry in the catalog. Until then a choice
-    /// of it falls back to the first translator that has one.
+    /// A model is offered once it has an entry in the catalog. Until then a choice of it
+    /// falls back to the first of its kind that has one.
     @Test func aChoiceWithoutACatalogEntryFallsBack() async {
         let harness = StoreHarness()
-        harness.settings.modelSet.translator = .sakura1_5B
+        harness.settings.modelSet.detector = .rtmdet2
         harness.settings.modelSet.reader = .narSmall
         harness.settings.repaint = .bigLama
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        #expect(!store.isAvailable(.sakura1_5B))
-        #expect(store.resolvedTranslator == .jmtFast1)
+        #expect(!store.isAvailable(.rtmdet2))
+        #expect(store.resolvedDetector == .k2xl)
         #expect(store.resolvedReader == .cpt2)
         #expect(store.resolvedRepaint == .lamaManga)
     }
@@ -143,8 +136,7 @@ import Testing
     @Test func aPrivateStoreAddressThatIsNotOneCountsAsNone() async {
         let harness = StoreHarness(privateStore: false)
         harness.settings.sourceAddress = "not an address"
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
         #expect(store.privateStoreAddress == nil)
         #expect(store.resolvedDetector == nil)
@@ -160,8 +152,7 @@ import Testing
         let harness = StoreHarness()
         harness.publishDefaultSet()
         harness.transport.hang(harness.address(of: "LaMa.mlpackage/Data/com.apple.CoreML/weights/weight.bin", in: .lamaManga))
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         let total = [ModelArtifactID.k2xl, .cpt2, .jmtFast1, .lamaManga].reduce(Int64(0)) {
             $0 + StoreSamples.artifact($1).downloadSize
         }
@@ -174,16 +165,12 @@ import Testing
             store.requiredModelsState == .downloading(ModelTransferProgress(completedBytes: total - 2048, totalBytes: total))
         }
 
-        harness.transport.release(harness.address(of: "LaMa.mlpackage/Data/com.apple.CoreML/weights/weight.bin", in: .lamaManga))
-        store.cancelDownloads()
-        await store.waitUntilIdle()
-        // Three are installed and the fourth's whole files stay on disk.
-        #expect(store.requiredModelsState == .missing(bytes: 2048))
+        await store.deleteAll()
     }
 
     @Test func theSetIsPreparingWhileModelsAreCheckedAndCompiled() async throws {
         let harness = StoreHarness()
-        for id in [ModelArtifactID.k2xl, .cpt2, .jmtFast1, .lamaManga] { try harness.copyIn(id) }
+        for id in StoreSamples.defaultSet { try harness.copyIn(id) }
         let compiling = harness.compiler.holdCompiling()
         let store = harness.store
 
@@ -201,8 +188,7 @@ import Testing
     @Test func theSetsStateIsObservable() async {
         let harness = StoreHarness()
         harness.publishDefaultSet()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         let changed = Shared(false)
         withObservationTracking {
             _ = store.requiredModelsState

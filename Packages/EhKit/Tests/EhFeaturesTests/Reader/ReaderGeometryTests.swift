@@ -3,8 +3,6 @@ import Testing
 @testable import EhFeatures
 
 @Suite struct ReaderGeometryTests {
-    // MARK: Zoom
-
     @Test func doubleTapTogglesBetweenOneAndTheConfiguredScale() {
         let configuration = ReaderConfiguration(maximumZoomScale: 3, doubleTapZoomScale: 2)
         #expect(ReaderGeometry.doubleTapScale(current: 1, configuration: configuration) == 2)
@@ -49,8 +47,6 @@ import Testing
         )
         #expect(rect == CGRect(x: -120, y: 4_700, width: 400, height: 800))
     }
-
-    // MARK: Fitting
 
     @Test func aspectFitUsesTheTighterDimension() {
         let square = CGSize(width: 400, height: 400)
@@ -97,8 +93,6 @@ import Testing
         let none = ReaderGeometry.spreadPageFrames(aspectRatios: [], in: CGSize(width: 10, height: 10), displayScale: 2)
         #expect(none.isEmpty)
     }
-
-    // MARK: Paging
 
     @Test func slotsRunRightToLeftWhenReadingRightToLeft() {
         #expect(ReaderGeometry.slot(forSpread: 0, spreadCount: 5, rightToLeft: false) == 0)

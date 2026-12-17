@@ -2,8 +2,8 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// The closing page's three tiles (`closing-page.md`, item 5): Favourite, Comments and Gallery
-/// page, on the look's raised colour. Content, never glass.
+/// The closing page's three tiles: Favourite, Comments and Gallery page, on the look's raised
+/// colour. Content, never glass.
 struct ReaderClosingTiles: View {
     let detail: GalleryDetailModel?
     /// Leaves the reader through its presenter; `nil` when no presenter handles it, and then
@@ -27,7 +27,6 @@ struct ReaderClosingTiles: View {
         .buttonStyle(ReaderClosingTileButtonStyle())
     }
 
-    /// "Comments · 37" once the detail is known, "Comments" until then.
     private var commentsTitle: String {
         guard let detail, detail.detail != nil else { return L10n.Localizable.CommentsView.Title.comments }
         return L10n.Localizable.Reader.Closing.comments(detail.comments.count)
@@ -85,7 +84,6 @@ private struct ReaderClosingFavoriteTile: View {
     }
 }
 
-/// A symbol over a label in a 66 pt tile.
 struct ReaderClosingTile: View {
     let title: String
     let systemImage: String
@@ -111,7 +109,6 @@ struct ReaderClosingTile: View {
     }
 }
 
-/// Dims a tile while it is pressed.
 struct ReaderClosingTileButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

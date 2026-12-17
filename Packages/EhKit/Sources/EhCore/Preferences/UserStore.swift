@@ -7,8 +7,7 @@ import Observation
 /// Each field is its own observable property so, for example, the favourites tab re-renders
 /// when the folder names change but not when the greeting arrives. Fields change only through
 /// the mutators below, each of which persists once. Being the only copy of the user, this store
-/// cannot repeat the legacy bug where archive funds and the greeting were written to storage
-/// behind the in-memory user's back and later overwritten by it.
+/// cannot write to storage behind an in-memory copy that later overwrites it.
 @MainActor @Observable
 public final class UserStore {
     @ObservationIgnored private let writer: JSONPreferenceWriter
@@ -71,7 +70,7 @@ public final class UserStore {
     // MARK: Mutators
 
     /// Stores a greeting if it is the first one or newer than the stored one; a greeting without
-    /// an update time is ignored. Legacy: `SettingReducer.State.setGreeting(_:)`.
+    /// an update time is ignored.
     public func updateGreeting(_ greeting: Greeting) {
         guard let newDate = greeting.updateTime else { return }
         update { user in
@@ -85,7 +84,6 @@ public final class UserStore {
         }
     }
 
-    /// Legacy: `DatabaseClient.updateGalleryFunds(galleryPoints:credits:)` (from Archives).
     public func updateGalleryFunds(galleryPoints: String, credits: String) {
         update { user in
             user.galleryPoints = galleryPoints
@@ -93,7 +91,6 @@ public final class UserStore {
         }
     }
 
-    /// Legacy: `SettingReducer` `.fetchFavoriteCategoriesDone`.
     public func updateFavoriteCategories(_ categories: [Int: String]) {
         update { $0.favoriteCategories = categories }
     }
@@ -131,7 +128,7 @@ public final class UserStore {
         update { $0 = user }
     }
 
-    /// Forgets the profile on logout. Legacy: `SettingReducer` `.account(.onLogoutConfirmButtonTapped)`.
+    /// Forgets the profile on logout.
     public func clear() {
         if !favoriteFolderCounts.isEmpty { favoriteFolderCounts = [:] }
         update { $0 = User() }

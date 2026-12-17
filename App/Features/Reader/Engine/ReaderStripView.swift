@@ -3,11 +3,10 @@ import UIKit
 
 /// The vertical reading mode: all pages in one strip that scrolls and zooms as a whole.
 ///
-/// The strip is a single zoomable scroll view. Its zoomed view is a container as tall as the
-/// whole gallery, and page views are added to and removed from that container as it scrolls
-/// (`layoutSubviews` runs on every scroll step, the way Apple's tiling samples do it). So zoom
-/// and pan are the scroll view's own, and the strip keeps scrolling while zoomed in because it
-/// is the same scroll view. All geometry comes from `ReaderStripLayout`.
+/// The strip is a single zoomable scroll view. Its zoomed view is a container as tall as the whole
+/// gallery, and page views are added to and removed from it as it scrolls (`layoutSubviews` runs on
+/// every scroll step, the way Apple's tiling samples do it). So zoom and pan are the scroll view's
+/// own. All geometry comes from `ReaderStripLayout`.
 final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentView {
     weak var host: ReaderContentHost?
 
@@ -24,11 +23,9 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
     private var shownPages: ClosedRange<Int>?
     private var pool: [ReaderPageView] = []
 
-    /// Whether something that is not a page follows the last page.
     let hasTrailer: Bool
     /// The trailer's view while its place is within the tiled band. The engine owns it.
     var trailer: ReaderTrailerView?
-    /// Whether the trailer was last reported as what the reader is on.
     private(set) var reportedTrailer = false
     /// The strip was last told to show the trailer, and the reader has not scrolled by hand
     /// since. It is to the trailer what `requestedPage` is to a page, which is then `nil`.
@@ -42,11 +39,9 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
     var isAnimatingScroll = false
     /// Set while this view moves things itself, so that layout does not run half way through.
     var isAdjusting = false
-    /// Whether pages are decoded for a zoomed-in strip.
     private var decodesForZoom = false
 
-    /// `onTrailer` opens the strip on the trailer instead of on `page`: the reader was on it
-    /// in the layout this strip replaces.
+    /// `onTrailer` opens the strip on the trailer instead of on `page`.
     init(configuration: ReaderConfiguration, pageCount: Int, showing page: Int, hasTrailer: Bool, onTrailer: Bool) {
         self.configuration = configuration
         self.pageCount = max(pageCount, 0)
@@ -279,7 +274,6 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
 
     // MARK: Geometry
 
-    /// Top of the visible area, in strip coordinates (which do not scale with zoom).
     var viewportMinY: CGFloat { bounds.minY / max(zoomScale, 0.01) }
 
     var viewportHeight: CGFloat { bounds.height / max(zoomScale, 0.01) }
@@ -288,9 +282,9 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         layout.offset(forPage: page, viewportHeight: viewportHeight) * zoomScale
     }
 
-    /// A page is decoded for the width of the strip; zoomed in, for up to twice that (the pixel
-    /// budget of the target still applies). Several pages are on screen here, so the factor is
-    /// lower than in the paged modes.
+    /// A page is decoded for the width of the strip; zoomed in, for up to twice that (the target's
+    /// pixel budget still applies). Several pages are on screen here, so the factor is lower than
+    /// in the paged modes.
     private var decodeRequest: ReaderDecodeRequest {
         let zoom = decodesForZoom ? min(configuration.sanitizedMaximumZoomScale, 2) : 1
         let target = ImageDecodeTarget(
@@ -300,7 +294,6 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         return ReaderDecodeRequest(target: target, keepsInMemory: !decodesForZoom)
     }
 
-    /// Sizes the container and the scrollable area after the layout changed.
     func updateContentGeometry() {
         let scale = zoomScale
         container.bounds = CGRect(x: 0, y: 0, width: layout.width, height: layout.contentHeight)

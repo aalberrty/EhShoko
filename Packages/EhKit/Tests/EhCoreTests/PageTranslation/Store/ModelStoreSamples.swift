@@ -15,6 +15,7 @@ enum StoreSamples {
     static let publisher = URL(string: "https://author.example/model/resolve/abc123")!
     static let mirror = URL(string: "https://mirror.example/model/resolve/master")!
     static let token = "made-up-token"
+    static let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
 
     /// Bytes that differ from file to file and from range to range.
     static func bytes(_ count: Int, seed: UInt8) -> Data {
@@ -40,6 +41,10 @@ enum StoreSamples {
         )
     }
 
+    /// A detector that is one file and no package: nothing to compile or to load once.
+    /// Private, so a store without the private address falls back past it.
+    static let singleFile = ModelArtifactID.yolo26s
+
     /// The contents of each artifact's files, by path.
     static let contents: [ModelArtifactID: [(path: String, data: Data)]] = [
         .k2xl: package("K2XL.mlpackage", weights: 5300, seed: 1) + notices(seed: 2),
@@ -49,7 +54,7 @@ enum StoreSamples {
         .jmtFast1: package("coreml/decoder.mlpackage", weights: 3000, seed: 9) + [
             ("coreml/host/table.npy", bytes(2500, seed: 10)), ("tokenizer/tokenizer.json", bytes(300, seed: 11))
         ],
-        .galTransl4B: [("model.gguf", bytes(10_500, seed: 12))] + notices(seed: 13),
+        singleFile: [("model.bin", bytes(10_500, seed: 12))] + notices(seed: 13),
         .lamaManga: package("LaMa.mlpackage", weights: 2048, seed: 14) + notices(seed: 15)
     ]
 
@@ -93,9 +98,9 @@ enum StoreSamples {
             publisherAddresses: [publisher, mirror], files: files(of: .jmtFast1)
         ),
         ModelArtifact(
-            id: .galTransl4B, version: "1", role: .translator, sharing: .publicStore,
-            credit: credit("Language model", nonCommercial: true), loading: .languageModel(promptFamily: "galtransl"),
-            files: files(of: .galTransl4B)
+            id: singleFile, version: "1", role: .detector, sharing: .privateOnly,
+            credit: credit("One file", nonCommercial: true), loading: .coreML(.cpuAndNeuralEngine),
+            files: files(of: singleFile)
         ),
         ModelArtifact(
             id: .lamaManga, version: "1", role: .repaint, sharing: .publicStore, credit: credit("Repaint"),
@@ -145,8 +150,6 @@ final class StoreHarness {
     private(set) lazy var store = makeStore()
     var publicStore: URL?
     var chunksInFlight = 96
-    /// Which translators leave no room for the repaint model; none unless a test says so.
-    var memoryFit = PageTranslationMemoryFit(translatorsWithoutRepaint: [], measuredMemory: 0, deviceMemory: 0)
     /// The device check; none unless a test gives one, so installed models are ready.
     var deviceCheck: PageTranslationDeviceCheckEnvironment?
 
@@ -177,7 +180,6 @@ final class StoreHarness {
             builder: builder.builder,
             tokens: tokens,
             publicStore: publicStore,
-            memoryFit: memoryFit,
             freeSpace: { _ in freeSpace.get() },
             connectivity: { stream },
             log: { line in logs.update { $0.append(line) } },
@@ -244,6 +246,22 @@ final class StoreHarness {
     /// The address of one of an artifact's files at a store.
     func address(of path: String, in id: ModelArtifactID, at store: URL = StoreSamples.privateStore) -> URL {
         store.appending(path: "\(id.rawValue)/\(StoreSamples.artifact(id).version)/\(path)")
+    }
+}
+
+extension StoreHarness {
+    /// The store after its first look at the disk.
+    func loadedStore() async -> PageTranslationModelStore {
+        await store.refresh()
+        return store
+    }
+}
+
+extension PageTranslationModelStore {
+    /// Asks for the artifacts and waits until nothing is in work.
+    func downloadToEnd(_ artifacts: [ModelArtifactID]) async {
+        download(artifacts)
+        await waitUntilIdle()
     }
 }
 

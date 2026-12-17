@@ -16,8 +16,6 @@ public enum CookieName {
 
 /// Special cookie values the site uses.
 public enum CookieValueConstant {
-    public static let null = "null"
-    public static let expired = "expired"
     /// The `igneous` value ExHentai hands out to accounts without access.
     public static let mystery = "mystery"
 }

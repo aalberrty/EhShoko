@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Wall's search surface (`wall.md` section 6): everything anchored to the bottom, over one
+/// Wall's search surface: everything anchored to the bottom, over one
 /// standard material that covers the screen the search was opened from.
 ///
 /// From the keyboard up: the field, with the scope menu on its magnifier, and a Close circle;
@@ -25,7 +25,7 @@ struct WallSearchView: View {
 
     var body: some View {
         WallSearchStack(model: model, isTyping: isTyping)
-            .background { WallSearchTypingProbe(model: model, isTyping: $isTyping) }
+            .background { SearchTypingProbe(model: model, isTyping: $isTyping) }
             // An inline title keeps the system bar, whose scroll edge effect takes the rows
             // that scroll up past the top; without it they run under the status bar.
             .navigationTitle(L10n.Localizable.SearchView.Title.search)
@@ -35,8 +35,7 @@ struct WallSearchView: View {
                 SearchFieldCapsule {
                     SearchScopeMenu(model: model)
                 } field: {
-                    // White token text does not read on Wall's drawn fill: a solid grey
-                    // (`spikes/S6.md` section 10).
+                    // White token text does not read on Wall's drawn fill: a solid grey.
                     TagSearchField(model: model, prompt: model.scope.localizedPrompt, tokenStyle: .grey)
                 }
                 // Under `tabs` the surface is the tab's root and there is nothing to close.
@@ -50,33 +49,13 @@ struct WallSearchView: View {
             // the material; on the look's own ground it fades the rows as on every screen.
             .legacyBottomBarFade(presentation.canClose ? .hidden : .automatic)
             .searchSurfaceDrawsClose()
-            #if DEBUG || HARNESS
-            .searchDesignHarness(model: model)
-            #endif
     }
 
     /// Over the screen it was opened from, one standard material, which is a background and not
-    /// glass (`README.md` section 13); the look's surface when transparency is reduced. The
-    /// Search tab's root covers nothing, so it stands on the look's ground.
+    /// glass; the look's surface when transparency is reduced. The Search tab's root covers
+    /// nothing, so it stands on the look's ground.
     private var backdrop: AnyShapeStyle {
         guard presentation.canClose else { return AnyShapeStyle(look.background) }
         return reducesTransparency ? AnyShapeStyle(look.surface) : AnyShapeStyle(.ultraThinMaterial)
-    }
-}
-
-/// Turns the typed text into "something is typed", for the screen to hold.
-///
-/// The only view of Wall's search that reads `model.text`, so a keystroke re-evaluates this
-/// small body and nothing else; the screen around it changes only when typing starts or stops.
-private struct WallSearchTypingProbe: View {
-    let model: SearchSurfaceModel
-    @Binding var isTyping: Bool
-
-    var body: some View {
-        let typing = !model.text.trimmingCharacters(in: .whitespaces).isEmpty
-        Color.clear
-            .onChange(of: typing, initial: true) { _, typing in
-                if isTyping != typing { isTyping = typing }
-            }
     }
 }

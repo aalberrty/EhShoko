@@ -16,7 +16,6 @@ private let archiverTable = """
 """
 private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
 
-@MainActor
 @Suite struct ArchivesModelTests {
     private func makeModel(_ env: DetailEnvironment) -> ArchivesModel {
         env.with { ArchivesModel(gallery: DetailEnvironment.gallery, archiveURL: archiveURL) }
@@ -97,7 +96,7 @@ private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
         model.select(model.archives[1])
         model.sendDownloadCommand()
         #expect(model.download == .communicating)
-        await pollUntil { model.download == .finished(.success(message: "1280x -> MyClient.")) }
+        await eventually { model.download == .finished(.success(message: "1280x -> MyClient.")) }
         #expect(model.feedback?.isSuccess == true)
         let request = try #require(env.requests("POST", path: "/archiver.php").first)
         #expect(formBody(request) == "hathdl_xres=1280")
@@ -116,12 +115,11 @@ private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
         await model.load()
         model.select(model.archives[0])
         model.sendDownloadCommand()
-        await pollUntil { model.download == .finished(.hathClientNotOnline) }
+        await eventually { model.download == .finished(.hathClientNotOnline) }
         #expect(model.feedback?.kind == .failure)
     }
 }
 
-@MainActor
 @Suite struct TorrentsModelTests {
     private let torrentPage = """
     <form method="post"><table>
@@ -167,18 +165,17 @@ private let funds = "<p>12,345 GP [?] &nbsp; 67,890 Credits</p>"
         let model = makeModel(env, directory: directory)
         await model.load()
         model.shareFile(of: try #require(model.torrents.first))
-        await pollUntil { model.sharedFile != nil }
+        await eventually { model.sharedFile != nil }
         let url = try #require(model.sharedFile?.url)
         #expect(url.lastPathComponent == "abcdef0123456789.torrent")
         #expect(try Data(contentsOf: url) == Data("d4:infoe".utf8))
     }
 }
 
-@MainActor
 @Suite struct GalleryInfosModelTests {
     @Test func copiesValues() async throws {
         let env = try await DetailEnvironment()
-        let model = env.with { GalleryInfosModel(gallery: DetailEnvironment.gallery, detail: .preview) }
+        let model = env.with { GalleryInfosModel(gallery: DetailEnvironment.gallery, detail: .sample) }
         model.copy("2725078")
         #expect(env.clipboard.all == ["2725078"])
         #expect(model.copyCount == 1)

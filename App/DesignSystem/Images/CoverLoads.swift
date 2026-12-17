@@ -21,10 +21,10 @@ final class CoverLoads {
 
     static let shared = CoverLoads()
 
-    /// `CoverProcessor`, the original to the disk cache and the bitmap to memory only: what
-    /// `CoverImage` asks for and what the lists' prefetchers fetch.
+    /// The original goes to the disk cache and the bitmap to memory only. The lists' prefetchers
+    /// use the same options, so a prefetched cover is the entry found here.
     static let options: KingfisherOptionsInfo = [
-        .processor(CoverProcessor.shared), .cacheOriginalImage, .cacheMemoryOnly,
+        .processor(DownsampleProcessor.cover), .cacheOriginalImage, .cacheMemoryOnly,
     ]
 
     private static let parsedOptions = KingfisherParsedOptionsInfo(options)

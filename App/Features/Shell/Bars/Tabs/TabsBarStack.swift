@@ -54,7 +54,7 @@ private struct TabsBarTitleRow: ViewModifier {
 /// hides it. It must not be asked twice elsewhere: on iOS 18.5 the two requests fight when a
 /// list is pushed over a gallery, the bar stays hidden, the list is laid out under its top
 /// bar and the app never comes to rest. It is never asked by the destination either, which
-/// brings the accessory back a few frames before the bar (`spikes/S3.md` section 3).
+/// brings the accessory back a few frames before the bar.
 private struct TabsBarHiding: ViewModifier {
     let tab: AppTab
 

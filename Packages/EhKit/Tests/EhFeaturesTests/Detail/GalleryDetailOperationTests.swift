@@ -4,7 +4,6 @@ import EhNetworking
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct GalleryDetailOperationTests {
     /// A logged-in model that has loaded the fixture, with the site accepting every POST.
     private func loggedInModel(_ env: DetailEnvironment) async -> GalleryDetailModel {
@@ -17,8 +16,8 @@ import Testing
 
     /// Waits for the operation's haptic and the page fetched again after it.
     private func expectSuccessAndRefetch(_ model: GalleryDetailModel, _ env: DetailEnvironment) async {
-        await pollUntil { model.feedback?.isSuccess == true }
-        await pollUntil { env.detailFetchCount == 2 && model.loadingState == .idle }
+        await eventually { model.feedback?.isSuccess == true }
+        await eventually { env.detailFetchCount == 2 && model.loadingState == .idle }
     }
 
     @Test func favoriteAddsToTheChosenFolderThenRefetches() async throws {
@@ -49,7 +48,7 @@ import Testing
         #expect(model.userRating == 7)
         #expect(model.ratingCommitCount == 1)
         await expectSuccessAndRefetch(model, env)
-        await pollUntil { !model.showsRatingControl }
+        await eventually { !model.showsRatingControl }
         let json = jsonBody(try #require(env.requests("POST", path: "/api.php").first))
         #expect(json["method"] as? String == "rategallery")
         #expect(json["rating"] as? Int == 7)
@@ -67,7 +66,7 @@ import Testing
             == "commenttext_new=Nice")
 
         model.editComment(id: "42", text: "Edited")
-        await pollUntil { env.requests("POST", path: DetailEnvironment.detailPath).count == 2 }
+        await eventually { env.requests("POST", path: DetailEnvironment.detailPath).count == 2 }
         let edit = formBody(env.requests("POST", path: DetailEnvironment.detailPath)[1])
         #expect(edit.contains("edit_comment=42"))
         #expect(edit.contains("commenttext_edit=Edited"))
@@ -111,7 +110,7 @@ import Testing
         let model = await env.loadedDetailModel()
         env.transport.on(.method("POST"), reply: .error(URLError(.notConnectedToInternet)))
         model.favorite(category: 0)
-        await pollUntil { model.feedback?.kind == .failure }
+        await eventually { model.feedback?.kind == .failure }
         #expect(env.detailFetchCount == 1)
     }
 
@@ -130,7 +129,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailLoginGatingTests {
     @Test func loggedOutUserCannotOperate() async throws {
         let env = try await DetailEnvironment()
@@ -183,7 +181,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailDestinationTests {
     @Test func previewTapStoresTheReadingProgressAndOpensTheReader() async throws {
         let env = try await DetailEnvironment()
@@ -191,7 +188,7 @@ import Testing
         model.openReader(page: 9)
         #expect(model.fullScreenDestination == .reader(page: 9))
         #expect(model.sheetDestination == nil)
-        await pollUntil { (try? await env.database.state(gid: DetailEnvironment.gid))?.readingProgress == 9 }
+        await eventually { (try? await env.database.state(gid: DetailEnvironment.gid))?.readingProgress == 9 }
     }
 
     @Test func dismissingAPresentationOnlyClearsItsOwnKind() async throws {

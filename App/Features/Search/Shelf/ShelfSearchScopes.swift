@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// The scopes, Everywhere, Favourites and Watched, as the system's segmented control in the
-/// top bar (`shelf.md` section 6; the glass map's "controls pinned above scrolling content").
+/// top bar.
 ///
 /// Signed out, Favourites and Watched are dimmed, and a tap on one says why (`refused`)
 /// instead of choosing it.

@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// What shows before the tabs (legacy `MigrationView`): nothing on a normal launch, "Preparing
+/// What shows before the tabs: nothing on a normal launch, "Preparing
 /// the database…" when opening or importing takes a moment, and the error with "Drop the
 /// database" when the database cannot be opened. On the look's tokens; the state views take
 /// their colours from it too.
@@ -41,7 +41,7 @@ struct LaunchStatusView: View {
         .animation(.default, value: model.launchState)
         .animation(.default, value: showsProgress)
         .task(id: model.launchAttempt) {
-            // After "Drop the database" the progress shows at once, as legacy did.
+            // After "Drop the database" the progress shows at once.
             showsProgress = model.launchAttempt > 0
             guard (try? await Task.sleep(for: Self.progressDelay)) != nil else { return }
             showsProgress = true

@@ -3,7 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Shelf's list of galleries (`shelf.md` section 3): a plain `List` of `ShelfGalleryRow`, or on
+/// Shelf's list of galleries: a plain `List` of `ShelfGalleryRow`, or on
 /// a container 700 pt wide or more, a lazy grid of the same rows in two or three columns. Every
 /// list is drawn by it when the lists choice is Shelf: Front Page, Popular, Watched, Toplists,
 /// History, a favourites folder, search results.
@@ -17,7 +17,7 @@ struct ShelfListView<Header: View>: View {
     @ViewBuilder var header: Header
 
     @State private var texts = ShelfRowTexts()
-    @State private var prefetcher = ListCoverPrefetcher()
+    @State private var prefetcher = ListPrefetcher()
     /// The container's width, for the columns and the tags that fit; 0 until it is known.
     @State private var width: CGFloat = 0
     @State private var hasAppeared = false
@@ -56,9 +56,9 @@ struct ShelfListView<Header: View>: View {
     @ViewBuilder
     private var content: some View {
         let phase = input.feed.phase
-        if ShelfListLayout.isFullScreen(phase), !hasHeader {
+        if phase.replacesList, !hasHeader {
             // Nothing to scroll: the state takes the screen, where its buttons may be glass.
-            ShelfListState(input: input)
+            ListPhaseState(input: input)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(look.background)
         } else if usesGrid {
@@ -74,7 +74,6 @@ struct ShelfListView<Header: View>: View {
     /// A first screen or the library passes a header; a list of its own passes none.
     private var hasHeader: Bool { !(Header.self is EmptyView.Type) }
 
-    /// The lazy grid from two columns on; one column is the `List`.
     private var usesGrid: Bool {
         #if DEBUG || HARNESS
         if alwaysUsesGrid { return true }
@@ -82,7 +81,7 @@ struct ShelfListView<Header: View>: View {
         return columns > 1
     }
 
-    /// One column under 700 pt, two from 700, three from 1,100 (`shelf.md` section 3).
+    /// One column under 700 pt, two from 700, three from 1,100.
     private var columns: Int {
         switch width {
         case 1_100...: 3
@@ -146,12 +145,9 @@ struct ShelfListView<Header: View>: View {
 enum ShelfListLayout {
     /// 8 pt above and below, 20 leading, 16 trailing.
     static let rowInsets = EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 16)
-    /// Ranked rows start nearer the edge, where the rank sits.
     static let rankedInsets = EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 16)
-    /// The filter or sort line under the title.
     static let lineInsets = EdgeInsets(top: 4, leading: 20, bottom: 6, trailing: 16)
     static let bannerInsets = EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16)
-    /// Toplists' "Page 2".
     static let dividerInsets = EdgeInsets(top: 10, leading: 20, bottom: 6, trailing: 16)
     /// A state under a header takes at least this much of the list.
     static let stateHeight: CGFloat = 360
@@ -159,14 +155,5 @@ enum ShelfListLayout {
 
     static func insets(isRanked: Bool) -> EdgeInsets {
         isRanked ? rankedInsets : rowInsets
-    }
-
-    /// The states that take the list's place, under its header if it has one: everything but
-    /// rows and their placeholders.
-    static func isFullScreen(_ phase: ListFeed.Phase) -> Bool {
-        switch phase {
-        case .signedOut, .empty, .failed: true
-        case .loading, .content: false
-        }
     }
 }

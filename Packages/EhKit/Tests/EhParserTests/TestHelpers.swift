@@ -8,7 +8,6 @@ func parserFixture(_ path: String) throws -> HTMLDocument {
     try Parser.htmlDocument(data: Fixture.data("Parser/\(path)"))
 }
 
-/// Parses hand-written HTML.
 func html(_ string: String) throws -> HTMLDocument {
     try Parser.htmlDocument(data: Data(string.utf8))
 }

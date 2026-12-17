@@ -1,7 +1,6 @@
 import Foundation
 
-/// Where the Compare line may stand across the reader, and where a finger puts it (`README`
-/// 7.4). The wipe measures two things on the screen, the engine's frame and the safe area,
+/// Where the Compare line may stand across the reader, and where a finger puts it. The wipe measures two things on the screen, the engine's frame and the safe area,
 /// and asks this for everything else, so the rule has tests and the view has none of it.
 ///
 /// Every position is a horizontal one **on the screen**. A finger's place has to be read

@@ -3,7 +3,7 @@ import EhCore
 import Kingfisher
 import SwiftUI
 
-/// The forum picture the web sign-in saved (`AccountPictureStore`), decoded at its display size.
+/// The forum picture the web sign-in saved (`AccountPictureStore`).
 ///
 /// It is drawn from the saved file only, never from the forum's address: the forum refuses
 /// requests that are not from a browser, and asking would send one each time Settings opens.
@@ -19,7 +19,7 @@ struct AccountPicture<Fallback: View>: View {
     var body: some View {
         if let url = pictures.fileURL(named: fileName) {
             KFImage(source: .provider(LocalFileImageDataProvider(fileURL: url, cacheKey: fileName)))
-                .setProcessor(DownsampleProcessor(pixelSize: CGSize(width: size * displayScale, height: size * displayScale)))
+                .setProcessor(DownsampleProcessor(size: CGSize(width: size, height: size), scale: displayScale))
                 .cacheMemoryOnly()
                 .scaleFactor(displayScale)
                 .placeholder { fallback() }

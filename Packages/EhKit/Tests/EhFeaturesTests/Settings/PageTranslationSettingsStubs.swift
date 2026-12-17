@@ -1,6 +1,6 @@
 import CryptoKit
 import Dependencies
-import EhCore
+@testable import EhCore
 import EhFeatures
 import EhModels
 import Foundation
@@ -40,7 +40,7 @@ nonisolated enum TranslationSamples {
         .v4s: [("model.bin", bytes(500, seed: 3)), ("LICENSE", Data("Apache License 2.0".utf8))],
         .cpt2: [("model.bin", bytes(900, seed: 4)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
         .jmtFast1: [("model.bin", bytes(800, seed: 5))],
-        .galTransl4B: [("model.gguf", bytes(1300, seed: 6)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
+        .narSmall: [("model.bin", bytes(1300, seed: 6)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
         .lamaManga: [("model.bin", bytes(400, seed: 7)), ("LICENSE", Data("MIT".utf8))]
     ]
 
@@ -68,20 +68,19 @@ nonisolated enum TranslationSamples {
         ModelArtifact(
             id: id, version: "1", role: role, sharing: sharing, credit: credit(name, nonCommercial: nonCommercial),
             // Plain files: nothing to compile, nothing to load once.
-            loading: .languageModel(promptFamily: "test"),
+            loading: .coreML(.cpuOnly),
             publisherAddresses: sharing == .fromPublisher ? [publisher] : [], files: files(of: id)
         )
     }
 
-    /// In the real catalog's order. RTMDet2, nar-small, three language models and big-lama
-    /// are not listed, like the language models of the real catalog today.
+    /// In the real catalog's order. RTMDet2 and big-lama are not listed.
     static let catalog = ModelCatalog(version: 3, artifacts: [
         artifact(.k2xl, .detector, .privateOnly, "Detector A"),
         artifact(.yolo26s, .detector, .privateOnly, "Detector B"),
         artifact(.v4s, .detector, .publicStore, "Detector C"),
         artifact(.cpt2, .reader, .publicStore, "Reader", nonCommercial: true),
+        artifact(.narSmall, .reader, .publicStore, "Second reader", nonCommercial: true),
         artifact(.jmtFast1, .translator, .fromPublisher, "Translator", nonCommercial: true),
-        artifact(.galTransl4B, .translator, .publicStore, "Language model", nonCommercial: true),
         artifact(.lamaManga, .repaint, .publicStore, "Repaint")
     ])
 
@@ -97,6 +96,8 @@ nonisolated final class TranslationStubTransport: ModelTransport {
         var files: [URL: Data] = [:]
         var held: Set<URL> = []
         var waiting: [UUID: (url: URL, resume: CheckedContinuation<Void, Never>)] = [:]
+        /// Requests cancelled before they waited.
+        var cancelled: Set<UUID> = []
         var requests: [URL] = []
     }
 
@@ -151,14 +152,18 @@ nonisolated final class TranslationStubTransport: ModelTransport {
         await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let stillHeld = state.withLock { state in
-                    guard state.held.contains(url) else { return false }
+                    guard state.held.contains(url), state.cancelled.remove(id) == nil else { return false }
                     state.waiting[id] = (url, continuation)
                     return true
                 }
                 if !stillHeld { continuation.resume() }
             }
         } onCancel: {
-            let waiter = state.withLock { $0.waiting.removeValue(forKey: id) }
+            let waiter = state.withLock { state in
+                let waiter = state.waiting.removeValue(forKey: id)
+                if waiter == nil { state.cancelled.insert(id) }
+                return waiter
+            }
             waiter?.resume.resume()
         }
         try Task.checkCancellation()
@@ -167,7 +172,6 @@ nonisolated final class TranslationStubTransport: ModelTransport {
 
 /// The store, its folder and its transport, with the private store set up unless told
 /// otherwise.
-@MainActor
 final class TranslationStoreHarness {
     let root = TranslationSamples.temporaryFolder()
     let transport = TranslationStubTransport()
@@ -175,9 +179,6 @@ final class TranslationStoreHarness {
     let settings: SettingsStore
     /// The artifacts whose files were put in place.
     private(set) var copied: Set<ModelArtifactID> = []
-    /// Which translators leave no room for the repaint model; set before the store is first
-    /// used. None unless a test says so.
-    var memoryFit = PageTranslationMemoryFit(translatorsWithoutRepaint: [], measuredMemory: 0, deviceMemory: 0)
     /// The catalog, the public store and the builder; set before the store is first used.
     /// The samples' catalog, no public store and a builder that builds nothing unless a
     /// test says otherwise.
@@ -198,7 +199,6 @@ final class TranslationStoreHarness {
             builder: builder,
             tokens: tokens,
             publicStore: publicStore,
-            memoryFit: memoryFit,
             freeSpace: { _ in .max },
             chunkSize: TranslationSamples.chunkSize,
             sleep: { _ in },
@@ -263,9 +263,18 @@ final class TranslationStoreHarness {
     func installDefaultSet() async throws {
         try copyIn([.k2xl, .cpt2, .jmtFast1, .lamaManga])
         await store.refresh()
-        await waitFor("the models copied in are installed") {
+        await eventually("the models copied in are installed") {
             self.copied.allSatisfy { self.store.state(of: $0) == .installed }
         }
+    }
+
+    /// The default set installed, the downloads of `held` kept from arriving, and a loaded model.
+    func loadedModel(holding held: ModelArtifactID...) async throws -> PageTranslationSettingsModel {
+        try await installDefaultSet()
+        for id in held { hold(id) }
+        let model = makeModel()
+        await model.load()
+        return model
     }
 
     /// The Translation screen's model over this store and settings, with the page cache's
@@ -287,21 +296,5 @@ final class TranslationStoreHarness {
 
     func folderExists(of id: ModelArtifactID) -> Bool {
         FileManager.default.fileExists(atPath: ModelStoreLayout(root: root).folder(of: id).path(percentEncoded: false))
-    }
-}
-
-/// Waits until `condition` holds. The deadline is long because this Mac is often busy.
-@MainActor
-func waitFor(
-    _ what: String, timeout: Duration = .seconds(60), _ condition: @MainActor () -> Bool,
-    sourceLocation: SourceLocation = #_sourceLocation
-) async {
-    let deadline = ContinuousClock.now + timeout
-    while !condition() {
-        guard ContinuousClock.now < deadline else {
-            Issue.record("Timed out waiting until \(what)", sourceLocation: sourceLocation)
-            return
-        }
-        try? await Task.sleep(for: .milliseconds(5))
     }
 }

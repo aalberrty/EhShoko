@@ -5,7 +5,7 @@ import EhModels
 import SwiftUI
 
 /// The app once the launch is ready: the bar's switch point, with everything that is the
-/// same under both bars attached above it (`Design/designs/README.md` section 4).
+/// same under both bars attached above it.
 ///
 /// - It reads `designBar` and builds `TabsShell` or `CommandShell`; only the chosen one
 ///   exists. A change of the bar or of the first screen resets the navigation.
@@ -14,7 +14,7 @@ import SwiftUI
 ///   changes under them.
 /// - It owns what every part shares and no part may own: the Continue model, and the one
 ///   zoom namespace, which the dock and the tab bar's accessory, outside every stack, need
-///   as much as the screens do (`spikes/S4.md`).
+///   as much as the screens do.
 struct ShellRoot: View {
     let model: AppModel
 
@@ -62,8 +62,8 @@ struct ShellRoot: View {
     }
 }
 
-/// Remembers the place for Ledger's first screen, which reopens on it (`ledger.md`
-/// section 2): the list the user is on, or none when they went back to the Index. Its own
+/// Remembers the place for Ledger's first screen, which reopens on it: the list the user is on,
+/// or none when they went back to the Index. Its own
 /// modifier, so that a push or a pop runs this body and not the root's.
 private struct ShellPlaceMemory: ViewModifier {
     let router: AppRouter
@@ -81,11 +81,12 @@ private struct ShellPlaceMemory: ViewModifier {
 enum ShellLaunch {
     /// Before the first screen exists: under Ledger's first screen, the list the user was on
     /// is put over the Index, so the Index is one Back away. Nothing is read from disk: the
-    /// settings are already loaded for the first frame's colours.
+    /// settings are already loaded for the first frame's colours. The list is asked for by the
+    /// launch, once it has chosen the site (`StartStructure.firstLists`).
     static func restorePlace(in router: AppRouter) {
         @Dependency(\.settings) var settings
         guard StartStructure.style(settings) == .ledger, let place = settings.lastPlace else { return }
-        router.go(to: .list(place), start: .ledger)
+        router.home.path = [.galleryList(place)]
     }
 
     static func remember(_ place: Place, in settings: SettingsStore) {

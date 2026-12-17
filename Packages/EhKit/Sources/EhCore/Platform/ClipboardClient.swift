@@ -40,13 +40,6 @@ extension ClipboardClient: TestDependencyKey {
         copyImage: unimplemented("ClipboardClient.copyImage"),
         hasProbableURL: unimplemented("ClipboardClient.hasProbableURL", placeholder: false)
     )
-
-    public static let previewValue = ClipboardClient(
-        changeCount: { 0 },
-        url: { nil },
-        copyText: { _ in },
-        copyImage: { _ in }
-    )
 }
 
 extension DependencyValues {

@@ -55,10 +55,6 @@ extension ModelArtifactID {
     public static let narSmall = ModelArtifactID("ocr-nar-small")
     // Translators
     public static let jmtFast1 = ModelArtifactID("mt-jmt-fast-1")
-    public static let galTransl4B = ModelArtifactID("mt-galtransl-v4-4b")
-    public static let sakura1_5B = ModelArtifactID("mt-sakura-1.5b")
-    public static let hyMT2 = ModelArtifactID("mt-hy-mt2-1.8b")
-    public static let qwen35_4B = ModelArtifactID("mt-qwen3.5-4b")
     // Repaint
     public static let lamaManga = ModelArtifactID("inp-lama-manga")
     public static let bigLama = ModelArtifactID("inp-big-lama")

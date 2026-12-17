@@ -4,7 +4,7 @@ import EhModels
 import Observation
 
 /// The offer after install: a sheet, shown once per install, that plays the three presets and
-/// offers three ways out (`Design/designs/settings.md`, "The offer after install").
+/// offers three ways out.
 ///
 /// - **When.** `AppModel` asks after each activation's follow-ups, so behind the app lock and
 ///   after the greeting has been fetched. The offer is queued when `experienceOfferShown` is

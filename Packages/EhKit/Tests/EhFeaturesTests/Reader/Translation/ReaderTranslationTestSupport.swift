@@ -46,9 +46,9 @@ nonisolated final class StubPageTranslation: Sendable {
     }
 
     /// Reports a status in the last session opened.
-    func yield(_ page: Int, _ status: PageTranslationStatus) {
+    func yield(_ page: Int, _ status: PageTranslationStatus, drawn: PageTranslationOverlay? = nil) {
         let continuation = state.withLock { $0.continuations.last }
-        continuation?.yield(PageTranslationEvent(pageIndex: page, status: status))
+        continuation?.yield(PageTranslationEvent(pageIndex: page, status: status, drawn: drawn))
     }
 }
 
@@ -96,6 +96,21 @@ final class ReaderTranslationHarness {
         let model = makeModel(initialPage: initialPage, gallery: gallery)
         await model.start()
         model.imageDidLoad(page: model.currentPage, pixelSize: CGSize(width: 800, height: 1200))
+        return model
+    }
+
+    /// A started reader with the default set installed and every image address stored.
+    func readyModel(initialPage: Int? = nil) async throws -> ReaderModel {
+        try await models.installDefaultSet()
+        try await storeImageURLs()
+        return await openedModel(initialPage: initialPage)
+    }
+
+    /// The same, with Translate on.
+    func translatingModel(initialPage: Int? = nil) async throws -> ReaderModel {
+        let model = try await readyModel(initialPage: initialPage)
+        model.toggleTranslation()
+        await eventually { model.translation.isOn }
         return model
     }
 

@@ -7,11 +7,6 @@ nonisolated public struct ReaderParsedTitles: Equatable, Sendable {
     /// The Japanese title's parts, when the gallery has one.
     public var japaneseTitle: ParsedTitle?
 
-    public init(title: ParsedTitle, japaneseTitle: ParsedTitle?) {
-        self.title = title
-        self.japaneseTitle = japaneseTitle
-    }
-
     /// The parts of the title the gallery page shows: the Japanese one when preferred and
     /// present.
     public func preferred(japanese prefersJapanese: Bool) -> ParsedTitle {

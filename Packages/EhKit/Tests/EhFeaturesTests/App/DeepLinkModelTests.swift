@@ -25,7 +25,7 @@ import Testing
             $0.settings = settings
             $0.clipboardClient = clipboard
             $0.clipboardChangeCountStore = changeCounts
-            $0.continuousClock = ShellInstantClock()
+            $0.continuousClock = InstantClock()
         } operation: {
             DeepLinkModel(router: router)
         }
@@ -82,7 +82,6 @@ import Testing
         #expect(router.presentedGallery?.gid == "0000000")
         #expect(router.presentedGalleryTarget == .page(3))
         #expect(try await database.state(gid: "0000000")?.readingProgress == 3)
-        // The gallery sheet opens the detail with this intent.
         #expect(router.takePresentedGalleryTarget(for: "0000000").map(DetailIntent.init) == .read(page: 3))
     }
 
@@ -94,7 +93,6 @@ import Testing
 
         #expect(router.presentedGallery?.gid == "3103480")
         #expect(router.presentedGalleryTarget == .comment("4242"))
-        // The gallery sheet opens the detail with this intent.
         #expect(
             router.takePresentedGalleryTarget(for: "3103480").map(DetailIntent.init) == .comments(scrollTo: "4242")
         )

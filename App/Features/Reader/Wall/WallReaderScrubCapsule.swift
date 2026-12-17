@@ -14,7 +14,6 @@ struct WallReaderScrubCapsule: View {
     let model: ReaderModel
     let isReversed: Bool
 
-    /// The scrub under the finger; nil while no finger is down.
     @State private var scrub: WallReaderScrub?
     @State private var rulerWidth: CGFloat = 0
 
@@ -53,7 +52,6 @@ struct WallReaderScrubCapsule: View {
         .glassSurface(in: .capsule, isInteractive: true)
     }
 
-    /// On the closing page the capsule reads "End", until a scrub names a page again.
     private var position: ReaderPagePosition {
         ReaderPagePosition(
             page: model.sliderPage, pageCount: model.pageCount,
@@ -106,13 +104,9 @@ nonisolated struct WallReaderScale {
     }
 }
 
-/// A scrub in progress.
 nonisolated struct WallReaderScrub {
-    /// Where the needle is along the ruler, 0 to 1.
     var fraction: CGFloat
-    /// The finger's last place across the screen.
     var x: CGFloat
-    /// Whether the scrub has named a page other than the one it found.
     var didChoose = false
 
     /// Moves the needle as far as the finger moved. It stops at the ruler's ends and turns
@@ -167,9 +161,7 @@ private struct WallReaderPageLabel: View {
 /// The ruler: even ticks, and the needle in the tint with a faint halo. It is a picture; the
 /// capsule takes the touches.
 private struct WallReaderRuler: View {
-    /// 0 at page 1, 1 at the last page.
     let fraction: CGFloat
-    /// How far the needle goes from page 1 to the last page.
     let travel: CGFloat
     let isReversed: Bool
     let isScrubbing: Bool

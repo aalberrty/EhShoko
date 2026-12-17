@@ -47,7 +47,7 @@ private typealias T = RequestTesting
             body: #"{"apikey":"abcdef0123","apiuid":1234567,"gid":2345678,"method":"rategallery","#
                 + #""rating":7,"token":"0a1b2c3d4e"}"#
         )
-        let json = try T.json(request)
+        let json = try jsonBody(request)
         #expect(json["apiuid"] as? Int == 1234567)
         #expect(json["rating"] as? Int == 7)
     }

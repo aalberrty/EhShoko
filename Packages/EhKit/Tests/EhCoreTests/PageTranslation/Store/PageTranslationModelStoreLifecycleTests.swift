@@ -7,34 +7,46 @@ import Testing
 /// files that are already in place, deleting, and being woken in the background.
 @MainActor
 @Suite struct PageTranslationModelStoreLifecycleTests {
-    private let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
+    private let defaultSet = StoreSamples.defaultSet
+
+    /// Starts the one-file model's download, held up after `ranges` of its ranges are on disk,
+    /// and waits until they are. `model` is the held file's address.
+    private func heldDownload(
+        _ harness: StoreHarness, after ranges: Int64
+    ) async -> (store: PageTranslationModelStore, model: URL) {
+        harness.publish(StoreSamples.singleFile, at: StoreSamples.privateStore)
+        let model = harness.address(of: "model.bin", in: StoreSamples.singleFile)
+        harness.transport.hang(model, from: ranges * 1024)
+        let store = await harness.loadedStore()
+        store.download([StoreSamples.singleFile])
+        await waitUntil("\(ranges) ranges are on disk") {
+            if case .downloading(let progress) = store.state(of: StoreSamples.singleFile) {
+                progress.completedBytes >= ranges * 1024 + 520
+            } else {
+                false
+            }
+        }
+        return (store, model)
+    }
 
     // MARK: Pausing, going on, cancelling
 
     @Test func aPausedDownloadKeepsWhatArrivedAndGoesOn() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        let model = harness.address(of: "model.gguf", in: .galTransl4B)
-        harness.transport.hang(model, from: 5 * 1024)
-        let store = harness.store
-        await store.refresh()
-        store.download([.galTransl4B])
-        await waitUntil("five ranges are on disk") {
-            if case .downloading(let progress) = store.state(of: .galTransl4B) { progress.completedBytes >= 5 * 1024 + 520 } else { false }
-        }
+        let (store, model) = await heldDownload(harness, after: 5)
 
         store.pause()
         await store.waitUntilIdle()
 
         #expect(store.isPaused)
-        guard case .paused(let paused) = store.state(of: .galTransl4B) else {
-            Issue.record("Expected paused, got \(store.state(of: .galTransl4B))")
+        guard case .paused(let paused) = store.state(of: StoreSamples.singleFile) else {
+            Issue.record("Expected paused, got \(store.state(of: StoreSamples.singleFile))")
             return
         }
         #expect(paused.totalBytes == 11_020)
         #expect(paused.completedBytes >= 5 * 1024 + 520)
         // The two notices are whole, so the set shows them and the five ranges.
-        harness.settings.modelSet.translator = .galTransl4B
+        harness.settings.modelSet.detector = .yolo26s
         if case .paused = store.requiredModelsState {} else { Issue.record("\(store.requiredModelsState)") }
 
         harness.transport.release(model)
@@ -43,7 +55,7 @@ import Testing
         #expect(!store.isPaused)
         await store.waitUntilIdle()
 
-        #expect(store.state(of: .galTransl4B) == .installed)
+        #expect(store.state(of: StoreSamples.singleFile) == .installed)
         // Only the ranges that had not arrived were asked for again.
         #expect(harness.transport.requests.map(\.range.lowerBound).sorted() == (5...10).map { Int64($0) * 1024 })
     }
@@ -51,62 +63,24 @@ import Testing
     /// Going on does not have to wait until the paused work has wound down.
     @Test func pausingAndGoingOnAtOnceStillFinishes() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        let model = harness.address(of: "model.gguf", in: .galTransl4B)
-        harness.transport.hang(model, from: 4 * 1024)
-        let store = harness.store
-        await store.refresh()
-        store.download([.galTransl4B])
-        await waitUntil("four ranges are on disk") {
-            if case .downloading(let progress) = store.state(of: .galTransl4B) { progress.completedBytes >= 4 * 1024 + 520 } else { false }
-        }
+        let (store, model) = await heldDownload(harness, after: 4)
 
         store.pause()
         harness.transport.release(model)
         store.resume()
         await store.waitUntilIdle()
 
-        #expect(store.state(of: .galTransl4B) == .installed)
+        #expect(store.state(of: StoreSamples.singleFile) == .installed)
         #expect(!store.isPaused)
-        #expect(try Data(contentsOf: harness.layout.url(ofPath: "model.gguf", in: .galTransl4B))
-            == StoreSamples.data("model.gguf", of: .galTransl4B))
-    }
-
-    @Test func cancellingDeletesWhatADownloadLeft() async throws {
-        let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        harness.transport.hang(harness.address(of: "model.gguf", in: .galTransl4B), from: 3 * 1024)
-        let store = harness.store
-        await store.refresh()
-        store.download([.galTransl4B])
-        await waitUntil("three ranges are on disk") {
-            if case .downloading(let progress) = store.state(of: .galTransl4B) { progress.completedBytes >= 3 * 1024 + 520 } else { false }
-        }
-
-        store.cancelDownloads()
-        await store.waitUntilIdle()
-
-        #expect(store.state(of: .galTransl4B) == .missing)
-        #expect(!store.isPaused)
-        // Whole files stay; the part file and the waiting ranges are gone.
-        #expect(harness.files(in: .galTransl4B) == ["CREDITS.md", "LICENSE"])
-        #expect(store.bytesToDownload(for: [.galTransl4B]) == 10_500)
-        #expect(!FileManager.default.fileExists(atPath: harness.root.appending(path: "downloads.json").path(percentEncoded: false)))
+        #expect(try Data(contentsOf: harness.layout.url(ofPath: "model.bin", in: StoreSamples.singleFile))
+            == StoreSamples.data("model.bin", of: StoreSamples.singleFile))
     }
 
     /// The app is closed in the middle of a download and started again: the new store
     /// goes on by itself and fetches no range a second time.
     @Test func aDownloadGoesOnAfterTheAppWasClosed() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        let model = harness.address(of: "model.gguf", in: .galTransl4B)
-        harness.transport.hang(model, from: 6 * 1024)
-        let first = harness.store
-        await first.refresh()
-        first.download([.galTransl4B])
-        await waitUntil("six ranges are on disk") {
-            if case .downloading(let progress) = first.state(of: .galTransl4B) { progress.completedBytes >= 6 * 1024 + 520 } else { false }
-        }
+        let (first, model) = await heldDownload(harness, after: 6)
         await first.intentWrite?.value
         // The first store's process is gone; its requests die with it.
         for task in first.tasks.values { task.cancel() }
@@ -115,27 +89,20 @@ import Testing
         harness.transport.clearRequests()
 
         let second = harness.makeStore()
-        #expect(second.state(of: .galTransl4B) == .missing)
+        #expect(second.state(of: StoreSamples.singleFile) == .missing)
         await second.refresh()
         await second.waitUntilIdle()
 
-        #expect(second.state(of: .galTransl4B) == .installed)
+        #expect(second.state(of: StoreSamples.singleFile) == .installed)
         #expect(harness.transport.requests.map(\.range.lowerBound).sorted() == (6...10).map { Int64($0) * 1024 })
         #expect(harness.transport.collected >= 1)
-        #expect(try Data(contentsOf: harness.layout.url(ofPath: "model.gguf", in: .galTransl4B))
-            == StoreSamples.data("model.gguf", of: .galTransl4B))
+        #expect(try Data(contentsOf: harness.layout.url(ofPath: "model.bin", in: StoreSamples.singleFile))
+            == StoreSamples.data("model.bin", of: StoreSamples.singleFile))
     }
 
     @Test func aPausedDownloadStaysPausedAfterTheAppWasClosed() async throws {
         let harness = StoreHarness()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        harness.transport.hang(harness.address(of: "model.gguf", in: .galTransl4B), from: 2 * 1024)
-        let first = harness.store
-        await first.refresh()
-        first.download([.galTransl4B])
-        await waitUntil("two ranges are on disk") {
-            if case .downloading(let progress) = first.state(of: .galTransl4B) { progress.completedBytes >= 2 * 1024 + 520 } else { false }
-        }
+        let first = await heldDownload(harness, after: 2).store
         first.pause()
         await first.waitUntilIdle()
         harness.transport.clearRequests()
@@ -145,7 +112,7 @@ import Testing
         await second.waitUntilIdle()
 
         #expect(second.isPaused)
-        #expect(second.state(of: .galTransl4B) == .paused(ModelTransferProgress(completedBytes: 2 * 1024 + 520, totalBytes: 11_020)))
+        #expect(second.state(of: StoreSamples.singleFile) == .paused(ModelTransferProgress(completedBytes: 2 * 1024 + 520, totalBytes: 11_020)))
         #expect(harness.transport.requests.isEmpty)
     }
 
@@ -171,7 +138,7 @@ import Testing
     }
 
     /// A copy that cannot be checked is refused, for every artifact.
-    @Test(arguments: [ModelArtifactID.k2xl, .v4s, .galTransl4B])
+    @Test(arguments: [ModelArtifactID.k2xl, .v4s, StoreSamples.singleFile])
     func aCopyThatDoesNotMatchIsNotUsed(id: ModelArtifactID) async throws {
         let harness = StoreHarness()
         let path = StoreSamples.contents[id]![0].path
@@ -189,8 +156,7 @@ import Testing
 
         // Downloading puts the checked file in its place.
         harness.publish(id, at: StoreSamples.privateStore)
-        store.download([id])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([id])
         #expect(store.state(of: id) == .installed)
         #expect(store.uncheckedCopies.isEmpty)
         #expect(Set(harness.transport.requests.map(\.url)) == [harness.address(of: path, in: id)])
@@ -201,8 +167,7 @@ import Testing
     @Test func deletingAModelUnloadsItFirstAndFreesItsSpace() async throws {
         let harness = StoreHarness()
         harness.publishDefaultSet()
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         store.downloadRequiredModels()
         await store.waitUntilIdle()
         let unloaded = Shared<[[ModelArtifactID]]>([])
@@ -227,11 +192,10 @@ import Testing
     @Test func deletingEverythingAlsoEndsADownload() async throws {
         let harness = StoreHarness()
         harness.publishDefaultSet()
-        harness.publish(.galTransl4B, at: StoreSamples.privateStore)
-        harness.transport.hang(harness.address(of: "model.gguf", in: .galTransl4B), from: 2 * 1024)
-        let store = harness.store
-        await store.refresh()
-        store.download(defaultSet + [.galTransl4B])
+        harness.publish(StoreSamples.singleFile, at: StoreSamples.privateStore)
+        harness.transport.hang(harness.address(of: "model.bin", in: StoreSamples.singleFile), from: 2 * 1024)
+        let store = await harness.loadedStore()
+        store.download(defaultSet + [StoreSamples.singleFile])
         await waitUntil("the default set is installed") { defaultSet.allSatisfy { store.state(of: $0) == .installed } }
 
         await store.deleteAll()
@@ -249,8 +213,7 @@ import Testing
         let harness = StoreHarness()
         harness.publishDefaultSet()
         harness.transport.hang(harness.address(of: "K2XL.mlpackage/Manifest.json", in: .k2xl))
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(store.isConnected)
 
         harness.connectivity.yield(false)
@@ -261,14 +224,12 @@ import Testing
         harness.connectivity.yield(true)
         await waitUntil("the store knows the network is back") { store.isConnected }
         if case .downloading = store.requiredModelsState {} else { Issue.record("\(store.requiredModelsState)") }
-        store.cancelDownloads()
-        await store.waitUntilIdle()
+        await store.deleteAll()
     }
 
     @Test func theTokenIsKeptAndOnlyItsPresenceIsShown() async throws {
         let harness = StoreHarness(privateStore: false)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         #expect(!store.hasSourceToken)
 
         try await store.setSourceToken("another-made-up-token")

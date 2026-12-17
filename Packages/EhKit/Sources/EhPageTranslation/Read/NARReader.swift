@@ -10,7 +10,6 @@ import Foundation
 public struct NARReader: TextReader {
     public static let functionName = "b1"
 
-    public var choice: TextReaderChoice { .narSmall }
     let model: CoreMLModel
     let input: NARInput
     let characters: [String]

@@ -14,7 +14,7 @@ extension ReaderModel {
     public func sliderEditingChanged(_ isEditing: Bool) {
         guard isEditing != showsSliderPreview else { return }
         showsSliderPreview = isEditing
-        // Legacy: showing or hiding the strip turns auto-play off.
+        // Showing or hiding the strip turns auto-play off.
         setAutoPlay(.off)
         previewDebounce?.cancel()
         previewDebounce = nil
@@ -135,7 +135,6 @@ extension ReaderModel {
                 }
                 guard let self, !Task.isCancelled else { return }
                 if engine?.advance() != true {
-                    // Legacy kept the timer running at the end of the gallery.
                     autoPlayTask = nil
                     autoPlay = .off
                     return
@@ -150,7 +149,7 @@ extension ReaderModel {
         destination = .settings
     }
 
-    /// Legacy "Reload all images": forgets every URL of the gallery, in memory and stored,
+    /// "Reload all images": forgets every URL of the gallery, in memory and stored,
     /// and resolves the pages from scratch.
     public func reloadAllImages() {
         resolver.reset()
@@ -164,7 +163,7 @@ extension ReaderModel {
         engine?.reloadData()
     }
 
-    /// Legacy "Retry all failed images": every failed page and preview goes back to idle.
+    /// "Retry all failed images": every failed page and preview goes back to idle.
     /// A page whose image failed loads the same URL again; a page that failed to resolve is
     /// resolved when it is in reach. The menus' "Retry failed pages" and a failed page's
     /// "Reload all" send it.

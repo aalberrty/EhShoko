@@ -6,7 +6,7 @@ import SwiftUI
 
 private typealias MenuTitles = L10n.Localizable.DetailView.ContextMenu.Button
 
-/// The tags as text (`ledger.md` section 4): "TAGS · 58" with Vote trailing when signed in,
+/// The tags as text: "TAGS · 58" with Vote trailing when signed in,
 /// then one line per namespace, its name in small capitals in the namespace's hue and every
 /// tag as wrapping text separated by middle dots. A namespace is one `TagText`, so 58 tags are
 /// seven text layouts however many there are.
@@ -14,8 +14,7 @@ private typealias MenuTitles = L10n.Localizable.DetailView.ContextMenu.Button
 /// Each tag is a link: a tap searches it. Vote switches the links to open the tag's menu
 /// (Vote up, Vote down or Withdraw vote, and Tag detail when the tag has one) until Vote is
 /// tapped again. A long press on a namespace's line lists its tags that have a detail, signed
-/// in or not, as the old app's long press on a tag offered it to everyone; a line is one
-/// text, so the menu is the line's rather than one tag's.
+/// in or not; a line is one text, so the menu is the line's rather than one tag's.
 struct LedgerGalleryTags: View {
     let model: GalleryDetailModel
 
@@ -99,15 +98,12 @@ struct LedgerGalleryTags: View {
         Binding(get: { menuChip != nil }, set: { if !$0 { menuChip = nil } })
     }
 
-    /// v3's tag menu: withdraw a vote, or vote up or down; the tag's detail while tags are
+    /// The tag menu: withdraw a vote, or vote up or down; the tag's detail while tags are
     /// translated and its translation has one.
     @ViewBuilder
     private func menu(for chip: DetailTagChip) -> some View {
-        if chip.hasVote {
-            Button(MenuTitles.withdrawVote) { model.voteTag(chip, vote: chip.withdrawVote) }
-        } else {
-            Button(MenuTitles.voteUp) { model.voteTag(chip, vote: 1) }
-            Button(MenuTitles.voteDown) { model.voteTag(chip, vote: -1) }
+        ForEach(chip.votes) { vote in
+            Button(vote.title) { model.voteTag(chip, vote: vote.id) }
         }
         if settings.translatesTags, let detail = chip.detail {
             Button(MenuTitles.detail) { model.showTagDetail(detail) }
@@ -146,7 +142,6 @@ struct LedgerGalleryTags: View {
     }
 }
 
-/// One namespace: its name and every tag, as one text.
 private struct LedgerTagLine: View, Equatable {
     let row: DetailTagRow
     let rowIndex: Int

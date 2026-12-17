@@ -4,10 +4,10 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// The top of Shelf's gallery page (`shelf.md` section 4, items 2 and 3): the cover beside the
-/// category and event, the title, the credit and who uploaded it when; beneath, the other title
-/// in full. Everything here can be drawn from the list's data, so it is in the page's first
-/// frame and stays when the page fails to load.
+/// The top of Shelf's gallery page: the cover beside the category and event, the title, the
+/// credit and who uploaded it when; beneath, the other title in full. Everything here can be
+/// drawn from the list's data, so it is in the page's first frame and stays when the page
+/// fails to load.
 struct ShelfGalleryHeader: View {
     let model: GalleryDetailModel
     /// After the other title was copied, for the page's HUD (a HUD inside the scrolling page
@@ -21,7 +21,7 @@ struct ShelfGalleryHeader: View {
 
     var body: some View {
         // Parsed by the model, the list's title before the first frame.
-        let shown = ShelfGalleryTitles(model.titles.shown(prefersJapanese: settings.displaysJapaneseTitle))
+        let title = model.titles.shown(prefersJapanese: settings.displaysJapaneseTitle)
         // At the accessibility text sizes the text goes under the cover, where it has the width.
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
@@ -29,11 +29,11 @@ struct ShelfGalleryHeader: View {
         VStack(alignment: .leading, spacing: 0) {
             layout {
                 ShelfGalleryCover(url: model.gallery.coverURL ?? model.detail?.coverURL)
-                ShelfGalleryHeading(model: model, titles: shown, isStacked: typeSize.isAccessibilitySize)
+                ShelfGalleryHeading(model: model, title: title, isStacked: typeSize.isAccessibilitySize)
             }
             .padding(.leading, 20)
             .padding(.trailing, 16)
-            if let other = shown.other {
+            if let other = title.other {
                 ShelfGalleryOtherTitle(text: other, copied: copied)
                     .padding(.top, 12)
             }
@@ -66,18 +66,19 @@ private struct ShelfGalleryCover: View {
 /// The category and event capsules, the title, the credit and "Uploaded by … · 2 h ago".
 private struct ShelfGalleryHeading: View {
     let model: GalleryDetailModel
-    let titles: ShelfGalleryTitles
+    let title: ShownGalleryTitle
     /// Under the cover rather than beside it: nothing is cut short, and nothing is kept as
     /// tall as the cover.
     let isStacked: Bool
 
+    @Environment(StackRouter.self) private var stack: StackRouter?
     @Environment(\.look) private var look
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 CategoryMark(model.gallery.category, style: .capsule)
-                if let event = titles.parsed.event {
+                if let event = title.parsed.event {
                     Text(event)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(look.secondaryLabel)
@@ -87,7 +88,7 @@ private struct ShelfGalleryHeading: View {
                         .background(look.fill3, in: .capsule)
                 }
             }
-            Text(titles.heading)
+            Text(title.parsed.core)
                 .font(.title3.bold())
                 .lookTitleDesign()
                 .foregroundStyle(look.label)
@@ -95,9 +96,16 @@ private struct ShelfGalleryHeading: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
                 .accessibilityAddTraits(.isHeader)
-            if let credit = titles.credit {
-                ShelfGalleryCredit(model: model, titles: titles, credit: credit)
-                    .padding(.top, 6)
+            if let credit = title.parsed.dottedCredit {
+                GalleryCredit(model: model, title: title) { keyword in
+                    stack?.push(.search(keyword: keyword))
+                } label: {
+                    Text(credit)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.tint)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(.top, 6)
             }
             Spacer(minLength: Tokens.Spacing.small)
             ShelfGalleryUploader(model: model)
@@ -106,53 +114,6 @@ private struct ShelfGalleryHeading: View {
         .frame(
             maxWidth: .infinity, minHeight: isStacked ? nil : ShelfGalleryHeader.coverSize.height, alignment: .topLeading
         )
-    }
-}
-
-/// The credit in the tint. A tap searches the one name it holds; with several, it offers each.
-private struct ShelfGalleryCredit: View {
-    let model: GalleryDetailModel
-    let titles: ShelfGalleryTitles
-    let credit: String
-
-    @Environment(StackRouter.self) private var stack: StackRouter?
-
-    var body: some View {
-        Group {
-            if titles.creditHasSeveralNames {
-                Menu {
-                    // Built when the menu opens.
-                    ForEach(searches) { target in
-                        Button(L10n.Localizable.List.Action.searchArtist(target.name), systemImage: target.systemImage) {
-                            stack?.push(.search(keyword: target.keyword))
-                        }
-                    }
-                } label: {
-                    label
-                }
-                .menuStyle(.button)
-            } else {
-                Button {
-                    if let target = searches.first {
-                        stack?.push(.search(keyword: target.keyword))
-                    }
-                } label: {
-                    label
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var label: some View {
-        Text(credit)
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.tint)
-            .multilineTextAlignment(.leading)
-    }
-
-    private var searches: [GalleryCreditSearch] {
-        titles.creditSearches(in: model.gallery, tags: model.tagRows.map(\.tag))
     }
 }
 

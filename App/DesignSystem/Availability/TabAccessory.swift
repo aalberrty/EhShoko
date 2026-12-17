@@ -1,15 +1,14 @@
 import SwiftUI
 
-// The tab bar's accessory (Shelf's Continue) and its fallback, after spike S3
-// (`Design/designs/spikes/S3.md`, "The pattern A1 must use"):
+// The tab bar's accessory (Shelf's Continue) and its fallback:
 // - 26.1 and later: the system accessory, `tabViewBottomAccessory(isEnabled:)`, always applied
 //   and switched with `isEnabled`. Adding or removing the modifier with an `if` rebuilds every
 //   tab, so it never happens.
 // - 26.0 and iOS 18: a capsule, which 26.0 needs because it can add or remove the system
-//   accessory only by rebuilding every tab. Like the bottom chrome (`spikes/S2.md` section 1.5)
-//   it is an overlay on each tab's stack, above the tab bar, and each screen keeps its height
-//   free inside the stack: an inset on the stack itself would not reach the screens' scroll
-//   views. It is never on the search surface, and never above a keyboard.
+//   accessory only by rebuilding every tab. Like the bottom chrome it is an overlay on each
+//   tab's stack, above the tab bar, and each screen keeps its height free inside the stack: an
+//   inset on the stack itself would not reach the screens' scroll views. It is never on the
+//   search surface, and never above a keyboard.
 
 enum TabAccessoryKind {
     /// Whether the system accessory is used: 26.1 and later.
@@ -36,8 +35,8 @@ enum TabAccessoryKind {
 /// compact form.
 ///
 /// 26.1 and later: compact unless `tabViewBottomAccessoryPlacement` is `.expanded`. It is `nil`
-/// while the accessory is being removed, and the full form must not be laid into an inline slot
-/// (`spikes/S3.md`, question 4). Elsewhere the content is the capsule's and always full.
+/// while the accessory is being removed, and the full form must not be laid into an inline slot.
+/// Elsewhere the content is the capsule's and always full.
 struct TabAccessoryPlacementReader<Content: View>: View {
     @ViewBuilder let content: (_ isCompact: Bool) -> Content
 
@@ -88,7 +87,7 @@ extension View {
 }
 
 enum LegacyTabAccessoryMetrics {
-    /// The system's expanded slot on a 402 pt phone is 360 × 48 (S3, question 4).
+    /// The system's expanded slot on a 402 pt phone is 360 × 48.
     static var height: CGFloat { 48 }
     static var sideMargin: CGFloat { 21 }
     static var gap: CGFloat { 6 }

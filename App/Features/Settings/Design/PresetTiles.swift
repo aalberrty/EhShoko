@@ -2,9 +2,8 @@ import EhCore
 import EhModels
 import SwiftUI
 
-/// The preset tiles of the Settings page: Shelf, Wall and Ledger, each a still preview of its
-/// first screen and bar in its own colours, and Custom once a mix has been made. A tap
-/// applies at once. The tiles do not move: this page is passed through for other settings.
+/// Shelf, Wall and Ledger as still previews, and Custom once a mix has been made. A tap applies
+/// at once. The tiles do not move: this page is passed through for other settings.
 struct PresetTiles: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -45,12 +44,9 @@ struct PresetTiles: View {
     }
 }
 
-/// One tile: the preview with its name under it; the selected one has a ring in the tint and
-/// a check. To VoiceOver it is one button: "Shelf, Preset, selected".
 private struct PresetTile: View {
     enum Kind: Hashable {
         case preset(DesignStyle)
-        /// A mix: the current one, or the one remembered in `designCustom`.
         case custom(DesignChoices)
 
         func isSelected(by preset: DesignStyle?) -> Bool {
@@ -67,7 +63,6 @@ private struct PresetTile: View {
     let action: () -> Void
 
     @Environment(\.look) private var look
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -83,12 +78,7 @@ private struct PresetTile: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(name))
-        .accessibilityValue(Text(detail))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .designChoice(isSelected: isSelected, label: name, value: detail)
     }
 
     @ViewBuilder private var preview: some View {

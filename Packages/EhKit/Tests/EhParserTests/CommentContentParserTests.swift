@@ -34,7 +34,7 @@ struct CommentContentParserTests {
     }
 
     @Test func singleLinkWithoutText() throws {
-        // An empty anchor still has text (""), so legacy treats it as linked text and drops it.
+        // An empty anchor still has text (""), so it counts as linked text and is dropped.
         #expect(summary(try contents(#"<a href="https://x.example/a"></a>"#)).isEmpty)
     }
 

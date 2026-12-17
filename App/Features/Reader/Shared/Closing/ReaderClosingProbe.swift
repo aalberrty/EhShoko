@@ -10,9 +10,7 @@ import QuartzCore
 /// reader each; elsewhere it does nothing.
 enum ReaderClosingProbe {
     #if DEBUG || HARNESS
-    /// Closing pages the engines asked for since launch.
     private(set) static var pagesMade = 0
-    /// Detail models the closing pages made since launch.
     private(set) static var detailModelsMade = 0
     private static var askedAt: Double?
     /// The last page that said it shows the presenter's model, so that it says so once.

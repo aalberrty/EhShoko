@@ -26,8 +26,6 @@ public struct Greeting: Codable, Sendable, Hashable, Identifiable {
         self.updateTime = updateTime
     }
 
-    public static let mock = Greeting(gainedEXP: 10, gainedCredits: 10000, gainedGP: 10000, gainedHath: 10)
-
     public var gainedNothing: Bool {
         [gainedEXP, gainedCredits, gainedGP, gainedHath].allSatisfy { $0 == nil }
     }

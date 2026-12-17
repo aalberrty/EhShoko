@@ -7,8 +7,6 @@ struct ShelfGallerySectionHeading: View {
     var link: String?
     var action: () -> Void = {}
 
-    @Environment(\.look) private var look
-
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
@@ -37,7 +35,7 @@ struct ShelfGallerySectionHeading: View {
     }
 }
 
-/// The page's measures (`shelf.md` section 4).
+/// The page's measures.
 enum ShelfGalleryLayout {
     /// The side margins of the page's text: 20 pt leading, 16 trailing, as drawn.
     static let leading: CGFloat = 20

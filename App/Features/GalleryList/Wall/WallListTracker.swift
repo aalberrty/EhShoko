@@ -7,7 +7,6 @@ final class WallListTracker {
     /// The row a density change kept in place, for the next change to keep again.
     struct Kept {
         let anchor: Int
-        /// The offset that change asked for.
         let offset: CGFloat
         /// The layout it was made in: a later change in another one starts afresh.
         let map: WallGridMap
@@ -15,14 +14,12 @@ final class WallListTracker {
         var isSettled = false
     }
 
-    /// Where the scroll view is, as it reports it.
     struct Place: Equatable {
         /// How far the content is scrolled, 0 at its top under the bars: the value
         /// `ScrollPosition.scrollTo(y:)` takes.
         var offset: CGFloat = 0
         /// How much of the scroll view the bars above it cover.
         var topInset: CGFloat = 0
-        /// How high the scroll view is.
         var height: CGFloat = 0
 
         init() {}
@@ -35,7 +32,7 @@ final class WallListTracker {
     }
 
     private(set) var place = Place()
-    /// Where the first row of covers starts in the content.
+    let end = ListEndWatch()
     var cellsTop: CGFloat = 0
     /// The wall has appeared and not disappeared since: not under a pushed screen, nor in a
     /// tab that is not shown.
@@ -81,7 +78,6 @@ final class WallListTracker {
         return spans.drawn(onScreensAt: tops, height: place.height)
     }
 
-    /// The scroll view's top edge when it is at `offset`, from the first row of covers.
     private func top(at offset: CGFloat) -> CGFloat {
         offset - place.topInset - cellsTop
     }
@@ -89,7 +85,7 @@ final class WallListTracker {
 
 /// The wall as a whole for a moment after a density change made at once: a little larger or
 /// smaller, as the covers were, and faded. One transform on one layer, in place of an
-/// animation of every cell, which a lazy grid cannot do (`spikes/S1.md`).
+/// animation of every cell, which a lazy grid cannot do.
 struct WallDensityCue: Equatable {
     var scale: CGFloat = 1
     var opacity: Double = 1

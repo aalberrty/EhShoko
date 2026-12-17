@@ -14,8 +14,6 @@ public struct EhProfile: Comparable, Identifiable, Hashable, Sendable {
         self.isSelected = isSelected
     }
 
-    public static let empty = EhProfile(value: 0, name: "", isSelected: true)
-
     public static func < (lhs: EhProfile, rhs: EhProfile) -> Bool {
         lhs.value < rhs.value
     }
@@ -36,7 +34,6 @@ public enum EhProfileAction: String, Sendable, Hashable {
 
 /// Whether the app's own settings profile exists on the site.
 public struct VerifyEhProfileResponse: Sendable, Equatable {
-    /// The value of the EhShoko profile, when one exists.
     public let profileValue: Int?
     public let isProfileNotFound: Bool
 

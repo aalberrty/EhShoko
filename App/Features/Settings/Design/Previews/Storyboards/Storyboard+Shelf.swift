@@ -1,8 +1,6 @@
 import SwiftUI
 
 nonisolated extension Storyboard {
-    /// Shelf (`tools/anim.py`, `shelf`).
-    ///
     /// 1. Home scrolls; the tab bar tucks into one button with Continue beside it.
     /// 2. A tap brings the bar back; a tap on Watched moves the selection and the list changes.
     /// 3. A tap on a cover zooms it into the gallery page; the tab bar gives way to the dock.

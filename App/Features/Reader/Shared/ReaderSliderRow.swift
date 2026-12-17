@@ -2,10 +2,10 @@ import EhFeatures
 import SwiftUI
 import UIKit
 
-/// The page slider with the first and last page numbers at its ends, as Shelf's panel and
-/// Ledger's sheet draw it. It follows the reading direction: right to left puts page 1 on the
-/// right. It drives the model's slider: while it is held the reader stays and the thumbnail
-/// strip follows it; letting go jumps to the chosen page.
+/// The page slider with the first and last page numbers at its ends, as Shelf's panel and Ledger's
+/// sheet draw it. It follows the reading direction: right to left puts page 1 on the right. While
+/// it is held the reader stays and the thumbnail strip follows it; letting go jumps to the chosen
+/// page.
 struct ReaderSliderRow: View {
     let model: ReaderModel
     let isReversed: Bool
@@ -31,7 +31,6 @@ struct ReaderSliderRow: View {
     }
 }
 
-/// The bare slider, for a design that draws its own ends.
 struct ReaderSliderTrack: View {
     let model: ReaderModel
     let isReversed: Bool
@@ -56,7 +55,6 @@ private struct ReaderUISlider: UIViewRepresentable {
     let page: Int
     let pageCount: Int
     let isReversed: Bool
-    /// "Page 23 of 48" or "End", VoiceOver's value.
     let spokenPosition: String
     let onEditingChanged: (Bool) -> Void
     let onChange: (Int) -> Void

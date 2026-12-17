@@ -2,10 +2,10 @@ import EhFeatures
 import SwiftUI
 
 extension View {
-    /// Places the search field bar as the surface's own bottom bar (`spikes/S6.md` section 6):
-    /// on the keyboard, or on the keys row above it, while the field has focus; above the tab
-    /// bar under `tabs` and at the bottom edge under `command` while it has not. The content
-    /// scrolls under it and puts the keyboard away when dragged.
+    /// Places the search field bar as the surface's own bottom bar: on the keyboard, or on the
+    /// keys row above it, while the field has focus; above the tab bar under `tabs` and at the
+    /// bottom edge under `command` while it has not. The content scrolls under it and puts the
+    /// keyboard away when dragged.
     ///
     /// `content` is the bar's row: the capsule with the field and one or two circles.
     func searchFieldBar(@ViewBuilder _ content: () -> some View) -> some View {
@@ -29,7 +29,7 @@ private struct SearchFieldBar<Content: View>: View {
 }
 
 /// The bar's controls are 52 pt high, growing with Dynamic Type to 64 pt and no further, so
-/// at the largest sizes the field keeps most of the width (`spikes/S6.md` section 8).
+/// at the largest sizes the field keeps most of the width.
 private enum SearchFieldControl {
     static let height: CGFloat = 52
     static func size(scaled: CGFloat) -> CGFloat { min(scaled, 64) }
@@ -37,14 +37,9 @@ private enum SearchFieldControl {
 
 /// The glass capsule that holds the field, with the scope menu or a magnifier before it.
 struct SearchFieldCapsule<Leading: View, Field: View>: View {
-    private let leading: Leading
-    private let field: Field
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let field: Field
     @ScaledMetric(relativeTo: .body) private var height = SearchFieldControl.height
-
-    init(@ViewBuilder leading: () -> Leading, @ViewBuilder field: () -> Field) {
-        self.leading = leading()
-        self.field = field()
-    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -59,18 +54,6 @@ struct SearchFieldCapsule<Leading: View, Field: View>: View {
         // Interactive: on iOS 26 the glass answers the touch while the field under it still
         // takes the tap and places the caret.
         .glassSurface(in: .capsule, isInteractive: true)
-    }
-}
-
-/// The capsule's leading symbol where the scope is chosen elsewhere (Shelf's segmented
-/// control).
-struct SearchFieldMagnifier: View {
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Image(systemName: "magnifyingglass")
-            .foregroundStyle(look.secondaryLabel)
-            .accessibilityHidden(true)
     }
 }
 

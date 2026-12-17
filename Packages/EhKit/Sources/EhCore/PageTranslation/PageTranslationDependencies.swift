@@ -4,9 +4,8 @@ import EhPageTranslation
 import Foundation
 import Synchronization
 
-// Page translation as a dependency. A reader's model reads `@Dependency(\.pageTranslation)`
-// when Translate is first pressed and opens a session; nothing is added at the root, and
-// nothing here is made before that first read: no service, no model store, no writer.
+// Page translation as a dependency. Nothing here is made before a reader's model first reads
+// `\.pageTranslation`, when Translate is first pressed.
 
 extension PageTranslationClient: DependencyKey {
     /// Sessions of the process's one service.
@@ -17,11 +16,6 @@ extension PageTranslationClient: DependencyKey {
         PageTranslationClient(
             openSession: unimplemented("PageTranslationClient.openSession", placeholder: .ended)
         )
-    }
-
-    /// Sessions in which nothing ever happens.
-    public static var previewValue: PageTranslationClient {
-        PageTranslationClient(openSession: { _ in .ended })
     }
 }
 
@@ -119,19 +113,11 @@ extension PageTranslationService {
         guard let service = used.withLock({ $0 }) else { return }
         Task { await service.perform(.memoryWarning) }
     }
-
-    /// How a language model becomes a translator: its one file loaded through llama.cpp,
-    /// under the translator of the choice. A choice is offered only once the catalog has its
-    /// file, so until then nothing reaches this.
-    public static let languageModelLoader: PageTranslatorLoader.LanguageModelLoader? =
-        PageTranslatorLoader.llamaLanguageModel
 }
 
 extension PageTranslationEnvironment {
-    /// The app's: the model store's installed files, the image cache's bytes, the real models,
-    /// the process's one writer and one patch store. Their live values are taken directly, as
-    /// the writer takes the database, so an override that happens to be active when the
-    /// service is first reached cannot stick to it.
+    /// The app's. Live values are taken directly so that an override active when the service is
+    /// first reached cannot stick to it.
     static var live: PageTranslationEnvironment {
         let store = PageTranslationModelStore.liveValue
         let settings = SettingsStoreKey.liveValue
@@ -172,7 +158,7 @@ extension PageTranslationEnvironment {
             loadPipeline: { configuration in
                 // The fonts' first use costs tens of milliseconds: paid while the models load.
                 Task.detached(priority: .utility) { _ = FontLibrary.bundled }
-                return try await PagePipeline.load(configuration, languageModel: PageTranslationService.languageModelLoader)
+                return try await PagePipeline.load(configuration)
             },
             writer: .liveValue,
             patchStore: .liveValue,

@@ -1,10 +1,10 @@
 import EhFeatures
 import SwiftUI
 
-/// Translate, the cluster's leading circle (`wall.md` section 5): a glass circle of the
-/// cluster's height in Wall's one container, filled with the tint while Translate is on.
-/// While the models download a ring round its edge follows the download; the dot in the tint
-/// says pages of this gallery were translated before.
+/// Translate, the cluster's leading circle: a glass circle of the cluster's height in Wall's one
+/// container, filled with the tint while Translate is on. While the models download a ring round
+/// its edge follows the download; the dot in the tint says pages of this gallery were translated
+/// before.
 ///
 /// It reads the availability itself (the row above reads it only while Translate is on), so
 /// a download's progress re-renders this circle and nothing around it. It is not in the hierarchy for a gallery in another

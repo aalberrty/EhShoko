@@ -1,7 +1,7 @@
-/// The steps the plan does once per device, not per walk (`PLAN.md`, after I5): every
-/// options screen, the wizard applied and the wizard left, each preset's storyboard and the
-/// same four things in the real preset, the offer after a fresh install, and a short gallery
-/// read to its closing page in each reading mode.
+/// The steps done once per device, not per walk: every options screen, the wizard applied and
+/// the wizard left, each preset's storyboard and the same four things in the real preset, the
+/// offer after a fresh install, and a short gallery read to its closing page in each reading
+/// mode.
 enum DeviceWalks {
     static let ids = [
         "device-options", "device-wizard-apply", "device-wizard-close", "device-storyboards",
@@ -72,8 +72,8 @@ enum DeviceWalks {
         ]
     }
 
-    /// Runs the wizard to Apply for one mix (the plan's mix 4: tabs, Shelf's first screen,
-    /// Ledger's lists, Wall's gallery and reader, Ledger's colours) and sees it applied.
+    /// Runs the wizard to Apply for one mix (tabs, Shelf's first screen, Ledger's lists, Wall's
+    /// gallery and reader, Ledger's colours) and sees it applied.
     private static func wizardApply(_ screens: Screens) -> [Step] {
         // In the wizard's order (`DesignSetupModel.parts`): Colors and type first, then the
         // bar and the pages.

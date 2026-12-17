@@ -3,7 +3,7 @@ import EhModels
 import EhNetworking
 import SwiftUI
 
-/// The login cookies of one host, editable, with a copy button (legacy `CookieSection`).
+/// The login cookies of one host, editable, with a copy button.
 struct CookieSection: View {
     let model: AccountSettingModel
     let host: GalleryHost

@@ -159,7 +159,7 @@ actor ModelInstaller {
     // MARK: Installing
 
     /// Compiles the artifact's packages, deletes them and writes the record. Every file
-    /// must be in place and checked. A language-model file is left as it is.
+    /// must be in place and checked.
     func install(_ artifact: ModelArtifact) async throws -> InstalledArtifact {
         try await heavyWork.withSlot { try await self.compileAndRecord(artifact) }
     }
@@ -194,7 +194,7 @@ actor ModelInstaller {
         let notices = artifact.build?.notices ?? []
         let isBuilt = !notices.isEmpty && notices.allSatisfy { isInPlace($0, of: artifact) }
         if isBuilt { items += notices.map { .init(path: $0.path, isCompiledModel: false) } }
-        let needsPreparing = if case .coreML = artifact.loading { !artifact.packages.isEmpty } else { false }
+        let needsPreparing = !artifact.packages.isEmpty
         let record = InstalledArtifact(
             catalogVersion: catalog.version, artifact: artifact.id, version: artifact.version, items: items,
             bytes: items.reduce(0) { $0 + ModelFiles.totalSize(of: layout.url(ofPath: $1.path, in: artifact.id)) },
@@ -232,13 +232,6 @@ actor ModelInstaller {
     /// Removes everything of an artifact: its models, its record and what a download left.
     func remove(_ artifact: ModelArtifactID) {
         ModelFiles.remove(layout.folder(of: artifact))
-    }
-
-    /// Removes what unfinished downloads of `artifact` left, keeping files that are whole.
-    func discardPartialDownloads(of artifact: ModelArtifact) {
-        for file in artifact.files + (artifact.build?.files ?? []) {
-            downloader.discard(ModelFileJob(artifact: artifact.id, file: file, sources: []))
-        }
     }
 
     // MARK: What was asked for

@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 
 /// The UIKit field under `TagSearchField`: a `UISearchTextField`, the only system field that
-/// draws tokens, set up once for the site's search syntax (`spikes/S6.md` section 1).
+/// draws tokens, set up once for the site's search syntax.
 final class TagSearchTextField: UISearchTextField {
     /// Focus was asked for before the field could take it: it takes it once it is in a
-    /// window. Focusing from `.onAppear` can come before the field is in one, and in one
-    /// spike run under a long stall it never took focus at all without this.
+    /// window. Focusing from `.onAppear` can come before the field is in one, and under a
+    /// long stall it never took focus at all without this.
     var wantsFocus = false
 
     override init(frame: CGRect) {
@@ -24,7 +24,7 @@ final class TagSearchTextField: UISearchTextField {
         enablesReturnKeyAutomatically = false
         font = .preferredFont(forTextStyle: .body)
         adjustsFontForContentSizeCategory = true
-        // Beyond this a line of the field holds a handful of characters (section 8).
+        // Beyond this a line of the field holds a handful of characters.
         maximumContentSizeCategory = .accessibilityMedium
         // The design's glass capsule is the background; the scope menu or a symbol beside
         // the field is its magnifier.
@@ -53,7 +53,7 @@ final class TagSearchTextField: UISearchTextField {
     }
 
     /// The tokens, then the text: the system's value has U+FFFC where each token is, which
-    /// VoiceOver reads as nothing (section 7).
+    /// VoiceOver reads as nothing.
     override var accessibilityValue: String? {
         get {
             let spoken = tokens.compactMap { $0.searchToken?.spokenText }
@@ -67,9 +67,9 @@ final class TagSearchTextField: UISearchTextField {
 }
 
 /// A SwiftUI row on top of the keyboard: the field's input accessory, so it moves with the
-/// keyboard and the field bar sits on it (`spikes/S6.md` section 4). Ledger draws its keys in
-/// it. What the row holds carries its own surfaces; behind them the view draws the keyboard's
-/// band on iOS 18 and nothing on iOS 26 (`KeyboardBand`).
+/// keyboard and the field bar sits on it. Ledger draws its keys in it. What the row holds
+/// carries its own surfaces; behind them the view draws the keyboard's band on iOS 18 and
+/// nothing on iOS 26 (`KeyboardBand`).
 ///
 /// A plain view, not a `UIInputView`: the keyboard keeps a `UIInputView` it has shown alive
 /// after its field has gone, with nothing pointing at it (two retains too many), one more for
@@ -80,7 +80,6 @@ final class TagSearchAccessoryView: UIView {
     /// The row's hosting controller, until `releaseHost()`.
     private(set) var host: UIViewController?
 
-    /// 48 pt, growing with Dynamic Type up to 60 pt.
     static var height: CGFloat {
         min(UIFontMetrics(forTextStyle: .body).scaledValue(for: 48), 60)
     }
@@ -101,21 +100,10 @@ final class TagSearchAccessoryView: UIView {
             host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
             heightAnchor.constraint(equalToConstant: height)
         ])
-        #if DEBUG || HARNESS
-        SearchAccessoryCensus.live += 1
-        SearchAccessoryCensus.views.add(self)
-        #endif
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
-
-    #if DEBUG || HARNESS
-    deinit {
-        // UIKit frees its views on the main thread.
-        MainActor.assumeIsolated { SearchAccessoryCensus.live -= 1 }
-    }
-    #endif
 
     /// Takes the row out and lets go of its host, so the row and everything it holds are freed
     /// with the field, whoever still holds this view.

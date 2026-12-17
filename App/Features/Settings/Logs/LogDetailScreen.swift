@@ -3,7 +3,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The lines of one log file, numbered (legacy `LogView`), with the file shareable.
+/// The lines of one log file, numbered, with the file shareable.
 struct LogDetailScreen: View {
     @State private var model: LogDetailModel
     @Environment(\.look) private var look

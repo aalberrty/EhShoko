@@ -1,9 +1,8 @@
 import SwiftUI
 
-// The pieces of Ledger's gallery page that read like a ruled ledger (`ledger.md` section 4):
-// tables of cells separated by hairlines, labelled in small capitals (`ledgerSmallCaps`, in
-// `Library/Shared`). They are content, so they take the look's colours and nothing here is
-// glass.
+// The pieces of Ledger's gallery page that read like a ruled ledger: tables of cells separated
+// by hairlines, labelled in small capitals (`ledgerSmallCaps`, in `Library/Shared`). They are
+// content, so they take the look's colours and nothing here is glass.
 
 /// A hairline in the look's separator colour, one pixel thick.
 struct LedgerRule: View {
@@ -66,7 +65,6 @@ struct LedgerRuledTable<Item: Identifiable, Cell: View>: View {
     }
 }
 
-/// One cell of a ruled table: a label in small capitals over its value.
 struct LedgerLabelledCell<Value: View>: View {
     let label: String
     @ViewBuilder let value: Value
@@ -97,11 +95,5 @@ struct LedgerSectionHeading<Trailing: View>: View {
             trailing
                 .font(.subheadline)
         }
-    }
-}
-
-extension LedgerSectionHeading where Trailing == EmptyView {
-    init(title: String) {
-        self.init(title: title) { EmptyView() }
     }
 }

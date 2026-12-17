@@ -1,6 +1,6 @@
 /// Where each patch goes in a page's atlas: shelves of patches, tallest first, in an atlas about
-/// as wide as it is tall. A page's patches are a few dozen rectangles at most, so this simple
-/// packing leaves little empty space, and the PNG encoder spends almost nothing on what is left.
+/// as wide as it is tall. A page has a few dozen patches at most, so this simple packing leaves
+/// little empty space, and the PNG encoder spends almost nothing on what is left.
 struct AtlasLayout: Equatable {
     /// Transparent pixels between patches.
     static let gutter = 1

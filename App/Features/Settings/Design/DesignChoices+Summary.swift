@@ -1,19 +1,17 @@
 import EhModels
 import Foundation
 
-// The words Experience uses for a set of choices (`settings.md`, "The page, top to bottom"
-// and "The Experience screen"). The package decides which preset is nearest and which parts
-// differ; these only put that into words.
+// The package decides which preset is nearest and which parts differ; these only put that into
+// words.
 
 extension DesignChoices {
-    /// The state's name: the preset's, or "Custom".
     var localizedStateName: String {
         preset?.localizedName ?? L10n.Localizable.Settings.Design.custom
     }
 
-    /// One line on the current state: "Shelf on every page" for a preset; for a mix, what
-    /// differs from the nearest preset ("Lists from Ledger and reader from Wall"), or
-    /// "5 pages changed from Shelf" when more than two differ.
+    /// "Shelf on every page" for a preset; for a mix, what differs from the nearest preset
+    /// ("Lists from Ledger and reader from Wall"), or "5 pages changed from Shelf" when more
+    /// than two differ.
     var localizedSummary: String {
         typealias Design = L10n.Localizable.Settings.Design
         if let preset {
@@ -31,16 +29,15 @@ extension DesignChoices {
         return ListFormatter.localizedString(byJoining: items)
     }
 
-    /// Whether `part`'s choice differs from the nearest preset's, which the Experience screen
-    /// marks in the tint.
+    /// Whether `part`'s choice differs from the nearest preset's.
     func differsFromNearestPreset(_ part: DesignPart) -> Bool {
         self[part] != DesignChoices(preset: nearestPreset)[part]
     }
 }
 
 extension DesignOption {
-    /// The design an option comes from: a design is its own; the tab bar is Shelf's and the
-    /// bar with the list menu is Wall's (`README.md` section 1). "Bottom bar from Wall".
+    /// The design an option comes from: a design is its own; the tab bar is Shelf's and the bar
+    /// with the list menu is Wall's.
     var sourceDesign: DesignStyle {
         switch self {
         case .bar(.tabs): .shelf

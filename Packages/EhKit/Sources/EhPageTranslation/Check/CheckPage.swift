@@ -13,8 +13,8 @@ import Foundation
 ///
 /// It is lettered in the app's own Noto Sans SC (`FontLibrary.BundledFont.dialogue`): its
 /// GB2312 subset holds every hiragana and katakana, and the text uses kana only, whose forms
-/// are the same in Japanese. Since the font is the app's own file and not a system font, every
-/// device, every system version and the Mac's opt-in test draw the same page.
+/// are the same in Japanese. The font is the app's own file, so every device, every system
+/// version and the Mac's opt-in test draw the same page.
 public struct CheckPage: Sendable {
     public let bitmap: PageBitmap
     public let items: [CheckPageItem]

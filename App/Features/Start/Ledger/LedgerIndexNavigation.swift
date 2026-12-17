@@ -3,13 +3,12 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Where the Index's rows lead. One value for the phone page and the iPad column: the path
-/// is the same in both (`spikes/F7.md` section 2.2), so nothing here asks which one it is.
+/// Where the Index's rows lead. One value for the phone page and the iPad column: the path is the
+/// same in both, so nothing here asks which one it is.
 struct LedgerIndexNavigation {
     let appRouter: AppRouter
     /// The `home` stack: under `command` the only one, under `tabs` the Home tab's.
     let stack: StackRouter
-    /// Opens the reader from the Continue card, which it then zooms out of.
     let openContinueReader: ContinueReaderOpener
 
     /// A list: pushed over the Index on a phone, the list column's root beside it.
@@ -61,7 +60,7 @@ struct LedgerIndexListItem: Identifiable, Equatable {
 
     /// Front Page and Watched show their filter when it narrows anything and `showsFilters`;
     /// Watched asks to sign in when signed out; History shows its size once it is known;
-    /// Popular and Toplists show nothing (v3 does not keep Toplists' period).
+    /// Popular and Toplists show nothing, since Toplists' period is not kept.
     static func items(
         frontPage: FilterSummary, watched: FilterSummary, isSignedIn: Bool, historyCount: Int?,
         showsFilters: Bool

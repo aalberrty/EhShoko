@@ -7,8 +7,8 @@ import ImageIO
 /// (the atlas). What a translated page shows over the original, kept in Caches so a page is
 /// drawn once.
 ///
-/// A missing or unreadable file means "draw the page again from its text", never an error the
-/// user sees, so every way a file can be wrong is one error, `PatchFileError.unreadable`.
+/// A missing or unreadable file means "draw the page again from its text", so every way a file
+/// can be wrong is one error, `PatchFileError.unreadable`.
 public struct PatchFile: Sendable {
     /// Where one patch's pixels are in the atlas and where they go on the page.
     public struct Placement: Sendable, Hashable {
@@ -16,11 +16,6 @@ public struct PatchFile: Sendable {
         public var pageRect: PixelRect
         /// In pixels of the atlas; the same size as `pageRect`.
         public var atlasRect: PixelRect
-
-        public init(pageRect: PixelRect, atlasRect: PixelRect) {
-            self.pageRect = pageRect
-            self.atlasRect = atlasRect
-        }
     }
 
     /// The size of the page bitmap the patches were made on; `pageRect`s are in its pixels.
@@ -39,15 +34,8 @@ public struct PatchFile: Sendable {
         self.atlas = atlas
     }
 
-    /// Where `placement` goes, as fractions of the page, so it stays right at any size the page
-    /// is shown at.
-    public func fractionalRect(of placement: Placement) -> FractionalRect {
-        placement.pageRect.fractional(imageWidth: imageWidth, imageHeight: imageHeight)
-    }
-
-    /// The pixels of `placement` as an image that shares the atlas's memory. An overlay draws
-    /// each patch from its own image rather than from a part of the atlas, so that scaling
-    /// never blends in a neighbour's edge.
+    /// The pixels of `placement` as an image that shares the atlas's memory. Each patch is
+    /// drawn from its own image so that scaling never blends in a neighbour's edge.
     public func image(of placement: Placement) -> CGImage? {
         atlas?.cropping(to: placement.atlasRect.cgRect)
     }
@@ -67,8 +55,8 @@ extension PatchFile {
     /// file's size in bytes. Runs on the global executor: packing and the PNG encoder take
     /// milliseconds.
     ///
-    /// `colorSpace` is the page bitmap's; the PNG carries it, so the patches are shown in the
-    /// same colours as the page under them.
+    /// `colorSpace` is the page bitmap's; the PNG carries it, so the patches show in the same
+    /// colours as the page under them.
     @concurrent
     public static func write(
         _ patches: [Patch], imageWidth: Int, imageHeight: Int, colorSpace: CGColorSpace, to url: URL

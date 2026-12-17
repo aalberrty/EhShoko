@@ -53,13 +53,6 @@ enum ModelRecipeRules {
         }
     }
 
-    /// Everything a rule gives, for a block small enough to hold.
-    static func values(of rule: ModelRecipe.Rule, source: SafetensorsFile) throws -> [UInt16] {
-        var values: [UInt16] = []
-        try run(rule, source: source) { values += $0 }
-        return values
-    }
-
     // MARK: Rounding and cutting
 
     /// `count` values of a tensor from `first`, each rounded to 16 bits.

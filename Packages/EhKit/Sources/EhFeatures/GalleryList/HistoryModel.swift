@@ -12,29 +12,25 @@ import Observation
 /// The end of the list calls `loadMore()` when it scrolls into view.
 @Observable
 public final class HistoryModel {
-    /// Rows read per page. A page fills a phone screen a few times over.
+    /// A page fills a phone screen a few times over.
     public static let pageSize = 60
 
-    /// What the screen's observation reads.
     public struct Query: Hashable, Sendable {
         public let titleFilter: String
         public let limit: Int
     }
 
     /// The galleries whose title contains `titleFilter`, newest first, up to the pages loaded.
-    /// The database applies the filter, so these are also the rows shown.
     public private(set) var entries: [GalleryEntry] = []
-    /// Whether more galleries match than are loaded.
     public private(set) var hasMore = false
     /// Whether the history holds no gallery at all, whatever the filter.
     public private(set) var isHistoryEmpty = true
-    /// Searched in the database, so it covers the whole history (legacy local "Filter" field).
+    /// Searched in the database, so it covers the whole history.
     public var titleFilter = "" {
         didSet {
             if titleFilter != oldValue { limit = Self.pageSize }
         }
     }
-    /// `.loading` until the database first answers.
     public private(set) var loadingState: LoadingState = .loading
     public var isClearConfirmationPresented = false
 
@@ -50,7 +46,6 @@ public final class HistoryModel {
 
     public var canClear: Bool { !loadingState.isLoading && !isHistoryEmpty }
 
-    /// Follows the rows of the current `query` until the calling task is cancelled.
     public func observe() async {
         let query = query
         do {
@@ -62,8 +57,7 @@ public final class HistoryModel {
         }
     }
 
-    /// Reads the rows of the current `query` once (pull to refresh). The observation keeps them
-    /// current anyway.
+    /// Reads the rows of the current `query` once; the observation keeps them current anyway.
     public func refresh() async {
         let query = query
         do {
@@ -76,7 +70,6 @@ public final class HistoryModel {
         }
     }
 
-    /// Asks for another page once the current one has arrived and more rows match.
     public func loadMore() {
         guard hasMore, entries.count >= limit else { return }
         limit += Self.pageSize

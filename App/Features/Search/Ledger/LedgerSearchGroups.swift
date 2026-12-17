@@ -2,13 +2,13 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// The groups of Ledger's search (`ledger.md` section 6). Each is absent when it has nothing
-// to show. While typing: Tags, Saved and Recent; before typing: Saved, Recent and Recently
-// viewed. A tapped saved or recent search is searched at once, as the old app did.
+// The groups of Ledger's search. Each is absent when it has nothing to show. While typing:
+// Tags, Saved and Recent; before typing: Saved, Recent and Recently viewed. A tapped saved or
+// recent search is searched at once.
 
 /// "Tags": the suggestions for the word at the caret. Choosing one turns that word into its
 /// token. Suggestions come only with the tags extension, its suggestion setting and a
-/// dictionary, as before.
+/// dictionary.
 struct LedgerTagSuggestions: View {
     let model: SearchSurfaceModel
 
@@ -31,10 +31,10 @@ struct LedgerTagSuggestions: View {
 /// The groups that follow what is typed: Saved and Recent narrow to the searches that contain
 /// it, with that part bold, and Recently viewed shows only before anything is typed.
 ///
-/// The one view of Ledger's search that reads `model.text` (`spikes/S6.md` section 9): a
-/// keystroke re-evaluates this body, which only filters two short lists (the app keeps twenty
-/// recent searches at most), and the rows it hands down are values, so a row whose words did
-/// not change is not drawn again. The screen around it never reads the text.
+/// The one view of Ledger's search that reads `model.text`: a keystroke re-evaluates this
+/// body, which only filters two short lists (the app keeps twenty recent searches at most), and
+/// the rows it hands down are values, so a row whose words did not change is not drawn again.
+/// The screen around it never reads the text.
 struct LedgerSearchTypedGroups: View {
     let model: SearchSurfaceModel
 
@@ -43,7 +43,7 @@ struct LedgerSearchTypedGroups: View {
     var body: some View {
         let typed = model.text.trimmingCharacters(in: .whitespaces)
         let saved = model.matchingQuickSearches.map { LedgerSearchWord(saved: $0, typed: typed) }
-        // Ten, or twenty on regular width, as the old app showed.
+        // Ten, or twenty on regular width.
         let recent = model.matchingRecentSearches
             .prefix(sizeClass == .regular ? 20 : 10)
             .map { LedgerSearchWord(recent: $0, typed: typed) }
@@ -51,9 +51,10 @@ struct LedgerSearchTypedGroups: View {
         LedgerRecentSearches(model: model, words: recent)
         if typed.isEmpty {
             let seen = model.root.recentGalleries
-            LedgerRecentlySeen(rows: seen.map(LedgerSeenGallery.init))
+            LedgerRecentlySeen(galleries: seen)
             if saved.isEmpty, recent.isEmpty, seen.isEmpty {
-                LedgerSearchHint()
+                SearchHint()
+                    .ledgerSearchRow()
             }
         }
     }
@@ -114,35 +115,19 @@ private struct LedgerRecentSearches: View {
 /// "Recently viewed" as rows: the last galleries opened, each with a small cover it zooms out
 /// of.
 private struct LedgerRecentlySeen: View {
-    let rows: [LedgerSeenGallery]
+    let galleries: [Gallery]
 
     @Environment(\.openGallery) private var openGallery
 
     var body: some View {
-        if !rows.isEmpty {
+        if !galleries.isEmpty {
             LedgerSearchHeading(title: L10n.Localizable.SearchView.Section.Title.recentlySeen)
-            ForEach(rows) { row in
-                Button { openGallery(row.gallery, from: .recentlySeen) } label: {
-                    LedgerSeenGalleryRow(row: row)
+            ForEach(galleries) { gallery in
+                Button { openGallery(gallery, from: .recentlySeen) } label: {
+                    LedgerSeenGalleryRow(gallery: gallery)
                 }
-                .ledgerSearchRow(separator: .row(isLast: row.id == rows.last?.id))
+                .ledgerSearchRow(separator: .row(isLast: gallery.id == galleries.last?.id))
             }
         }
-    }
-}
-
-/// With no saved search, no recent search and nothing viewed: one line saying what the field
-/// takes.
-private struct LedgerSearchHint: View {
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Text(L10n.Localizable.Search.hint)
-            .font(.subheadline)
-            .foregroundStyle(look.secondaryLabel)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 40)
-            .ledgerSearchRow()
     }
 }

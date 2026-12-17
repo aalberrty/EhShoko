@@ -7,8 +7,8 @@ import Foundation
 ///
 /// `@unchecked Sendable` because `MLModel` is not marked `Sendable` in the SDK, although Core
 /// ML documents its prediction methods as safe to call from any thread and its async
-/// prediction as safe to call concurrently. The model is never changed after loading, and this
-/// type exposes nothing but that prediction and values read from the description at load time.
+/// prediction as safe to call concurrently. The model never changes after loading, and this
+/// type exposes only that prediction and values read from the description at load time.
 struct CoreMLModel: @unchecked Sendable {
     private let model: MLModel
     /// Each input and output by name, read from the model's description.

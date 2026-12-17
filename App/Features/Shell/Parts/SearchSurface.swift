@@ -3,9 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The search surface (`Design/designs/README.md` sections 4 and 5.6): the Search tab's root
-/// under `tabs`, and what the command bar's field opens under `command`. The search part's
-/// switch point: the one place that reads `designSearch`.
+/// The search surface: the Search tab's root under `tabs`, and what the command bar's field
+/// opens under `command`. The search part's switch point: the one place that reads
+/// `designSearch`.
 ///
 /// What it gives every search design, so a design only lays out:
 /// - the shared model (`SearchSurfaceModel`), kept across a change of design, with its lists
@@ -66,30 +66,10 @@ struct SearchSurface: View {
             .onDisappear { model.cancel() }
             .task { await model.observe() }
             .task { await model.checkForLink() }
-            #if DEBUG || HARNESS
-            .onAppear {
-                SearchKeystrokeProbe.runIfRequested(field: field, model: model) { [model] in
-                    "keyword \(model.keyword) | tokens \(model.tokens.map(\.term)) | text \(model.text)"
-                }
-            }
-            #endif
     }
 
     @ViewBuilder
     private var surface: some View {
-        #if DEBUG || HARNESS
-        if SearchSampleSurface.isRequested {
-            SearchSampleSurface(model: model)
-        } else {
-            design
-        }
-        #else
-        design
-        #endif
-    }
-
-    @ViewBuilder
-    private var design: some View {
         switch settings.designSearch {
         case .shelf: ShelfSearchView(model: model)
         case .wall: WallSearchView(model: model)
@@ -103,7 +83,7 @@ struct SearchSurface: View {
             field.use(keyword)
         }
         // Opened by tapping the bar's field: the keyboard comes up with it. The Search tab is
-        // only chosen, so it waits for a tap in the field (`spikes/S3.md`).
+        // only chosen, so it waits for a tap in the field.
         if presentation.canClose {
             field.focus()
         }
@@ -115,8 +95,8 @@ extension View {
     /// is set, and closes it when results are pushed or a gallery is opened.
     ///
     /// The surface is an overlay of the view this modifies, which must be outside the bottom
-    /// chrome's keyboard-ignoring area (`spikes/S6.md` section 6): the field bar then rises
-    /// to the keyboard, at the height it has under `tabs`.
+    /// chrome's keyboard-ignoring area: the field bar then rises to the keyboard, at the height
+    /// it has under `tabs`.
     func searchSurfaceCover(scope: Binding<SearchScope?>, over router: StackRouter) -> some View {
         modifier(SearchSurfaceCover(scope: scope, router: router))
     }

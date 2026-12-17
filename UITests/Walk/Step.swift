@@ -6,7 +6,6 @@ import XCTest
 indirect enum Step: Sendable {
     /// Starts the app afresh with these launch arguments, after the walk's own (`Walk.launch`).
     case launch(extra: [String])
-    /// Ends the app.
     case terminate
     case tap(Target)
     /// Taps the target if it shows up within `within` seconds; otherwise does nothing.
@@ -49,9 +48,7 @@ indirect enum Step: Sendable {
     /// Fails unless the target's label and value are what `remember` found under that name:
     /// the reader's page position after the device turned.
     case saysTheSame(Target, remembered: String)
-    /// Waits until the target exists.
     case wait(Target, timeout: Double)
-    /// Waits until the target is gone.
     case waitGone(Target, timeout: Double)
     /// Fails unless the target exists (after waiting a little for it).
     case expect(Target)

@@ -88,7 +88,6 @@ struct TextReaderTests {
     /// Records the size of every crop it is given.
     final class Recorder: TextReader {
         let sizes = Mutex<[[Int]]>([])
-        var choice: TextReaderChoice { .cpt2 }
         func read(_ crop: CGImage) async throws -> String {
             sizes.withLock { $0.append([crop.width, crop.height]) }
             return "読"

@@ -25,7 +25,7 @@ struct ImageLoadSection: View, Equatable {
         Section {
             Picker(L10n.Localizable.EhSettingView.Title.hahRegion, selection: editor.binding(\.hahRegion, region)) {
                 ForEach(regions) { option in
-                    Text(option.localizedPlaceName).tag(option.value)
+                    Text(SiteName.localized(option.text)).tag(option.value)
                 }
             }
             .pickerStyle(.navigationLink)

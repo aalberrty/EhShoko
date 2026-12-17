@@ -4,10 +4,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// Wall's gallery page and the screens opened from it (`Design/designs/wall.md` section 4).
+// Wall's gallery page and the screens opened from it.
 //
-// `GalleryPage` and `GalleryChildScreen` (Shell/Parts) call the three entry types:
-// `WallGalleryView`, `WallGalleryChildView` and `WallGallerySheet`. The load, the pushed
+// `GalleryPage` and `GalleryChildScreen` (Shell/Parts) choose them. The load, the pushed
 // children, the sheets and the reader are `GalleryPage`'s, around every design: this page
 // draws the model, declares its dock and sets `model.destination`; it presents nothing itself.
 

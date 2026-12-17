@@ -10,12 +10,6 @@ public struct PageTranslationPatchVariant: Sendable, Hashable {
     /// The drawing rules' version, raised whenever they would draw a page differently.
     public var renderVersion: Int
 
-    public init(modelSet: PageTranslationModelSet, repaint: RepaintChoice, renderVersion: Int) {
-        self.modelSet = modelSet
-        self.repaint = repaint
-        self.renderVersion = renderVersion
-    }
-
     /// Such as `k2xl768.cpt2.jmt1.t1.lamamanga.r1`: letters, digits and dots only.
     public var folderName: String {
         "\(modelSet.key).\(repaint.key).r\(renderVersion)"
@@ -31,7 +25,6 @@ public struct PageTranslationPatchVariant: Sendable, Hashable {
 ///
 /// The store keeps the folder's size in memory once it has measured it, so a write costs one
 /// `stat` and no scan. Nothing here runs at launch: the store measures and expires on first use.
-/// The process has one store, `\.pageTranslationPatchStore`.
 public actor PageTranslationPatchStore {
     /// 300 MB: one to three thousand pages at 100 to 400 KB each.
     public static let defaultLimit = 300 * 1024 * 1024
@@ -136,12 +129,6 @@ public actor PageTranslationPatchStore {
         }
         knownSize = measure()
         evictIfNeeded()
-    }
-
-    /// Removes one gallery's patch files.
-    public func removeGallery(gid: String) {
-        try? fileManager.removeItem(at: galleryFolder(gid))
-        knownSize = nil
     }
 
     /// Removes every patch file (Settings' Clear).

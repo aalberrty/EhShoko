@@ -48,6 +48,11 @@ struct ModelChunkTicket: Hashable, Sendable {
         root.appending(path: path, directoryHint: .notDirectory)
     }
 
+    /// Whether the range belongs to a model the catalog no longer lists.
+    var isOfRetiredModel: Bool {
+        ModelStoreLayout.retiredArtifacts.contains { path.hasPrefix($0.rawValue + "/") }
+    }
+
     /// Whether the destination already holds the whole range.
     func isDelivered(in root: URL) -> Bool {
         ModelFiles.size(of: destination(in: root)) == count

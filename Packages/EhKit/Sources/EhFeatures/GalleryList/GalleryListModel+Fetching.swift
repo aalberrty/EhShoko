@@ -1,41 +1,39 @@
 import EhDatabase
 import EhModels
 import EhNetworking
+import Foundation
 
-extension GalleryListModel {
-    /// One request to the client. Runs off the main actor: the client parses on its own.
-    nonisolated static func fetch(
-        _ request: PageRequest, of source: GalleryListSource, filter: Filter, client: EhClient
-    ) async throws -> FetchedPage {
-        let lastID = request.lastID
-        switch source {
+nonisolated extension GalleryListSource {
+    /// What `GalleryListModel` asks the site for, and what is asked for ahead of it.
+    func request(_ page: PageRequest = .first, filter: Filter, _ builder: EhRequestBuilder) -> URLRequest {
+        let lastID = page.lastID
+        switch self {
         case .frontpage:
-            return FetchedPage(try await client.frontpage(filter: filter, after: lastID))
+            return builder.frontpageGalleries(filter: filter, after: lastID)
         case .popular:
-            return FetchedPage(try await client.popularPage(filter: filter))
+            return builder.popularGalleries(filter: filter)
         case .watched(let keyword):
-            return FetchedPage(try await client.watched(filter: filter, keyword: keyword, after: lastID))
+            return builder.watchedGalleries(filter: filter, keyword: keyword, after: lastID)
         case .search(let keyword):
-            return FetchedPage(try await client.search(keyword: keyword, filter: filter, after: lastID))
+            return builder.searchGalleries(keyword: keyword, filter: filter, after: lastID)
         case .toplists(let type):
-            let pageNumber: Int? = if case .page(let page) = request { page } else { nil }
-            return FetchedPage(try await client.toplists(type: type, pageNumber: pageNumber))
+            let number: Int? = if case .page(let number) = page { number } else { nil }
+            return builder.toplistsGalleries(type: type, pageNum: number)
         case .favorites(let category, let keyword, let sortOrder):
-            if case .after(let lastID, let timestamp?) = request {
-                return FetchedPage(try await client.moreFavorites(
-                    category: category, keyword: keyword, lastID: lastID, lastTimestamp: timestamp
-                ))
+            // The first page sets the order; the site keeps it for the pages after it.
+            if case .after(let gid, let timestamp?) = page {
+                return builder.favoritesGalleries(favIndex: category, keyword: keyword, after: (gid, timestamp))
             }
-            return FetchedPage(try await client.favorites(category: category, keyword: keyword, sortOrder: sortOrder))
+            return builder.favoritesGalleries(favIndex: category, keyword: keyword, sortOrder: sortOrder)
         }
     }
 }
 
 extension GalleryListModel {
-    /// The entries of a fetched page, with the stored reading progress of its galleries read in
-    /// one query. Read once, when the page is mapped: a page turn in the reader does not rebuild
-    /// the list's entries. A failed read leaves the rows without progress, which is decoration.
-    nonisolated static func entries(for page: FetchedPage, database: AppDatabase) async -> [GalleryEntry] {
+    /// The progress is read in one query, once, when the page is mapped: a page turn in the
+    /// reader does not rebuild the list's entries. A failed read leaves the rows without
+    /// progress, which is decoration.
+    nonisolated static func entries(for page: GalleryListPage, database: AppDatabase) async -> [GalleryEntry] {
         let entries = GalleryEntry.entries(for: page.galleries, marks: page.favoriteMarks)
         guard !entries.isEmpty else { return entries }
         let progress = (try? await database.readingProgress(gids: entries.map(\.id))) ?? [:]
@@ -43,9 +41,8 @@ extension GalleryListModel {
     }
 }
 
-/// Where one page of a numbered list starts among its entries.
 public nonisolated struct PageStart: Hashable, Sendable, Identifiable {
-    /// The page, 1-based.
+    /// 1-based.
     public let page: Int
     /// The index in `entries` of its first row.
     public let index: Int
@@ -55,18 +52,5 @@ public nonisolated struct PageStart: Hashable, Sendable, Identifiable {
     public init(page: Int, index: Int) {
         self.page = page
         self.index = index
-    }
-}
-
-nonisolated extension FetchedPage {
-    init(_ page: GalleryListPage) {
-        self.init(galleries: page.galleries, pageNumber: page.pageNumber, favoriteMarks: page.favoriteMarks)
-    }
-
-    init(_ page: FavoritesPage) {
-        self.init(
-            galleries: page.galleries, pageNumber: page.pageNumber, sortOrder: page.sortOrder,
-            favoriteMarks: page.favoriteMarks, folders: page.folders
-        )
     }
 }

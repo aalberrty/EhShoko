@@ -1,10 +1,9 @@
 import EhFeatures
 import SwiftUI
 
-/// Where the offer after install is presented from (`Design/designs/settings.md`, "The offer
-/// after install"): a sheet attached above the bar's switch, up while the router's queue rule
-/// allows (`ExperienceOfferModel.isPresented`). The sheet is built only then, so after the
-/// first screen is up.
+/// Where the offer after install is presented from: a sheet attached above the bar's switch, up
+/// while the router's queue rule allows (`ExperienceOfferModel.isPresented`). The sheet is built
+/// only then, so after the first screen is up.
 ///
 /// - Swiping the sheet away is "Not now". When something else takes its place (the lock, a
 ///   greeting), the sheet goes without that, and comes back once it may.

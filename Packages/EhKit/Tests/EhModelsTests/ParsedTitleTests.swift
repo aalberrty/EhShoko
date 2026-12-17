@@ -225,7 +225,6 @@ import Testing
             case .invalid, .other:
                 #expect(language.code == nil)
             default:
-                #expect(language.code == language.abbreviation)
                 #expect(language.code?.allSatisfy { $0.isUppercase } == true)
             }
         }

@@ -1,9 +1,6 @@
 import SwiftUI
 
 nonisolated extension SearchSchematic {
-    /// Shelf's search while typing: a segmented bar of scopes, quick-search chips, the
-    /// "Search titles for" row over tag suggestions, and the field (a magnifier and a token in
-    /// the tint) between two round buttons over the keyboard.
     static func shelf(_ canvas: SchematicCanvas) {
         let palette = canvas.palette
         canvas.box(6, 8, 88, 10, palette.fill, 5)
@@ -21,7 +18,7 @@ nonisolated extension SearchSchematic {
             x += width + 2.5
         }
         canvas.box(6, 43.5, 22, 2.2, palette.tertiary)
-        // "Search titles for …": a magnifier where the tags have their namespace.
+        // A magnifier where the tags have their namespace.
         canvas.ring(18.6, 49.8, 3.4, palette.secondary, 0.8)
         canvas.box(25, 50, 34, 3.4, palette.label)
         canvas.rule(25, 57.5, 75)
@@ -34,7 +31,7 @@ nonisolated extension SearchSchematic {
         canvas.chrome(5, 96, 12, 12, 6)
         canvas.chrome(20, 96, 58, 12, 6)
         canvas.ring(23, 100.3, 3.4, palette.secondary, 0.8)
-        // The token is the tint itself, its text white (`spikes/S6.md` section 10).
+        // The token is the tint itself, its text white.
         canvas.box(28, 98.5, 21, 7, palette.accent, 2.5)
         canvas.box(30.5, 101, 15, 2, SchematicPalette.white.opacity(0.9), 1)
         canvas.box(51, 99.5, 0.8, 5, palette.accent, 0.4)

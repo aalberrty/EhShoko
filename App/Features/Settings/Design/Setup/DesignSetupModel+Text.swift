@@ -2,12 +2,11 @@ import EhFeatures
 import EhModels
 import Foundation
 
-// The words the setup wizard uses for its draft (`settings.md`, "The setup wizard"). The model
-// decides the state and which pages differ; these only put that into words.
+// The model decides the state and which pages differ; these only put that into words.
 
 extension DesignChoices {
     /// What follows "So far:" in a page's step: "Shelf", "Shelf with Ledger's colours",
-    /// "Custom · 3 pages changed from Shelf", "Custom · 1 page changed from Shelf".
+    /// "Custom · 3 pages changed from Shelf".
     var localizedSoFar: String {
         typealias Design = L10n.Localizable.Settings.Design
         switch DesignSetupModel.state(of: self) {
@@ -24,9 +23,8 @@ extension DesignChoices {
 }
 
 extension DesignChoices {
-    /// The summary's sentence: "Shelf on every page" for a preset; for a mix, the pages that
-    /// differ from the nearest preset: "2 pages differ from Shelf: lists from Ledger and
-    /// reader from Wall."
+    /// "Shelf on every page" for a preset; for a mix, the pages that differ from the nearest
+    /// preset: "2 pages differ from Shelf: lists from Ledger and reader from Wall."
     var localizedSetupSentence: String {
         typealias Design = L10n.Localizable.Settings.Design
         if let preset {

@@ -3,9 +3,8 @@ import Foundation
 
 /// Reads the table of measured figures from the design document: the Markdown table between
 /// `<!-- measurements:begin -->` and `<!-- measurements:end -->`, with the columns Role,
-/// Choice, Figure, Value, Basis and Note. Choices are named by their raw values; a pair is
-/// `detector+reader`. Values are `87/93`, `0.343 s`, `59 MB`, `cool 40`, `hot 5` or
-/// `not measured`.
+/// Choice, Figure, Value and Basis. Choices are named by their raw values; a pair is
+/// `detector+reader`. Values are `87/93`, `0.343 s`, `59 MB`, `cool 40` or `not measured`.
 enum MeasurementsDocument {
     static let begin = "<!-- measurements:begin -->"
     static let end = "<!-- measurements:end -->"
@@ -26,7 +25,7 @@ enum MeasurementsDocument {
 
         /// The row as the document writes it, for failure messages.
         var line: String {
-            "| \(key) | \(Self.value(figure.value)) | \(figure.basis.rawValue) | \(figure.note?.rawValue ?? "") |"
+            "| \(key) | \(Self.value(figure.value)) | \(figure.basis.rawValue) |"
         }
 
         static func role(_ subject: Subject) -> String {
@@ -69,7 +68,6 @@ enum MeasurementsDocument {
             case let .seconds(seconds): "\(seconds) s"
             case let .megabytes(megabytes): "\(megabytes) MB"
             case let .coolFor(pages): "cool \(pages)"
-            case let .hotFrom(page): "hot \(page)"
             case .notMeasured: "not measured"
             }
         }
@@ -96,16 +94,11 @@ enum MeasurementsDocument {
         let cells = line.split(separator: "|", omittingEmptySubsequences: false)
             .dropFirst().dropLast()
             .map { $0.trimmingCharacters(in: .whitespaces) }
-        guard line.hasPrefix("|"), line.hasSuffix("|"), cells.count == 6 else { throw unreadable(line, "six cells") }
+        guard line.hasPrefix("|"), line.hasSuffix("|"), cells.count == 5 else { throw unreadable(line, "five cells") }
         let subject = try subject(role: cells[0], choice: cells[1], line: line)
         guard let kind = MeasuredFigure.Kind(rawValue: cells[2]) else { throw unreadable(line, "the figure") }
         guard let basis = MeasuredFigure.Basis(rawValue: cells[4]) else { throw unreadable(line, "the basis") }
-        var note: MeasuredFigure.Note?
-        if !cells[5].isEmpty {
-            guard let named = MeasuredFigure.Note(rawValue: cells[5]) else { throw unreadable(line, "the note") }
-            note = named
-        }
-        let figure = try MeasuredFigure(kind: kind, value: value(cells[3], line: line), basis: basis, note: note)
+        let figure = try MeasuredFigure(kind: kind, value: value(cells[3], line: line), basis: basis)
         return Row(.init(subject: subject, figure: figure))
     }
 
@@ -148,7 +141,6 @@ enum MeasurementsDocument {
         case let (number, "s"): if let seconds = Double(number) { return .seconds(seconds) }
         case let (number, "MB"): if let megabytes = Int(number) { return .megabytes(megabytes) }
         case let ("cool", number): if let pages = Int(number) { return .coolFor(pages: pages) }
-        case let ("hot", number): if let page = Int(number) { return .hotFrom(page: page) }
         default: break
         }
         throw unreadable(line, "the value")

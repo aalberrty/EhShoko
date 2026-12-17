@@ -28,7 +28,7 @@ import Testing
         let harness = try ReaderModelHarness(site: ReaderTestSite(pageCount: 400))
         let model = await harness.startedModel()
         model.sliderEditingChanged(true)
-        await readerEventually { model.previewURLs[1] != nil }
+        await eventually { model.previewURLs[1] != nil }
         model.setSliderPage(180)
 
         model.cancelSliderEditing()

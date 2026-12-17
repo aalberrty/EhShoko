@@ -2,11 +2,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The closing page's rating: five stars and the line under them (`closing-page.md`, item 4,
-/// and its states).
+/// The closing page's rating: five stars and the line under them.
 struct ReaderClosingRating: View {
     let detail: GalleryDetailModel?
-    /// Leaves the reader for sign-in; `nil` when no presenter handles it.
     let signIn: (() -> Void)?
 
     @Environment(\.look) private var look
@@ -51,16 +49,15 @@ struct ReaderClosingRating: View {
         }
     }
 
-    /// "4.72", in the user's decimal separator.
     private static func averageText(_ average: Float) -> String {
         Double(average).formatted(.number.precision(.fractionLength(2)))
     }
 }
 
-/// Five stars, 38 pt, that follow a sideways drag in half steps and commit on release, or take
-/// a tap (`closing-page.md`). Not `RatingControl`: its drag starts on any touch, so in the
-/// vertical strip a scroll that began on the stars would rate instead of scrolling (spikes S4
-/// and S7). Here a drag rates only when it sets off sideways; up or down it scrolls.
+/// Five stars, 38 pt, that follow a sideways drag in half steps and commit on release, or take a
+/// tap. Not `RatingControl`: its drag starts on any touch, so in the vertical strip a scroll that
+/// began on the stars would rate instead of scrolling. Here a drag rates only when it sets off
+/// sideways; up or down it scrolls.
 struct ReaderClosingStars: View {
     let halfStars: Int
     let mode: ReaderClosingRatingState.StarsMode
@@ -68,7 +65,6 @@ struct ReaderClosingStars: View {
     let signIn: (() -> Void)?
 
     @Environment(\.look) private var look
-    /// The value under a finger that is dragging along the stars.
     @State private var dragged: Int?
     @State private var commits = 0
 
@@ -138,12 +134,11 @@ struct ReaderClosingStars: View {
     }
 }
 
-/// A pan that begins only when the finger sets off sideways (spike S7). Up or down it fails at
-/// once, and the scroll views around it, which wait for it, scroll.
+/// A pan that begins only when the finger sets off sideways. Up or down it fails at once, and the
+/// scroll views around it, which wait for it, scroll.
 private struct ReaderClosingSidewaysPan: UIGestureRecognizerRepresentable {
     let isEnabled: Bool
     let onChanged: (CGFloat) -> Void
-    /// The position where the finger lifted, or `nil` when the pan was cancelled.
     let onEnded: (CGFloat?) -> Void
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {

@@ -1,9 +1,6 @@
 import CoreGraphics
 
 /// Maps 1-based page numbers to the items the paged reader swipes through ("spreads") and back.
-///
-/// This is a port of the legacy `ReadingReducer.State.containerDataSource`,
-/// `imageContainerConfigs` and `PageHandler` and keeps their results exactly, quirks included.
 nonisolated public struct ReaderSpreadLayout: Sendable, Equatable {
     public let pageCount: Int
     /// Two pages per spread. Decide it with `ReaderConfiguration.usesDualPage(in:)`.
@@ -118,7 +115,7 @@ nonisolated public struct ReaderSpreadLayout: Sendable, Equatable {
     ///
     /// It is the spread's first page, except that a spread whose second page is the last page
     /// of the gallery reports that last page, so progress can reach the end. The very first
-    /// spread always reports page 1, as legacy does.
+    /// spread always reports page 1.
     public func reportedPage(forSpread index: Int) -> Int {
         guard pageCount > 0 else { return 1 }
         guard isDualPage else { return min(max(index + 1, 1), pageCount) }

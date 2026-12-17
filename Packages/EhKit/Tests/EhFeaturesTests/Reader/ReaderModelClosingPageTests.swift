@@ -1,5 +1,6 @@
 @testable import EhFeatures
 import EhModels
+import EhTestSupport
 import Foundation
 import Testing
 
@@ -40,7 +41,7 @@ import Testing
         #expect(harness.engineCount("advance") == 2)
     }
 
-    /// Without one (today's engine), auto-play still stops on the last page.
+    /// Without one, auto-play still stops on the last page.
     @Test func withoutAClosingPageAutoPlayStopsOnTheLastPage() async throws {
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel(initialPage: 99)
@@ -64,7 +65,7 @@ import Testing
     }
 }
 
-/// From `ui-overhaul` `fa1993de`: the reader shows the gallery page's title.
+/// The reader shows the gallery page's title.
 @Suite struct ReaderModelTitleTests {
     @Test func theTitleIsTheStoredDetailsOnceStarted() async throws {
         let harness = try ReaderModelHarness()
@@ -83,7 +84,7 @@ import Testing
     @Test func theOpenersDetailIsUsedOverTheStoredOne() async throws {
         let harness = try ReaderModelHarness()
         try await harness.storeDetail(previewConfig: .large(rows: 4), jpnTitle: "Stored")
-        var detail = GalleryDetail.preview
+        var detail = GalleryDetail.sample
         detail.jpnTitle = "Fresh"
         let model = harness.makeModel(detail: detail)
         #expect(model.title(prefersJapanese: true) == "Fresh")

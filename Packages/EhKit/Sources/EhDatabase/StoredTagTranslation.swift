@@ -2,10 +2,10 @@ import EhModels
 import Foundation
 import GRDB
 
-/// A tag translation as stored, with the values legacy derived from Markdown on every access
-/// precomputed once by the importer.
+/// A tag translation as stored, with the values derived from its Markdown precomputed once by
+/// the importer.
 public struct StoredTagTranslation: Sendable, Hashable {
-    /// The key legacy's `TagTranslator.translations` dictionary used: namespace + tag.
+    /// The lookup key: namespace + tag.
     public var key: String
     public var translation: TagTranslation
     /// The plain text of `translation.value`, or the value itself if it has none.

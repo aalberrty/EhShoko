@@ -2,8 +2,8 @@ import EhModels
 import SwiftUI
 
 /// One namespace of a gallery's tags as text: the namespace's name in its hue in a fixed
-/// column, then every tag as wrapping text separated by middle dots (Ledger's tag table,
-/// `ledger.md` section 4). It is one text layout, however many tags it holds.
+/// column, then every tag as wrapping text separated by middle dots (Ledger's tag table). It is
+/// one text layout, however many tags it holds.
 ///
 /// Under the Ledger look the name is set in small capitals; under Shelf and Wall in 12 pt
 /// semibold, right-aligned, as their gallery pages label namespaces. The column grows with the
@@ -24,21 +24,15 @@ struct TagText: View {
         }
     }
 
-    private let namespace: String
-    private let color: Color
-    private let tags: [Tag]
+    let namespace: String
+    let color: Color
+    let tags: [Tag]
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
     /// The name's column: "CHARACTER" in Ledger's small capitals takes about 73 pt at the
     /// default size.
     @ScaledMetric(relativeTo: .caption2) private var smallCapsColumn: CGFloat = 80
     @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 72
-
-    init(namespace: String, color: Color, tags: [Tag]) {
-        self.namespace = namespace
-        self.color = color
-        self.tags = tags
-    }
 
     var body: some View {
         if typeSize.isAccessibilitySize {
@@ -100,20 +94,4 @@ struct TagText: View {
         }
         return line
     }
-}
-
-private struct TagTextPreview: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
-            TagText(namespace: "female", color: TagNamespace.female.markColor, tags: [
-                TagText.Tag("glasses", url: URL(string: "tag:glasses")), TagText.Tag("kimono"),
-                TagText.Tag("sole female", isWeak: true), TagText.Tag("full color"),
-            ])
-            TagText(namespace: "artist", color: TagNamespace.artist.markColor, tags: [TagText.Tag("lantern")])
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { TagTextPreview() }
 }

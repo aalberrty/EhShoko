@@ -32,7 +32,6 @@ final class CallCounter: Sendable {
 
 /// A detector that gives the blocks it was told to, for each region it is asked about.
 struct StubDetector: TextDetector {
-    var choice: TextDetectorChoice = .k2xl
     var log: StageLog?
     var blocks: @Sendable (PixelRect) -> [TextBlock]
     var onDetect: (@Sendable () async throws -> Void)?
@@ -47,7 +46,6 @@ struct StubDetector: TextDetector {
 /// A reader that tells blocks apart by the size of the crop it is handed, which is the
 /// block's box with 4 pixels around it.
 struct StubReader: TextReader {
-    var choice: TextReaderChoice = .cpt2
     var log: StageLog?
     /// The text of a crop by its size, "width x height"; a size that is not listed reads as
     /// nothing.

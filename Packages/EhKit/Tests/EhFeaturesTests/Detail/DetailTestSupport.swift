@@ -11,7 +11,6 @@ import Testing
 
 /// Everything a detail-feature model reads, faked: a stub transport serving fixtures, an
 /// in-memory database, in-memory cookies, private preference stores and an immediate clock.
-@MainActor
 struct DetailEnvironment {
     static let gid = "2725078"
     static let token = "abcdef0123"
@@ -19,6 +18,7 @@ struct DetailEnvironment {
     static let detailPath = "/g/2725078/abcdef0123/"
 
     let transport = StubTransport()
+    let client: EhClient
     let database: AppDatabase
     let cookies = CookieStore(storage: InMemoryCookieStorage())
     let settings = SettingsStore(defaults: DetailEnvironment.makeDefaults())
@@ -27,12 +27,9 @@ struct DetailEnvironment {
     let openedURLs = Recorder<URL>()
 
     init() async throws {
+        client = EhClient(transport: HeadStartTransport(transport), cookies: cookies, host: { .ehentai })
         database = try await TestDatabase.inMemory()
         settings.galleryHost = .ehentai
-    }
-
-    var client: EhClient {
-        EhClient(transport: transport, cookies: cookies, host: { .ehentai })
     }
 
     static let gallery = Gallery(
@@ -41,8 +38,17 @@ struct DetailEnvironment {
         coverURL: nil, galleryURL: galleryURL
     )
 
-    /// The same gallery as listed by exhentai.org.
     static let exhentaiGallery = gallery.moved(to: URL(string: "https://exhentai.org/g/2725078/abcdef0123/")!)
+
+    /// The gallery's detail as an earlier visit stored it.
+    static func storedDetail(title: String, jpnTitle: String? = nil, userRating: Float = 2.5) -> GalleryDetail {
+        GalleryDetail(
+            gid: gid, title: title, jpnTitle: jpnTitle, isFavorited: false, visibility: .yes, rating: 3,
+            userRating: userRating, ratingCount: 1, category: .nonH, language: .japanese,
+            uploader: "Stored uploader", postedDate: .now, coverURL: nil, favoritedCount: 1, pageCount: 156,
+            sizeCount: 1, sizeType: "MiB", torrentCount: 0
+        )
+    }
 
     /// Runs `body` with this environment's dependencies; models created inside keep them.
     func with<R>(_ body: () throws -> R) rethrows -> R {
@@ -65,7 +71,7 @@ struct DetailEnvironment {
             $0.applicationClient = ApplicationClient(
                 isPad: { false },
                 openURL: { [openedURLs] in openedURLs.record($0); return true },
-                openSettings: {}, alternateIconName: { nil }, setAlternateIconName: { _ in true },
+                openSettings: {},
                 setOrientationLock: { _ in }
             )
         } operation: {
@@ -79,7 +85,6 @@ struct DetailEnvironment {
         with { GalleryDetailModel(gallery: gallery, intent: intent) }
     }
 
-    /// A model that has loaded the detail fixture.
     func loadedDetailModel(
         fixture: String = "Parser/Gallery/GalleryDetail.html", intent: DetailIntent? = nil
     ) async -> GalleryDetailModel {
@@ -99,7 +104,6 @@ struct DetailEnvironment {
         cookies.setOrEditCookie(for: GalleryHost.ehentai.url, name: "ipb_pass_hash", value: "hash")
     }
 
-    /// Requests whose path is `path` and method `method`.
     func requests(_ method: String, path: String) -> [URLRequest] {
         transport.requests.filter {
             ($0.httpMethod ?? "GET") == method && $0.url?.path(percentEncoded: false) == path
@@ -118,39 +122,15 @@ struct DetailEnvironment {
     }
 }
 
-/// Waits until `condition` holds, failing the test after two minutes. Generous because every
-/// test of the package starts at once: on a slow machine a test's own tasks can wait most of
-/// a minute for their turn, and the limit is only there for a test that hangs.
-@MainActor
-func pollUntil(
-    _ comment: Comment? = nil, sourceLocation: SourceLocation = #_sourceLocation,
-    _ condition: () async -> Bool
-) async {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(120))
-    while ContinuousClock.now < deadline {
-        if await condition() { return }
-        try? await Task.sleep(for: .milliseconds(10))
-    }
-    Issue.record(comment ?? "Condition never became true", sourceLocation: sourceLocation)
-}
-
 /// A clock whose sleeps end at once. `ImmediateClock` yields through background-priority tasks,
 /// which starve while the machine is busy; this one only checks for cancellation.
-struct InstantClock: Clock {
+nonisolated struct InstantClock: Clock {
     struct Instant: InstantProtocol {
         var offset: Duration
 
-        func advanced(by duration: Duration) -> Instant {
-            Instant(offset: offset + duration)
-        }
-
-        func duration(to other: Instant) -> Duration {
-            other.offset - offset
-        }
-
-        static func < (lhs: Instant, rhs: Instant) -> Bool {
-            lhs.offset < rhs.offset
-        }
+        func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
+        func duration(to other: Instant) -> Duration { other.offset - offset }
+        static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
     }
 
     var now: Instant { Instant(offset: .zero) }
@@ -161,7 +141,6 @@ struct InstantClock: Clock {
     }
 }
 
-/// The JSON body of a request, for API calls.
 func jsonBody(_ request: URLRequest) -> [String: Any] {
     guard let body = request.httpBody,
           let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
@@ -169,7 +148,6 @@ func jsonBody(_ request: URLRequest) -> [String: Any] {
     return object
 }
 
-/// The form body of a request as a string.
 func formBody(_ request: URLRequest) -> String {
     request.httpBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
 }

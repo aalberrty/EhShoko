@@ -103,7 +103,6 @@ nonisolated enum AccountPictureStoreKey: DependencyKey {
             )
         )
     }
-    static var previewValue: AccountPictureStore { testValue }
 }
 
 nonisolated extension DependencyValues {

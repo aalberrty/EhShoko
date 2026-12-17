@@ -2,8 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The trailing side pane of the browse stacks (`Design/designs/README.md` section 5.8,
-/// rule 3; `spikes/S5.md` sections 1, 2 and 6): an `inspector` holding the gallery a stack's
+/// The trailing side pane of the browse stacks: an `inspector` holding the gallery a stack's
 /// router opened beside its list, with a stack and a bottom chrome host of its own.
 ///
 /// It goes around the container of the stacks it serves, never on a stack inside it, and
@@ -86,10 +85,7 @@ struct SidePane: ViewModifier {
                 router: router, isOpen: isOpen, width: columnWidth,
                 chrome: chrome.presented(isSidePane: true), spans: spans
             ))
-            .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
-                let frame = geometry.frame(in: .global)
-                return frame.minX...max(frame.minX, frame.maxX)
-            } action: { container = $0 }
+            .onGeometryChange(for: ClosedRange<CGFloat>.self) { $0.horizontalSpan } action: { container = $0 }
             .onChange(of: measures, initial: true) { _, measures in
                 guard let container = measures.container, let stack = measures.stack else { return }
                 room.measured(container: container, stack: stack, column: measures.column)
@@ -158,10 +154,7 @@ private struct SidePaneInspector: ViewModifier {
                 // of its own, which another tab's never takes over.
                 .id(ObjectIdentifier(router))
                 .environment(\.chrome, chrome)
-                .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
-                    let frame = geometry.frame(in: .global)
-                    return frame.minX...max(frame.minX, frame.maxX)
-                } action: { spans.pane = $0 }
+                .onGeometryChange(for: ClosedRange<CGFloat>.self) { $0.horizontalSpan } action: { spans.pane = $0 }
                 // Last, on the pane's root. One modifier with a computed value: switching between
                 // width modifiers recreates the pane's page.
                 .inspectorColumnWidth(width)
@@ -204,10 +197,7 @@ struct UnderSidePane: ViewModifier {
             .environment(\.openGallery, GalleryOpener(router: router, inSidePane: pane.opensInPane))
             .environment(\.sidePaneWidth, holdsPane ? pane.width : 0)
             .environment(\.isUnderSidePane, holdsPane && pane.coversContent)
-            .onGeometryChange(for: ClosedRange<CGFloat>.self) { geometry in
-                let frame = geometry.frame(in: .global)
-                return frame.minX...max(frame.minX, frame.maxX)
-            } action: { span in
+            .onGeometryChange(for: ClosedRange<CGFloat>.self) { $0.horizontalSpan } action: { span in
                 if holdsPane { spans?.stack = span }
             }
     }
@@ -267,5 +257,13 @@ private struct SidePaneWidthChange: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: width) { _, new in action(new) }
+    }
+}
+
+private extension GeometryProxy {
+    /// From the leading to the trailing edge, in the window.
+    nonisolated var horizontalSpan: ClosedRange<CGFloat> {
+        let frame = frame(in: .global)
+        return frame.minX...max(frame.minX, frame.maxX)
     }
 }

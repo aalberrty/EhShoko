@@ -5,8 +5,8 @@ import CoreVideo
 /// ML hands it to the Neural Engine without a copy, and it is reused from one page or crop to
 /// the next.
 ///
-/// Not thread-safe and not `Sendable`: each model keeps its own inside the pipeline's actor
-/// and writes it only while no prediction that reads it is running.
+/// Not thread-safe and not `Sendable`: each model keeps its own and writes it only while no
+/// prediction that reads it is running.
 public final class ModelInputBuffer {
     public let width: Int
     public let height: Int

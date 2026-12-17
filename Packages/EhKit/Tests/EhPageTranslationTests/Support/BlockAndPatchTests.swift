@@ -25,11 +25,6 @@ import Testing
         #expect(a.area == 100 && a.midX == 5 && a.cgRect == CGRect(x: 0, y: 0, width: 10, height: 10))
     }
 
-    @Test func fractionsOfAnImage() {
-        let rect = PixelRect(x: 50, y: 25, width: 100, height: 50)
-        #expect(rect.fractional(imageWidth: 200, imageHeight: 100) == FractionalRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
-    }
-
     @Test func regionMaskUsesImageCoordinates() {
         let mask = RegionMask(rect: PixelRect(x: 10, y: 20, width: 2, height: 2), bits: [1, 0, 0, 1])
         #expect(mask.contains(10, 20) && mask.contains(11, 21))
@@ -74,7 +69,6 @@ import Testing
     @Test func placementAndTransparency() {
         let clear = Patch(rect: PixelRect(x: 10, y: 10, width: 2, height: 1), pixels: Data(count: 8))
         #expect(clear.isTransparent)
-        #expect(clear.fractionalRect(imageWidth: 100, imageHeight: 20) == FractionalRect(x: 0.1, y: 0.5, width: 0.02, height: 0.05))
         let opaque = Patch(rect: clear.rect, pixels: Data([0, 0, 0, 0, 10, 20, 30, 255]))
         #expect(!opaque.isTransparent)
     }

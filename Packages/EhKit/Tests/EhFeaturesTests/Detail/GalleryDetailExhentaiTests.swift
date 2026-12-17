@@ -30,7 +30,7 @@ import Testing
 
         model.refetch()
         // Loaded again straight from ExHentai.
-        await pollUntil {
+        await eventually {
             env.transport.requests.filter { $0.url?.host == "exhentai.org" }.count == 2
                 && model.loadingState == .idle
         }
@@ -78,7 +78,7 @@ import Testing
         model.favorite(category: 1)
         model.rate(8)
         let posts = { env.transport.requests.filter { $0.httpMethod == "POST" } }
-        await pollUntil { posts().count == 2 }
+        await eventually { posts().count == 2 }
 
         // E-Hentai is still the selected site; the gallery is acted on where it was found.
         #expect(Set(posts().compactMap { $0.url?.host }) == ["exhentai.org"])

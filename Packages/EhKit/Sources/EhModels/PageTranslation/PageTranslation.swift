@@ -125,8 +125,4 @@ public struct FractionalRect: Codable, Sendable, Hashable {
             width: max(0, maxX - minX) / fullWidth, height: max(0, maxY - minY) / fullHeight
         )
     }
-
-    public var maxX: Double { x + width }
-    public var maxY: Double { y + height }
-    public var isEmpty: Bool { width <= 0 || height <= 0 }
 }

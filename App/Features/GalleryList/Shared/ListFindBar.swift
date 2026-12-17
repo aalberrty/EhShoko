@@ -1,40 +1,28 @@
+import EhFeatures
 import SwiftUI
 
 extension View {
-    /// "Find in this list" (`Design/designs/README.md` section 5.3): while `isPresented`, a
-    /// field pinned above the rows, under the navigation bar, that filters the loaded titles
-    /// through `text` (the list model's title filter, as v3's search field did). Closing it
-    /// clears the text.
+    /// "Find in this list": while it is on, a field pinned above the rows, under the navigation
+    /// bar, that filters the loaded titles.
     ///
     /// The bar is always attached and only its content comes and goes, so opening it keeps the
     /// list, its scroll position and its state. The list makes room for it at once: what a lazy
-    /// list lays out must not change inside an animation (`spikes/S1.md`), so only the bar's
-    /// own content fades in. It is a control above content, so on iOS 26
-    /// its field and close button are glass, in the pinned top bar where the navigation bar's
-    /// scroll edge carries on behind them (`README.md` section 13); on iOS 18 they are material
-    /// shapes on the bar material.
-    func listFindBar(isPresented: Binding<Bool>, text: Binding<String>) -> some View {
-        modifier(ListFindBarModifier(isPresented: isPresented, text: text))
-    }
-}
-
-private struct ListFindBarModifier: ViewModifier {
-    @Binding var isPresented: Bool
-    @Binding var text: String
-
-    func body(content: Content) -> some View {
-        content
-            .topBar(isPresented: isPresented, spacing: 0) {
-                ListFindBar(text: $text) {
-                    text = ""
-                    isPresented = false
-                }
+    /// list lays out must not change inside an animation, so only the bar's own content fades in.
+    /// On iOS 26 its field and close button are glass, in the pinned top bar where the navigation
+    /// bar's scroll edge carries on behind them; on iOS 18 they are material shapes on the bar
+    /// material.
+    func listFindBar(_ input: ListDesignInput) -> some View {
+        topBar(isPresented: input.controls.isFinding, spacing: 0) {
+            ListFindBar(text: Binding(get: { input.feed.findText }, set: { input.feed.findText = $0 })) {
+                // A toggle: the bar is there only while the list finds. It clears the text.
+                input.perform(.find)
             }
+        }
     }
 }
 
 /// The find field and its close button. Focused when it appears.
-struct ListFindBar: View {
+private struct ListFindBar: View {
     @Binding var text: String
     let close: () -> Void
 

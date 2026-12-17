@@ -3,10 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The Index as the split view's sidebar on regular width (`ledger.md` section 2, iPad;
-/// `spikes/S5.md` section 4): the system's sidebar list, which is glass on iOS 26 and the
-/// standard sidebar on iOS 18, with the title (28), a smaller Continue card, the lists 36 pt
-/// high, the folders as rows with All first, and the saved searches.
+/// The Index as the split view's sidebar on regular width: the system's sidebar list, which is
+/// glass on iOS 26 and the standard sidebar on iOS 18, with the title (28), a smaller Continue
+/// card, the lists 36 pt high, the folders as rows with All first, and the saved searches.
 ///
 /// The lists and the folders are the column's selection: choosing one makes it the list
 /// beside the column, and the one shown there gets the system's selection. A saved search is
@@ -77,7 +76,7 @@ private struct LedgerIndexColumnLists: View {
             watched: FilterSummary(filterStore.watchedFilter),
             isSignedIn: accountSession.isLoggedIn,
             historyCount: model.historyCount,
-            // The column is narrow: as drawn, only History's count.
+            // The column is narrow: only History's count.
             showsFilters: false
         )
         Section {
@@ -151,7 +150,7 @@ private struct LedgerIndexColumnQuickSearches: View {
             }
         } header: {
             LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-                LedgerIndexEditButton(action: edit)
+                EditLink(action: edit)
             }
         }
     }

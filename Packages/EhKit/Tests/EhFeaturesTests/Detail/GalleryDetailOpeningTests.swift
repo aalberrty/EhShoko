@@ -8,17 +8,7 @@ import Testing
 
 /// Opening a gallery: what the screen waits for, what it writes, and which answer wins when
 /// two are on their way.
-@MainActor
 @Suite struct GalleryDetailOpeningTests {
-    private func storedDetail(title: String) -> GalleryDetail {
-        GalleryDetail(
-            gid: DetailEnvironment.gid, title: title, isFavorited: false, visibility: .yes, rating: 3,
-            userRating: 2.5, ratingCount: 1, category: .nonH, language: .japanese, uploader: "Stored uploader",
-            postedDate: .now, coverURL: nil, favoritedCount: 1, pageCount: 156, sizeCount: 1, sizeType: "MiB",
-            torrentCount: 0
-        )
-    }
-
     /// The detail fixture with its second comment repeated `count` times, each under its own id.
     private func pageWithManyComments(_ count: Int) throws -> Data {
         let fixture = try Fixture.string("Parser/Gallery/GalleryDetail.html")
@@ -34,7 +24,7 @@ import Testing
     @Test func theRequestGoesOutWithoutWaitingForWhatIsStored() async throws {
         let env = try await DetailEnvironment()
         try await env.database.saveDetail(
-            storedDetail(title: "Stored title"), state: GalleryState(gid: DetailEnvironment.gid)
+            DetailEnvironment.storedDetail(title: "Stored title"), state: GalleryState(gid: DetailEnvironment.gid)
         )
         env.serveDetail()
         let model = env.makeDetailModel()
@@ -44,7 +34,7 @@ import Testing
         // arrives and is shown all the same.
         try await env.database.whileWriterIsBusy {
             loading = Task { await model.load() }
-            await pollUntil { model.detail?.title == "[Artist] mks" && model.comments.count == 10 }
+            await eventually { model.detail?.title == "[Artist] mks" && model.comments.count == 10 }
             #expect(env.detailFetchCount == 1)
             #expect(model.loadingState == .idle)
         }
@@ -82,10 +72,10 @@ import Testing
         ])
         let model = env.makeDetailModel()
         let loading = Task { await model.load() }
-        await pollUntil { model.detail != nil && model.loadingState == .idle }
+        await eventually { model.detail != nil && model.loadingState == .idle }
 
         model.refetch()
-        await pollUntil { env.detailFetchCount == 2 && model.loadingState == .idle && model.comments.count == 10 }
+        await eventually { env.detailFetchCount == 2 && model.loadingState == .idle && model.comments.count == 10 }
         await loading.value
 
         #expect(model.comments.count == 10)

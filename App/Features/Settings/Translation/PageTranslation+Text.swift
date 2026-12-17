@@ -4,20 +4,17 @@ import EhModels
 import Foundation
 import UIKit
 
-// What Settings › Translation says about the package's values: names, labels, units, the
-// headings of what a figure was measured on, and the states of downloads. Model names and
-// the phone's name are not translated (`README.md` section 10).
+// What Settings › Translation says about the package's values. Model names and the phone's name
+// are not translated.
 
 private typealias Strings = L10n.Localizable.Settings.Translation
 private typealias Download = L10n.Localizable.Translation.Download
 
-/// The kind of device the strings name ("iPhone", "iPad"), untranslated.
 enum PageTranslationDevice {
     static let name = UIDevice.current.model
 }
 
 extension ModelRole {
-    /// The row on the Translation screen and the title of its selection screen.
     var title: String {
         switch self {
         case .detector: Strings.detector
@@ -29,7 +26,6 @@ extension ModelRole {
 }
 
 extension PageTranslationChoice {
-    /// The model's own name.
     var displayName: String {
         switch self {
         case .detector(let detector):
@@ -47,10 +43,6 @@ extension PageTranslationChoice {
         case .translator(let translator):
             switch translator {
             case .jmtFast1: "JMangaTranslator-Fast v1"
-            case .galTransl4B: "GalTransl v4 4B"
-            case .sakura1_5B: "Sakura 1.5B"
-            case .hyMT2: "Hy-MT2 1.8B"
-            case .qwen35_4B: "Qwen3.5 4B"
             }
         case .repaint(let repaint):
             switch repaint {
@@ -61,8 +53,8 @@ extension PageTranslationChoice {
         }
     }
 
-    /// What it does, where the choices of a kind differ in what they do rather than in
-    /// their figures: only the repaint choices.
+    /// Only where the choices of a kind differ in what they do rather than in their figures:
+    /// the repaint choices.
     var summary: String? {
         guard case .repaint(let repaint) = self else { return nil }
         return switch repaint {
@@ -70,13 +62,6 @@ extension PageTranslationChoice {
         case .lamaManga: Strings.Desc.Repaint.lamaManga
         case .bigLama: Strings.Desc.Repaint.bigLama
         }
-    }
-}
-
-extension TranslatorChoice {
-    /// "Off while GalTransl v4 4B is the translator: both do not fit in memory".
-    var repaintOffText: String {
-        Strings.Repaint.offForTranslator(PageTranslationChoice.translator(self).displayName)
     }
 }
 
@@ -102,9 +87,8 @@ extension MeasuredFigure.Kind {
 }
 
 extension MeasuredFigure.Value {
-    /// The value as a selection card shows it. A time below one second is in whole
-    /// milliseconds (0.0179 s is 18 ms), above it in seconds with up to two decimals as
-    /// measured (1.65 s, 27.8 s); megabytes as the system writes them.
+    /// A time below one second is in whole milliseconds (0.0179 s is 18 ms), above it in
+    /// seconds with up to two decimals as measured (1.65 s, 27.8 s).
     var text: String {
         typealias Value = Strings.Value
         switch self {
@@ -121,8 +105,6 @@ extension MeasuredFigure.Value {
                 .formatted(.measurement(width: .abbreviated, usage: .asProvided))
         case .coolFor(let pages):
             return Value.heatCool(pages)
-        case .hotFrom(let page):
-            return Value.heatHot(page)
         case .notMeasured:
             return Value.notMeasured
         }
@@ -130,7 +112,7 @@ extension MeasuredFigure.Value {
 }
 
 extension MeasuredFigure.Basis {
-    /// The heading over the figures measured on it, in sentence case; a card capitalises it.
+    /// In sentence case; a card capitalises it.
     var heading: String {
         typealias Basis = Strings.Basis
         return switch self {
@@ -143,16 +125,7 @@ extension MeasuredFigure.Basis {
     }
 }
 
-extension MeasuredFigure.Note {
-    var text: String {
-        switch self {
-        case .largerFile: Strings.Note.largerFile
-        }
-    }
-}
-
 extension MeasuredFigure {
-    /// The top card's line: what the current detector and reader read together.
     var pairText: String {
         guard case .tally(let count, let total) = value else { return Strings.Pair.notMeasured }
         return Strings.pair(count, total, PageTranslationMeasurements.testPageCount)
@@ -160,7 +133,6 @@ extension MeasuredFigure {
 }
 
 extension Int64 {
-    /// A download or file size as the system writes it.
     var byteText: String {
         formatted(.byteCount(style: .file))
     }
@@ -184,7 +156,6 @@ extension ModelTransferProgress {
 
 @MainActor
 extension ModelStoreFailure {
-    /// What went wrong, where a text says more than "The download stopped".
     var detail: String? {
         switch self {
         // When the disk fills in the middle of a download both numbers are 0.
@@ -198,8 +169,7 @@ extension ModelStoreFailure {
 }
 
 extension ModelSetState {
-    /// The state line of the models of the current choices, as the reader's download sheet
-    /// can show it.
+    /// As the reader's download sheet can show it.
     var statusText: String {
         typealias Status = Strings.Status
         return switch self {
@@ -215,7 +185,6 @@ extension ModelSetState {
         }
     }
 
-    /// A second line, where there is more to say.
     func detail(isConnected: Bool) -> String? {
         switch self {
         case .waitingForConnection: Download.offline
@@ -233,8 +202,8 @@ extension ModelSetState {
         }
     }
 
-    /// The top card's state line: with no source it points at the private source section
-    /// under it rather than at Settings, where it already is.
+    /// With no source it points at the private source section under it rather than at
+    /// Settings, where it already is.
     var settingsStatusText: String {
         self == .unavailable ? Strings.Status.noSource : statusText
     }
@@ -281,7 +250,6 @@ extension PageTranslationChoiceCard {
         case .preparing: parts.append(Strings.Status.preparing)
         case .failed(let failure): parts.append(failure.detail ?? Download.failed)
         case .notOffered: parts.append(Strings.notPublic)
-        case .offForTranslator(let translator): parts.append(translator.repaintOffText)
         }
         return parts.joined(separator: " · ")
     }

@@ -1,4 +1,4 @@
-/// How the plan's walk reaches each screen under one set of design choices: the knowledge of
+/// How `PlanWalk` reaches each screen under one set of design choices: the knowledge of
 /// the app's screens that walks share. Labels are the English strings of
 /// `App/Resources/en.lproj/Localizable.strings`; the fixture's galleries are the part
 /// harness's (`ListHarnessGalleries`, the same list on every run).
@@ -66,7 +66,6 @@ struct Screens {
     /// The reader's Close while a touch can reach it: while the reader's controls show.
     static let readerClose = readerCloseInTree.reachable
     static let searchField = Target(matches: [.field("Search")])
-    static let backButton = Target(matches: [.identifier("BackButton")], type: .button)
     static let done = Target(matches: [.label("Done"), .identifier("checkmark")], type: .button)
 
     /// Closes the Settings sheet from any of its screens: back to its root (the back buttons
@@ -150,7 +149,7 @@ struct Screens {
         let search = Target(matches: [.label("Search")], type: .button)
             .in(choices.bar == .tabs ? .tabBar : .container("Navigation"))
         // A gallery in the side pane (regular width) is closed with the pane's Close: with it
-        // open, the bar's Search did not open search on the iPad after F23's chrome changes.
+        // open, the bar's Search did not open search on the iPad.
         // iOS 18's Close is the "xmark" fallback (`SheetButtons.swift`). Not scoped to a bar:
         // the pane's is not the first navigation bar.
         let paneClose = Target(matches: [.label("Close"), .identifier("xmark")], type: .button)
@@ -184,12 +183,11 @@ struct Screens {
     }
 
     /// A tap on the page shows the reader's controls, and the next one hides them. The first
-    /// point is in the middle zone of every reading mode. But the fixture's pages do not load,
-    /// and a failed page's card has buttons that keep a tap for themselves: after the walk's
-    /// three swipes an iPhone 16 Pro Max rests with "Reload all failed pages" under that point,
-    /// and the controls never came. So each of these looks at what its tap did and, when it did
-    /// nothing, taps a second point, further from the first than a card's buttons are high and
-    /// nearer than the next card's.
+    /// point is in the middle zone of every reading mode. But the fixture's pages do not load, and
+    /// a failed page's card has buttons that keep a tap for themselves (an iPhone 16 Pro Max rests
+    /// with "Reload all failed pages" under that point after three swipes). So each of these looks
+    /// at what its tap did and, when it did nothing, taps a second point, further from the first
+    /// than a card's buttons are high and nearer than the next card's.
     static let showReaderControls: [Step] = [
         .tapPoint(x: 0.5, y: 0.45),
         .ifPresent(readerClose, within: 3, then: [], else: [.tapPoint(x: 0.5, y: 0.25)]),

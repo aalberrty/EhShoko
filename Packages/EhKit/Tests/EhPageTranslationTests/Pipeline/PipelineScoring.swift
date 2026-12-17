@@ -17,7 +17,6 @@ import Foundation
 /// - A line is found when its assigned blocks together hold at least half of its ink.
 /// - Texts are compared after the research's normalisation (`TextNormalisation`).
 enum PipelineScoring {
-    /// One item of a page's truth.
     struct TruthItem: Decodable {
         let id: String
         let type: String
@@ -142,7 +141,6 @@ enum PipelineScoring {
         )
     }
 
-    /// The set pixels of `mask` that lie in any of `boxes`.
     private static func count(_ mask: RegionMask, in boxes: [PixelRect]) -> Int {
         let rect = mask.rect
         var total = 0

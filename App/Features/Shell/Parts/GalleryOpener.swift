@@ -3,9 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Opens a gallery the right way for where the caller is (`Design/designs/README.md`
-/// section 5.4): pushed onto the stack, or, on regular width for the gallery designs that ask
-/// for it, in the stack's side pane.
+/// Opens a gallery the right way for where the caller is: pushed onto the stack, or, on regular
+/// width for the gallery designs that ask for it, in the stack's side pane.
 ///
 /// A part reads `\.openGallery` and calls it from a row's tap handler at the list level,
 /// never from a cell, and never pushes `Route.detail` itself.
@@ -69,7 +68,7 @@ nonisolated enum GalleryPlacement: Equatable, Sendable {
 extension DesignStyle {
     /// The side pane's width for this gallery design in a container `container` wide: Wall's
     /// card is 372 pt, Ledger's page 44% of the width between 420 and 520 pt. The system
-    /// honours any width, so the limits are enforced here (`spikes/S5.md` section 1.3).
+    /// honours any width, so the limits are enforced here.
     nonisolated func sidePaneWidth(in container: CGFloat) -> CGFloat {
         switch self {
         case .ledger: min(max(container * 0.44, 420), 520)

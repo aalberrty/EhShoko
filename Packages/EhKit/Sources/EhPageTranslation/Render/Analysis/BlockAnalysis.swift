@@ -30,9 +30,8 @@ struct BlockAnalyzer: Sendable {
 
     /// `nil` for a block with no box on the page or no ink in it.
     func analyze(page: PageBitmap, block: TextBlock, index: Int) -> BlockAnalysis? {
-        // A block without a balloon gets a close look first. Only on a light ground can it
-        // stand in a balloon the detector missed, and only then is the wide window that
-        // would hold one worth making.
+        // A block without a balloon gets a close look first: only on a light ground can it
+        // stand in a balloon the detector missed, and only then is the wide window worth making.
         var scene = BlockScene(page: page, block: block, reach: block.balloon == nil ? BlockScene.artworkReach : nil)
         if block.balloon == nil, scene.background.luma >= balloons.minimumBackgroundLuma {
             scene = BlockScene(page: page, block: block)
@@ -125,8 +124,7 @@ struct BlockAnalyzer: Sendable {
         scene: BlockScene, balloon: BalloonInterior, ink: [UInt8], style: TextStyle
     ) -> (erase: RegionMask?, interior: RegionMask) {
         let window = scene.window
-        // Everything erased lies within a few pixels of the text, so the masks are made in
-        // a window around it.
+        // Everything erased lies within a few pixels of the text.
         let near = PixelWindow(cropping: window, to: InkMask.nearRect(scene, reach: Int(style.outlineWidth) + 10))
         let width = near.width, height = near.height
         let fill = window.crop(balloon.fill, to: near.rect), filled = window.crop(balloon.filled, to: near.rect)
@@ -220,7 +218,7 @@ struct PageAnalyzer: Sendable {
         return PageAnalysis(width: page.width, height: page.height, blocks: analyses)
     }
 
-    /// A sound effect is drawn like any other block once it has a translation: it has one
+    /// A sound effect is drawn like any other block once it has a translation, which it has
     /// only when the switch for sound effects had it read.
     static func isDrawn(_ block: TextBlock) -> Bool {
         !block.translation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

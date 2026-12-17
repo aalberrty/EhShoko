@@ -27,30 +27,12 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
     /// The blocks of the weight file, in the file's order.
     public var blobs: [Blob]
 
-    public init(
-        format: Int = ModelRecipe.supportedFormat, artifact: String, package: String, source: Source,
-        inline: [Inline] = [], blobs: [Blob]
-    ) {
-        self.format = format
-        self.artifact = artifact
-        self.package = package
-        self.source = source
-        self.inline = inline
-        self.blobs = blobs
-    }
-
     /// The author's file the recipe was made for.
     public struct Source: Sendable, Hashable, Codable {
         public var file: String
         public var bytes: Int64
         /// Lowercase hexadecimal.
         public var sha256: String
-
-        public init(file: String, bytes: Int64, sha256: String) {
-            self.file = file
-            self.bytes = bytes
-            self.sha256 = sha256
-        }
     }
 
     /// A whole tensor written into the description as 16-bit floats.
@@ -59,12 +41,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var offset: Int
         public var source: String
         public var count: Int
-
-        public init(offset: Int, source: String, count: Int) {
-            self.offset = offset
-            self.source = source
-            self.count = count
-        }
 
         enum CodingKeys: String, CodingKey {
             case offset = "at"
@@ -80,12 +56,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var rule: Rule
         /// In rising order of their index.
         public var corrections: [Correction]
-
-        public init(count: Int, rule: Rule, corrections: [Correction] = []) {
-            self.count = count
-            self.rule = rule
-            self.corrections = corrections
-        }
     }
 
     /// One value that the rule gives a few steps away from the package's.
@@ -97,11 +67,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var index: Int
         /// Added to the value's 16-bit pattern: +1 is the next number away from zero.
         public var steps: Int
-
-        public init(index: Int, steps: Int) {
-            self.index = index
-            self.steps = steps
-        }
     }
 
     /// How a block follows from the author's tensors. Each is `ModelRecipeRules`' to carry
@@ -132,13 +97,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var rows: Int
         public var first: Int
         public var count: Int
-
-        public init(source: String, rows: Int, first: Int, count: Int) {
-            self.source = source
-            self.rows = rows
-            self.first = first
-            self.count = count
-        }
     }
 
     public struct ValueProjection: Sendable, Hashable {
@@ -151,16 +109,6 @@ public struct ModelRecipe: Sendable, Hashable, Codable {
         public var part: Int
         public var of: Int
         public var heads: Int
-
-        public init(queries: String, rows: Int, weight: String, bias: String, part: Int, of: Int, heads: Int) {
-            self.queries = queries
-            self.rows = rows
-            self.weight = weight
-            self.bias = bias
-            self.part = part
-            self.of = of
-            self.heads = heads
-        }
     }
 }
 

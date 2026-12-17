@@ -15,7 +15,7 @@ public final class TorrentsModel {
 
     public private(set) var torrents: [GalleryTorrent] = []
     public private(set) var loadingState: LoadingState = .idle
-    /// Counts copied magnet links, for the HUD and haptic.
+    /// Counts copies, for the HUD and haptic.
     public private(set) var copyCount = 0
     /// A downloaded `.torrent` file to hand to the share sheet.
     public var sharedFile: SharedFile?
@@ -31,7 +31,7 @@ public final class TorrentsModel {
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.clipboardClient) private var clipboard
 
-    /// - Parameter directory: Where downloaded `.torrent` files go; legacy used Caches.
+    /// `directory` is where downloaded `.torrent` files go.
     public init(gid: String, token: String, galleryURL: URL?, directory: URL = .cachesDirectory) {
         self.gid = gid
         self.token = token
@@ -43,11 +43,9 @@ public final class TorrentsModel {
     public func load() async {
         guard !loadingState.isLoading else { return }
         loadingState = .loading
-        let client = client
-        let gid = gid
-        let token = token
-        let galleryURL = galleryURL
-        let outcome = await Outcome.of { try await client.torrents(gid: gid, token: token, galleryURL: galleryURL) }
+        let outcome = await Outcome.of { [client, gid, token, galleryURL] in
+            try await client.torrents(gid: gid, token: token, galleryURL: galleryURL)
+        }
         switch outcome {
         case .cancelled:
             loadingState = .idle
@@ -71,11 +69,9 @@ public final class TorrentsModel {
     }
 
     /// Downloads the `.torrent` file as `<hash>.torrent` and offers it to share. A failed or
-    /// empty download does nothing, as in legacy.
+    /// empty download does nothing.
     public func shareFile(of torrent: GalleryTorrent) {
-        let client = client
-        let directory = directory
-        tasks.run("download") { [weak self] in
+        tasks.run("download") { [weak self, client, directory] in
             let outcome = await Outcome.of { try await client.data(from: torrent.torrentURL) }
             guard case .success(let data) = outcome, !data.isEmpty,
                   let url = try? await Self.save(data, hash: torrent.hash, in: directory)

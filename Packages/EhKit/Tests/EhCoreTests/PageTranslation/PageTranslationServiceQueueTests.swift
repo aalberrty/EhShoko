@@ -13,9 +13,7 @@ import Testing
     static func draws(_ world: TranslationWorld) -> [String] { world.log.filter { $0.hasPrefix("draw") } }
 
     @Test func pagesAreServedOnScreenFirstThenAheadThenTheOneBefore() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
 
         await service.show(session, onScreen: [5], ahead: [6, 7, 8], behind: [4])
         try await eventually("the window to be translated") { [4, 5, 6, 7, 8].allSatisfy(session.events.isTranslated) }
@@ -26,9 +24,7 @@ import Testing
     }
 
     @Test func theCoreMLTranslatorWorksThreePagesAhead() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
 
         await service.show(session, onScreen: [5], ahead: [6, 7, 8, 9], behind: [4])
         try await eventually("the window to be translated") { [4, 5, 6, 7, 8].allSatisfy(session.events.isTranslated) }
@@ -39,26 +35,11 @@ import Testing
         #expect(session.events.status(of: 9) == .translating)
     }
 
-    @Test func aLanguageModelWorksOnePageAhead() async throws {
-        let world = try await TranslationWorld(setup: TranslationWorld.setup(PageTranslationModelSet(translator: .hyMT2)))
-        let service = world.service()
-        let session = await service.open()
-
-        await service.show(session, onScreen: [5], ahead: [6, 7, 8], behind: [4])
-        try await eventually("the pages to be translated") { [4, 5, 6].allSatisfy(session.events.isTranslated) }
-        try await settled(service)
-
-        #expect(Self.texts(world) == ["text 5", "text 6", "text 4"])
-        #expect(session.events.status(of: 7) == .translating && session.events.status(of: 8) == .translating)
-    }
-
     /// The queue's rule: at most one page is ever in each half, the two halves
     /// work side by side, and the first half takes no further page while one waits for the
     /// second with its bitmap.
     @Test func atMostOnePageIsEverInEachHalf() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
         world.drawGates.hold(1)
         // Without its gate page 2 can be through before page 1's drawing has begun.
         world.textGates.hold(2)
@@ -81,6 +62,25 @@ import Testing
         #expect(world.value(\.mostInText) == 1 && world.value(\.mostInDrawing) == 1)
         #expect(Self.texts(world) == ["text 1", "text 2", "text 3"])
         #expect(Self.draws(world) == ["draw 1", "draw 2", "draw 3"])
+    }
+
+    /// Painting over a page's notes takes seconds: the reader who turned the page meanwhile
+    /// does not wait for them.
+    @Test func aPageTurnedAwayFromGivesItsDrawingUpToThePageOnScreen() async throws {
+        let (world, service, session) = try await TranslationWorld.opened()
+        world.drawGates.hold(1)
+        await service.show(session, onScreen: [1], ahead: [2])
+        try await eventually("page 1 to be in its drawing") { world.log.contains("draw 1") }
+        try await eventually("page 2 to wait for its own") { await service.textSlot == nil && world.log.contains("text 2") }
+        #expect(!world.log.contains("draw 2"))
+
+        await service.show(session, onScreen: [2], behind: [1])
+        world.drawGates.release(1)
+        try await eventually("both pages to be translated") { [1, 2].allSatisfy(session.events.isTranslated) }
+
+        #expect(Self.draws(world) == ["draw 1", "draw 2", "draw 1"])
+        // Its text was kept: only the drawing was begun again.
+        #expect(Self.texts(world) == ["text 1", "text 2"])
     }
 
     @Test func twoReadersShareTheTwoHalves() async throws {
@@ -108,9 +108,7 @@ import Testing
     /// The rule for cancelling: a page cancelled while it is found, read and translated
     /// writes nothing, neither its text nor a patch file.
     @Test func aPageCancelledInItsFirstHalfWritesNothing() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
         world.textGates.hold(1)
 
         await service.show(session, onScreen: [1])
@@ -129,9 +127,7 @@ import Testing
     }
 
     @Test func aPageTheReaderLeftBehindWritesNothingAndTheNextOneIsTranslated() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
         world.textGates.hold(1)
 
         await service.show(session, onScreen: [1])
@@ -152,9 +148,7 @@ import Testing
     }
 
     @Test func aPageCancelledWhileItIsDrawnKeepsItsTextAndWritesNoPatchFile() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
         world.drawGates.hold(1)
 
         await service.show(session, onScreen: [1])
@@ -173,10 +167,9 @@ import Testing
     }
 
     @Test func aDrawingThatDoesNotNoticeItsCancelStillWritesNothing() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.drawingIgnoresCancellation = true }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened {
+            $0.drawingIgnoresCancellation = true
+        }
         world.drawGates.hold(1)
 
         await service.show(session, onScreen: [1])
@@ -190,20 +183,16 @@ import Testing
     }
 
     @Test func switchingTranslateOffWritesWhatIsWaitingAndKeepsTheModels() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        try await service.translate(session, page: 1)
         await service.show(session, onScreen: [])
         await world.writer.waitUntilWritten()
 
         #expect(try await world.database.translatedPageIndices(gid: Self.gid, modelSetKey: Self.key) == [1])
         // Switched on again in the same reader, the load is not paid twice.
         if case .ready = await service.pipelineState {} else { Issue.record("the models were let go") }
-        await service.show(session, onScreen: [2])
-        try await eventually("page 2 to be translated") { session.events.isTranslated(2) }
+        try await service.translate(session, page: 2)
         #expect(world.pipelineLoads.count == 1)
         #expect(session.events.statuses(of: 2).first == .translating)
     }
@@ -239,8 +228,7 @@ import Testing
 
         // The next reader pays the load again, as it must.
         let next = await service.open()
-        await service.show(next, onScreen: [3])
-        try await eventually("page 3 to be translated") { next.events.isTranslated(3) }
+        try await service.translate(next, page: 3)
         #expect(world.pipelineLoads.count == 2)
     }
 

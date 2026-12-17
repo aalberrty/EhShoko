@@ -2,8 +2,7 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// The first section of the site's account settings: My tags and the daily reward, which
-/// v3 had on its Account screen.
+/// My tags and the daily reward.
 struct SiteAccountSection: View {
     @State private var model = AccountSettingModel()
     @Environment(SettingsStore.self) private var settings
@@ -13,12 +12,18 @@ struct SiteAccountSection: View {
         @Bindable var settings = settings
         Section {
             if model.isTagsManagementAvailable {
-                Button {
-                    model.presentTagsManagement()
-                } label: {
-                    Text(L10n.Localizable.AccountSettingView.Button.tagsManagement).foregroundStyle(look.label)
+                HStack {
+                    Button {
+                        model.presentTagsManagement()
+                    } label: {
+                        Text(L10n.Localizable.AccountSettingView.Button.tagsManagement).foregroundStyle(look.label)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
-                .disclosureIndicator()
             }
             Toggle(L10n.Localizable.AccountSettingView.Title.showsNewDawnGreeting, isOn: $settings.showsNewDawnGreeting)
         }

@@ -48,7 +48,7 @@ import Testing
         // A page that cannot be resolved.
         harness.site.fail("page:2")
         model.pagesNeeded([1, 2])
-        await readerEventually {
+        await eventually {
             model.pageState(at: 2) == .failed && model.pageState(at: 1) == .image(harness.site.image(1))
         }
         #expect(model.failedPageCount == 1)
@@ -59,7 +59,7 @@ import Testing
 
         model.retry(page: 2)
         #expect(model.failedPageCount == 1)
-        await readerEventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
+        await eventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
         #expect(model.failedPageCount == 1)
 
         model.retryAllFailedImages()
@@ -70,13 +70,13 @@ import Testing
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel()
         model.pagesNeeded([3])
-        await readerEventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
+        await eventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
 
         // Its image fails, and so does the other image server.
         model.imageDidFail(page: 3)
         harness.site.fail("reload:3")
         model.retry(page: 3)
-        await readerEventually { model.pageState(at: 3) == .failed }
+        await eventually { model.pageState(at: 3) == .failed }
         #expect(model.failedPageCount == 1)
         model.imageDidFail(page: 3)
         #expect(model.failedPageCount == 1)

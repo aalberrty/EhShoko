@@ -1,7 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Ledger's search surface (`ledger.md` section 6): "Search" as the screen's own title, the
+/// Ledger's search surface: "Search" as the screen's own title, the
 /// copied-link card, then the groups (Tags while typing, Saved, Recent, and before typing
 /// Recently viewed), and the field above the keyboard with the scope on its magnifier, the
 /// Filters circle trailing and a row of namespace keys on top of the keyboard.
@@ -20,10 +20,6 @@ struct LedgerSearchView: View {
     var body: some View {
         LedgerSearchList(model: model)
             .background(look.background)
-            // For the app switcher and VoiceOver's screen name; the list draws the title in the
-            // look's title face, and the bar shows it once that has scrolled away.
-            .navigationTitle(L10n.Localizable.SearchView.Title.search)
-            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 // Under `tabs` the surface is the tab's root: there is nothing to cancel, and
                 // the keyboard goes away with a drag of the list or with Search.
@@ -44,8 +40,5 @@ struct LedgerSearchView: View {
                 }
                 SearchFiltersButton(model: model)
             }
-            #if DEBUG || HARNESS
-            .searchDesignHarness(model: model)
-            #endif
     }
 }

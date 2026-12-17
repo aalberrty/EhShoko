@@ -3,8 +3,7 @@ import Foundation
 
 // Account and site settings.
 extension EhRequestBuilder {
-    /// Always the forum on forums.e-hentai.org. Values are encoded with the legacy form
-    /// rules, so `&`, `=` and `+` in a username or password are sent unescaped.
+    /// Always the forum on forums.e-hentai.org.
     public func login(username: String, password: String) -> URLRequest {
         RequestEncoding.postForm(EhEndpoints.login, fields: [
             ("b", "d"),
@@ -14,26 +13,6 @@ extension EhRequestBuilder {
             ("PassWord", password),
             ("ipb_login_submit", "Login!")
         ])
-    }
-
-    /// Always exhentai.org: loading its front page with e-hentai cookies makes the site
-    /// issue the `igneous` cookie that unlocks it.
-    public func igneous() -> URLRequest {
-        RequestEncoding.get(EhEndpoints.exhentai)
-    }
-
-    /// The settings page, parsed for the favorites category names.
-    public func favoriteCategories() -> URLRequest {
-        RequestEncoding.get(uConfigURL)
-    }
-
-    /// The settings page, parsed for the app's own profile.
-    public func verifyEhProfile() -> URLRequest {
-        RequestEncoding.get(uConfigURL)
-    }
-
-    public func ehSetting() -> URLRequest {
-        RequestEncoding.get(uConfigURL)
     }
 
     /// Creates, deletes, renames or selects a settings profile. Only the fields given are

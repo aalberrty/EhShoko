@@ -4,16 +4,12 @@ import EhModels
 import Kingfisher
 import UIKit
 
-/// What a page view is asked to show. The engine derives it from the host's page state and
-/// from the image failures it remembers. A failure carries its reason when it is known, for
-/// the line under "This page didn't load".
+/// What a page view is asked to show. The engine derives it from the host's page state and the
+/// image failures it remembers. A failure carries its reason when it is known.
 enum ReaderPageContent: Equatable {
-    /// The image URL is not resolved yet.
     case pending
-    /// Resolving the image URL failed.
     case resolutionFailed(AppError?)
     case image(URL)
-    /// The image at the URL could not be loaded.
     case imageFailed(ReaderImageFailure?)
 
     var isFailure: Bool {
@@ -32,23 +28,20 @@ protocol ReaderPageViewDelegate: AnyObject {
     func pageView(_ pageView: ReaderPageView, didLoadImageWithPixelSize pixelSize: CGSize)
     func pageView(_ pageView: ReaderPageView, didFailToLoadImageFor reason: ReaderImageFailure?)
     func pageViewDidRequestRetry(_ pageView: ReaderPageView)
-    /// "Reload all N failed pages" on the page's failure card.
     func pageViewDidRequestRetryAllFailed(_ pageView: ReaderPageView)
     func contextMenu(for pageView: ReaderPageView) -> UIMenu?
-    /// The patch file of the page's translation is missing or cannot be read.
     func pageView(_ pageView: ReaderPageView, didFailToShowTranslation overlay: PageTranslationOverlay)
 }
 
 /// One page: its image, or a placeholder that says what the page is waiting for.
 ///
-/// It is the reader's "cell": both reading modes recycle these, and everything that changes
-/// for a page (URL resolved, image loaded, failure, zoom level) ends up as a call on the one
-/// view of that page. Delegate callbacks are never made from inside `configure` or
-/// `setDecodeRequest`, so the scroll views can call those while they are laying out.
+/// It is the reader's "cell": both reading modes recycle these, and everything that changes for a
+/// page ends up as a call on its one view. Delegate callbacks are never made from inside
+/// `configure` or `setDecodeRequest`, so the scroll views can call those while laying out.
 final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     private struct Load: Equatable {
-        /// Tells apart two loads of the same image, so that a cancelled one finishing late
-        /// cannot be mistaken for its replacement.
+        /// Tells apart two loads of the same image, so a cancelled one finishing late cannot be
+        /// mistaken for its replacement.
         var id: Int
         var url: URL
         var request: ReaderDecodeRequest
@@ -62,9 +55,7 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     private let statusView = ReaderPageStatusView()
     private var content: ReaderPageContent = .pending
     private var request: ReaderDecodeRequest?
-    /// The load whose image is on screen.
     private var shown: Load?
-    /// The load in flight, which may be an upgrade of `shown`.
     private var loading: Load?
     private var loadTask: Task<Void, Never>?
     private var lastLoadID = 0
@@ -73,7 +64,6 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     private var liveText: ReaderLiveText?
     private var isLiveTextEnabled = false
     private var isLiveTextSuspended = false
-    /// The page's translation: the overlay above the image (`ReaderPageView+Translation.swift`).
     var translation = ReaderPageTranslation()
     /// The read of the overlay's patch file. Apart from `translation`, so `deinit` can cancel it.
     var translationLoad: Task<Void, Never>?
@@ -120,7 +110,6 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
 
     // MARK: Configuration
 
-    /// Shows `content` for `page`. Calling it again for the same page only changes what differs.
     func configure(page: Int, content: ReaderPageContent, request: ReaderDecodeRequest, isLiveTextEnabled: Bool) {
         if page != self.page {
             prepareForReuse()
@@ -145,19 +134,17 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         }
     }
 
-    /// How many pages of the gallery have failed, which a failure card offers to reload.
     func setFailedPageCount(_ count: Int) {
         statusView.setFailedPageCount(count)
     }
 
-    /// The page's content changed (URL resolved, failure, retry); everything else stays.
     func setContent(_ newContent: ReaderPageContent) {
         guard page > 0, let request else { return }
         configure(page: page, content: newContent, request: request, isLiveTextEnabled: isLiveTextEnabled)
     }
 
-    /// The size the image is needed at changed (zoom, rotation). Loads a larger decode if the
-    /// source has more to give and keeps the current image on screen meanwhile.
+    /// Loads a larger decode if the source has more to give, and keeps the current image on screen
+    /// meanwhile.
     func setDecodeRequest(_ newRequest: ReaderDecodeRequest) {
         guard newRequest != request else { return }
         request = newRequest
@@ -181,17 +168,15 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         }
     }
 
-    /// Text selection is off while the page shows its translation: it would select the
-    /// original under it. The analysis is kept, so selection is back the moment the original is.
+    /// Text selection is off while the page shows its translation: it would select the original
+    /// under it. The analysis is kept.
     func setLiveTextSuspended(_ isSuspended: Bool) {
         isLiveTextSuspended = isSuspended
         liveText?.isSuspended = isSuspended
     }
 
-    /// Whether the page's image is on screen.
     var showsImage: Bool { shown != nil }
 
-    /// Drops everything page specific. The view can then wait in a pool without holding a bitmap.
     func prepareForReuse() {
         cancelLoad()
         clearImage()
@@ -203,8 +188,7 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         request = nil
     }
 
-    /// Whether Live Text should get a touch at `point` (in this view's coordinates) rather than
-    /// the reader's own tap handling.
+    /// Whether Live Text should get a touch at `point` rather than the reader's own tap handling.
     func liveTextWantsTouch(at point: CGPoint) -> Bool {
         liveText?.wantsTouch(at: convert(point, to: imageView)) ?? false
     }
@@ -323,7 +307,7 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         imageView.image = image
         showImage()
         if animated {
-            // The image fades in over the placeholder (legacy faded for 0.25 s).
+            // The image fades in over the placeholder.
             statusView.isHidden = false
             imageView.alpha = 0
             UIView.animate(withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {

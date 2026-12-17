@@ -5,7 +5,6 @@ import Testing
 
 /// The closing page's rating line and how its stars take touches, in each state of the
 /// gallery page's model.
-@MainActor
 @Suite struct ReaderClosingRatingStateTests {
     private let detail = GalleryDetail(
         gid: "1", title: "Title", isFavorited: false, visibility: .yes, rating: 4.72, userRating: 0,

@@ -13,7 +13,6 @@ struct LedgerOpenRows: View {
     let model: ReaderModel
     let sheet: LedgerSheetState
     let isReversed: Bool
-    /// Whether the sheet has left its resting height.
     let isUncovered: Bool
 
     @Environment(\.lookTint) private var tint
@@ -27,8 +26,8 @@ struct LedgerOpenRows: View {
                     .clipped()
             }
             // "TRANSLATION · ON THIS IPHONE", its switch and Original, Translated (and later
-            // Compare; there is no side by side): a group above this one where the gallery
-            // offers Translate. Not in the hierarchy otherwise.
+            // Compare): a group above this one where the gallery offers Translate. Not in the
+            // hierarchy otherwise.
             LedgerTranslationSection(model: model)
             LedgerReadingGroup(model: model, sheet: sheet)
                 .padding(.top, LedgerReaderMetrics.groupGap)
@@ -50,7 +49,7 @@ struct LedgerOpenRows: View {
             )
             // Nine thumbnails are wider than a narrow sheet, whose edges cut the outer ones.
             .fixedSize()
-            .background { LedgerStripThumbnailLoader(model: model) }
+            .background { ReaderStripThumbnailLoader(model: model, isShown: true) }
         } else {
             // The strip's place, so nothing under it moves when it comes.
             Color.clear
@@ -58,29 +57,8 @@ struct LedgerOpenRows: View {
     }
 }
 
-/// Loads the strip's thumbnails while the strip is there: when it appears, when the reader
-/// moves on and when a preview page arrives (`ReaderModel.loadStripThumbnails()`). A view of
-/// its own, so these changes re-render nothing else.
-private struct LedgerStripThumbnailLoader: View {
-    let model: ReaderModel
-
-    private struct Trigger: Equatable {
-        let page: Int
-        let knownThumbnails: Int
-    }
-
-    var body: some View {
-        Color.clear
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .onChange(of: Trigger(page: model.sliderPage, knownThumbnails: model.previewURLs.count), initial: true) {
-                model.loadStripThumbnails()
-            }
-    }
-}
-
 /// The group: the reading direction as a segmented control, Auto-play with its interval and a
-/// switch, and v3's reader options that have no other place in this design: Live Text, and in
+/// switch, and the reader options that have no other place in this design: Live Text, and in
 /// landscape, in a paged direction, the two settings for two pages side by side.
 private struct LedgerReadingGroup: View {
     let model: ReaderModel
@@ -90,7 +68,6 @@ private struct LedgerReadingGroup: View {
     @Environment(\.look) private var look
 
     private static let shape = RoundedRectangle(cornerRadius: LedgerReaderMetrics.groupCornerRadius, style: .continuous)
-    /// As drawn: left to right, right to left, vertical.
     private static let directions: [ReadingDirection] = [.leftToRight, .rightToLeft, .vertical]
     private typealias Strings = L10n.Localizable.ReadingView.ToolbarItem.Title
 
@@ -116,7 +93,7 @@ private struct LedgerReadingGroup: View {
                 // The system analyzer is missing on some devices and in the simulator.
                 .disabled(!ReaderLiveText.isSupported)
 
-            // Where v3 offered them: where two pages can show.
+            // Where two pages can show.
             if sheet.isLandscape, settings.readingDirection != .vertical {
                 LedgerSwitchRow(
                     title: Strings.dualPageMode, symbol: "rectangle.split.2x1", isOn: $settings.enablesDualPageMode
@@ -164,7 +141,6 @@ struct LedgerGroupRow<Trailing: View>: View {
     }
 }
 
-/// The line between two rows of a group. It takes no height, so a row is as tall as it says.
 struct LedgerGroupHairline: View {
     @Environment(\.look) private var look
 
@@ -206,13 +182,13 @@ private struct LedgerAutoPlayRow: View {
             Menu {
                 Picker(L10n.Localizable.Reader.autoplay, selection: interval) {
                     ForEach(Self.intervals) { choice in
-                        Text(Self.name(of: choice)).tag(choice)
+                        Text(choice.intervalName).tag(choice)
                     }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                Text(Self.name(of: shown))
+                Text(shown.intervalName)
                     .font(.subheadline)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -224,11 +200,6 @@ private struct LedgerAutoPlayRow: View {
             Toggle(L10n.Localizable.Reader.autoplay, isOn: isOn)
                 .labelsHidden()
         }
-    }
-
-    /// "every 5 s".
-    private static func name(of interval: ReaderAutoPlayPolicy) -> String {
-        interval.seconds.map { L10n.Localizable.Reader.Autoplay.every($0) } ?? interval.localizedName
     }
 
     private var interval: Binding<ReaderAutoPlayPolicy> {

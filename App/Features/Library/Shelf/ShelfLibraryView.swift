@@ -3,8 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Shelf's library (`shelf.md` section 7): the chosen folder's galleries, drawn by the list
-/// part in place, under a scrolling row of folder chips.
+/// Shelf's library: the chosen folder's galleries, drawn by the list part in place, under a
+/// scrolling row of folder chips.
 ///
 /// The list follows `LibraryScreen`'s model, which keeps each folder's list, so choosing a
 /// chip shows what that folder already loaded and asks only for a folder not loaded yet. The
@@ -23,11 +23,10 @@ struct ShelfLibraryView: View {
         }
     }
 
-    /// Under `command` the screen is "Favorites", the list's own title. Under `tabs` the
-    /// Library tab draws the title "Library" over its Favourites / History switch, and a title
-    /// the list set would win over it, so the list draws none and keeps its sort line. Its
-    /// title is still the screen's, for Back and for a list design whose title is its heading
-    /// (Ledger's).
+    /// Under `command` the screen is "Favorites", the list's own title. Under `tabs` the Library
+    /// tab draws the title "Library" over its switch, and a title the list set would win over it,
+    /// so the list draws none and keeps its sort line. Its title is still the screen's, for Back
+    /// and for a list design whose title is its heading (Ledger's).
     private var title: String {
         switch chrome.bar {
         case .tabs: L10n.Localizable.Shell.Tab.library
@@ -53,24 +52,9 @@ private struct ShelfLibraryHeader: View {
 
     var body: some View {
         if accountSession.isLoggedIn {
-            ShelfLibraryFolderChips(chips: chips, selection: model.category) { model.select(category: $0) }
+            ShelfLibraryFolderChips(folders: userStore.shortLibraryFolders, selection: model.category) {
+                model.select(category: $0)
+            }
         }
     }
-
-    /// "All" and the ten folders, in the site's order. Counts are absent until a favourites
-    /// page has been loaded this session; names are the site's until renamed there.
-    private var chips: [ShelfLibraryChip] {
-        let counts = userStore.favoriteFolderCounts
-        let all = ShelfLibraryChip(
-            folder: -1, name: L10n.Localizable.Library.all, count: userStore.favoriteTotalCount?.formatted()
-        )
-        return [all] + (0..<Self.folderCount).map { folder in
-            ShelfLibraryChip(
-                folder: folder, name: userStore.favoriteFolderName(folder), count: counts[folder]?.formatted()
-            )
-        }
-    }
-
-    /// The site has ten folders, 0 to 9.
-    private static let folderCount = 10
 }

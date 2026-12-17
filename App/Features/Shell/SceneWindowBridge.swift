@@ -7,7 +7,7 @@ import UIKit
 /// scene, and shows the privacy blur and the lock in a window of its own above them.
 ///
 /// Why a window: UIKit presents sheets and full-screen covers above the root view, so no SwiftUI
-/// overlay on the root can cover them; legacy had every sheet apply the blur itself. A window at
+/// overlay on the root can cover them. A window at
 /// a higher level covers the whole scene (tabs, every sheet and cover, alerts, the reader)
 /// without any feature doing anything. It shows a snapshot of the main window, blurred with
 /// `autoBlur(radius:)`, and swallows every touch while it is up.
@@ -108,7 +108,7 @@ struct SceneWindowBridge: UIViewRepresentable {
 
         private func apply() {
             guard let hostWindow, let scene = hostWindow.windowScene else { return }
-            // Legacy set the style on the window; sheets and covers live in it and follow.
+            // Sheets and covers live in the window and follow its style.
             for window in [hostWindow, overlayWindow].compactMap(\.self) {
                 if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
                 if window.tintColor != tint { window.tintColor = tint }

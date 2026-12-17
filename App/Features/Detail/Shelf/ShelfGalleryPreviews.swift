@@ -2,9 +2,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// "Previews" with "All 48 ›" over a strip of the pages the detail page carried (`shelf.md`
-/// section 4, item 6). It opens scrolled to the page last read, which is outlined in the tint;
-/// a tap opens the reader at that page.
+/// "Previews" with "All 48 ›" over a strip of the pages the detail page carried. It opens
+/// scrolled to the page last read, which is outlined in the tint; a tap opens the reader at
+/// that page.
 struct ShelfGalleryPreviews: View {
     let model: GalleryDetailModel
 
@@ -74,8 +74,6 @@ private struct ShelfPreviewStrip: View, Equatable {
 private struct ShelfPreviewCell: View {
     let preview: PreviewThumbnail
     let isCurrent: Bool
-
-    @Environment(\.look) private var look
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)

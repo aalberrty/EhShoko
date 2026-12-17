@@ -3,9 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Wall's list of galleries (`wall.md` section 3): a wall of covers in three densities, which
-/// a pinch or the More menu changes. Every list is drawn by it when the lists choice is Wall:
-/// Front Page, Popular, Watched, Toplists, History, a favourites folder, search results.
+/// Wall's list of galleries: a wall of covers in three densities, which a pinch or the More
+/// menu changes. Every list is drawn by it when the lists choice is Wall: Front Page,
+/// Popular, Watched, Toplists, History, a favourites folder, search results.
 ///
 /// `GalleryListScreen` owns the models, the first load, the sheets and the reader; this view
 /// draws `input.feed`'s entries under `header`, places `input.controls` and reports choices to
@@ -21,7 +21,7 @@ struct WallListView<Header: View>: View {
     @ViewBuilder var header: Header
 
     @State private var texts = WallCellTexts()
-    @State private var prefetcher = ListCoverPrefetcher()
+    @State private var prefetcher = ListPrefetcher()
     @State private var tracker = WallListTracker()
     @State private var position = ScrollPosition()
     /// The density this wall is laid out in: its own copy from its first appearance; until
@@ -98,7 +98,7 @@ struct WallListView<Header: View>: View {
 
     @ViewBuilder
     private func content(_ density: WallDensity) -> some View {
-        if WallListState.replacesList(input.feed.phase), !hasHeader {
+        if input.feed.phase.replacesList, !hasHeader {
             // Nothing to scroll: the state takes the screen, where its buttons may be glass.
             WallListState(input: input)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -173,8 +173,8 @@ struct WallListView<Header: View>: View {
         )
     }
 
-    /// Up to three chips (`wall.md` section 3), at most the setting's maximum (0 is none) and
-    /// no more than a cell's width shows.
+    /// Up to three chips, at most the setting's maximum (0 is none) and no more than a cell's
+    /// width shows.
     private func tagsThatFit(_ layout: WallGridLayout) -> Int {
         let setting = settings.listTagsNumberMaximum
         let cap = setting > 0 ? min(setting, 3) : 3
@@ -191,7 +191,6 @@ struct WallListView<Header: View>: View {
 
     // MARK: Density
 
-    /// Where the rows are at `density`, for keeping one in place.
     private func map(for density: WallDensity) -> WallGridMap {
         WallGridMap(
             layout: layout(for: density), sections: pages?.sections ?? [input.feed.entries.count],
@@ -202,8 +201,8 @@ struct WallListView<Header: View>: View {
     /// Changes the density at once, with the row nearest the top edge kept where it is: the
     /// layout and the scroll offset change in one transaction without animation, and what
     /// moves is the wall as a whole, for a moment (`WallDensityCue`). Animating the cells to
-    /// their new places is not possible with a lazy grid (`spikes/S1.md`): it shows the old
-    /// layout at the new offset for a frame or two, and can crash.
+    /// their new places is not possible with a lazy grid: it shows the old layout at the new
+    /// offset for a frame or two, and can crash.
     private func setDensity(_ next: WallDensity, from current: WallDensity, announces: Bool = true) {
         guard next != current else { return }
         let old = map(for: current)

@@ -3,14 +3,13 @@ import SwiftUI
 
 /// The reader engine as a SwiftUI view.
 ///
-/// Data flows one way in each direction, which is what keeps SwiftUI and the engine from
-/// fighting over the scroll position:
+/// Data flows one way in each direction, which keeps SwiftUI and the engine from fighting over
+/// the scroll position:
 /// - Down, as values: `configuration`. Changing it reconfigures the engine in place.
-/// - Down, as commands: `ReaderEngineProxy`. "Go to page 37" is something that happens once,
-///   not a state to keep in sync, so there is no page binding. A binding would be written by
-///   the engine while it scrolls and read back on the next update as an order to scroll.
+/// - Down, as commands: `ReaderEngineProxy`. "Go to page 37" happens once and is not a state to
+///   keep in sync, so there is no page binding: the engine would write it while scrolling and
+///   read it back on the next update as an order to scroll.
 /// - Up, as events: the delegate, including the current page.
-///
 /// ```swift
 /// @State private var reader = ReaderEngineProxy()
 ///
@@ -53,21 +52,15 @@ struct ReaderEngineView: UIViewControllerRepresentable {
 }
 
 /// Sends commands to a `ReaderEngineView`. Create one, keep it in `@State`, and pass it to the
-/// view. Commands sent before the view exists are not lost: a page to go to and what shows
-/// over the pages are remembered and applied when the engine attaches, and reloads are
-/// unnecessary then because a new engine reads everything anyway.
+/// view. Commands sent before the view exists are remembered and applied when the engine
+/// attaches (reloads are unnecessary then: a new engine reads everything anyway).
 final class ReaderEngineProxy {
     private weak var engine: ReaderEngineViewController?
     private var pendingPage: Int?
-    /// What was last sent with `setTranslationDisplay(_:)`, for an engine that attaches later.
     private var translationDisplay = ReaderTranslationDisplay.original
 
     init() {}
 
-    /// The page the reader is on, or `nil` while there is no reader.
-    var currentPage: Int? { engine?.currentPage }
-
-    /// Goes to a page (1-based).
     func scrollToPage(_ page: Int, animated: Bool = false) {
         guard let engine else {
             pendingPage = page
@@ -88,14 +81,6 @@ final class ReaderEngineProxy {
         engine?.reloadPage(page)
     }
 
-    func reloadPages(_ pages: some Sequence<Int>) {
-        guard let engine else { return }
-        for page in pages {
-            engine.reloadPage(page)
-        }
-    }
-
-    /// Tells the engine that the page count or everything about the pages changed.
     func reloadData() {
         engine?.reloadData()
     }
@@ -112,7 +97,6 @@ final class ReaderEngineProxy {
     }
 
     #if DEBUG || HARNESS
-    /// The engine itself, for the reader harness's scripts and checks.
     var inspectedEngine: ReaderEngineViewController? { engine }
     #endif
 

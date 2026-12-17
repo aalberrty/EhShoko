@@ -10,9 +10,7 @@ import Testing
 @Suite struct ReaderTranslationModelTests {
     @Test func aNewReaderIsOffAndAsksTheServiceForNothing() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 3)
+        let model = try await harness.readyModel(initialPage: 3)
         model.currentPageDidChange(4)
         await readerSettle()
 
@@ -52,7 +50,7 @@ import Testing
         #expect(model.translation.pagesTranslatedBefore == 0)
 
         model.imageDidLoad(page: 1, pixelSize: CGSize(width: 800, height: 1200))
-        await readerEventually { model.translation.pagesTranslatedBefore == 3 }
+        await eventually { model.translation.pagesTranslatedBefore == 3 }
 
         // Read once: a page translated meanwhile does not change the mark.
         try await harness.storeTranslations(of: [7])
@@ -65,28 +63,22 @@ import Testing
 
     @Test func aSecondReaderOfTheSameGalleryIsOffAgainAndShowsTheCount() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let first = await harness.openedModel()
-        first.toggleTranslation()
-        await readerEventually { first.translation.isOn }
+        let first = try await harness.translatingModel()
         try await harness.storeTranslations(of: [1, 2])
         first.close()
 
         let second = await harness.openedModel()
-        await readerEventually { second.translation.pagesTranslatedBefore == 2 }
+        await eventually { second.translation.pagesTranslatedBefore == 2 }
         #expect(!second.translation.isOn)
         #expect(harness.service.opened.count == 1)
     }
 
     @Test func aPressTurnsTranslateOnAndAsksForThePagesAroundTheCurrentOne() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
+        let model = try await harness.readyModel(initialPage: 5)
 
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
 
         #expect(harness.service.opened == [harness.gid])
         let window = try #require(harness.service.lastWindow)
@@ -100,17 +92,15 @@ import Testing
 
     @Test func storedPagesAreShownBeforeTheModelsHaveLoaded() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
+        let model = try await harness.readyModel(initialPage: 5)
         model.toggleTranslation()
-        await readerEventually { harness.service.lastWindow != nil }
+        await eventually { harness.service.lastWindow != nil }
         harness.clearLog()
 
         // The service reports a stored page at once, while the others wait for the models.
         harness.service.yield(6, .loadingModels)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translation.status == .translated }
+        await eventually { model.translation.status == .translated }
 
         #expect(model.translationOverlay(at: 5) == ReaderTranslationHarness.overlay(5))
         #expect(harness.log == ["translation:5"])
@@ -124,7 +114,7 @@ import Testing
         let model = await harness.openedModel()
 
         model.toggleTranslation()
-        await readerEventually { model.destination == .translationDownload }
+        await eventually { model.destination == .translationDownload }
         #expect(model.translation.isWaitingForModels)
         #expect(!model.translation.isOn)
         #expect(harness.service.opened.isEmpty)
@@ -132,7 +122,7 @@ import Testing
 
         // The sheet's button; the download belongs to the store.
         harness.models.store.downloadRequiredModels()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         #expect(harness.service.opened == [harness.gid])
         #expect(harness.service.lastWindow?.onScreen.map(\.index) == [1])
         #expect(!model.translation.isWaitingForModels)
@@ -144,9 +134,9 @@ import Testing
         harness.models.hold(.k2xl)
         let model = await harness.openedModel()
         model.toggleTranslation()
-        await readerEventually { model.destination == .translationDownload }
+        await eventually { model.destination == .translationDownload }
         harness.models.store.downloadRequiredModels()
-        await waitFor("the detector is being fetched") { harness.models.isWaiting(.k2xl) }
+        await eventually("the detector is being fetched") { harness.models.isWaiting(.k2xl) }
         guard case .installing = model.translationAvailability else {
             Issue.record("A download under way is `.installing`, not \(model.translationAvailability)")
             return
@@ -154,7 +144,7 @@ import Testing
 
         model.close()
         harness.models.release(.k2xl)
-        await waitFor("the models are installed") { harness.models.store.requiredModelsState == .ready }
+        await eventually("the models are installed") { harness.models.store.requiredModelsState == .ready }
         await readerSettle()
 
         #expect(harness.service.opened.isEmpty)
@@ -164,13 +154,11 @@ import Testing
 
     @Test func nothingIsAskedOnTheClosingPage() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 10)
+        let model = try await harness.readyModel(initialPage: 10)
         model.toggleTranslation()
-        await readerEventually { harness.service.lastWindow != nil }
+        await eventually { harness.service.lastWindow != nil }
         harness.service.yield(10, .translating)
-        await readerEventually { model.translation.status == .translating(page: 10) }
+        await eventually { model.translation.status == .translating(page: 10) }
         let windows = harness.service.windows.count
 
         model.trailerVisibilityDidChange(true)
@@ -185,11 +173,9 @@ import Testing
 
     @Test func closeCancelsEverything() async throws {
         let harness = try ReaderTranslationHarness()
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
+        let model = try await harness.readyModel(initialPage: 5)
         model.toggleTranslation()
-        await readerEventually { harness.service.lastWindow != nil }
+        await eventually { harness.service.lastWindow != nil }
         harness.clearLog()
         let windows = harness.service.windows.count
 
@@ -215,14 +201,14 @@ import Testing
         do {
             let model = await harness.openedModel()
             model.toggleTranslation()
-            await readerEventually { model.translation.isOn }
+            await eventually { model.translation.isOn }
             harness.service.yield(1, .translated(ReaderTranslationHarness.overlay(1)))
-            await readerEventually { model.translation.status == .translated }
+            await eventually { model.translation.status == .translated }
             reader = model
             translation = model.translation
             model.close()
         }
-        await readerEventually { reader == nil && translation == nil }
+        await eventually { reader == nil && translation == nil }
     }
 
     @Test func aGalleryInAnotherLanguageOffersNoTranslate() async throws {
@@ -236,7 +222,7 @@ import Testing
             coverURL: nil, galleryURL: site.galleryURL
         )
         let model = await harness.openedModel(gallery: english)
-        await readerEventually { model.parsedTitles != nil }
+        await eventually { model.parsedTitles != nil }
 
         #expect(model.translationAvailability == .unavailable)
         model.toggleTranslation()

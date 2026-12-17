@@ -8,9 +8,12 @@ actor TranslationHarnessEvents {
     struct Final: Sendable {
         var event: PageTranslationEvent
         var at: ContinuousClock.Instant
+        /// When the page's balloons were there, for a page with notes that were painted over.
+        var balloonsAt: ContinuousClock.Instant?
     }
 
     private var finals: [Int: Final] = [:]
+    private var balloons: [Int: ContinuousClock.Instant] = [:]
     private var waiters: [Int: CheckedContinuation<Final?, Never>] = [:]
     private var listening: Task<Void, Never>?
 
@@ -45,11 +48,12 @@ actor TranslationHarnessEvents {
     }
 
     private func deliver(_ event: PageTranslationEvent) {
+        if event.drawn != nil, balloons[event.pageIndex] == nil { balloons[event.pageIndex] = .now }
         guard event.status.isFinal else { return }
         // A page that comes back into the window is reported again; the first report is the
         // one with its work in it.
         if let earlier = finals[event.pageIndex], earlier.event.report != nil || event.report == nil { return }
-        let final = Final(event: event, at: .now)
+        let final = Final(event: event, at: .now, balloonsAt: balloons[event.pageIndex])
         finals[event.pageIndex] = final
         waiters.removeValue(forKey: event.pageIndex)?.resume(returning: final)
     }

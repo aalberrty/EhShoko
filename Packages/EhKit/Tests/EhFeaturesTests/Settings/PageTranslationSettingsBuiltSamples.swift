@@ -1,4 +1,4 @@
-import EhCore
+@testable import EhCore
 import EhFeatures
 import EhModels
 import Foundation
@@ -37,9 +37,9 @@ nonisolated enum BuiltDetectorSamples {
 
     private static let recipe: Data = {
         let recipe = ModelRecipe(
-            artifact: ModelArtifactID.k2xl.rawValue, package: package,
+            format: ModelRecipe.supportedFormat, artifact: ModelArtifactID.k2xl.rawValue, package: package,
             source: .init(file: "model.safetensors", bytes: Int64(source.count), sha256: TranslationSamples.sha256(source)),
-            blobs: []
+            inline: [], blobs: []
         )
         return (try? JSONEncoder().encode(recipe)) ?? Data()
     }()
@@ -107,7 +107,7 @@ extension TranslationStoreHarness {
     func installPublicSet() async throws {
         try copyIn([.v4s, .cpt2, .jmtFast1, .lamaManga])
         await store.refresh()
-        await waitFor("the public set is installed") {
+        await eventually("the public set is installed") {
             self.copied.allSatisfy { self.store.state(of: $0) == .installed }
         }
     }

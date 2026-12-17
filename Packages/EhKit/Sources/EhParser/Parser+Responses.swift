@@ -75,19 +75,6 @@ extension Parser {
 // MARK: Image URL refetch
 
 extension Parser {
-    /// For legacy `GalleryNormalImageURLRefetchRequest`: from a single image page, the same
-    /// page's URL with its skip-server identifier (`nl`) appended, and the image URL it showed.
-    public static func parseRenewedThumbnailURL(
-        doc: HTMLDocument, thumbnailURL: URL, index: Int
-    ) throws -> (renewedThumbnailURL: URL, imageURL: URL) {
-        let identifier = try parseSkipServerIdentifier(doc: doc)
-        let imageURL = try parseGalleryNormalImageURL(doc: doc, index: index).1
-        let renewedURL = thumbnailURL.appendingQueryItems([
-            URLQueryItem(name: QueryKey.skipServerIdentifier, value: identifier)
-        ])
-        return (renewedURL, imageURL)
-    }
-
     /// Picks the refetched image URL: the first page load's image unless it is the one that
     /// already failed (`storedImageURL`), in which case the reloaded page's image.
     public static func refetchedImageURL(first: URL, reloaded: URL, storedImageURL: URL) -> URL {

@@ -10,13 +10,11 @@ import Foundation
 extension TranslationHarnessRun {
     // MARK: Loads
 
-    /// A language model's file is loaded alone instead (`TranslationHarnessRun+LanguageModel`).
-    /// Otherwise every Core ML model of the run's choices loaded once, one after the other, and let go:
+    /// Every Core ML model of the run's choices loaded once, one after the other, and let go:
     /// each function of a model that has several (the translator's encoder: `L32`, `L64`,
     /// `L128`) on its own. In a fresh process this is what a first press after a launch pays
     /// for each model; right after an install it is the first load.
     func runLoads() async throws {
-        if let file = options.modelFile { return try await runLanguageModelLoads(file: file) }
         let store = try await waitForStore()
         let entries = await MainActor.run { [neededArtifacts, options] in
             neededArtifacts.compactMap { id -> (ModelArtifactID, InstalledModelFiles, MLComputeUnits)? in
@@ -102,17 +100,14 @@ extension TranslationHarnessRun {
         let store = try await waitForStore()
         let options = options
         let setup = try await MainActor.run { try TranslationHarnessEnvironment.setup(options, store: store) }
-        result.setup = Self.record(of: setup, options: options)
+        result.setup = Self.record(of: setup)
         guard let pipeline = setup.pipeline else { throw TranslationHarnessError("no translator") }
         let fileURL = TranslationHarnessOptions.containerURL(options.linesFile)
         let file = try await Self.readLines(fileURL)
 
         await say("loading the translator")
         let loadStart = clock.now
-        let loader = PageTranslatorLoader(
-            languageModel: TranslationHarnessLanguageModel.loader(options),
-            computeUnits: pipeline.translatorUnits ?? .cpuAndNeuralEngine
-        )
+        let loader = PageTranslatorLoader(computeUnits: pipeline.translatorUnits ?? .cpuAndNeuralEngine)
         let translator = try await loader.load(setup.modelSet.translator, from: pipeline.translator)
         var lines = TranslationHarnessResult.Lines(
             file: options.linesFile, loadMs: TranslationHarnessCalls.milliseconds(clock.now - loadStart), pages: []
@@ -125,20 +120,11 @@ extension TranslationHarnessRun {
             await say("lines of page \(number + 1) of \(file.pages.count)")
             let source = page.lines.map(\.ja)
             let start = clock.now
-            var recording: TranslationHarnessLanguageModel.Page?
-            let translated: [String?]
-            if let model = translator as? LanguageModelTranslator {
-                let page = try await model.translateRecording(source)
-                recording = TranslationHarnessLanguageModel.Page(page)
-                translated = page.lines
-            } else {
-                translated = try await translator.translate(source)
-            }
+            let translated = try await translator.translate(source)
             lines.pages.append(
                 TranslationHarnessResult.Lines.Page(
                     page: page.page, ms: TranslationHarnessCalls.milliseconds(clock.now - start),
-                    lines: zip(source, translated).map { TranslationHarnessResult.Lines.Line(ja: $0, zh: $1) },
-                    languageModel: recording
+                    lines: zip(source, translated).map { TranslationHarnessResult.Lines.Line(ja: $0, zh: $1) }
                 )
             )
             result.lines = lines

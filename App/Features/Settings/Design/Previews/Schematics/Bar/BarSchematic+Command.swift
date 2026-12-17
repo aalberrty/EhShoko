@@ -1,8 +1,7 @@
 import SwiftUI
 
 nonisolated extension BarSchematic {
-    /// The command bar: the place menu, the wide search field and the filter button. On
-    /// Ledger's Index the field is "search or paste a link" and the trailing button pastes.
+    /// On Ledger's Index the field is "search or paste a link" and the trailing button pastes.
     static func command(_ canvas: SchematicCanvas, place: Int, index: Bool) {
         let palette = canvas.palette
         if index {

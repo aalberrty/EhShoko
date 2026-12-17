@@ -19,7 +19,6 @@ extension ReaderStripView {
         scroll(toY: offsetY(forPage: page), animated: animated)
     }
 
-    /// Shows the trailer: the one target that is not a page.
     private func scrollToTrailer(animated: Bool) {
         guard let offset = layout.trailerOffset(viewportHeight: viewportHeight) else { return }
         requestedPage = nil
@@ -27,7 +26,6 @@ extension ReaderStripView {
         scroll(toY: offset * zoomScale, animated: animated)
     }
 
-    /// Scrolls to an offset that `requestedPage` or `isTrailerRequested` already describes.
     func scroll(toY y: CGFloat, animated: Bool) {
         let target = CGPoint(x: contentOffset.x, y: y)
         let distance = target.y - contentOffset.y
@@ -61,8 +59,7 @@ extension ReaderStripView {
         return true
     }
 
-    /// Whether the reader is on the trailer, in which case a change of the layout keeps it
-    /// there: the trailer becomes what the strip was told to show.
+    /// Whether the reader is on the trailer, in which case a change of the layout keeps it there.
     func holdTrailer() -> Bool {
         guard reportedTrailer || isTrailerRequested else { return false }
         isTrailerRequested = true

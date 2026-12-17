@@ -44,7 +44,3 @@ public struct GalleryComment: Identifiable, Codable, Sendable, Hashable {
             .joined()
     }
 }
-
-extension GalleryComment: DateFormattable {
-    public var originalDate: Date { commentDate }
-}

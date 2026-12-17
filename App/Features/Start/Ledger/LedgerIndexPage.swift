@@ -3,9 +3,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The Index on a phone, and wherever it is the stack's root (`ledger.md` section 2,
-/// `01-index-light`): one scroll of the title, the Continue card, the lists, the folders and
-/// the saved searches. Each section reads only the stores it shows.
+/// The Index on a phone, and wherever it is the stack's root: one scroll of the title, the
+/// Continue card, the lists, the folders and the saved searches. Each section reads only the
+/// stores it shows.
 struct LedgerIndexPage: View {
     let model: LedgerIndexModel
     let navigation: LedgerIndexNavigation
@@ -135,7 +135,7 @@ private struct LedgerIndexPageQuickSearches: View {
     var body: some View {
         let words = model.quickSearches
         LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-            LedgerIndexEditButton(action: edit)
+            EditLink(action: edit)
         }
         .ledgerIndexPageHeader()
         ForEach(words) { word in

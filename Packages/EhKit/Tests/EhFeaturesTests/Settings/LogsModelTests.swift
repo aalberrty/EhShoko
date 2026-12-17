@@ -16,7 +16,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: directory) }
         logger.info("first")
         logger.error("second")
-        logger.debug("not written to the file")
+        logger.log(.debug, "not written to the file")
         await logger.flush()
         let contents = "2024-01-02 10:00:00.000 INFO a\n2024-01-03 11:00:00.000 INFO b\n\n2024-01-04 12:00:00.000 c\n"
         let earlierFile = directory.appending(path: "Log-20240102-100000-000.log")

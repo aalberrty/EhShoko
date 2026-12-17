@@ -2,11 +2,8 @@ import UIKit
 
 /// The reader's taps. Pinching and panning are the scroll views' own gestures; this adds the
 /// single tap (page turn or control panel) and the double tap (zoom), and makes the single tap
-/// wait for the double tap to fail so the two never both fire.
-///
-/// The recognisers sit on the reader's own view, so a tap is reported with its location there.
-/// That replaces the legacy trick of watching every touch on the window to learn where a
-/// SwiftUI tap landed.
+/// wait for the double tap to fail so the two never both fire. The recognisers sit on the
+/// reader's own view, so a tap is reported with its location there.
 final class ReaderGestureController: NSObject, UIGestureRecognizerDelegate {
     var onSingleTap: ((CGPoint) -> Void)?
     var onDoubleTap: ((CGPoint) -> Void)?

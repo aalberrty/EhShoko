@@ -87,7 +87,8 @@ out="$(cd "$out" && pwd)"
 if [[ "$build" == YES ]]; then
   echo "Building for testing ($configuration) into $derived" >&2
   build_settings=()
-  [[ "$configuration" == Release ]] && build_settings=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HARNESS')
+  # Unstripped, so that the trace names the app's functions.
+  [[ "$configuration" == Release ]] && build_settings=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) HARNESS' STRIP_INSTALLED_PRODUCT=NO)
   xcodebuild build-for-testing -project "$root/EhShoko.xcodeproj" -scheme EhShoko \
     -configuration "$configuration" -destination "$destination" -only-testing:EhShokoUITests \
     -derivedDataPath "$derived" -skipMacroValidation -quiet \

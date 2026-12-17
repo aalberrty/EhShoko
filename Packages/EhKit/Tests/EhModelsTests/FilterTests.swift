@@ -36,7 +36,7 @@ import Testing
     @Test func missingKeysUseLegacyFallbacks() throws {
         let filter = try decodeJSON(Filter.self, #"{ "manga": true }"#)
         #expect(filter.manga)
-        // Legacy quirk: absent name/tags flags decode as false, unlike `Filter()`.
+        // Absent name/tags flags decode as false, unlike `Filter()`.
         #expect(!filter.galleryName && !filter.galleryTags)
         #expect(filter.minRating == 2)
     }

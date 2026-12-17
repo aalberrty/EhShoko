@@ -85,38 +85,15 @@ extension ReaderHarnessSession {
     /// interval, `TranslationPaging`, so that a recording of Instruments' Animation Hitches
     /// can be read run by run.
     /// `-ReaderHarnessTranslationArm original|translated` runs one of the two only.
-    ///
-    /// With `-ReaderHarnessLanguageModel <path in the container>` the same turns are then
-    /// made again while that language model generates without a pause on the GPU
-    /// (`TranslationHarnessBackgroundGeneration`): the budget is the same with it.
     func checkPaging(_ report: ReaderHarnessExpectations, _ translation: ReaderHarnessTranslation) async {
         let turns = options.turnCount == 40 ? "Forty" : "\(options.turnCount)"
         report.section("\(turns) page turns, without and with the translation")
         report.note("       frames the main thread delivered, those more than half a frame late, and the longest")
-        await pagingRuns(report, translation, marked: "")
-
-        guard let path = UserDefaults.standard.string(forKey: "ReaderHarnessLanguageModel"), !path.isEmpty else { return }
-        report.section("The same page turns while a language model generates")
-        status = "translation: loading the language model"
-        do {
-            let generation = try await TranslationHarnessBackgroundGeneration.start(
-                file: TranslationHarnessOptions.containerURL(path)
-            )
-            await pagingRuns(report, translation, marked: ", generating")
-            let record = await generation.stop()
-            report.note(String(
-                format: "       %@: loaded in %.1f s; %d answers, %d prompt and %d generated tokens in %.1f s%@",
-                URL(filePath: path).lastPathComponent, record.loadMs / 1_000, record.answers, record.promptTokens,
-                record.generatedTokens, record.seconds, record.failure.map { "; ended by itself: \($0)" } ?? ""
-            ))
-            report.note("       thermal state at the end: \(ProcessInfo.processInfo.thermalState.harnessName)")
-        } catch {
-            report.note("       the language model could not be loaded: \(error)")
-        }
+        await pagingRuns(report, translation)
     }
 
     private func pagingRuns(
-        _ report: ReaderHarnessExpectations, _ translation: ReaderHarnessTranslation, marked mark: String
+        _ report: ReaderHarnessExpectations, _ translation: ReaderHarnessTranslation
     ) async {
         let signposter = OSSignposter(subsystem: PerformanceSignposts.subsystem, category: PerformanceSignposts.category)
         let only = UserDefaults.standard.string(forKey: "ReaderHarnessTranslationArm")
@@ -125,7 +102,7 @@ extension ReaderHarnessSession {
             for round in 0..<min(options.repeatCount, 6) {
                 for isTranslated in round.isMultiple(of: 2) ? [false, true] : [true, false]
                 where only == nil || only == (isTranslated ? "translated" : "original") {
-                    status = "translation: paging \(name) \(round + 1)\(mark)"
+                    status = "translation: paging \(name) \(round + 1)"
                     // No page fails, so the two runs turn the same pages.
                     let setup = ReaderHarnessSetup.scripted("translation-paging", direction: direction).with {
                         $0.failingPages = ReaderHarnessFailingPages()
@@ -136,7 +113,7 @@ extension ReaderHarnessSession {
                     var total = ReaderHarnessFrameMeter.Result()
                     let meter = ReaderHarnessFrameMeter()
                     let interval = signposter.beginInterval(
-                        "TranslationPaging", "\(name), \(isTranslated ? "translated" : "original")\(mark)"
+                        "TranslationPaging", "\(name), \(isTranslated ? "translated" : "original")"
                     )
                     for _ in 0..<options.turnCount {
                         meter.start()
@@ -150,8 +127,8 @@ extension ReaderHarnessSession {
                     signposter.endInterval("TranslationPaging", interval)
                     let read = ReaderTranslationOverlayLoader.loadCount - loads
                     report.note(String(
-                        format: "       %@, %@%@: %@, %d patch files read, on page %d, load %.1f",
-                        name, isTranslated ? "translated" : "original  ", mark, total.text, read,
+                        format: "       %@, %@: %@, %d patch files read, on page %d, load %.1f",
+                        name, isTranslated ? "translated" : "original  ", total.text, read,
                         run.model.currentPage, Self.loadAverage()
                     ))
                 }

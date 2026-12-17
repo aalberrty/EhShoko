@@ -5,7 +5,6 @@ import SwiftUI
 /// What `ShelfListView` works out once per screen and hands to every row, so a row reads
 /// nothing from the environment or a store and lays out nothing it does not show.
 struct ShelfRowStyle: Equatable {
-    /// What the footer line shows besides the stars.
     enum Footer: Equatable {
         /// The rating, the uploader and how long ago the gallery was posted.
         case posted
@@ -26,9 +25,7 @@ struct ShelfRowStyle: Equatable {
     /// The row's height at the current text size: one of two, with or without the tag line,
     /// so the list never measures text to size a row.
     var height: CGFloat
-    /// The app's zoom namespace, read once by the list view.
     var zoom: Namespace.ID
-    /// The strings, colours and images rows look up, owned by the list view.
     var texts: ShelfRowTexts
     /// Changes when `texts` was cleared, so that rows show the new strings.
     var textsRevision: Int
@@ -43,9 +40,9 @@ struct ShelfRowStyle: Equatable {
     }
 }
 
-/// Shelf's row (`shelf.md` section 3): the cover; the parsed title, the credit, the category,
-/// language and page capsules, an optional line of tags, and a footer of stars, rating,
-/// uploader and age. Toplists' rows lead with their rank.
+/// Shelf's row: the cover; the parsed title, the credit, the category, language and page
+/// capsules, an optional line of tags, and a footer of stars, rating, uploader and age.
+/// Toplists' rows lead with their rank.
 ///
 /// An `Equatable` value of the entry and the list's style. Its body formats nothing: every
 /// string is on the entry or looked up in `style.texts`, and its height is given.
@@ -129,7 +126,6 @@ nonisolated enum ShelfRowFonts {
     static let rank = Font.title2.weight(.bold)
 }
 
-/// Toplists' rank: the first three in the tint, the others secondary.
 private struct ShelfRowRank: View {
     let rank: Int?
     let texts: ShelfRowTexts

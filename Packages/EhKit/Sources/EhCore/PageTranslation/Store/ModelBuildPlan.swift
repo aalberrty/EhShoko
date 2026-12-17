@@ -29,20 +29,6 @@ public struct ModelBuildPlan: Sendable, Hashable, Codable {
     /// it is downloaded. Data, never translated.
     public var authorsTerms: String
 
-    public init(
-        source: ModelFile, sourceAddress: URL, recipe: ModelFile, template: ModelFile, manifest: ModelFile,
-        notices: [ModelFile], noticeName: String, authorsTerms: String
-    ) {
-        self.source = source
-        self.sourceAddress = sourceAddress
-        self.recipe = recipe
-        self.template = template
-        self.manifest = manifest
-        self.notices = notices
-        self.noticeName = noticeName
-        self.authorsTerms = authorsTerms
-    }
-
     /// What a build is made from and is not needed after it.
     public var inputs: [ModelFile] {
         [source, recipe, template, manifest]

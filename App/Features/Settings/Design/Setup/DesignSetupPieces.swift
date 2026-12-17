@@ -1,9 +1,6 @@
 import SwiftUI
 
-// Pieces every step of the setup wizard shares.
 
-/// A step's heading: the step's name as a large title, the sentence under it, and, on the
-/// pages' steps, the draft's state so far in the tint.
 struct DesignSetupHeading: View {
     let title: String
     let caption: String
@@ -36,8 +33,6 @@ struct DesignSetupHeading: View {
     }
 }
 
-/// The wizard's progress: one mark per counted step, those reached in the tint. The step
-/// count under the title says the same to VoiceOver.
 struct DesignSetupProgress: View {
     let reached: Int
     let total: Int

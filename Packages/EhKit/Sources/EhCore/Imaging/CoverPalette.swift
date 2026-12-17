@@ -1,4 +1,5 @@
 import CoreGraphics
+import EhModels
 
 /// The main colours of a gallery cover, for the cover glow and Home's cards.
 ///
@@ -6,48 +7,7 @@ import CoreGraphics
 /// most common first. A cover with fewer distinct colours is filled up with darker shades of
 /// the ones it has, so there are always ``CoverPaletteExtractor/colorCount`` colours.
 public struct CoverPalette: Hashable, Sendable {
-    /// An sRGB colour, each component in 0...1.
-    public struct RGB: Hashable, Sendable {
-        public var red: Double
-        public var green: Double
-        public var blue: Double
-
-        public init(red: Double, green: Double, blue: Double) {
-            self.red = red
-            self.green = green
-            self.blue = blue
-        }
-
-        /// This colour moved toward `other` by `amount` (0 keeps it, 1 gives `other`).
-        public func mixed(with other: RGB, by amount: Double) -> RGB {
-            let amount = min(max(amount, 0), 1)
-            return RGB(
-                red: red + (other.red - red) * amount,
-                green: green + (other.green - green) * amount,
-                blue: blue + (other.blue - blue) * amount
-            )
-        }
-
-        /// Each component scaled by `factor`; below 1 darkens.
-        public func scaled(by factor: Double) -> RGB {
-            RGB(red: clamp(red * factor), green: clamp(green * factor), blue: clamp(blue * factor))
-        }
-
-        /// The HSB brightness: the largest component.
-        public var brightness: Double {
-            max(red, green, blue)
-        }
-
-        private func clamp(_ value: Double) -> Double {
-            min(max(value, 0), 1)
-        }
-    }
-
-    public let colors: [RGB]
-
-    public init(colors: [RGB]) {
-        self.colors = colors
-    }
+    public let colors: [RGBColor]
 }
 
 /// Finds a cover's palette in a small thumbnail of it. Pure CPU work: call it off the main actor.
@@ -89,7 +49,7 @@ public enum CoverPaletteExtractor {
             sources[next] = shade
             next = (next + 1) % sources.count
         }
-        return CoverPalette(colors: picked.map { CoverPalette.RGB(red: $0.x, green: $0.y, blue: $0.z) })
+        return CoverPalette(colors: picked.map { RGBColor(red: $0.x, green: $0.y, blue: $0.z) })
     }
 
     /// The mean colour of each occupied histogram bucket, most common first. Ties keep bucket

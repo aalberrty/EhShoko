@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The accessory's trailing mark (`shelf.md` section 1): how far through the gallery the
+/// The accessory's trailing mark: how far through the gallery the
 /// reader is, as a 34 pt ring in the tint around a play symbol. Decorative: the accessory
 /// reads the progress out itself.
 struct TabsBarProgressRing: View {

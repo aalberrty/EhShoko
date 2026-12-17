@@ -5,9 +5,8 @@ import Foundation
 /// A typeface that can be brought to a stroke weight: by its `wght` axis when it has one, and
 /// by stroking the glyph outlines ("faux bold") for what the face itself cannot reach.
 struct FontFace: @unchecked Sendable {
-    // `@unchecked Sendable` is safe here: `CTFontDescriptor` is an immutable Core Foundation
-    // object that Core Text allows to be shared between threads, and every other property is
-    // a value.
+    // `@unchecked Sendable` is safe: `CTFontDescriptor` is an immutable Core Foundation object
+    // that Core Text allows to be shared between threads, and every other property is a value.
     let name: String
     let descriptor: CTFontDescriptor
     /// The range of the weight axis, for a variable face.

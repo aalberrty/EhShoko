@@ -19,8 +19,8 @@ struct JMTLine: Sendable, Equatable {
 /// a self-attention cache of T positions, the kana ban, the first maximum, and a stop at `</s>`
 /// or `<pad>`.
 ///
-/// It holds the networks' input buffers and reuses them from line to line, so one is made for
-/// each page and used by one task at a time.
+/// It reuses the networks' input buffers from line to line, so one is made for each page and
+/// used by one task at a time.
 final class JMTDecoding {
     private let release: JMTRelease
     private let negative = Half.fromFloat(-1e4)

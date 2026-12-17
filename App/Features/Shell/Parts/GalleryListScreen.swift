@@ -4,8 +4,7 @@ import EhModels
 import SwiftUI
 
 /// Every list of galleries: Front Page, Popular, Watched, Toplists, History, a favourites
-/// folder, search results (`Design/designs/README.md` sections 4 and 5.3). The list part's
-/// switch point: the one place that reads `designList`.
+/// folder, search results. The list part's switch point: the one place that reads `designList`.
 ///
 /// Above the switch it owns what every list design shares, so that a change of design keeps
 /// what is loaded: the list's models, its actions model, its controls and the sheets they

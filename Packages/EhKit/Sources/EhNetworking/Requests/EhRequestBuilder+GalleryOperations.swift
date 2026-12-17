@@ -7,11 +7,11 @@ import Foundation
 extension EhRequestBuilder {
     /// - Parameter favIndex: The favorites category, 0–9.
     public func favorGallery(gid: String, token: String, favIndex: Int) -> URLRequest {
-        let url = RequestEncoding.appending([
+        let url = galleryPopupsURL.appendingQueryItems([
             RequestEncoding.item(.gid, gid),
             RequestEncoding.item(.token, token),
             RequestEncoding.item(.act, RequestQueryValue.addFavAct)
-        ], to: galleryPopupsURL)
+        ])
         return RequestEncoding.postForm(url, fields: [
             ("favcat", String(favIndex)),
             ("favnote", ""),
@@ -42,7 +42,7 @@ extension EhRequestBuilder {
     }
 
     /// Posts a comment to the gallery page. Newlines are sent as a literal `%0A`, which the
-    /// legacy form encoding escapes again to `%250A`; kept as legacy sent it.
+    /// form encoding escapes again to `%250A`; kept as the app has always sent it.
     public func commentGallery(content: String, galleryURL: URL) -> URLRequest {
         RequestEncoding.postForm(galleryURL, fields: [("commenttext_new", newlinesEscaped(content))])
     }

@@ -9,28 +9,7 @@ import Testing
 /// turns hot, and a later look at the folder.
 @MainActor
 @Suite struct PageTranslationModelStoreDeviceCheckRecoveryTests {
-    private let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
-
-    private func harness(_ stub: DeviceCheckStub) throws -> StoreHarness {
-        let harness = StoreHarness()
-        for id in defaultSet { try harness.copyIn(id) }
-        harness.deviceCheck = stub.environment()
-        return harness
-    }
-
-    private func installAndCheck(_ store: PageTranslationModelStore) async {
-        await store.refresh()
-        await store.waitUntilIdle()
-        await store.waitUntilDeviceCheckEnds()
-    }
-
-    private func hasStart(_ harness: StoreHarness) -> Bool {
-        FileManager.default.fileExists(atPath: harness.layout.deviceCheckStartURL.path(percentEncoded: false))
-    }
-
-    private func hasRecord(_ harness: StoreHarness) -> Bool {
-        FileManager.default.fileExists(atPath: harness.layout.deviceCheckURL.path(percentEncoded: false))
-    }
+    private let defaultSet = StoreSamples.defaultSet
 
     // MARK: A wake in the background
 
@@ -39,7 +18,7 @@ import Testing
     @Test func aCheckDueAfterAWakeInTheBackgroundRunsInTheForeground() async throws {
         let stub = DeviceCheckStub()
         stub.change { $0.isInForeground = false }
-        let harness = try harness(stub)
+        let harness = try stub.harness()
         harness.transport.own(session: "the.session")
         let store = harness.store
         let completed = Shared(0)
@@ -68,7 +47,7 @@ import Testing
         let stub = DeviceCheckStub()
         stub.change { $0.isInForeground = false }
         stub.runs.set([.hangs])
-        let harness = try harness(stub)
+        let harness = try stub.harness()
         harness.transport.own(session: "the.session")
         let store = harness.store
         store.handleBackgroundSessionEvents(identifier: "the.session") {}
@@ -96,15 +75,14 @@ import Testing
     @Test func aRunCutShortLosesItsMarkBeforeItsLoadEnds() async throws {
         let stub = DeviceCheckStub()
         stub.runs.set([.unwindsLate])
-        let harness = try harness(stub)
-        let store = harness.store
-        await store.refresh()
+        let harness = try stub.harness()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
         await waitUntil("the run started") { stub.isHoldingLateRun }
-        #expect(hasStart(harness))
+        #expect(harness.hasCheckStart)
 
         stub.change { $0.isInForeground = false }
-        await waitUntil("the mark is gone") { !hasStart(harness) }
+        await waitUntil("the mark is gone") { !harness.hasCheckStart }
         #expect(stub.isHoldingLateRun)
 
         stub.releaseLateRun()
@@ -118,20 +96,19 @@ import Testing
     @Test func aStoppedRunLosesItsMarkBeforeItsLoadEnds() async throws {
         let stub = DeviceCheckStub()
         stub.runs.set([.unwindsLate])
-        let harness = try harness(stub)
-        let store = harness.store
-        await store.refresh()
+        let harness = try stub.harness()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
         await waitUntil("the run started") { stub.isHoldingLateRun }
 
         let deleting = Task { await store.delete([.k2xl]) }
-        await waitUntil("the mark is gone") { !hasStart(harness) }
+        await waitUntil("the mark is gone") { !harness.hasCheckStart }
         #expect(stub.isHoldingLateRun)
 
         stub.releaseLateRun()
         await deleting.value
         #expect(store.deviceCheckActivity == nil)
-        #expect(!hasRecord(harness))
+        #expect(!harness.hasCheckRecord)
     }
 
     // MARK: Over the memory limit
@@ -142,10 +119,10 @@ import Testing
         let stub = DeviceCheckStub()
         let second = PageTranslationCheckMeasurement.sample(memory: Int64(430) * 1_048_576)
         stub.runs.set([.measures(.sample(memory: Int64(530) * 1_048_576)), .measures(second)])
-        let harness = try harness(stub)
+        let harness = try stub.harness()
         let store = harness.store
 
-        await installAndCheck(store)
+        await store.installAndCheck()
 
         #expect(store.requiredModelsState == .ready)
         #expect(stub.calls == 2)
@@ -156,10 +133,10 @@ import Testing
         let stub = DeviceCheckStub()
         let second = PageTranslationCheckMeasurement.sample(memory: Int64(510) * 1_048_576)
         stub.runs.set([.measures(.sample(memory: Int64(530) * 1_048_576)), .measures(second)])
-        let harness = try harness(stub)
+        let harness = try stub.harness()
         let store = harness.store
 
-        await installAndCheck(store)
+        await store.installAndCheck()
 
         let failure = PageTranslationCheckFailure.tooMuchMemory(
             bytes: Int64(510) * 1_048_576, limit: PageTranslationDeviceCheckLimits.memory
@@ -177,32 +154,32 @@ import Testing
     func deletingAModelOfTheResultRemovesIt(passed: Bool) async throws {
         let stub = DeviceCheckStub()
         if !passed { stub.runs.set([.fails]) }
-        let harness = try harness(stub)
+        let harness = try stub.harness()
         let store = harness.store
-        await installAndCheck(store)
+        await store.installAndCheck()
         #expect(store.deviceCheckRecord?.passed == passed)
 
         await store.delete([.cpt2])
         #expect(store.deviceCheckRecord == nil)
-        #expect(!hasRecord(harness))
+        #expect(!harness.hasCheckRecord)
 
         try harness.copyIn(.cpt2)
-        await installAndCheck(store)
+        await store.installAndCheck()
         #expect(stub.calls == 2)
         #expect(store.requiredModelsState == .ready)
     }
 
     @Test func deletingAnotherModelKeepsTheResult() async throws {
         let stub = DeviceCheckStub()
-        let harness = try harness(stub)
+        let harness = try stub.harness()
         try harness.copyIn(.v4s)
         let store = harness.store
-        await installAndCheck(store)
+        await store.installAndCheck()
 
         await store.delete([.v4s])
 
         #expect(store.deviceCheckRecord?.passed == true)
-        #expect(hasRecord(harness))
+        #expect(harness.hasCheckRecord)
         #expect(store.requiredModelsState == .ready)
         #expect(stub.calls == 1)
     }
@@ -226,9 +203,8 @@ import Testing
     @Test func theThirdRunCutShortByHeatEndsTheCheck() async throws {
         let stub = DeviceCheckStub()
         stub.runs.set([.hangs, .hangs, .hangs])
-        let harness = try harness(stub)
-        let store = harness.store
-        await store.refresh()
+        let harness = try stub.harness()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
 
         for run in 1...DeviceCheckAttempts.hotRunLimit {
@@ -244,7 +220,7 @@ import Testing
         #expect(store.requiredModelsState == .notCapable(.check([.interrupted])))
         #expect(store.deviceCheckActivity == nil)
         #expect(stub.calls == DeviceCheckAttempts.hotRunLimit)
-        #expect(!hasStart(harness))
+        #expect(!harness.hasCheckStart)
     }
 
     // MARK: A later look at the folder
@@ -254,9 +230,9 @@ import Testing
     /// own, and leaves it alone.
     @Test func aLaterReadLeavesTheMarkToItsCheck() async throws {
         let stub = DeviceCheckStub()
-        let harness = try harness(stub)
+        let harness = try stub.harness()
         let store = harness.store
-        await installAndCheck(store)
+        await store.installAndCheck()
 
         let start = PageTranslationCheckStart(
             install: DeviceCheckStub.install, modelSetKey: PageTranslationModelStore.deviceCheckKey(.default),
@@ -267,6 +243,6 @@ import Testing
 
         #expect(store.requiredModelsState == .ready)
         #expect(store.deviceCheckRecord?.passed == true)
-        #expect(hasStart(harness))
+        #expect(harness.hasCheckStart)
     }
 }

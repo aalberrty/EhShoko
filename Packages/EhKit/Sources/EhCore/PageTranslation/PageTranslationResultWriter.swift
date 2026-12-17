@@ -13,8 +13,6 @@ import Foundation
 /// Reads go through the writer rather than straight to the database: a result waiting for its
 /// batch, or in a write that has not committed, is still found, so a page is never translated
 /// twice because it came back into view within the delay.
-///
-/// The process has one writer, `\.pageTranslationResultWriter`.
 public actor PageTranslationResultWriter {
     /// How long results are collected before they are written: longer than a page takes, so a
     /// run of pages shares a transaction; short enough that little is lost if the app is killed.
@@ -104,13 +102,6 @@ public actor PageTranslationResultWriter {
         }
     }
 
-    /// Forgets a gallery's queued results and deletes its stored pages.
-    public func deleteTranslations(gid: String) {
-        pending = pending.filter { $0.key.gid != gid }
-        inFlight = inFlight.filter { $0.key.gid != gid }
-        enqueueDelete { database in try await database.deletePageTranslations(gid: gid) }
-    }
-
     /// Forgets every result not yet written and returns when no save of one is running, so a late
     /// batch cannot write rows back after the caller deletes them. Saves queued before it do not
     /// run; results added after it are written as usual.
@@ -178,16 +169,6 @@ public actor PageTranslationResultWriter {
         let unwritten = unwrittenPages(gid: gid, modelSetKey: modelSetKey)
         let stored = try await database.translatedPageIndices(gid: gid, modelSetKey: modelSetKey)
         return unwritten.isEmpty ? stored : Set(stored).union(unwritten).sorted()
-    }
-
-    /// How many pages of a gallery have a result for `modelSetKey`, including those not yet
-    /// written: one count query when nothing of the gallery is waiting.
-    public func translatedPageCount(gid: String, modelSetKey: String) async throws -> Int {
-        await waitForQueuedDeletes()
-        guard unwrittenPages(gid: gid, modelSetKey: modelSetKey).isEmpty else {
-            return try await translatedPageIndices(gid: gid, modelSetKey: modelSetKey).count
-        }
-        return try await database.pageTranslationCount(gid: gid, modelSetKey: modelSetKey)
     }
 
     // MARK: - The queue

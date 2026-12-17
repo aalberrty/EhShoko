@@ -6,7 +6,7 @@ import Testing
 
 @Suite struct PageTranslationTests {
     static let modelSet = PageTranslationModelSet.default.key
-    static let otherModelSet = PageTranslationModelSet(translator: .hyMT2).key
+    static let otherModelSet = PageTranslationModelSet(reader: .narSmall).key
 
     @Test func migrationCreatesTheTable() async throws {
         let database = try await TestDatabase.inMemory()
@@ -86,17 +86,9 @@ import Testing
         #expect(try await database.pageTranslation(gid: "1", pageIndex: 1, modelSetKey: Self.modelSet) == nil)
     }
 
-    @Test func deletesOneGalleryOrAll() async throws {
+    @Test func deletesEveryGallery() async throws {
         let database = try await TestDatabase.inMemory()
-        try await database.savePageTranslations([
-            Self.page(gid: "1", index: 1), Self.page(gid: "1", index: 2, modelSet: Self.otherModelSet),
-            Self.page(gid: "2", index: 1)
-        ])
-        try await database.deletePageTranslations(gid: "1")
-        #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.modelSet) == 0)
-        #expect(try await database.pageTranslationCount(gid: "1", modelSetKey: Self.otherModelSet) == 0)
-        #expect(try await database.pageTranslationCount(gid: "2", modelSetKey: Self.modelSet) == 1)
-
+        try await database.savePageTranslations([Self.page(gid: "1", index: 1), Self.page(gid: "2", index: 1)])
         try await database.deleteAllPageTranslations()
         #expect(try await database.rowCount("pageTranslation") == 0)
     }
@@ -107,14 +99,11 @@ import Testing
         let marker = "UNIQUE-SETTINGS-CLEAR-MARKER-4D8E"
         try await database.savePageTranslations((1...10).map { Self.page(gid: "1", index: $0, translation: marker) })
         try await database.recordOpened(SampleData.gallery("1"))
-        #expect(try HistoryTests.filesHold(marker, in: directory))
+        #expect(try !HistoryTests.filesHolding(marker, in: directory).isEmpty)
 
         try await database.deleteAllPageTranslations()
 
-        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-            let data = try Data(contentsOf: file)
-            #expect(data.range(of: Data(marker.utf8)) == nil, "\(file.lastPathComponent) still holds a page's text")
-        }
+        #expect(try HistoryTests.filesHolding(marker, in: directory) == [], "a page's text is still on disk")
         // Only the translations go.
         #expect(try await database.rowCount("gallery") == 1)
     }

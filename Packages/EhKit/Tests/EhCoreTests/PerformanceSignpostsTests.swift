@@ -39,12 +39,6 @@ struct PerformanceSignpostsTests {
         #expect(interval.isEnded)
     }
 
-    @Test func everyNameHasItsStaticName() {
-        for name in PerformanceSignposts.Name.allCases {
-            #expect("\(name.staticName)" == name.rawValue)
-        }
-    }
-
     @Test func launchEndsOnlyAfterItStarted() {
         let launch = LaunchSignposts(signposter: signposter)
         #expect(!launch.rootAppeared())

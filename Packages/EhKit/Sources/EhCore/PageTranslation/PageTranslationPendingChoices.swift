@@ -34,45 +34,30 @@ extension PageTranslationModelStore {
     /// `PendingModelChoice` says. Call it after `refresh()`, so the states are those of the
     /// folder as it is.
     public func applyPendingChoices(in settings: SettingsStore) {
-        if let pending = settings.pageTranslationPendingDetector {
-            let current = resolvedDetector ?? settings.pageTranslationDetector
-            switch PendingModelChoice.verdict(isCurrent: pending == current, state: state(of: pending.artifact)) {
-            case .apply:
-                settings.pageTranslationPendingDetector = nil
-                settings.pageTranslationDetector = pending
-            case .forget: settings.pageTranslationPendingDetector = nil
-            case .wait: break
-            }
+        settle(\.pageTranslationPendingDetector, \.pageTranslationDetector, in: settings, current: resolvedDetector) {
+            $0.artifact
         }
-        if let pending = settings.pageTranslationPendingReader {
-            let current = resolvedReader ?? settings.pageTranslationReader
-            switch PendingModelChoice.verdict(isCurrent: pending == current, state: state(of: pending.artifact)) {
-            case .apply:
-                settings.pageTranslationPendingReader = nil
-                settings.pageTranslationReader = pending
-            case .forget: settings.pageTranslationPendingReader = nil
-            case .wait: break
-            }
+        settle(\.pageTranslationPendingReader, \.pageTranslationReader, in: settings, current: resolvedReader) {
+            $0.artifact
         }
-        if let pending = settings.pageTranslationPendingTranslator {
-            let current = resolvedTranslator ?? settings.pageTranslationTranslator
-            switch PendingModelChoice.verdict(isCurrent: pending == current, state: state(of: pending.artifact)) {
-            case .apply:
-                settings.pageTranslationPendingTranslator = nil
-                settings.pageTranslationTranslator = pending
-            case .forget: settings.pageTranslationPendingTranslator = nil
-            case .wait: break
-            }
+        settle(\.pageTranslationPendingTranslator, \.pageTranslationTranslator, in: settings, current: resolvedTranslator) {
+            $0.artifact
         }
-        if let pending = settings.pageTranslationPendingRepaint {
-            let state = pending.artifact.map(state(of:))
-            switch PendingModelChoice.verdict(isCurrent: pending == resolvedRepaint, state: state) {
-            case .apply:
-                settings.pageTranslationPendingRepaint = nil
-                settings.pageTranslationRepaint = pending
-            case .forget: settings.pageTranslationPendingRepaint = nil
-            case .wait: break
-            }
+        settle(\.pageTranslationPendingRepaint, \.pageTranslationRepaint, in: settings, current: resolvedRepaint) {
+            $0.artifact
         }
+    }
+
+    private func settle<Choice: Equatable>(
+        _ pending: WritableKeyPath<Setting, Choice?>,
+        _ chosen: WritableKeyPath<Setting, Choice>,
+        in settings: SettingsStore, current: @autoclosure () -> Choice?, artifact: (Choice) -> ModelArtifactID?
+    ) {
+        guard let choice = settings[dynamicMember: pending] else { return }
+        let isCurrent = choice == current() ?? settings[dynamicMember: chosen]
+        let verdict = PendingModelChoice.verdict(isCurrent: isCurrent, state: artifact(choice).map(state(of:)))
+        guard verdict != .wait else { return }
+        settings[dynamicMember: pending] = nil
+        if verdict == .apply { settings[dynamicMember: chosen] = choice }
     }
 }

@@ -99,9 +99,9 @@ extension PageTranslationModelStore {
     /// Puts every file of `artifact` in place, checked: downloaded where a source offers
     /// it, and otherwise, where the catalog has a plan, its package built on the device.
     ///
-    /// A store comes first, so whoever has the package in a private store gets it there as
-    /// before. The package is built only when there is no such store, or when the store
-    /// answers that it does not have the file.
+    /// A store comes first, so whoever has the package in a private store gets it there. The
+    /// package is built only when there is no such store, or when the store answers that it
+    /// does not have the file.
     private func fetchOrBuild(_ artifact: ModelArtifact, from configuration: ModelSourceConfiguration) async throws {
         let id = artifact.id
         if configuration.offers(artifact), !storesWithout.contains(id) {
@@ -193,32 +193,6 @@ extension PageTranslationModelStore {
     public func resume() {
         guard isPaused else { return }
         download([])
-    }
-
-    /// Stops every download and deletes what they left. Installed models stay.
-    public func cancelDownloads() {
-        let ids = catalog.artifacts.map(\.id).filter {
-            switch state(of: $0) {
-            case .waiting, .downloading, .paused: true
-            default: intent.artifacts.contains($0)
-            }
-        }
-        isPaused = false
-        intent = ModelDownloadIntent()
-        writeIntent()
-        for id in ids {
-            stop(id)
-            guard let artifact = catalog.artifact(id) else { continue }
-            run(for: id) { store in
-                guard store.records[id] == nil else { return }
-                await store.installer.discardPartialDownloads(of: artifact)
-                // A store is asked first again the next time.
-                store.storesWithout.remove(id)
-                let survey = await store.installer.survey(artifact)
-                store.bytesOnDisk[id] = survey.fetchedBytes(built: store.isBuiltOnDevice(id))
-                store.states[id] = .missing
-            }
-        }
     }
 
     // MARK: Deleting

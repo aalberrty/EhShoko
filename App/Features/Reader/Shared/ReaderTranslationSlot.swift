@@ -1,9 +1,7 @@
 import EhFeatures
 import SwiftUI
 
-/// Where a design keeps a translation control: Shelf's Translate button and state capsule,
-/// Wall's leading circle, three-way pill and toast, Ledger's two buttons and its translation
-/// group (`shelf.md`, `wall.md`, `ledger.md`, section 5).
+/// Where a design keeps a translation control.
 ///
 /// While the model reports `.unavailable` (a gallery in another language) the slot puts
 /// nothing in the hierarchy: the content is not even created, and takes no room. This is the
@@ -39,7 +37,6 @@ struct ReaderTranslationSlot<Content: View>: View {
     }
 }
 
-/// How a translation control is dimmed while this device cannot translate pages.
 enum ReaderTranslationDimming {
     static let opacity = 0.4
 

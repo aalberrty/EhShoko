@@ -22,12 +22,9 @@ import Testing
     }
 
     @Test func aNewPageIsFoundReadTranslatedDrawnAndKept() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened()
 
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        try await service.translate(session, page: 1)
 
         let overlay = PageTranslationOverlay(patchFile: world.patchFile(of: 1), variant: "k2xl768.cpt2.jmt1.t1.fill.r1")
         #expect(session.events.statuses(of: 1) == [.loadingModels, .translating, .translated(overlay)])
@@ -51,10 +48,7 @@ import Testing
     }
 
     @Test func aPageWithNothingToTranslateIsDoneWithoutDrawing() async throws {
-        let world = try await TranslationWorld()
-        world.set { $0.pagesWithoutText = [1] }
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.pagesWithoutText = [1] }
 
         await service.show(session, onScreen: [1])
         try await eventually("page 1 to be done") { session.events.status(of: 1) == .nothingToDraw }
@@ -70,9 +64,7 @@ import Testing
     @Test func aStoredPageWithItsPatchFileIsShownWithNoModelNoFetchAndNoDrawing() async throws {
         let world = try await TranslationWorld()
         await world.writer.add(TranslationWorld.storedPage(1))
-        let patch = Patch(rect: PixelRect(x: 1, y: 1, width: 2, height: 2), pixels: Data(repeating: 255, count: 16))
-        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        _ = try await PatchFile.write([patch], imageWidth: 41, imageHeight: 64, colorSpace: space, to: world.patchFile(of: 1))
+        try await world.writePatchFile(of: 1)
         let service = world.service()
         let session = await service.open()
 
@@ -172,9 +164,7 @@ import Testing
     // MARK: Without models
 
     @Test func withoutAModelSetEveryPageFails() async throws {
-        let world = try await TranslationWorld(setup: nil)
-        let service = world.service()
-        let session = await service.open()
+        let (world, service, session) = try await TranslationWorld.opened { $0.setup = nil }
 
         await service.show(session, onScreen: [1])
 

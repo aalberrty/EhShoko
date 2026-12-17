@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Five stars showing a 0–5 rating in half-star steps (legacy `RatingView`).
+/// Five stars showing a 0–5 rating in half-star steps.
 ///
 /// Size comes from the environment's font. Where that font is one of the text styles (the
 /// common case: `.caption`, `.footnote`, `.body`, …), the stars are one image (`StarStrip`),
@@ -97,7 +97,7 @@ struct RatingStars: View {
         .caption2: .caption2,
     ]
 
-    /// Rounds to the nearest half like legacy `Float.halfRounded` (x.25 rounds up to x.5).
+    /// Rounds to the nearest half (x.25 rounds up to x.5).
     static func halfRounded(_ value: Double) -> Double {
         guard value.isFinite else { return 0 }
         return min(max((value * 2).rounded() / 2, 0), 5)
@@ -113,48 +113,4 @@ struct RatingStars: View {
     static func accessibilityValue(for rating: Double) -> String {
         rating.formatted(.number.precision(.fractionLength(0...1))) + "/5"
     }
-}
-
-/// A rating as one star and its value, "★ 4.72" (Wall's captions, Ledger's metadata line): the
-/// star in the look's rating colour, the value in the surrounding style and font, with
-/// monospaced digits. One `Text`, so it joins a line of text without a layout of its own.
-struct RatingFigure: View {
-    private let rating: Double
-    private let fractionDigits: Int
-    @Environment(\.look) private var look
-
-    /// `fractionDigits` 2 gives "4.72"; Wall's medium caption shows 1, "4.7".
-    init(rating: Double, fractionDigits: Int = 2) {
-        self.rating = rating
-        self.fractionDigits = fractionDigits
-    }
-
-    var body: some View {
-        let star = Text(Image(systemName: "star.fill")).foregroundStyle(look.rating)
-        let value = rating.formatted(.number.precision(.fractionLength(fractionDigits)))
-        Text("\(star) \(value)")
-            .monospacedDigit()
-            .accessibilityLabel(L10n.Localizable.GalleryInfosView.Title.averageRating)
-            .accessibilityValue(RatingStars.accessibilityValue(for: rating))
-    }
-}
-
-private struct RatingStarsPreview: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
-            ForEach(Array(stride(from: 0.0, through: 5.0, by: 0.5)), id: \.self) { rating in
-                HStack {
-                    RatingStars(rating: rating).foregroundStyle(.yellow)
-                    Text(rating, format: .number).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            RatingStars(rating: 3.74).font(.caption).foregroundStyle(.primary)
-            RatingStars(rating: 4.72, tint: .look).font(.caption)
-            RatingFigure(rating: 4.72).font(.caption)
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { RatingStarsPreview() }
 }

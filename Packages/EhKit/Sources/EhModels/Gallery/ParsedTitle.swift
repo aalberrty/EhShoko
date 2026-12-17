@@ -44,6 +44,14 @@ public struct ParsedTitle: Hashable, Sendable {
         self.flags = flags
         self.isParsed = isParsed
     }
+
+    /// The circle and the artists' names, written together as `joined` has it; the one there is
+    /// when the title names only one of them, and `nil` when it names neither.
+    public func credit(joining joined: (_ circle: String, _ artists: String) -> String) -> String? {
+        guard !artists.isEmpty else { return circle }
+        let names = artists.joined(separator: ", ")
+        return circle.map { joined($0, names) } ?? names
+    }
 }
 
 /// Parses gallery titles into `ParsedTitle`. Pure and allocation-light: list pages run it once

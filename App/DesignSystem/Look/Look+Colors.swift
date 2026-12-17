@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-// The colour tokens of `Design/designs/README.md` section 7. Each look's table is built once;
-// a token read is a `switch` over the look and a stored property.
+// The colour tokens. Each look's table is built once; a token read is a `switch` over the look
+// and a stored property.
 
 nonisolated extension Look {
     /// The screen's ground.
@@ -33,7 +33,6 @@ nonisolated extension Look {
     })
 
     /// The same tokens for UIKit (window tints, `UISearchTextField`).
-    var uiBackground: UIColor { palette.background.ui }
     var uiLabel: UIColor { palette.label.ui }
     var uiSecondaryLabel: UIColor { palette.secondaryLabel.ui }
     var uiDefaultAccent: UIColor { palette.defaultAccent.ui }

@@ -92,7 +92,6 @@ struct ShelfRowTagLine: View {
 }
 
 nonisolated private enum ShelfRowColors {
-    /// Text on a watched tag's light colour.
     static let onLight = Color.black.opacity(0.72)
 }
 

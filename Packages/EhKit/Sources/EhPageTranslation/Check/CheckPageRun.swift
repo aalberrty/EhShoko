@@ -36,12 +36,11 @@ public struct CheckPageRun: Sendable, Equatable {
             items: page.items, blocks: blocks, patches: drawing.patches.map(\.rect.cgRect),
             maximumEditDistance: maximumEditDistance
         )
-        let timings = text.timings
+        let timings = text.timings, second = Duration.seconds(1)
+        let detection = timings.detection.preparation + timings.detection.network + timings.detection.afterNetwork
         let times = CheckPageTimes(
-            total: total.seconds,
-            detection: (timings.detection.preparation + timings.detection.network + timings.detection.afterNetwork).seconds,
-            reading: timings.reading.seconds, translating: timings.translating.seconds,
-            drawing: drawing.timings.total.seconds
+            total: total / second, detection: detection / second, reading: timings.reading / second,
+            translating: timings.translating / second, drawing: drawing.timings.total / second
         )
         return CheckPageRun(grade: grade, times: times)
     }
@@ -56,14 +55,6 @@ public struct CheckPageTimes: Sendable, Hashable, Codable {
     public var translating: Double
     /// Erasing, repainting and lettering.
     public var drawing: Double
-
-    public init(total: Double, detection: Double, reading: Double, translating: Double, drawing: Double) {
-        self.total = total
-        self.detection = detection
-        self.reading = reading
-        self.translating = translating
-        self.drawing = drawing
-    }
 }
 
 /// Passes lines to a translator and keeps those it gave nothing for, giving their source back
@@ -95,13 +86,5 @@ final class CheckPageTranslator: PageTranslator {
 
     func finishLoading() async throws {
         try await wrapped.finishLoading()
-    }
-}
-
-extension Duration {
-    /// The duration in seconds, as a number.
-    var seconds: Double {
-        let parts = components
-        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
     }
 }

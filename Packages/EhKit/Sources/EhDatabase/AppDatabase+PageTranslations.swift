@@ -68,13 +68,6 @@ extension AppDatabase {
         }
     }
 
-    /// Deletes every stored page of one gallery, for every model set.
-    public func deletePageTranslations(gid: String) async throws {
-        try await writer.write { db in
-            try db.execute(sql: "DELETE FROM \(Schema.pageTranslation) WHERE gid = ?", arguments: [gid])
-        }
-    }
-
     /// Deletes every stored page of every gallery, leaving no trace of their text in the
     /// database's files, as Clear History does.
     public func deleteAllPageTranslations() async throws {

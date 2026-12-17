@@ -4,7 +4,7 @@ import SwiftUI
 /// How the search surface is shown, which is all a search design learns about where it is.
 nonisolated enum SearchSurfacePresentation: Sendable {
     /// The Search tab's root under `tabs`: nothing to close, and the field is not focused when
-    /// the tab is chosen (`spikes/S3.md`).
+    /// the tab is chosen.
     case tab
     /// Over the screen under `command`, opened from the bar's field: focused at once, closed
     /// by the design's Close or Cancel, by a search, or by the accessibility escape.
@@ -26,9 +26,9 @@ extension EnvironmentValues {
     @Entry var searchSurfacePresentation = SearchSurfacePresentation.tab
 }
 
-/// The search surface over the `command` stack (`spikes/S6.md` section 6): an overlay on the
-/// stack's host, placed outside the host's `ignoresSafeArea(.keyboard)`, so the field bar
-/// rides on the keyboard as it does under `tabs`.
+/// The search surface over the `command` stack: an overlay on the stack's host, placed outside
+/// the host's `ignoresSafeArea(.keyboard)`, so the field bar rides on the keyboard as it does
+/// under `tabs`.
 ///
 /// The surface is the root of a navigation stack of its own, as it is the root of the Search
 /// tab's stack under `tabs`, so a design has the same top bar under both bars. Nothing is
@@ -38,8 +38,6 @@ struct SearchSurfaceOverlay: View {
     let scope: SearchScope
     let router: StackRouter
     let close: @MainActor @Sendable () -> Void
-
-    @Environment(\.look) private var look
 
     var body: some View {
         NavigationStack {

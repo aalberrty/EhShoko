@@ -11,7 +11,7 @@ public nonisolated struct GalleryTitles: Equatable, Sendable {
     public let japaneseTitle: String?
     public let parsedJapaneseTitle: ParsedTitle?
 
-    /// Parses both titles. An empty Japanese title counts as none.
+    /// An empty Japanese title counts as none.
     public init(title: String, japaneseTitle: String? = nil) {
         let japanese = japaneseTitle.flatMap { $0.isEmpty ? nil : $0 }
         self.title = title
@@ -20,14 +20,13 @@ public nonisolated struct GalleryTitles: Equatable, Sendable {
         parsedJapaneseTitle = japanese.map(TitleParser.parse)
     }
 
-    /// The titles of `detail`, parsed away from the caller's actor.
     @concurrent
     static func make(for detail: GalleryDetail) async -> GalleryTitles {
         GalleryTitles(title: detail.title, japaneseTitle: detail.jpnTitle)
     }
 
-    /// What a page shows: the Japanese title when `prefersJapanese` and there is one,
-    /// otherwise the title. Picks among parsed values; nothing is parsed here.
+    /// The Japanese title when `prefersJapanese` and there is one, otherwise the title.
+    /// Picks among parsed values; nothing is parsed here.
     public func shown(prefersJapanese: Bool) -> ShownGalleryTitle {
         if prefersJapanese, let japaneseTitle, let parsedJapaneseTitle {
             return ShownGalleryTitle(full: japaneseTitle, parsed: parsedJapaneseTitle, counterpart: title)
@@ -43,7 +42,6 @@ public nonisolated struct GalleryTitles: Equatable, Sendable {
 
 /// The title a page shows, parsed, and the one it does not.
 public nonisolated struct ShownGalleryTitle: Equatable, Sendable {
-    /// The shown title in full.
     public let full: String
     public let parsed: ParsedTitle
     /// What a page writes beneath the parsed title so that nothing is lost: the other title in

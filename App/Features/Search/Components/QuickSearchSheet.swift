@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Saved search keywords, presented as a sheet (legacy `QuickSearchView`), on the look's
+/// Saved search keywords, presented as a sheet, on the look's
 /// tokens: its surface as the ground, its raised colour for the rows, the words in its face for
 /// search syntax. The sheet is the system's: no `presentationBackground`, no glass in the rows.
 ///
@@ -195,11 +195,5 @@ private struct QuickSearchWordForm: View {
         case .newWord: L10n.Localizable.QuickSearchView.Title.newWord
         case .editWord: L10n.Localizable.QuickSearchView.Title.editWord
         }
-    }
-}
-
-#Preview {
-    Color.clear.sheet(isPresented: .constant(true)) {
-        QuickSearchSheet { _ in }
     }
 }

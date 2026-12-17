@@ -56,7 +56,7 @@ import Testing
 
         // The stored link saves the preview-page request.
         model.pagesNeeded([3])
-        await readerEventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
+        await eventually { model.pageState(at: 3) == .image(harness.site.image(3)) }
         #expect(harness.site.started == ["page:3"])
     }
 
@@ -100,7 +100,7 @@ import Testing
 
         model.pagesNeeded([25])
 
-        await readerEventually { model.pageState(at: 25) == .image(harness.site.image(25)) }
+        await eventually { model.pageState(at: 25) == .image(harness.site.image(25)) }
         #expect(harness.site.started == ["links:1", "page:25"])
     }
 
@@ -158,7 +158,7 @@ import Testing
         let model = await harness.startedModel()
 
         model.pagesNeeded([1, 2, 3])
-        await readerEventually { (1...3).allSatisfy { model.pageState(at: $0) == .image(harness.site.image($0)) } }
+        await eventually { (1...3).allSatisfy { model.pageState(at: $0) == .image(harness.site.image($0)) } }
 
         #expect(Set(harness.engineLog) == ["reload:1", "reload:2", "reload:3"])
         #expect(harness.site.started.first == "links:0")
@@ -184,7 +184,7 @@ import Testing
         let model = await harness.startedModel(initialPage: 20)
 
         model.pagesNeeded([20, 21])
-        await readerEventually { model.pageState(at: 3) != .pending }
+        await eventually { model.pageState(at: 3) != .pending }
 
         #expect(model.pageState(at: 20) == .image(harness.site.mpvImage(20)))
         #expect(model.pageState(at: 21) == .image(harness.site.mpvImage(21)))
@@ -193,7 +193,7 @@ import Testing
         await harness.flushWrites(of: model)
         let stored = try await harness.storedPages()
         // Everything the preview page listed is kept, and the images of the pages asked for
-        // and of the three legacy fetched eagerly.
+        // and of the three fetched eagerly.
         #expect(Set(stored.keys) == Set(1...40))
         #expect(Set(stored.values.filter { $0.imageURL != nil }.map(\.index)) == [1, 2, 3, 20, 21])
         #expect(stored[20]?.imageURL == harness.site.mpvImage(20))
@@ -207,7 +207,7 @@ import Testing
         let requests = harness.site.started.count
         let reopened = await harness.startedModel(initialPage: 45)
         reopened.pagesNeeded([45])
-        await readerEventually { reopened.pageState(at: 45) == .image(harness.site.mpvImage(45)) }
+        await eventually { reopened.pageState(at: 45) == .image(harness.site.mpvImage(45)) }
         #expect(Array(harness.site.started.dropFirst(requests).prefix(2)) == ["mpv", "dispatch:45"])
         #expect(harness.site.count(of: "links:1") == 0)
     }
@@ -217,11 +217,11 @@ import Testing
         let model = await harness.startedModel()
         harness.site.hold("links:0")
         model.pagesNeeded([1, 2])
-        await readerEventually { harness.site.inFlight == ["links:0"] }
+        await eventually { harness.site.inFlight == ["links:0"] }
 
         model.pagesNoLongerNeeded([1, 2])
 
-        await readerEventually { harness.site.cancelled == ["links:0"] }
+        await eventually { harness.site.cancelled == ["links:0"] }
         #expect(harness.engineLog.isEmpty)
     }
 
@@ -236,7 +236,7 @@ import Testing
         model.pagesNeeded(Array(1...30))
         model.currentPageDidChange(20)
 
-        await readerEventually { harness.site.inFlight.count == 4 }
+        await eventually { harness.site.inFlight.count == 4 }
         await readerSettle()
 
         #expect(harness.site.inFlight == ["page:20", "page:21", "page:19", "page:22"])
@@ -249,7 +249,7 @@ import Testing
         let model = await harness.startedModel()
         harness.site.fail("page:2")
         model.pagesNeeded([1, 2])
-        await readerEventually {
+        await eventually {
             model.pageState(at: 2) == .failed && model.pageState(at: 1) == .image(harness.site.image(1))
         }
         harness.clearEngineLog()
@@ -257,7 +257,7 @@ import Testing
         model.retry(page: 2)
 
         #expect(model.pageState(at: 2) == .pending)
-        await readerEventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
+        await eventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
         // Once for the spinner, once for the image.
         #expect(harness.engineLog == ["reload:2", "reload:2"])
         #expect(!harness.site.started.contains("reload:2"))
@@ -267,7 +267,7 @@ import Testing
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel()
         model.pagesNeeded([2])
-        await readerEventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
+        await eventually { model.pageState(at: 2) == .image(harness.site.image(2)) }
 
         model.imageDidFail(page: 2)
         // The URL is from this session, so it stays until the user asks.
@@ -278,7 +278,7 @@ import Testing
         model.retry(page: 2)
 
         #expect(model.pageState(at: 2) == .pending)
-        await readerEventually { model.pageState(at: 2) == .image(harness.site.reloadedImage(2)) }
+        await eventually { model.pageState(at: 2) == .image(harness.site.reloadedImage(2)) }
         #expect(Array(harness.site.started.suffix(2)) == ["page:2", "reload:2"])
         await harness.flushWrites(of: model)
         #expect(try await harness.storedPages()[2]?.imageURL == harness.site.reloadedImage(2))
@@ -297,7 +297,7 @@ import Testing
         model.imageDidFail(page: 4)
 
         #expect(model.pageState(at: 4) == .pending)
-        await readerEventually { model.pageState(at: 4) == .image(harness.site.image(4)) }
+        await eventually { model.pageState(at: 4) == .image(harness.site.image(4)) }
         // The viewer page again, not another image server.
         #expect(harness.site.started == ["page:4"])
         #expect(harness.engineLog == ["reload:4", "reload:4"])
@@ -328,7 +328,7 @@ import Testing
         #expect(harness.site.started.isEmpty)
 
         model.pagesNeeded([4])
-        await readerEventually { model.pageState(at: 4) == .image(harness.site.image(4)) }
+        await eventually { model.pageState(at: 4) == .image(harness.site.image(4)) }
         #expect(harness.site.started == ["page:4"])
     }
 
@@ -353,12 +353,12 @@ import Testing
         let model = await harness.startedModel()
         harness.site.hold("links:0")
         model.pagesNeeded([1, 2])
-        await readerEventually { harness.site.inFlight == ["links:0"] }
+        await eventually { harness.site.inFlight == ["links:0"] }
 
         model.close()
         model.close()
 
-        await readerEventually { harness.site.cancelled == ["links:0"] }
+        await eventually { harness.site.cancelled == ["links:0"] }
         harness.site.release("links:0")
         await readerSettle()
         #expect(model.pageState(at: 1) == .pending)
@@ -459,7 +459,7 @@ import Testing
         let harness = try ReaderModelHarness()
         let model = await harness.startedModel()
         model.pagesNeeded([1])
-        await readerEventually { model.pageState(at: 1) == .image(harness.site.image(1)) }
+        await eventually { model.pageState(at: 1) == .image(harness.site.image(1)) }
         model.imageDidLoad(page: 1, pixelSize: CGSize(width: 700, height: 1000))
         model.currentPageDidChange(9)
 

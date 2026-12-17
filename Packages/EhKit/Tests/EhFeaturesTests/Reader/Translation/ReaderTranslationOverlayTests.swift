@@ -1,3 +1,4 @@
+import CoreGraphics
 import EhCore
 @testable import EhFeatures
 import Testing
@@ -8,13 +9,9 @@ import Testing
 @Suite struct ReaderTranslationOverlayTests {
     /// A reader at page 5 with Translate on, page 5 translated, and the log cleared.
     private func translatedModel(_ harness: ReaderTranslationHarness) async throws -> ReaderModel {
-        try await harness.models.installDefaultSet()
-        try await harness.storeImageURLs()
-        let model = await harness.openedModel(initialPage: 5)
-        model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        let model = try await harness.translatingModel(initialPage: 5)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translation.status == .translated }
+        await eventually { model.translation.status == .translated }
         harness.clearLog()
         return model
     }
@@ -23,7 +20,7 @@ import Testing
         let harness = try ReaderTranslationHarness()
         let model = try await translatedModel(harness)
         harness.service.yield(6, .translated(ReaderTranslationHarness.overlay(6)))
-        await readerEventually { model.translationOverlay(at: 6) != nil }
+        await eventually { model.translationOverlay(at: 6) != nil }
         harness.clearLog()
 
         model.toggleTranslation()
@@ -35,10 +32,43 @@ import Testing
         // On again: the same overlays, at once, before the service says anything.
         harness.clearLog()
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         #expect(model.translationOverlay(at: 5) == ReaderTranslationHarness.overlay(5))
         #expect(model.translationOverlay(at: 6) == ReaderTranslationHarness.overlay(6))
         #expect(harness.log == ["display:translated", "translation:5", "translation:6"])
+    }
+
+    /// The balloons show while the notes are painted over, and the page is still "Translating".
+    /// They are in memory, not in a file, so a page that is left gives them up.
+    @Test func aPagesBalloonsShowBeforeItIsDone() async throws {
+        let harness = try ReaderTranslationHarness()
+        let model = try await harness.translatingModel(initialPage: 5)
+        var balloons = ReaderTranslationHarness.overlay(5)
+        balloons.drawn = PageTranslationPatches(pageSize: CGSize(width: 10, height: 10), patches: [])
+        harness.clearLog()
+
+        harness.service.yield(5, .translating, drawn: balloons)
+        await eventually { model.translationOverlay(at: 5) == balloons }
+        #expect(model.translation.status == .translating(page: 5))
+        harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
+        await eventually { model.translation.status == .translated }
+        #expect(model.translationOverlay(at: 5) == ReaderTranslationHarness.overlay(5))
+        #expect(harness.log == ["translation:5", "translation:5"])
+
+        harness.service.yield(6, .translating, drawn: balloons)
+        await eventually { model.translationOverlay(at: 6) == balloons }
+        harness.clearLog()
+        model.currentPageDidChange(10)
+        #expect(model.translationOverlay(at: 6) == nil)
+        #expect(model.translationOverlay(at: 5) != nil)
+        // The view page 6 may still have lets its balloons go.
+        #expect(harness.log.contains("translation:6"))
+
+        // A drawing of page 6 that was under way when it left is not kept.
+        harness.service.yield(6, .translating, drawn: balloons)
+        harness.service.yield(10, .translating, drawn: balloons)
+        await eventually { model.translationOverlay(at: 10) == balloons }
+        #expect(model.translationOverlay(at: 6) == nil)
     }
 
     @Test func holdingTheOriginalKeepsTheOverlays() async throws {
@@ -66,7 +96,7 @@ import Testing
         #expect(harness.log.isEmpty)
 
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         #expect(model.translationOverlay(at: 6) == ReaderTranslationHarness.overlay(6))
         #expect(harness.log.contains("translation:6"))
     }
@@ -81,7 +111,7 @@ import Testing
         #expect(model.translationOverlay(at: 5) == nil)
         harness.service.yield(5, .translating)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translationOverlay(at: 5) != nil }
+        await eventually { model.translationOverlay(at: 5) != nil }
         #expect(model.translation.status == .translated)
 
         // The drawing again cannot be shown either: not drawn again by itself, and the page
@@ -103,7 +133,7 @@ import Testing
         #expect(harness.service.retries == [5, 5])
         #expect(model.translation.status == .translating(page: 5))
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translation.status == .translated }
+        await eventually { model.translation.status == .translated }
         // A third failure is marked failed again, still without a retry of its own.
         model.translationOverlayDidFail(page: 5)
         #expect(harness.service.retries == [5, 5])
@@ -115,18 +145,18 @@ import Testing
         let model = try await translatedModel(harness)
         model.translationOverlayDidFail(page: 5)
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translationOverlay(at: 5) != nil }
+        await eventually { model.translationOverlay(at: 5) != nil }
         model.translationOverlayDidFail(page: 5)
         #expect(model.translation.status == .failed(page: 5))
 
         model.toggleTranslation()
         #expect(model.translation.status == nil)
         model.toggleTranslation()
-        await readerEventually { model.translation.isOn }
+        await eventually { model.translation.isOn }
         // The service still has the page; its file is given once more, and its failure is
         // marked at once, not drawn again in a circle.
         harness.service.yield(5, .translated(ReaderTranslationHarness.overlay(5)))
-        await readerEventually { model.translationOverlay(at: 5) != nil }
+        await eventually { model.translationOverlay(at: 5) != nil }
         #expect(model.translation.status == .translated)
         model.translationOverlayDidFail(page: 5)
         #expect(harness.service.retries == [5])

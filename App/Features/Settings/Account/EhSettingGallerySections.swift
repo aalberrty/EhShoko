@@ -1,24 +1,7 @@
 import EhModels
 import SwiftUI
 
-// Viewport Override through Multi-Page Viewer: the gallery and viewer pages.
-
-struct ViewportSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: Float
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.viewportOverride,
-            description: L10n.Localizable.EhSettingView.Description.virtualWidth
-        ) {
-            ValueSlider(
-                title: L10n.Localizable.EhSettingView.Title.virtualWidth,
-                value: editor.binding(\.viewportVirtualWidth, value), range: 0...9999, unit: "px"
-            )
-        }
-    }
-}
+// The gallery and viewer pages: the sections of more than one setting.
 
 struct CommentsSection: View, Equatable {
     let editor: EhSettingEditor
@@ -29,50 +12,17 @@ struct CommentsSection: View, Equatable {
         EhSettingSection(title: L10n.Localizable.EhSettingView.Section.Title.galleryComments) {
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.commentsSortOrder,
-                selection: editor.binding(\.commentsSortOrder, order),
-                options: EhSetting.CommentsSortOrder.allCases, name: \.localizedName
+                selection: editor.binding(\.commentsSortOrder, order), name: \.localizedName
             )
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.commentsVotesShowTiming,
-                selection: editor.binding(\.commentVotesShowTiming, timing),
-                options: EhSetting.CommentVotesShowTiming.allCases, name: \.localizedName
+                selection: editor.binding(\.commentVotesShowTiming, timing), name: \.localizedName
             )
         }
     }
 }
 
-struct TagsSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: EhSetting.TagsSortOrder
-
-    var body: some View {
-        EhSettingSection(title: L10n.Localizable.EhSettingView.Section.Title.galleryTags) {
-            OptionPicker(
-                title: L10n.Localizable.EhSettingView.Title.tagsSortOrder,
-                selection: editor.binding(\.tagsSortOrder, value),
-                options: EhSetting.TagsSortOrder.allCases, name: \.localizedName
-            )
-        }
-    }
-}
-
-struct PageLabelingSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: EhSetting.GalleryPageNumbering
-
-    var body: some View {
-        EhSettingSection(title: L10n.Localizable.EhSettingView.Section.Title.galleryPageThumbnailLabeling) {
-            OptionPicker(
-                title: L10n.Localizable.EhSettingView.Title.showLabelBelowGalleryThumbnails,
-                selection: editor.binding(\.galleryPageNumbering, value),
-                options: EhSetting.GalleryPageNumbering.allCases, name: \.localizedName
-            )
-        }
-    }
-}
-
-/// Only shown when the page offers the multi-page viewer (legacy showed it when all three
-/// options were present).
+/// Only shown when the page offers the multi-page viewer.
 struct MultiPageViewerSection: View, Equatable {
     let editor: EhSettingEditor
     let isOn: Bool?
@@ -86,8 +36,7 @@ struct MultiPageViewerSection: View, Equatable {
             EhSettingSection(title: L10n.Localizable.EhSettingView.Section.Title.multiPageViewer) {
                 Toggle(L10n.Localizable.EhSettingView.Title.useMultiPageViewer, isOn: isOn)
                 OptionPicker(
-                    title: L10n.Localizable.EhSettingView.Title.displayStyle, selection: style,
-                    options: EhSetting.MultiplePageViewerStyle.allCases, name: \.localizedName
+                    title: L10n.Localizable.EhSettingView.Title.displayStyle, selection: style, name: \.localizedName
                 )
                 Toggle(L10n.Localizable.EhSettingView.Title.showThumbnailPane, isOn: showsPane)
             }

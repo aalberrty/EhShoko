@@ -14,12 +14,7 @@ import Testing
     /// Page 1 stored with the switch off, its text and its patch file.
     static func storeWithTheSwitchOff(_ world: TranslationWorld) async throws {
         await world.writer.add(TranslationWorld.storedPage(1))
-        let patch = Patch(rect: PixelRect(x: 1, y: 1, width: 2, height: 2), pixels: Data(repeating: 255, count: 16))
-        _ = try await PatchFile.write(
-            [patch], imageWidth: TranslationWorld.width(of: 1), imageHeight: TranslationWorld.height,
-            colorSpace: CGColorSpaceCreateDeviceRGB(),
-            to: world.patchFile(of: 1, variant: TranslationWorld.setup().variant)
-        )
+        try await world.writePatchFile(of: 1, variant: TranslationWorld.setup().variant)
     }
 
     @Test func aPageStoredWithTheSwitchOffIsTranslatedAgainWithItOn() async throws {
@@ -63,11 +58,8 @@ import Testing
     /// are translated again under the new rule. The page on screen keeps its old drawing
     /// until the new one is ready.
     @Test func aChangeWhileAReaderIsOpenIsTakenOnItsNextWindow() async throws {
-        let world = try await TranslationWorld()
-        let service = world.service()
-        let session = await service.open()
-        await service.show(session, onScreen: [1])
-        try await eventually("page 1 to be translated") { session.events.isTranslated(1) }
+        let (world, service, session) = try await TranslationWorld.opened()
+        try await service.translate(session, page: 1)
 
         world.set { $0.setup = TranslationWorld.setup(Self.on) }
         await service.show(session, onScreen: [1], ahead: [2])

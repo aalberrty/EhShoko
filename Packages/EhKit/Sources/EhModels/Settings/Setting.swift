@@ -27,7 +27,6 @@ public struct Setting: Sendable, Equatable {
     // Appearance
     public var preferredColorScheme: PreferredColorScheme = .automatic
     public var accentColor: RGBColor = .systemBlue
-    public var appIconType: AppIconType = .default
     public var showsTagsInList = false
     public var listTagsNumberMaximum = 0
     public var displaysJapaneseTitle = true
@@ -62,7 +61,6 @@ public struct Setting: Sendable, Equatable {
     public var lastFavoriteFolder = 0
     /// The list Ledger's first screen reopens at launch; `nil` for its Index.
     public var lastPlace: GalleryListKind?
-    /// Whether the offer after install was shown.
     public var experienceOfferShown = false
 
     // Page translation. There is no switch: Translate is pressed in each reader.
@@ -76,23 +74,14 @@ public struct Setting: Sendable, Equatable {
     /// The address of the private store the app's own model files come from; empty until
     /// the user enters one. Its access token is kept in the Keychain, not here.
     public var pageTranslationSourceAddress = ""
-    /// A model of each kind the user chose while it was not installed: it is downloading and
-    /// replaces the current one when its install finishes. Kept so the choice survives the
-    /// app being closed before that; `nil` when nothing of the kind waits.
+    /// A model of each kind the user chose while it was not installed: it replaces the current
+    /// one when its download finishes. Kept so the choice survives closing the app; `nil` when
+    /// nothing of the kind waits.
     public var pageTranslationPendingDetector: TextDetectorChoice?
     public var pageTranslationPendingReader: TextReaderChoice?
     public var pageTranslationPendingTranslator: TranslatorChoice?
     public var pageTranslationPendingRepaint: RepaintChoice?
 
     public init() {}
-
-    /// The detector, reader and translator the page translation settings choose, and whether
-    /// drawn sound effects are translated with them.
-    public var pageTranslationModelSet: PageTranslationModelSet {
-        PageTranslationModelSet(
-            detector: pageTranslationDetector, reader: pageTranslationReader, translator: pageTranslationTranslator,
-            translatesSoundEffects: pageTranslationTranslatesSoundEffects
-        )
-    }
 }
 

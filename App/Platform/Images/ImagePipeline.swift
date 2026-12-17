@@ -4,18 +4,16 @@ import Synchronization
 import UIKit
 
 nonisolated enum ImagePipelineError: Error {
-    /// The data could not be turned into an image.
     case undecodable
 }
 
 /// Loads gallery images for display.
 ///
-/// Kingfisher does what it is good at: downloading (with request coalescing), the disk cache
-/// and the memory cache. The decode is done here instead of through a Kingfisher processor,
-/// for two reasons. Kingfisher's own downsampling fits the *longest* side into the box, which
-/// ruins long strips. And its decodes cannot be cancelled and run one after the other, so a
-/// fling through cached pages would leave the pages it ends on waiting behind all the ones
-/// that are already off screen again.
+/// Kingfisher does the downloading (with request coalescing), the disk cache and the memory
+/// cache. The decode is done here instead of through a Kingfisher processor: its downsampling
+/// fits the *longest* side into the box, which ruins long strips, and its decodes cannot be
+/// cancelled and run one after the other, so a fling through cached pages would leave the pages
+/// it ends on waiting behind all the ones that are already off screen again.
 ///
 /// What ends up where:
 /// - Disk: the original bytes, untouched, under the URL as key (Kingfisher's default key). The
@@ -24,21 +22,19 @@ nonisolated enum ImagePipelineError: Error {
 ///   cache, so the cost limit and the memory warning handling are shared with everything else.
 nonisolated enum ImagePipeline {
     /// Kingfisher's default downloader, the one list covers use as well. The launch sequence
-    /// gives it the shared cookie jar, which the site's image servers need, and switches domain
-    /// fronting on it (`ImageDownloaderConfiguration`), so reader pages follow both settings.
+    /// gives it the shared cookie jar and the domain-fronting setting
+    /// (`ImageDownloaderConfiguration`).
     static var downloader: ImageDownloader { .default }
 
-    /// The default cache, the one list covers use as well. The launch sequence gives it its
-    /// memory budget and disk limit (`ImageCacheConfiguration`), whether or not the reader is
-    /// ever opened.
+    /// The default cache, the one list covers use as well, limited at launch
+    /// (`ImageCacheConfiguration`).
     static var cache: ImageCache { .default }
 
     /// Decoding is CPU and memory heavy, so only a few run at once.
     private static let decodeLimiter = ConcurrencyLimiter(limit: 3)
 
-    /// Disk writes that are on their way, by cache key. A download hands its bytes to whoever
-    /// asked for them at once and is written to disk meanwhile; anyone who looks for the file
-    /// in that moment waits for the write instead of downloading the image again.
+    /// Disk writes that are on their way, by cache key. Anyone who looks for the file while it
+    /// is being written waits for the write instead of downloading the image again.
     private static let pendingStores = Mutex(PendingStores())
 
     private struct PendingStores {
@@ -46,18 +42,15 @@ nonisolated enum ImagePipeline {
         var byKey: [String: (id: Int, task: Task<Void, Never>)] = [:]
     }
 
-    /// Priority for downloads nobody is waiting for yet.
     static let prefetchPriority = URLSessionTask.lowPriority
 
     // MARK: Display
 
-    /// The image for `url` decoded for `target`, if it is in memory. Does no I/O.
+    /// Does no I/O.
     static func cachedImage(for url: URL, target: ImageDecodeTarget) -> UIImage? {
         cache.memoryStorage.value(forKey: memoryKey(for: url, target: target))
     }
 
-    /// Loads, downsamples and decodes an image off the calling actor.
-    ///
     /// Cancelling the calling task cancels the download and skips the decode.
     /// - Parameters:
     ///   - keepsInMemory: Whether to keep the result in the memory cache. Pass `false` for
@@ -98,8 +91,8 @@ nonisolated enum ImagePipeline {
 
     // MARK: Prefetch and originals
 
-    /// Makes sure the original data for `url` is on disk, without decoding it, and returns the
-    /// image's pixel size if it can be read from the header.
+    /// Makes sure the original is on disk without decoding it; returns the pixel size if the
+    /// header gives it.
     @concurrent
     static func prefetch(_ url: URL) async throws -> CGSize? {
         guard !url.isFileURL else { return ImageDecoder.pixelSize(ofFileAt: url) }
@@ -114,9 +107,7 @@ nonisolated enum ImagePipeline {
     }
 
     /// The untouched bytes of an image, for copying, saving and sharing. From disk when the
-    /// image was shown or prefetched. Anything else (a full-size original, mostly) is
-    /// downloaded with the downloader every image uses, which sends the site's cookies and
-    /// follows the domain-fronting setting, and is kept on disk.
+    /// image was shown or prefetched; anything else is downloaded and kept on disk.
     @concurrent
     static func originalData(for url: URL) async throws -> Data {
         if url.isFileURL {
@@ -128,7 +119,7 @@ nonisolated enum ImagePipeline {
         return try await download(url, priority: URLSessionTask.defaultPriority, progress: nil)
     }
 
-    /// The untouched bytes of an image that has been loaded or prefetched; `nil` if it has not.
+    /// `nil` if the image has not been loaded or prefetched.
     @concurrent
     static func storedOriginalData(for url: URL) async -> Data? {
         if !url.isFileURL {
@@ -143,8 +134,8 @@ nonisolated enum ImagePipeline {
         "\(url.cacheKey)@\(target.identifier)"
     }
 
-    /// Reads (unless `data` is given) and decodes inside a decode slot, so that a burst of
-    /// requests neither reads every file at once nor decodes them all in parallel.
+    /// Reads (unless `data` is given) and decodes inside a decode slot, so a burst of requests
+    /// neither reads every file at once nor decodes them all in parallel.
     @concurrent
     private static func decode(
         _ data: Data?, from url: URL, target: ImageDecodeTarget, displayScale: CGFloat
@@ -166,7 +157,7 @@ nonisolated enum ImagePipeline {
         return try? cache.diskStorage.value(forKey: url.cacheKey)
     }
 
-    /// Whether the original is in the disk cache, counting a write that is still on its way.
+    /// Counts a write that is still on its way.
     private static func isOnDisk(_ key: String) async -> Bool {
         await pendingStore(of: key)?.value
         return cache.diskStorage.isCached(forKey: key)
@@ -176,7 +167,6 @@ nonisolated enum ImagePipeline {
         pendingStores.withLock { $0.byKey[key]?.task }
     }
 
-    /// Writes downloaded bytes to the disk cache without making the caller wait for it.
     private static func store(_ data: Data, forKey key: String) {
         pendingStores.withLock { stores in
             stores.lastID += 1
@@ -194,8 +184,7 @@ nonisolated enum ImagePipeline {
         }
     }
 
-    /// Downloads the original and starts writing it to the disk cache. Requests for a URL that
-    /// is already downloading share that download.
+    /// Requests for a URL that is already downloading share that download.
     @concurrent
     private static func download(
         _ url: URL, priority: Float, progress: (@MainActor @Sendable (ImageLoadProgress) -> Void)?

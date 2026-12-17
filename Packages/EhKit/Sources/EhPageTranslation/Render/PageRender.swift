@@ -14,7 +14,7 @@ public struct PageRender: Sendable {
     public var patches: [Patch] { blocks.map(\.patch) }
 
     /// The page with its patches laid over it, as the reader shows it: for checks and
-    /// measurements, since the reader itself keeps the page and the patches apart.
+    /// measurements; the reader itself keeps the page and the patches apart.
     public func composited(over page: PageBitmap) -> CGImage? {
         PatchBuilder.composite(patches, over: page)
     }
@@ -44,7 +44,7 @@ public struct RenderedBlock: Sendable {
 }
 
 /// The time each step of drawing a page took, summed over its blocks.
-public struct RenderTimings: Sendable {
+public struct RenderTimings: Sendable, Equatable {
     /// Finding balloons, ink, columns and style.
     public var analysis: Duration = .zero
     /// The smooth fill.
@@ -55,6 +55,8 @@ public struct RenderTimings: Sendable {
     public var fitting: Duration = .zero
     /// Drawing the glyphs and making the patches.
     public var drawing: Duration = .zero
+
+    public init() {}
 
     public var total: Duration { analysis + filling + repainting + fitting + drawing }
 }

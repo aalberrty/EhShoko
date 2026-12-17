@@ -99,8 +99,8 @@ struct ReaderTranslationDownloadPanel: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Side by side as drawn; one above the other when a title would not fit on one line
-    /// ("Download 1.18 GB" beside "Keep Reading" in a large text size or a long language).
+    /// Side by side; one above the other when a title would not fit on one line ("Download 1.18 GB"
+    /// beside "Keep Reading" in a large text size or a long language).
     private func buttons(_ content: ReaderTranslationDownloadContent) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.small + Tokens.Spacing.xxSmall) {

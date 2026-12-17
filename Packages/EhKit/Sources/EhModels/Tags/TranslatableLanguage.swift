@@ -9,11 +9,6 @@ public enum TranslatableLanguage: Sendable, Hashable, CaseIterable {
 }
 
 extension TranslatableLanguage {
-    /// The first translatable language matching the user's most preferred language.
-    public static var current: TranslatableLanguage? {
-        Locale.preferredLanguages.first.flatMap(matching(preferredLanguage:))
-    }
-
     /// The translatable language whose code appears in `preferredLanguage`, e.g. `zh-Hans-CN`.
     public static func matching(preferredLanguage: String) -> TranslatableLanguage? {
         allCases.first { preferredLanguage.contains($0.languageCode) }

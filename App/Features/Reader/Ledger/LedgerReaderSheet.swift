@@ -15,7 +15,6 @@ struct LedgerReaderSheet: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
     @State private var stage: LedgerSheetStage
-    /// Whether the open rows have been built while the sheet rests.
     @State private var hasOpenRows = false
 
     init(model: ReaderModel, sheet: LedgerSheetState) {
@@ -123,11 +122,7 @@ private struct LedgerSheetRows: View {
     /// Two pages side by side, as the engine decides it (`ReaderConfiguration.usesDualPage`):
     /// in a paged direction, with the setting on, on a screen wider than tall.
     private var spreads: ReaderSpreads {
-        ReaderSpreads(
-            offersDualPage: sheet.isLandscape && settings.readingDirection != .vertical,
-            enablesDualPage: settings.enablesDualPageMode,
-            exceptCover: settings.exceptCover
-        )
+        ReaderSpreads(isLandscape: sheet.isLandscape, settings: settings)
     }
 }
 

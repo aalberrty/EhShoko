@@ -9,8 +9,7 @@ import Testing
 @Suite struct GalleryListModelTests {
     @Test func firstLoadShowsTheFirstPage() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
+        let model = env.list()
         #expect(model.phase == .loading)
 
         await model.loadIfNeeded()
@@ -36,7 +35,7 @@ import Testing
         let firstCount = model.entries.galleries.count
         let trigger = model.paginationTrigger
 
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(env.query("next", ofRequest: 1) == ListFixture.frontpageLastID)
         #expect(model.entries.galleries.count > firstCount)
@@ -44,18 +43,16 @@ import Testing
         #expect(model.paginationTrigger != trigger)
         // The popular page has no "Next" link.
         #expect(model.footerPhase == .end)
-        await model.loadMore()
+        await model.loadMore()?.value
         #expect(env.transport.requests.count == 2)
     }
 
     @Test func appendedDuplicatesAreDropped() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         let galleries = model.entries.galleries
 
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(model.entries.galleries == galleries)
         // The same page again would repeat the same request forever, so the list ends.
@@ -84,7 +81,7 @@ import Testing
         await model.loadIfNeeded()
         let firstCount = model.entries.galleries.count
 
-        await model.loadMore()
+        await model.loadMore()?.value
 
         #expect(env.transport.requests.count == 3)
         #expect(model.entries.galleries.count > firstCount)
@@ -128,14 +125,14 @@ import Testing
         let model = env.make { GalleryListModel(source: .frontpage) }
         await model.loadIfNeeded()
 
-        await model.loadMore()
+        await model.loadMore()?.value
         #expect(model.footerPhase == .failed)
         #expect(model.phase == .content)
 
         let trigger = model.paginationTrigger
         model.retryLoadMore()
         #expect(model.paginationTrigger != trigger)
-        await model.loadMore()
+        await model.loadMore()?.value
         #expect(model.footerPhase == .end)
     }
 
@@ -151,7 +148,7 @@ import Testing
         let model = env.make { GalleryListModel(source: .frontpage) }
 
         let task = Task { await model.loadIfNeeded() }
-        await waitUntil { model.loadingState == .loading }
+        await eventually { model.loadingState == .loading }
         task.cancel()
         let reappeared = Task { await model.loadIfNeeded() }
         gate.open()
@@ -162,7 +159,9 @@ import Testing
         #expect(env.transport.requests.count == 1)
     }
 
-    @Test func cancellingTheCallerDoesNotCancelTheNextPage() async throws {
+    /// The list asks one screen before its end, its footer asks as it appears, and the row that
+    /// asked may be gone before the answer: it is one request, and it lands.
+    @Test func theNextPageIsAskedForOnceWhoeverAsksAndLandsWithoutThem() async throws {
         let env = try ListTestEnvironment()
         let gate = Gate()
         env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
@@ -174,17 +173,15 @@ import Testing
         await model.loadIfNeeded()
         let firstCount = model.entries.galleries.count
 
-        let task = Task { await model.loadMore() }
-        await waitUntil { model.footerState == .loading }
+        let task = Task { model.loadMore() }
+        let load = await task.value
         task.cancel()
-        // The screen comes back while the page is still loading: it waits for the same load.
-        let reappeared = Task { await model.loadMore() }
-        try await Task.sleep(for: .milliseconds(20))
-        #expect(env.transport.requests.count == 2)
+        #expect(model.footerState == .loading)
+        #expect(load != nil)
+        #expect(model.loadMore() == load)
         gate.open()
-        await task.value
-        await reappeared.value
-        await waitUntil { model.footerState == .idle }
+        await load?.value
+        #expect(env.transport.requests.count == 2)
 
         #expect(model.entries.galleries.count > firstCount)
         #expect(model.footerPhase == .end)
@@ -192,13 +189,11 @@ import Testing
 
     @Test func aCallerCancelledBeforeLoadingMoreStartsNothing() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
 
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            await model.loadMore()
+            model.loadMore()
         }
         await task.value
 
@@ -215,10 +210,10 @@ import Testing
         let model = env.make { GalleryListModel(source: .frontpage) }
         await model.loadIfNeeded()
 
-        let task = Task { await model.loadMore() }
-        await waitUntil { model.footerState == .loading }
+        let load = model.loadMore()
+        #expect(model.footerState == .loading)
         model.reload()
-        await task.value
+        await load?.value
 
         #expect(model.footerState == .idle)
         #expect(model.entries.galleries.isEmpty)
@@ -241,15 +236,15 @@ import Testing
         })
         var model: GalleryListModel? = env.make { GalleryListModel(source: .frontpage) }
         let task = Task { [model] in await model?.loadIfNeeded() }
-        await waitUntil { env.transport.requests.count == 1 }
+        await eventually { env.transport.requests.count == 1 }
         // The view goes away: its task is cancelled and stops waiting, so nothing holds the model.
         task.cancel()
         await task.value
         weak let released = model
 
         model = nil
-        await waitUntil { released == nil }
-        await waitUntil { cancelled.isOpen }
+        await eventually { released == nil }
+        await eventually { cancelled.isOpen }
 
         #expect(released == nil)
         #expect(cancelled.isOpen)
@@ -316,10 +311,7 @@ import Testing
 
     @Test func listsThatNeedLoginRequestNothingUntilLoggedIn() async throws {
         let env = try ListTestEnvironment(loggedIn: false)
-        env.transport.on(.any, reply: .fixture(ListFixture.watched))
-        let model = env.make { GalleryListModel(source: .watched(keyword: "")) }
-
-        await model.loadIfNeeded()
+        let model = await env.loadedList(.watched(keyword: ""), serving: ListFixture.watched)
         await model.refresh()
         #expect(model.phase == .notLoggedIn)
         #expect(env.transport.requests.isEmpty)
@@ -331,9 +323,7 @@ import Testing
 
     @Test func titleFilterNarrowsVisibleGalleries() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         let title = try #require(model.entries.galleries.first?.title)
 
         model.titleFilter = title.uppercased()
@@ -345,9 +335,7 @@ import Testing
 
     @Test func resetSwitchesSourceAndLoadsAgain() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.watched))
-        let model = env.make { GalleryListModel(source: .watched(keyword: "")) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList(.watched(keyword: ""), serving: ListFixture.watched)
         let request = model.loadRequest
 
         model.reset(to: .watched(keyword: "language:english"))
@@ -357,7 +345,7 @@ import Testing
 
         #expect(env.query("f_search", ofRequest: 1) == "language:english")
         #expect(model.phase == .content)
-        await model.loadMore()
+        await model.loadMore()?.value
         #expect(env.query("next", ofRequest: 2) == ListFixture.watchedLastID)
         #expect(env.query("f_search", ofRequest: 2) == "language:english")
     }

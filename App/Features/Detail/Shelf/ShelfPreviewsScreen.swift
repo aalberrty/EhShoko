@@ -2,9 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Every page's preview in a grid of 100–120 pt columns, 180–220 pt on regular width
-/// (`shelf.md` section 4, "All previews"), opened scrolled to the page last read. A tap opens
-/// the reader there, zooming out of the preview.
+/// Every page's preview in a grid of 100–120 pt columns, 180–220 pt on regular width, opened
+/// scrolled to the page last read. A tap opens the reader there, zooming out of the preview.
 struct ShelfPreviewsScreen: View {
     let detail: GalleryDetailModel
 
@@ -14,22 +13,17 @@ struct ShelfPreviewsScreen: View {
     /// Whether the grid has been brought to `opensAt`, once, after its first layout.
     @State private var hasOpened = false
 
-    @Environment(StackRouter.self) private var stack: StackRouter?
-    @Environment(AppRouter.self) private var appRouter: AppRouter?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.look) private var look
 
     init(detail: GalleryDetailModel) {
         self.detail = detail
-        _model = State(initialValue: PreviewsModel(
-            gallery: detail.gallery, pageCount: detail.pageCount,
-            config: detail.previewConfig, previewURLs: detail.previewURLs
-        ))
+        _model = State(initialValue: PreviewsModel(detail))
         opensAt = detail.readingProgress.flatMap { $0 > 1 ? $0 : nil }
     }
 
     var body: some View {
-        let widths = Tokens.ImageSize.previewWidths(for: sizeClass)
+        let widths: ClosedRange<CGFloat> = sizeClass == .regular ? 180...220 : 100...120
         let gid = model.gallery.gid
         ScrollViewReader { proxy in
             ScrollView {
@@ -69,48 +63,11 @@ struct ShelfPreviewsScreen: View {
             }
         }
         .background(look.background)
-        .navigationTitle(L10n.Localizable.PreviewsView.Title.previews)
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await model.load() }
-        .readerCover(item: reading, detail: detail, source: { request in
-            .preview(gid: gid, page: request.page ?? 1)
-        }, onExit: leaveReader)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.readerDestination) { _, destination in
-            destination != nil
-        }
-        .previewsZoomScope()
+        .previewsScreen(model, detail: detail)
     }
 
-    /// The page last read when the grid opened.
     private var lastRead: Int {
         detail.readingProgress ?? 0
-    }
-
-    private var reading: Binding<ReadingRequest?> {
-        Binding(
-            get: {
-                guard case .reader(let page)? = model.readerDestination else { return nil }
-                return ReadingRequest(gallery: model.gallery, page: page)
-            },
-            set: { request in
-                if request == nil { model.readerDestination = nil }
-            }
-        )
-    }
-
-    /// Where the reader's closing page leads: back to the gallery page, or on from there.
-    private func leaveReader(_ exit: ReaderExit) {
-        switch exit {
-        case .gallery:
-            stack?.pop()
-        case .comments:
-            stack?.pop()
-            detail.destination = .comments(scrollTo: nil)
-        case .search(let keyword):
-            stack?.push(.search(keyword: keyword))
-        case .signIn:
-            appRouter?.presentSignIn()
-        }
     }
 }
 

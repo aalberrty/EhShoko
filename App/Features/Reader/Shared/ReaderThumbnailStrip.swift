@@ -2,17 +2,14 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A row of page thumbnails centred on the slider's page: Shelf's strip (nine, 36 pt, the
-/// current one 45 pt), Ledger's (nine, 34 pt and 40 pt) and Wall's filmstrip (eleven, 34 pt and
-/// 50 pt). The design gives the sizes, the current page's outline and how far it stands off,
-/// how much the other thumbnails are dimmed and how the row lines them up (Wall's sit on one
-/// line at the bottom); the strip sets the model's strip length, follows the reading direction
-/// and keeps empty places before page 1 and after the last page, so the current page stays in
-/// the middle.
+/// A row of page thumbnails centred on the slider's page. The design gives the sizes, the current
+/// page's outline and how far it stands off, how much the other thumbnails are dimmed and how the
+/// row lines them up; the strip sets the model's strip length, follows the reading direction and
+/// keeps empty places before page 1 and after the last page, so the current page stays in the
+/// middle.
 ///
-/// Thumbnails come from the model's preview URLs, the same decoded bitmaps the gallery page
-/// shows (`Design/designs/README.md` section 9.3). The model fetches them for where the
-/// slider rests.
+/// Thumbnails come from the model's preview URLs, the same decoded bitmaps the gallery page shows.
+/// The model fetches them for where the slider rests.
 struct ReaderThumbnailStrip: View {
     let model: ReaderModel
     let length: Int
@@ -20,10 +17,8 @@ struct ReaderThumbnailStrip: View {
     let width: CGFloat
     let currentWidth: CGFloat
     let outline: Color
-    /// The gap between the current thumbnail and its outline, which is drawn outside it.
     var outlineOffset: CGFloat = 0
-    /// How much the other thumbnails show, so the current one stands out (the mockups dim
-    /// them to about 70%).
+    /// How much the other thumbnails show, so the current one stands out.
     var othersOpacity: Double = 1
     var spacing: CGFloat = Tokens.Spacing.small
     var alignment: VerticalAlignment = .center
@@ -53,7 +48,6 @@ struct ReaderThumbnailStrip: View {
 struct ReaderThumbnail: View, Equatable {
     let url: URL?
     let width: CGFloat
-    /// Drawn around the current page, `outlineOffset` outside its edge.
     let outline: Color?
     let outlineOffset: CGFloat
     let opacity: Double
@@ -91,5 +85,34 @@ struct ReaderThumbnail: View, Equatable {
         } else {
             ImagePlaceholder(aspectRatio: Tokens.Aspect.preview, style: isInGallery ? .activity : .plain)
         }
+    }
+}
+
+/// Loads the strip's thumbnails while it shows: when it appears, when the reader moves on and
+/// when a preview page arrives. A view of its own, so these changes re-render nothing else. A
+/// gallery of one page has no strip.
+struct ReaderStripThumbnailLoader: View {
+    let model: ReaderModel
+    let isShown: Bool
+
+    private struct Trigger: Equatable {
+        let isShown: Bool
+        let page: Int
+        let knownThumbnails: Int
+    }
+
+    var body: some View {
+        let trigger = Trigger(
+            isShown: isShown && model.pageCount > 1, page: model.sliderPage,
+            knownThumbnails: model.previewURLs.count
+        )
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: trigger, initial: true) { _, trigger in
+                if trigger.isShown {
+                    model.loadStripThumbnails()
+                }
+            }
     }
 }

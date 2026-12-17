@@ -6,18 +6,8 @@ import Testing
 
 /// The sign-in cookies the forum receives, which ExHentai now asks about the user, and the
 /// ExHentai login a gallery page may be retried with.
-struct CookieStoreForumTests {
-    let storage = InMemoryCookieStorage()
-    var store: CookieStore { CookieStore(storage: storage) }
-
-    let eh = GalleryHost.ehentai.url
-    let ex = GalleryHost.exhentai.url
-    let forum = URL(string: "https://forums.e-hentai.org/remoteapi.php")!
-    let images = URL(string: "https://s.exhentai.org/")!
-
-    func values(_ name: String, on url: URL) -> [String] {
-        (storage.cookies(for: url) ?? []).filter { $0.name == name }.map(\.value)
-    }
+extension CookieStoreTests {
+    private var forum: URL { URL(string: "https://forums.e-hentai.org/remoteapi.php")! }
 
     @Test func aCookieAdoptedOnTheForumDomainReachesTheForum() {
         store.adoptCookie(name: CookieName.ipbMemberId, value: "7", domain: CookieStore.ehentaiDomain)
@@ -38,7 +28,7 @@ struct CookieStoreForumTests {
     @Test func exhentaiCookiesReachItsImageHost() {
         store.adoptCookie(name: CookieName.igneous, value: "ig", domain: CookieStore.exhentaiDomain)
 
-        #expect(values(CookieName.igneous, on: images) == ["ig"])
+        #expect(values(CookieName.igneous, on: sex) == ["ig"])
         #expect(values(CookieName.igneous, on: eh).isEmpty)
     }
 

@@ -5,13 +5,10 @@ import Foundation
 import Testing
 
 /// When a reader presented over a list closes, the list reads its rows' progress again.
-@MainActor
 @Suite struct ReadingProgressRefreshTests {
     @Test func refreshPicksUpProgressMadeWhileReading() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         let before = model.entries
         let requests = env.transport.requests.count
 
@@ -55,9 +52,7 @@ import Testing
     /// A list replaced while the progress is read (a reload) keeps its new rows.
     @Test func aReplacedListIsNotOverwritten() async throws {
         let env = try ListTestEnvironment()
-        env.transport.on(.any, reply: .fixture(ListFixture.frontpage))
-        let model = env.make { GalleryListModel(source: .frontpage) }
-        await model.loadIfNeeded()
+        let model = await env.loadedList()
         try await env.database.updateReadingProgress(gid: ListFixture.frontpageLastID, progress: 9)
 
         let refresh = Task { await model.refreshReadingProgress() }

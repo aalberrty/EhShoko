@@ -209,7 +209,7 @@ enum InkMask {
     }
 
     /// The part of the scene that holds the text and what is erased around it: the measures
-    /// and the masks are made there and not over the whole balloon.
+    /// and the masks are made there, not over the whole balloon.
     static func nearRect(_ scene: BlockScene, reach: Int) -> PixelRect {
         searchRect(scene).insetBy(-reach, -reach).intersection(scene.window.rect)
     }

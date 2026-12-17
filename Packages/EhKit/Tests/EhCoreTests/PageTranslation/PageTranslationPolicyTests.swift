@@ -10,38 +10,21 @@ import Testing
         policy.pages(of: window).map(\.index)
     }
 
-    @Test func aTranslatorsPagesAhead() {
-        #expect(PageTranslationPolicy.pagesAhead(for: .jmtFast1) == 3)
-        for languageModel in [TranslatorChoice.galTransl4B, .sakura1_5B, .hyMT2, .qwen35_4B] {
-            #expect(PageTranslationPolicy.pagesAhead(for: languageModel) == 1)
-        }
-    }
-
     @Test(arguments: [
-        // translator, heat, low power, memory pressure → pages ahead, the page before
-        (TranslatorChoice.jmtFast1, PageTranslationHeat.nominal, false, false, 3, true),
-        (.jmtFast1, .fair, false, false, 3, true),
-        (.jmtFast1, .serious, false, false, 0, false),
-        (.jmtFast1, .critical, false, false, 0, false),
-        (.jmtFast1, .nominal, true, false, 1, false),
-        (.jmtFast1, .serious, true, false, 0, false),
-        (.jmtFast1, .nominal, false, true, 0, false),
-        // A language model: one page ahead, and the page before like every translator.
-        (.hyMT2, .nominal, false, false, 1, true),
-        (.sakura1_5B, .nominal, false, false, 1, true),
-        (.galTransl4B, .fair, false, false, 1, true),
-        (.qwen35_4B, .fair, false, false, 1, true),
-        (.hyMT2, .fair, true, false, 1, false),
-        (.galTransl4B, .serious, false, false, 0, false),
-        (.qwen35_4B, .critical, false, false, 0, false),
-        (.sakura1_5B, .nominal, false, true, 0, false)
+        // heat, low power, memory pressure → pages ahead, the page before
+        (PageTranslationHeat.nominal, false, false, 3, true),
+        (.fair, false, false, 3, true),
+        (.serious, false, false, 0, false),
+        (.critical, false, false, 0, false),
+        (.nominal, true, false, 1, false),
+        (.serious, true, false, 0, false),
+        (.nominal, false, true, 0, false)
     ])
-    func thePolicyOfATranslatorAndThePhonesState(
-        translator: TranslatorChoice, heat: PageTranslationHeat, isLowPower: Bool, memoryPressure: Bool,
-        ahead: Int, behind: Bool
+    func thePolicyOfThePhonesState(
+        heat: PageTranslationHeat, isLowPower: Bool, memoryPressure: Bool, ahead: Int, behind: Bool
     ) {
         let policy = PageTranslationPolicy.current(
-            translator: translator, heat: heat, isLowPowerModeEnabled: isLowPower, isUnderMemoryPressure: memoryPressure
+            heat: heat, isLowPowerModeEnabled: isLowPower, isUnderMemoryPressure: memoryPressure
         )
         #expect(policy == PageTranslationPolicy(pagesAhead: ahead, includesPageBehind: behind))
     }

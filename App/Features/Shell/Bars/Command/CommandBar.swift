@@ -4,7 +4,7 @@ import EhModels
 import SwiftUI
 
 /// The command bar: the place menu, the search field and one trailing control, three glass
-/// shapes in the bottom chrome's container (`wall.md` section 1). Each shape is tagged with
+/// shapes in the bottom chrome's container. Each shape is tagged with
 /// its slot, which is what lets it turn into the dock's shape in the same slot.
 ///
 /// The bar draws the shapes and moves between places; the bottom chrome places it, keeps it

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Library tab's root: a Favourites / History switch that the bar owns, over the library
-/// part and the History list (`Design/designs/README.md` section 5.1, `shelf.md` section 7).
+/// part and the History list.
 /// History is not part of the library design: it is a list.
 ///
 /// The bar supplies the title, the account button (`tabsAccountButton()`, added around this
@@ -33,7 +33,7 @@ struct TabsBarLibraryTab: View {
     }
 }
 
-/// The switch itself: the system's segmented control (`README.md` section 13).
+/// The switch itself: the system's segmented control.
 private struct TabsBarLibraryPicker: View {
     @Bindable var library: TabsBarLibrarySwitch
 

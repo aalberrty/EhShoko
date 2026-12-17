@@ -2,9 +2,9 @@ import EhFeatures
 import SwiftUI
 import UIKit
 
-/// What the presenter gives the closing page (`Design/designs/closing-page.md`, "Where its
-/// data comes from"): its gallery page's model when a gallery page presented the reader, and
-/// the way out through the presenter. `readerCover` makes one per presented reader.
+/// What the presenter gives the closing page: its gallery page's model when a gallery page
+/// presented the reader, and the way out through the presenter. `readerCover` makes one per
+/// presented reader.
 ///
 /// The closing page lives inside the reading engine, which is UIKit, so SwiftUI's environment
 /// does not reach it. The context travels as a trait instead, as the page style does
@@ -33,8 +33,7 @@ nonisolated final class ReaderClosingContext: Equatable, Sendable {
 }
 
 extension View {
-    /// Hands the closing page of the reader below its context. `readerCover` applies it to the
-    /// reader it presents.
+    /// Hands the closing page of the reader below its context. `readerCover` applies it.
     func readerClosingContext(detail: GalleryDetailModel?, exit: @escaping @MainActor (ReaderExit) -> Void) -> some View {
         modifier(ReaderClosingScope(detail: detail, exit: exit))
     }
@@ -84,7 +83,6 @@ nonisolated private struct ReaderClosingContextKey: EnvironmentKey, UITraitBridg
 }
 
 extension EnvironmentValues {
-    /// Set by `readerCover` on the reader it presents; `nil` for a reader presented without it.
     nonisolated var readerClosingContext: ReaderClosingContext? {
         get { self[ReaderClosingContextKey.self] }
         set { self[ReaderClosingContextKey.self] = newValue }

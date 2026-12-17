@@ -1,4 +1,3 @@
-import EhDatabase
 import EhModels
 import Foundation
 
@@ -17,14 +16,14 @@ public nonisolated struct DetailTagChip: Identifiable, Equatable, Sendable {
     public let searchKeyword: String
     /// Keyword for the tag-vote API (`ns:tag`).
     public let voteKeyword: String
-    /// The key legacy looked a detail-screen tag up with: namespace and text, no colon.
+    /// The translation lookup key: namespace and text, no colon.
     public let translationKey: String
     /// The tag detail sheet's content, when the tag's translation has a description.
     public let detail: TagDetail?
 
     public var id: String { content.id }
 
-    /// Legacy offered tag votes only to logged-in users: withdraw when voted, else up or down.
+    /// Whether the user has voted on the tag, so the next vote withdraws it.
     public var hasVote: Bool { content.isVotedUp || content.isVotedDown }
 
     /// The vote that withdraws the current one.
@@ -51,7 +50,6 @@ extension DetailTagRow {
         }
     }
 
-    /// Every translation key of `tags`.
     nonisolated static func translationKeys(of tags: [GalleryTag]) -> [String] {
         tags.flatMap(\.contents).map(DetailTagChip.key(for:))
     }

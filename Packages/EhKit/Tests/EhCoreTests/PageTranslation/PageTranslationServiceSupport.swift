@@ -2,7 +2,7 @@ import CoreGraphics
 import CoreML
 import EhDatabase
 import EhModels
-import EhPageTranslation
+@testable import EhPageTranslation
 import EhTestSupport
 import Foundation
 import ImageIO
@@ -56,6 +56,8 @@ final class TranslationWorld: Sendable {
         var isLowPower = false
         /// "text 5" when page 5's detector call begins, "draw 5" when its drawing does.
         var log: [String] = []
+        /// The priority each stage in `log` ran at, and the models' load.
+        var priorities: [String: TaskPriority] = [:]
         var pipelineLoads: [PipelineConfiguration] = []
         var inpainterLoads = 0
         /// How often freed memory was handed back to the system.
@@ -69,13 +71,6 @@ final class TranslationWorld: Sendable {
         /// Pages on which the detector also finds a note outside every balloon.
         var pagesWithNotes: Set<Int> = []
         var failsToLoadModels = false
-        /// What loading the models throws, when set.
-        var modelLoadError: (any Error)?
-        /// When set, a language-model choice is translated by a stub language model that
-        /// writes what it did here; the Core ML choice never is.
-        var languageModels: LanguageModelLedger?
-        /// When set, a language-model choice is loaded from this file by the app's own loader.
-        var languageModelFile: URL?
         /// What the stub reader reads in every block.
         var readerText = "こんにちは"
         var drawingAsksForTheRepaintModel = false
@@ -132,6 +127,18 @@ final class TranslationWorld: Sendable {
             repaintModel: repaint == .off ? nil : nowhere.appending(path: repaint.key),
             artifacts: Set(modelSet.artifacts + [repaint.artifact].compactMap { $0 })
         )
+    }
+
+    /// A world, changed as asked before its service is made, and one reader open on it.
+    static func opened(
+        _ modelSet: PageTranslationModelSet = .default, repaint: RepaintChoice = .off,
+        _ change: (inout State) -> Void = { _ in }
+    ) async throws -> (TranslationWorld, PageTranslationService, OpenSession) {
+        let world = try await TranslationWorld(setup: setup(modelSet, repaint: repaint))
+        world.set(change)
+        let service = world.service()
+        let session = await service.open()
+        return (world, service, session)
     }
 
     // MARK: Reading what happened
@@ -239,6 +246,16 @@ final class TranslationWorld: Sendable {
         )
     }
 
+    /// A patch file of one small patch for the page, as an earlier drawing left it.
+    func writePatchFile(of page: Int, variant: PageTranslationPatchVariant? = nil) async throws {
+        let rect = PixelRect(x: 1, y: 1, width: 2, height: 2)
+        let patch = Patch(rect: rect, pixels: Data(repeating: 255, count: 16))
+        _ = try await PatchFile.write(
+            [patch], imageWidth: Self.width(of: page), imageHeight: Self.height,
+            colorSpace: CGColorSpaceCreateDeviceRGB(), to: patchFile(of: page, variant: variant)
+        )
+    }
+
     // MARK: The environment
 
     func environment() -> PageTranslationEnvironment {
@@ -261,28 +278,24 @@ final class TranslationWorld: Sendable {
                 }
             },
             loadPipeline: { [self] configuration in
-                let choice = configuration.modelSet.translator
-                let (fails, error, languageModels, file) = state.withLock { state -> (Bool, (any Error)?, LanguageModelLedger?, URL?) in
+                let fails = state.withLock { state in
                     state.pipelineLoads.append(configuration)
-                    return (state.failsToLoadModels, state.modelLoadError, state.languageModels, state.languageModelFile)
+                    state.priorities["load"] = Task.currentPriority
+                    return state.failsToLoadModels
                 }
-                if let error { throw error }
                 if fails { throw ModelSignatureError.noImageInput }
-                var translator: any PageTranslator = WorldTranslator(world: self)
-                if let languageModels, let profile = LanguageModelProfile(choice) {
-                    translator = LanguageModelTranslator(profile: profile, engine: StubLanguageModel(languageModels))
-                } else if let file, let load = PageTranslationService.languageModelLoader, choice.engine == .languageModel {
-                    translator = try await load(choice, file)
-                }
                 return PagePipeline(
-                    detector: WorldDetector(world: self), reader: WorldReader(world: self), translator: translator
+                    detector: WorldDetector(world: self), reader: WorldReader(world: self),
+                    translator: WorldTranslator(world: self)
                 )
             },
             loadInpainter: { [self] _, _ in
                 set { $0.inpainterLoads += 1 }
                 return WorldInpainter()
             },
-            draw: { [self] translation, _, inpainter in try await draw(translation, inpainter: inpainter) },
+            draw: { [self] translation, _, inpainter, onDrawn in
+                try await draw(translation, inpainter: inpainter, onDrawn: onDrawn)
+            },
             writer: writer, patchStore: patchStore,
             heat: { [self] in value(\.heat) },
             isLowPowerModeEnabled: { [self] in value(\.isLowPower) },
@@ -312,10 +325,13 @@ final class TranslationWorld: Sendable {
         state.withLock { $0.inText -= 1 }
     }
 
-    private func draw(_ translation: PageTranslation, inpainter: (any Inpainter)?) async throws -> PageDrawing {
+    private func draw(
+        _ translation: PageTranslation, inpainter: (any Inpainter)?, onDrawn: @Sendable ([Patch]) -> Void
+    ) async throws -> PageDrawing {
         let page = translation.pageIndex
         let (asksForRepaint, failedRepaints, ignoresCancellation) = state.withLock { state -> (Bool, Int, Bool) in
             state.log.append("draw \(page)")
+            state.priorities["draw \(page)"] = Task.currentPriority
             state.inDrawing += 1
             state.mostInDrawing = max(state.mostInDrawing, state.inDrawing)
             if state.inText > 0 { state.bothHalvesWereBusy = true }
@@ -324,10 +340,11 @@ final class TranslationWorld: Sendable {
         defer { state.withLock { $0.inDrawing -= 1 } }
         await drawGates.pass(page)
         if !ignoresCancellation { try Task.checkCancellation() }
+        let patch = Patch(rect: PixelRect(x: 2, y: 3, width: 4, height: 5), pixels: Data(repeating: 255, count: 80))
         if asksForRepaint, let inpainter {
+            onDrawn([patch])
             _ = try await inpainter.repaint(tile: [], mask: [])
         }
-        let patch = Patch(rect: PixelRect(x: 2, y: 3, width: 4, height: 5), pixels: Data(repeating: 255, count: 80))
         return PageDrawing(
             patches: translation.regions.filter(\.isTranslated).map { _ in patch },
             repaintedBlocks: asksForRepaint ? 1 : 0, failedRepaints: failedRepaints
@@ -337,11 +354,13 @@ final class TranslationWorld: Sendable {
 
 private struct WorldDetector: TextDetector {
     let world: TranslationWorld
-    var choice: TextDetectorChoice { .k2xl }
 
     func detect(_ page: PageBitmap, in region: PixelRect) async throws -> DetectedText {
         let index = page.width - 40
-        world.set { $0.log.append("text \(index)") }
+        world.set {
+            $0.log.append("text \(index)")
+            $0.priorities["text \(index)"] = Task.currentPriority
+        }
         world.enterText()
         defer { world.leaveText() }
         // A model call cannot be interrupted: it returns when the gate lets it, cancelled or not.
@@ -362,7 +381,6 @@ private struct WorldDetector: TextDetector {
 
 private struct WorldReader: TextReader {
     let world: TranslationWorld
-    var choice: TextReaderChoice { .cpt2 }
 
     func read(_ crop: CGImage) async throws -> String {
         world.enterText()
@@ -438,6 +456,16 @@ extension PageTranslationService {
 
     func show(_ session: OpenSession, onScreen: [Int], ahead: [Int] = [], behind: [Int] = []) async {
         await perform(.window(session.id, TranslationWorld.window(onScreen: onScreen, ahead: ahead, behind: behind)))
+    }
+
+    /// Puts the page on screen and waits until it is translated.
+    func translate(
+        _ session: OpenSession, page: Int, sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        await show(session, onScreen: [page])
+        try await eventually("page \(page) to be translated", sourceLocation: sourceLocation) {
+            session.events.isTranslated(page)
+        }
     }
 }
 

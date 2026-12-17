@@ -3,16 +3,15 @@ import UIKit
 
 /// One item of the pager: a page, or two side by side, that can be pinched and panned.
 ///
-/// Zooming is plain `UIScrollView` zooming of a container the size of the viewport, so it runs
-/// in the render server like any scroll view. Being a scroll view inside the paging scroll view
-/// also gives the usual hand-over: while zoomed in, a drag pans the page, and a drag that
-/// starts at the edge of the page turns it.
+/// Zooming is plain `UIScrollView` zooming of a container the size of the viewport, so it runs in
+/// the render server. Being a scroll view inside the paging scroll view also gives the usual
+/// hand-over: while zoomed in, a drag pans the page, and a drag that starts at the edge of the page
+/// turns it.
 final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
     private(set) var spreadIndex = -1
     private(set) var pageViews: [ReaderPageView] = []
     /// Called when a zoom gesture or animation settles: `true` if the spread is now zoomed in.
     var onZoomChange: ((Bool) -> Void)?
-    /// Called on every step of a pinch, a zoom animation or a pan while zoomed in.
     var onMove: (() -> Void)?
 
     private let container = UIView()
@@ -38,14 +37,12 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
 
     // MARK: Content
 
-    /// Installs page views, in the order they sit on screen from left to right.
     func setPageViews(_ views: [ReaderPageView], spreadIndex: Int) {
         self.spreadIndex = spreadIndex
         pageViews = views
         views.forEach(container.addSubview)
     }
 
-    /// Hands the page views back for recycling.
     func removePageViews() -> [ReaderPageView] {
         let views = pageViews
         pageViews = []
@@ -64,7 +61,6 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
         contentSize = size
     }
 
-    /// Positions the page views inside the unzoomed viewport.
     func layoutPages(aspectRatios: [CGFloat?]) {
         let frames = ReaderGeometry.spreadPageFrames(
             aspectRatios: aspectRatios, in: container.bounds.size, displayScale: traitCollection.displayScale
@@ -82,7 +78,6 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
         contentOffset = .zero
     }
 
-    /// Double tap: zooms in around `point` (in this view's coordinates), or back out.
     func toggleZoom(at point: CGPoint, configuration: ReaderConfiguration) {
         guard let scale = ReaderGeometry.doubleTapScale(current: zoomScale, configuration: configuration) else {
             return

@@ -9,8 +9,7 @@ import UIKit
 /// delay and sometimes fail, so every state of the engine can be reached by hand.
 ///
 /// Page states live outside observation on purpose. The engine asks for them when it needs
-/// them and is told about changes page by page through the proxy, which is exactly how the real
-/// reader model is meant to drive it.
+/// them and is told about changes page by page through the proxy.
 ///
 /// With a recorder attached, every call the engine makes is written down
 /// (`ReaderHarnessRecorder`). That is why what the engine asks (`pageCount`, `hasTrailer`) is
@@ -71,8 +70,6 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
     @ObservationIgnored var pagesOnScreen: [Int] = []
     /// Seconds from this model's creation to the first image the engine reported.
     @ObservationIgnored private(set) var firstPageDelay: Double?
-    /// Seconds it took to make the slot's controller, once the engine has asked for it.
-    @ObservationIgnored private(set) var trailerMakeDuration: Double?
     @ObservationIgnored private let createdAt = CACurrentMediaTime()
     @ObservationIgnored private var states: [Int: ReaderPageState] = [:]
     @ObservationIgnored private var resolving: [Int: Task<Void, Never>] = [:]
@@ -114,7 +111,7 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         resetPages()
     }
 
-    /// Forgets every resolved URL, like the legacy "reload all images".
+    /// Forgets every resolved URL.
     func resetPages() {
         resolving.values.forEach { $0.cancel() }
         resolving = [:]
@@ -186,8 +183,7 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         return showsClosingSlot
     }
 
-    // The two members for the page status views are not recorded: they are not page calls,
-    // and a record must stay comparable with one made before they existed.
+    // The two members for the page status views are not recorded: they are not page calls.
 
     /// The harness's pages fail as if the site could not be reached.
     func failureReason(at page: Int) -> AppError? {
@@ -211,7 +207,6 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
             }
         }
         let duration = CACurrentMediaTime() - started
-        trailerMakeDuration = duration
         log(String(format: "closing page made in %.1f ms, on page %d", duration * 1_000, currentPage))
         return controller
     }

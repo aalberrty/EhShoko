@@ -2,12 +2,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// One choice on a selection screen: a radio mark, the model's name, where it stands ("Default ·
-/// Installed", "Needs 2.5 GB"), and every figure measured for it under the heading of what it
-/// was measured on, a caveat under the figure that needs one.
-///
-/// A model that is built on this device says so under its state.
-///
 /// Content, not a control layer: the look's raised colour, no glass, no shadow. It takes a value
 /// and reads no store. To VoiceOver the head is the button, with the selected trait, and each
 /// figure is an element of its own that names what it was measured on.
@@ -19,7 +13,7 @@ struct PageTranslationChoiceCardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let cornerRadius: CGFloat = 20
-    /// The radio mark's width and the gap after it: figures line up under the name.
+    /// Figures line up under the name.
     private static let markInset: CGFloat = 24 + Tokens.Spacing.medium
 
     var body: some View {
@@ -67,8 +61,7 @@ struct PageTranslationChoiceCardView: View {
                         .font(.footnote)
                         .foregroundStyle(look.secondaryLabel)
                 }
-                // Only where the licence is the reason: a model the project may pass on is
-                // missing only because no public store exists yet.
+                // Only where the licence is the reason.
                 if card.availability == .notOffered, card.isPrivateOnly {
                     Text(L10n.Localizable.Settings.Translation.NotPublic.why)
                         .font(.footnote)
@@ -91,7 +84,6 @@ struct PageTranslationChoiceCardView: View {
         return traits
     }
 
-    /// The tint ring of the choice in use; dashed for one that applies once installed.
     @ViewBuilder
     private var ring: some View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
@@ -103,11 +95,10 @@ struct PageTranslationChoiceCardView: View {
     }
 }
 
-/// The card's radio mark: an empty ring, or the tint's check on the choice in use. Unlike the
-/// Experience cards' `RadioMark`, which keeps its check at zero opacity, the check exists only
-/// on the selected card: a check symbol is an image VoiceOver calls "Selected", with the
-/// selected trait, and on a card that is not selected (or cannot be chosen) it said what the
-/// screen does not show. The head of the card carries the selected trait itself.
+/// Unlike the Experience cards' `RadioMark`, which keeps its check at zero opacity, the check
+/// exists only on the selected card: VoiceOver calls a check symbol "Selected", and on a card
+/// that is not selected it said what the screen does not show. The head of the card carries
+/// the selected trait itself.
 private struct ChoiceMark: View {
     let isSelected: Bool
 
@@ -133,7 +124,6 @@ private struct ChoiceMark: View {
     }
 }
 
-/// The figures measured on one thing, under its heading.
 private struct FigureGroupView: View {
     let group: MeasuredFigureGroup
 
@@ -157,8 +147,7 @@ private struct FigureGroupView: View {
     }
 }
 
-/// One figure: its label leading, its value trailing, and the caveat it carries under it. At
-/// accessibility sizes the value goes under the label, so nothing is cut.
+/// At accessibility sizes the value goes under the label, so nothing is cut.
 private struct FigureRow: View {
     let figure: MeasuredFigure
 
@@ -170,30 +159,22 @@ private struct FigureRow: View {
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.xxSmall))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.medium))
-        VStack(alignment: .leading, spacing: Tokens.Spacing.xxSmall) {
-            layout {
-                Text(figure.kind.label)
-                    .foregroundStyle(look.label)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
-                Text(figure.value.text)
-                    .monospacedDigit()
-                    // "Not measured" is quieter than a figure, but still readable: the tertiary
-                    // colour fails the contrast audit on the card.
-                    .foregroundStyle(figure.value == .notMeasured ? look.secondaryLabel : look.label)
-                    .multilineTextAlignment(stacked ? .leading : .trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .font(.subheadline)
-            if let note = figure.note {
-                Text(note.text)
-                    .font(.footnote)
-                    .foregroundStyle(look.secondaryLabel)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        layout {
+            Text(figure.kind.label)
+                .foregroundStyle(look.label)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
+            Text(figure.value.text)
+                .monospacedDigit()
+                // "Not measured" is quieter than a figure, but still readable: the tertiary
+                // colour fails the contrast audit on the card.
+                .foregroundStyle(figure.value == .notMeasured ? look.secondaryLabel : look.label)
+                .multilineTextAlignment(stacked ? .leading : .trailing)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .font(.subheadline)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(figure.kind.label), \(figure.basis.heading)"))
-        .accessibilityValue(Text(verbatim: [figure.value.text, figure.note?.text].compactMap(\.self).joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: figure.value.text))
     }
 }

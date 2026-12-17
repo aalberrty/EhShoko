@@ -1,14 +1,12 @@
 import CoreGraphics
-import EhModels
 
 /// How a tall page is cut for the detector.
 ///
 /// A detector takes a square input, so a strip several times as tall as wide would reach it
 /// squeezed until its lettering is gone. Such a page is cut into overlapping tiles shaped
-/// like an ordinary page, each is detected on its own, and the blocks are put together. The
-/// cut is made on the working bitmap, after the 4-megapixel cap.
-///
-/// The rule is ours and unmeasured: none of the test pages is a strip.
+/// like an ordinary page, each detected on its own, and the blocks are put together. The cut
+/// is made on the working bitmap, after the 4-megapixel cap. The rule is unmeasured: none of
+/// the test pages is a strip.
 public struct PageTiling: Sendable, Equatable {
     /// A page is cut when its height is more than this many times its width.
     public var maximumAspect: Double

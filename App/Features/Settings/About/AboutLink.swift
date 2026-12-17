@@ -24,7 +24,6 @@ extension AboutLink {
         AboutLink(App.SpecialThanks.Link.ehTagTranslation, App.SpecialThanks.Text.ehTagTranslation)
     ]
 
-    /// The libraries the app uses.
     static let acknowledgements: [AboutLink] = [
         AboutLink(App.Acknowledgement.Link.grdb, App.Acknowledgement.Text.grdb),
         AboutLink(App.Acknowledgement.Link.kanna, App.Acknowledgement.Text.kanna),

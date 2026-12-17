@@ -9,11 +9,9 @@ import UIKit
 /// ending for a touch that is cancelled, which would leave the filmstrip up.
 struct WallReaderScrubGesture: UIGestureRecognizerRepresentable {
     enum Touch {
-        /// The finger landed, at this place across the window.
         case down(CGFloat)
         case moved(CGFloat)
         case up
-        /// The system took the touch away.
         case cancelled
     }
 

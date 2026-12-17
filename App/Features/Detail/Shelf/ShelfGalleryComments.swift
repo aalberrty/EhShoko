@@ -2,9 +2,9 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// "Comments" with "All 37 ›" over the first two comments (`shelf.md` section 4, item 8). A tap
-/// on one opens the comments at it. Absent when the gallery has none: the dock's Comments
-/// button still opens the list to write the first.
+/// "Comments" with "All 37 ›" over the first two comments. A tap on one opens the comments at
+/// it. Absent when the gallery has none: the dock's Comments button still opens the list to
+/// write the first.
 struct ShelfGalleryComments: View {
     let model: GalleryDetailModel
 
@@ -98,22 +98,14 @@ struct ShelfCommentByline: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tint)
             }
-            Text(item.comment.formattedDateString)
+            Text(item.comment.commentDate.shortDateAndTime)
                 .font(.footnote)
                 .foregroundStyle(look.secondaryLabel)
             if !typeSize.isAccessibilitySize {
                 Spacer(minLength: Tokens.Spacing.small)
             }
-            if item.comment.votedUp || item.comment.votedDown {
-                Image(systemName: item.comment.votedUp ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-                    .font(.caption)
-                    .foregroundStyle(.tint)
-                    .accessibilityLabel(
-                        item.comment.votedUp
-                            ? L10n.Localizable.DetailView.ContextMenu.Button.voteUp
-                            : L10n.Localizable.DetailView.ContextMenu.Button.voteDown
-                    )
-            }
+            CommentVoteMark(comment: item.comment)
+                .font(.caption)
             if let score = item.comment.score {
                 Text(score)
                     .font(.footnote)

@@ -22,22 +22,20 @@ public final class GalleryDetailModel {
     // MARK: Content
 
     public private(set) var detail: GalleryDetail?
-    /// The titles the page shows, parsed: the list's title until the page brings its own, which
-    /// are parsed off the main actor and applied with the page.
+    /// The list's title until the page brings its own.
     public private(set) var titles: GalleryTitles
     public private(set) var tagRows: [DetailTagRow] = []
-    /// The previews the detail page carried (or what is stored), by page.
     public private(set) var previews: [PreviewThumbnail] = []
     public private(set) var comments: [CommentItem] = []
     public private(set) var loadingState: LoadingState = .idle
 
-    /// Every preview URL known so far, by 1-based page; the previews grid starts from these.
+    /// Every preview URL known so far, by 1-based page.
     @ObservationIgnored public private(set) var previewURLs: [Int: URL] = [:]
     @ObservationIgnored public private(set) var previewConfig: PreviewConfig?
 
     // MARK: Account
 
-    /// Read from the cookies each time the screen appears, like legacy's live check.
+    /// Read from the cookies each time the screen appears.
     public private(set) var isLoggedIn = false
     /// The API key of the last fetched page, needed by ratings and votes.
     @ObservationIgnored public private(set) var apiKey = ""
@@ -50,21 +48,19 @@ public final class GalleryDetailModel {
     /// Counts submitted ratings, for the view's haptic.
     public internal(set) var ratingCommitCount = 0
     public var destination: DetailDestination?
-    /// What opened the reader last, so that it grows out of that control. Set with every
-    /// `.reader` destination.
+    /// What opened the reader last. Set with every `.reader` destination.
     public internal(set) var readerOrigin: ReaderOrigin = .readButton
-    /// The last operation's result, for the view's haptic.
     public internal(set) var feedback: OperationFeedback?
     /// A New Dawn greeting the shell should announce; cleared with `greetingAnnounced()`.
     public private(set) var greetingToAnnounce: Greeting?
-    /// The last favourite made here, for the HUD that names its folder and for the tip about
-    /// the folder menu.
+    /// The last favourite made here, for the HUD that names its folder and the tip about the
+    /// folder menu.
     public internal(set) var favoriteReport: FavoriteReport?
 
     // MARK: Reading
 
-    /// The stored reading progress (the 1-based page last read, 0 for none); `nil` until it has
-    /// been read. Followed while the screen exists, so it is current when the reader closes.
+    /// The 1-based page last read, 0 for none; `nil` until read from the database. Followed while
+    /// the screen exists, so it is current when the reader closes.
     public internal(set) var readingProgress: Int?
 
     // MARK: Plumbing
@@ -96,9 +92,7 @@ public final class GalleryDetailModel {
     @ObservationIgnored @Dependency(\.appLogger) private var logger
 
     /// Cheap: nothing is read or fetched until `load()`. The list's title is parsed here, so
-    /// the page's first frame shows it parsed; one title takes a few microseconds, and the
-    /// titles of the page are parsed off the main actor.
-    /// - Parameter intent: What to do once the screen has opened, e.g. open the reader at a page.
+    /// the page's first frame shows it parsed; one title takes a few microseconds.
     public init(gallery: Gallery, intent: DetailIntent? = nil) {
         self.gallery = gallery
         titles = GalleryTitles(title: gallery.title)
@@ -106,12 +100,6 @@ public final class GalleryDetailModel {
     }
 
     // MARK: Derived
-
-    /// The Japanese title when preferred and present, else the title. Before the page has
-    /// loaded, the list's title.
-    public func title(prefersJapanese: Bool) -> String {
-        detail?.title(prefersJapanese: prefersJapanese) ?? gallery.title
-    }
 
     public var uploader: String? {
         detail?.uploader ?? gallery.uploader
@@ -121,7 +109,7 @@ public final class GalleryDetailModel {
         detail?.pageCount ?? gallery.pageCount
     }
 
-    /// Legacy disabled the toolbar menu until the page had loaded and while it reloaded.
+    /// The toolbar menu is disabled until the page has loaded and while it reloads.
     public var isMenuEnabled: Bool {
         detail != nil && !loadingState.isLoading
     }
@@ -138,7 +126,7 @@ public final class GalleryDetailModel {
         detail?.isFavorited == true
     }
 
-    /// Legacy offered "Show all" previews only past the 20 the detail page carries.
+    /// The detail page carries 20 previews; "Show all" is offered only past them.
     public var showsAllPreviews: Bool {
         pageCount > 20
     }
@@ -148,8 +136,7 @@ public final class GalleryDetailModel {
         detail.map(DetailSearchKeyword.similar(to:))
     }
 
-    /// The translation of a tag, by synchronous lookup in the translation service. Reading it
-    /// observes the service, so chips update when the dictionary changes.
+    /// A synchronous lookup that observes the service, so chips update when the dictionary changes.
     public func translation(for chip: DetailTagChip) -> TagTranslationDisplay? {
         tagTranslations.display(forKey: chip.translationKey)
     }
@@ -169,8 +156,7 @@ public final class GalleryDetailModel {
             openSignpost = PerformanceSignposts.begin(.galleryOpen)
             if settings.translatesTags {
                 // Reads the stored dictionary once per launch; later calls return at once.
-                let tagTranslations = tagTranslations
-                Task { await tagTranslations.load() }
+                Task { [tagTranslations] in await tagTranslations.load() }
             }
             followReadingProgress()
             record(gallery)
@@ -186,8 +172,7 @@ public final class GalleryDetailModel {
         await initialLoad?.value
     }
 
-    /// Fetches the page again (Retry, and after every successful operation). Does nothing
-    /// while a fetch is running.
+    /// Does nothing while a fetch is running.
     public func refetch() {
         fetch()
     }
@@ -221,7 +206,6 @@ public final class GalleryDetailModel {
         }
     }
 
-    /// - Parameter titles: the fetched page's titles, parsed; `nil` unless it succeeded.
     private func finishFetch(_ outcome: Outcome<GalleryDetailResponse>, titles: GalleryTitles?) async {
         switch outcome {
         case .cancelled:
@@ -256,8 +240,7 @@ public final class GalleryDetailModel {
         }
     }
 
-    /// Shows what the database holds until the page arrives. If the page got here first, what
-    /// is stored is older and is not applied.
+    /// If the page got here first, what is stored is older and is not applied.
     private func applyStored(_ stored: StoredDetail) async {
         // The observation may have answered first; its value is as new or newer.
         if readingProgress == nil {
@@ -322,16 +305,11 @@ public final class GalleryDetailModel {
 
     // MARK: Side effects
 
-    /// Stores the fresh page in one transaction. Not tied to the screen: what was fetched is
-    /// kept even if the screen closes meanwhile.
-    ///
+    /// Not tied to the screen: what was fetched is kept even if the screen closes meanwhile.
     /// The detail page is the gallery's first preview page, so its pages are stored with their
-    /// viewer links as well as their thumbnails: the reader then starts at the viewer page
-    /// instead of fetching this page again for the links.
+    /// viewer links too, and the reader starts at the viewer page.
     private func persist(_ response: GalleryDetailResponse) -> Task<Void, Never> {
-        let database = database
-        let logger = logger
-        return Task {
+        Task { [database, logger] in
             do {
                 try await database.saveDetail(response.detail, state: response.state)
             } catch {
@@ -340,8 +318,8 @@ public final class GalleryDetailModel {
         }
     }
 
-    /// Legacy stored every greeting and announced it when it brought something and the New Dawn
-    /// setting was on.
+    /// Every greeting is stored; it is announced when it brought something and the New Dawn
+    /// setting is on.
     private func handleGreeting(_ greeting: Greeting?) {
         guard let greeting else { return }
         userStore.updateGreeting(greeting)
@@ -354,7 +332,7 @@ public final class GalleryDetailModel {
         greetingToAnnounce = nil
     }
 
-    /// Runs what the opener asked for, after the push animation (legacy waited 0.75 s).
+    /// Runs what the opener asked for, after the push animation.
     private func scheduleIntent() {
         guard let intent = pendingIntent else { return }
         pendingIntent = nil
@@ -375,7 +353,6 @@ public final class GalleryDetailModel {
 /// What the database holds for one gallery.
 nonisolated struct StoredDetail: Sendable {
     var detail: GalleryDetail?
-    /// The stored detail's titles, parsed.
     var titles: GalleryTitles?
     var state: GalleryState?
     var previewURLs: [Int: URL]

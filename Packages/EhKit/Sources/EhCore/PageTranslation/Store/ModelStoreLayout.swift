@@ -129,3 +129,18 @@ struct ModelDownloadIntent: Sendable, Hashable, Codable {
     var artifacts: [ModelArtifactID] = []
     var isPaused = false
 }
+
+extension ModelStoreLayout {
+    /// The language models the app offered as translators before it kept one. The catalog no
+    /// longer lists them, so nothing else ever looks at their folders again.
+    static let retiredArtifacts = ["mt-sakura-1.5b", "mt-hy-mt2-1.8b", "mt-galtransl-v4-4b", "mt-qwen3.5-4b"]
+        .map { ModelArtifactID($0) }
+
+    /// Deletes what a device downloaded of them, gigabytes each. Called at every launch, so
+    /// a background download that ends after this still goes; a folder that is not there
+    /// costs one look.
+    @concurrent
+    public func removeRetiredArtifacts() async {
+        for artifact in Self.retiredArtifacts { ModelFiles.remove(folder(of: artifact)) }
+    }
+}

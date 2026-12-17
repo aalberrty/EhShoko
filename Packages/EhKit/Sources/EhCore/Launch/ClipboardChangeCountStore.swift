@@ -7,11 +7,6 @@ public struct ClipboardChangeCountStore: Sendable {
     public var load: @Sendable () -> Int?
     public var save: @Sendable (Int) -> Void
 
-    public init(load: @escaping @Sendable () -> Int?, save: @escaping @Sendable (Int) -> Void) {
-        self.load = load
-        self.save = save
-    }
-
     static let key = "clipboardChangeCount"
 
     /// A store that keeps the count in memory only.
@@ -28,7 +23,6 @@ extension ClipboardChangeCountStore: DependencyKey {
     )
 
     public static var testValue: ClipboardChangeCountStore { .inMemory() }
-    public static var previewValue: ClipboardChangeCountStore { .inMemory() }
 }
 
 extension DependencyValues {

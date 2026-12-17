@@ -84,15 +84,6 @@ public struct AppLogger: Sendable {
         )
     }
 
-    public func debug(
-        _ message: @autoclosure () -> String,
-        category: String = defaultCategory,
-        fileID: StaticString = #fileID,
-        line: UInt = #line
-    ) {
-        log(.debug, message(), category: category, fileID: fileID, line: line)
-    }
-
     public func info(
         _ message: @autoclosure () -> String,
         category: String = defaultCategory,
@@ -145,10 +136,6 @@ extension AppLogger {
         await sink?.delete(file)
     }
 
-    public func deleteAllLogFiles() async {
-        await sink?.deleteAll()
-    }
-
     /// Waits until every message logged so far has been written.
     public func flush() async {
         await sink?.flush()
@@ -169,10 +156,9 @@ extension AppLogger: DependencyKey {
     public static let liveValue = AppLogger.live(directory: defaultDirectory, minimumLevel: .info)
     #endif
 
-    // Logging is ambient, so tests and previews get a console-only logger instead of an
-    // unimplemented one that would fail every test touching a model that logs.
+    // Logging is ambient, so tests get a console-only logger instead of an unimplemented one
+    // that would fail every test touching a model that logs.
     public static let testValue = AppLogger.console()
-    public static let previewValue = AppLogger.console()
 }
 
 extension DependencyValues {

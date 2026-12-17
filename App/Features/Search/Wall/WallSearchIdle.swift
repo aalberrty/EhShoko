@@ -1,100 +1,39 @@
 import EhFeatures
-import EhModels
 import SwiftUI
 
-// The groups of Wall's surface that do not depend on the typed text (`wall.md` section 6).
-// Each is absent when it has nothing to show, but for the quick searches' heading. Tapping a
-// quick search or a recent search searches it at once, as the old app did.
+// The groups of Wall's surface that do not depend on the typed text. Each is absent when it
+// has nothing to show, but for the quick searches' heading. Tapping a quick search or a recent
+// search searches it at once.
 
-/// "Quick searches" with Edit, over a scrolling row of chips: a bookmark and the words in the
-/// search syntax's face. Shown before and while typing. With none saved, the heading and Edit
-/// stay before anything is typed, so that the first one can be saved here (I40).
+/// "Quick searches" with Edit, over the chips. Shown before and while typing. With none saved,
+/// the heading and Edit stay before anything is typed, so that the first one can be saved here
+/// (I40).
 struct WallQuickSearches: View {
     let model: SearchSurfaceModel
     let isTyping: Bool
 
-    @Environment(\.searchFieldController) private var field
+    @Environment(\.look) private var look
 
     var body: some View {
         let keywords = model.root.quickSearchKeywords
         if !keywords.isEmpty || !isTyping {
             WallSearchHeading(title: L10n.Localizable.SearchView.Section.Title.quickSearch) {
-                WallSearchEditButton(action: model.root.showQuickSearch)
+                EditLink(action: model.root.showQuickSearch)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
             }
         }
         if !keywords.isEmpty {
-            WallQuickSearchChips(keywords: keywords) { field.search($0.keyword) }
+            QuickSearchChips(keywords: keywords, height: 36, ground: look.fill3, margin: 16)
                 .padding(.top, 4)
                 .padding(.bottom, 10)
         }
     }
 }
 
-private struct WallQuickSearchChips: View {
-    let keywords: [SearchKeyword]
-    let search: (SearchKeyword) -> Void
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 8) {
-                ForEach(keywords, id: \.self) { keyword in
-                    Button { search(keyword) } label: {
-                        WallQuickSearchChip(title: keyword.title)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-    }
-}
-
-/// A chip 36 pt high on the look's faintest fill, in a 44 pt target.
-private struct WallQuickSearchChip: View {
-    let title: String
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "bookmark")
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
-            Text(title)
-                .lookSyntaxDesign()
-                .foregroundStyle(look.label)
-        }
-        .font(.footnote)
-        .lineLimit(1)
-        .padding(.leading, 10)
-        .padding(.trailing, 13)
-        .frame(minHeight: 36)
-        .background(look.fill3, in: .capsule)
-        .padding(.vertical, 4)
-        .contentShape(.rect)
-    }
-}
-
-/// "Edit" beside the quick searches: opens the existing editor.
-///
-/// It is the system's Edit button, whose word the system translates; the app has no string of
-/// its own for it. The button never shows an editing state: switching to editing is taken as
-/// the tap.
-private struct WallSearchEditButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        EditButton()
-            .environment(\.editMode, Binding(get: { .inactive }, set: { if $0.isEditing { action() } }))
-            .frame(minHeight: 44)
-            .contentShape(.rect)
-    }
-}
-
 /// "Recent" with Clear, over the searches made from the search field: ten, or twenty on
-/// regular width, as the old app showed, the newest nearest the field. A row searches its
-/// words; its trailing cross removes it, as the old app's did.
+/// regular width, the newest nearest the field. A row searches its words; its trailing cross
+/// removes it.
 struct WallRecentSearches: View {
     let model: SearchSurfaceModel
 
@@ -131,7 +70,7 @@ private struct WallRecentSearchRow: View {
 
     var body: some View {
         Button(action: search) {
-            WallSearchColumns {
+            SearchColumns(leadWidth: WallSearchMetrics.leadWidth) {
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.subheadline)
                     .foregroundStyle(look.secondaryLabel)
@@ -163,43 +102,15 @@ private struct WallRecentSearchRow: View {
     }
 }
 
-/// "Recently seen": a row of the last galleries opened, covers 62 pt wide, as v3 has. A tap
-/// opens the gallery, zooming out of its cover.
 struct WallRecentlySeen: View {
     let model: SearchSurfaceModel
-
-    @Environment(\.openGallery) private var openGallery
 
     var body: some View {
         let galleries = model.root.recentGalleries
         if !galleries.isEmpty {
             WallSearchHeading(title: L10n.Localizable.SearchView.Section.Title.recentlySeen)
-            WallRecentlySeenCovers(galleries: galleries) { openGallery($0, from: .recentlySeen) }
+            RecentlySeenCovers(galleries: galleries)
                 .padding(.bottom, 6)
         }
-    }
-}
-
-private struct WallRecentlySeenCovers: View {
-    let galleries: [Gallery]
-    let open: (Gallery) -> Void
-
-    private static let cover = CGSize(width: 62, height: 89)
-
-    var body: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 10) {
-                ForEach(galleries) { gallery in
-                    Button { open(gallery) } label: {
-                        CoverImage(url: gallery.coverURL, size: Self.cover, cornerRadius: 8)
-                            .galleryZoomSource(gallery.gid, from: .recentlySeen)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(gallery.trimmedTitle)
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-        .contentMargins(.horizontal, WallSearchMetrics.rowInset, for: .scrollContent)
     }
 }

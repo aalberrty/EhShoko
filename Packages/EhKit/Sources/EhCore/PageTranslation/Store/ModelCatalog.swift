@@ -28,10 +28,6 @@ public struct ModelCatalog: Sendable, Hashable, Codable {
     public func artifact(_ id: ModelArtifactID) -> ModelArtifact? {
         artifacts.first { $0.id == id }
     }
-
-    public func artifacts(for role: ModelRole) -> [ModelArtifact] {
-        artifacts.filter { $0.role == role }
-    }
 }
 
 /// One model with the files it needs.
@@ -159,9 +155,6 @@ public struct ArtifactCredit: Sendable, Hashable, Codable {
 public enum ModelLoading: Sendable, Hashable, Codable {
     /// Core ML packages, compiled on the device and loaded once after the install.
     case coreML(ModelComputeUnits)
-    /// One file read by the language-model runtime: neither compiled nor prepared.
-    /// `promptFamily` names the prompt the translator renders for it.
-    case languageModel(promptFamily: String)
 }
 
 /// The Core ML compute units an artifact was measured with.

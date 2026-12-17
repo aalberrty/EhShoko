@@ -7,12 +7,6 @@ import Testing
 /// on disk and what the screens are told. Transport, compiler and builder are stubs.
 @MainActor
 @Suite struct PageTranslationModelStoreBuildFailureTests {
-    private func publicUser() -> StoreHarness {
-        let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
-        harness.publishBuild()
-        return harness
-    }
-
     // MARK: A build that fails
 
     /// A build that fails ends like a download that failed, with the texts there are for
@@ -26,13 +20,11 @@ import Testing
         (ModelBuildError.invalidRecipe("made up"), ModelStoreFailure.installFailed)
     ])
     func aBuildThatFailsEndsAsADownloadThatFailed(error: ModelBuildError, failure: ModelStoreFailure) async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         harness.builder.fail(error)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(failure))
         #expect(harness.builder.calls.count == 1)
@@ -47,17 +39,14 @@ import Testing
 
     /// Asking again starts again from the author's file.
     @Test func afterAFailedBuildAskingAgainDownloadsAndBuildsAgain() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         harness.builder.fail(.mismatch(path: "K2XL.mlpackage/Manifest.json"))
-        let store = harness.store
-        await store.refresh()
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        let store = await harness.loadedStore()
+        await store.downloadToEnd([.k2xl])
         harness.builder.fail(nil)
         harness.transport.clearRequests()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .installed)
         #expect(harness.builder.calls.count == 2)
@@ -69,11 +58,9 @@ import Testing
     @Test func withoutTheAuthorsFileNothingIsBuilt() async throws {
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
         harness.publishBuild(withoutSource: true)
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(.refused(status: 404)))
         #expect(harness.builder.calls.isEmpty)
@@ -83,11 +70,9 @@ import Testing
     @Test func aRecipeThatIsNotTheCatalogsIsRefused() async throws {
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
         harness.publishBuild(corrupting: ["recipe/recipe.json"])
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
 
-        store.download([.k2xl])
-        await store.waitUntilIdle()
+        await store.downloadToEnd([.k2xl])
 
         #expect(store.state(of: .k2xl) == .failed(.checksumMismatch))
         #expect(harness.builder.calls.isEmpty)
@@ -96,46 +81,12 @@ import Testing
 
     // MARK: A build that is stopped
 
-    /// Cancelled while it builds: nothing is installed, the downloads stay, and asking
-    /// again builds without fetching anything a second time.
-    @Test func aCancelledBuildKeepsWhatWasDownloaded() async throws {
-        let harness = publicUser()
-        let gate = harness.builder.hold()
-        let store = harness.store
-        await store.refresh()
-        store.download([.k2xl])
-        await waitUntil("the build has started") { harness.builder.calls.count == 1 }
-        // No state of its own: a build is a part of installing.
-        #expect(store.state(of: .k2xl) == .installing)
-
-        store.cancelDownloads()
-        await store.waitUntilIdle()
-
-        #expect(store.state(of: .k2xl) == .missing)
-        #expect(store.records[.k2xl] == nil)
-        #expect(harness.exists("source/model.safetensors", in: .k2xl))
-        #expect(harness.leftInBuildFolder().isEmpty)
-        #expect(store.bytesToDownload(for: [.k2xl]) == 0)
-        gate.finish()
-        harness.builder.stopHolding()
-        harness.transport.clearRequests()
-
-        store.download([.k2xl])
-        await store.waitUntilIdle()
-
-        #expect(store.state(of: .k2xl) == .installed)
-        #expect(harness.transport.requests.isEmpty)
-        #expect(harness.builder.calls.count == 2)
-        #expect(harness.files(in: .k2xl) == StoreBuildSamples.installedFiles)
-    }
-
     /// Deleted while it builds: everything of it goes.
     @Test func deletingWhileItBuildsRemovesEverything() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         let gate = harness.builder.hold()
         defer { gate.finish() }
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         store.download([.k2xl])
         await waitUntil("the build has started") { harness.builder.calls.count == 1 }
 
@@ -153,7 +104,7 @@ import Testing
     /// removed when the store first looks, and the build is done again from the files that
     /// are still there.
     @Test func whatAKilledBuildLeftIsRemovedAndTheBuildIsDoneAgain() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         try harness.copyInBuild()
         try harness.copyInLicenceAndCredits()
         let left = harness.buildFolder.appending(path: "ModelBuild-LEFT.mlpackage/Data/com.apple.CoreML/weights")
@@ -163,8 +114,7 @@ import Testing
         try Data(#"{"artifacts":["det-k2xl-768"],"isPaused":false}"#.utf8)
             .write(to: harness.root.appending(path: "downloads.json"))
 
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
 
         #expect(store.state(of: .k2xl) == .installed)
@@ -179,12 +129,11 @@ import Testing
     /// the package is checked like files copied in, installed as the built one it is, and
     /// what it was built from is cleared away.
     @Test func aPackageBuiltBeforeAKillIsInstalledWithoutBuildingAgain() async throws {
-        let harness = publicUser()
+        let harness = StoreHarness.publicUser()
         try harness.copyInBuild()
         try harness.copyIn(.k2xl)
 
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
 
         #expect(store.state(of: .k2xl) == .installed)
@@ -199,8 +148,7 @@ import Testing
         let harness = StoreHarness(publicStore: StoreSamples.publicStore)
         try harness.copyIn(.k2xl)
 
-        let store = harness.store
-        await store.refresh()
+        let store = await harness.loadedStore()
         await store.waitUntilIdle()
 
         #expect(store.state(of: .k2xl) == .installed)

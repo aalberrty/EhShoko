@@ -2,10 +2,9 @@ import SwiftUI
 
 /// The app's root, or a harness in its place when the app is launched to measure one.
 ///
-/// In debug builds, launching with `-Harness part`, `-Harness list`, `-Harness reader`,
-/// `-Harness look`, `-Harness dock`, `-Harness previews` or `-Harness rest` shows that harness
-/// as the whole app: the shell, its launch sequence and the first screen's requests never start, so nothing
-/// else competes with the run being measured. `Scripts/measure.sh` and
+/// In debug builds, launching with `-Harness <name>` (`HarnessRequest`) shows that harness as
+/// the whole app: the shell, its launch sequence and the first screen's requests never start,
+/// so nothing else competes with the run being measured. `Scripts/measure.sh` and
 /// `Scripts/harness_check.sh` launch it this way. Each harness reads the rest of its arguments
 /// itself: `PartHarnessOptions`, `PartHarnessAccount` and `PartHarnessRichPage` (part),
 /// `ListHarnessOptions` (list), `ReaderHarnessOptions` (reader).
@@ -37,12 +36,8 @@ struct HarnessGate<Content: View>: View {
             // `-HarnessExitAfter` means anything here: it ends a memory recording.
             ReaderHarnessView()
                 .harnessLaunchActions { _ in }
-        case .look:
-            LookHarnessView()
-        case .dock:
-            DockHarnessView()
         case .previews:
-            PreviewHarnessView()
+            PresetStageHarness()
         case .rest:
             // What a device shows between two recordings of a session (`measure.sh rest`).
             HarnessRestView()
@@ -61,8 +56,6 @@ enum HarnessRequest: String {
     case part
     case list
     case reader
-    case look
-    case dock
     case previews
     case rest
     case translation

@@ -1,5 +1,6 @@
 import EhDatabase
 import EhModels
+import EhParser
 import Foundation
 
 // MARK: Downloads
@@ -128,11 +129,9 @@ extension TagTranslationService {
     /// one translation in a known namespace.
     @concurrent
     nonisolated static func decodeDatabaseFile(_ data: Data) async throws -> [String: TagTranslation] {
-        guard let response = try? JSONDecoder().decode(EhTagTranslationDatabaseResponse.self, from: data) else {
+        guard let translations = try? Parser.parseTagTranslations(data: data) else {
             throw TagTranslationError.parseFailed
         }
-        let translations = response.tagTranslations
-        guard !translations.isEmpty else { throw TagTranslationError.parseFailed }
         return translations
     }
 

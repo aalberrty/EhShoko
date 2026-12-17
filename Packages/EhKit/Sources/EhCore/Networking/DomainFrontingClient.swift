@@ -2,7 +2,7 @@ import Dependencies
 import EhNetworking
 import Foundation
 
-/// Switches domain fronting on the app's own transport (legacy `DFClient`).
+/// Switches domain fronting on the app's own transport.
 ///
 /// Requests already in flight finish on the session they started on. Only `\.ehClient`'s
 /// transport is affected; the image downloader is switched by the app target.
@@ -34,8 +34,6 @@ extension DomainFrontingClient: DependencyKey {
         isEnabled: unimplemented("DomainFrontingClient.isEnabled", placeholder: false),
         setEnabled: unimplemented("DomainFrontingClient.setEnabled")
     )
-
-    public static let previewValue = DomainFrontingClient(isEnabled: { false }, setEnabled: { _ in })
 }
 
 extension DependencyValues {

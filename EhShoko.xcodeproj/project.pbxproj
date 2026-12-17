@@ -10,7 +10,6 @@
 		E10000000000000000000B01 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000F02 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E10000000000000000000B02 /* EhKit in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D01 /* EhKit */; };
 		E10000000000000000000B03 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D02 /* Kingfisher */; };
-		E10000000000000000000B04 /* SFSafeSymbols in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D03 /* SFSafeSymbols */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXAggregateTarget section */
@@ -106,7 +105,6 @@
 			files = (
 				E10000000000000000000B02 /* EhKit in Frameworks */,
 				E10000000000000000000B03 /* Kingfisher in Frameworks */,
-				E10000000000000000000B04 /* SFSafeSymbols in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -183,7 +181,6 @@
 			packageProductDependencies = (
 				E10000000000000000000D01 /* EhKit */,
 				E10000000000000000000D02 /* Kingfisher */,
-				E10000000000000000000D03 /* SFSafeSymbols */,
 			);
 			productName = EhShoko;
 			productReference = E10000000000000000000F01 /* EhShoko.app */;
@@ -277,7 +274,6 @@
 			packageReferences = (
 				E10000000000000000000601 /* XCLocalSwiftPackageReference "Packages/EhKit" */,
 				E10000000000000000000602 /* XCRemoteSwiftPackageReference "Kingfisher" */,
-				E10000000000000000000603 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E10000000000000000000402 /* Products */;
@@ -488,6 +484,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEPLOYMENT_POSTPROCESSING = YES;
 				ENABLE_NS_ASSERTIONS = NO;
 				APP_BUNDLE_ID = app.ehshoko;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -738,14 +735,6 @@
 				minimumVersion = 8.15.0;
 			};
 		};
-		E10000000000000000000603 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/SFSafeSymbols/SFSafeSymbols";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 7.0.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -757,11 +746,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E10000000000000000000602 /* XCRemoteSwiftPackageReference "Kingfisher" */;
 			productName = Kingfisher;
-		};
-		E10000000000000000000D03 /* SFSafeSymbols */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E10000000000000000000603 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */;
-			productName = SFSafeSymbols;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

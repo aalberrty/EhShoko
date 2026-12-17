@@ -9,18 +9,10 @@ public struct BiometricsClient: Sendable {
     /// Prompts for authentication with a caller-supplied localized reason.
     /// Returns `false` when unavailable, cancelled or failed.
     public var authenticate: @Sendable (_ localizedReason: String) async -> Bool
-
-    public init(
-        isAvailable: @escaping @Sendable () -> Bool,
-        authenticate: @escaping @Sendable (_ localizedReason: String) async -> Bool
-    ) {
-        self.isAvailable = isAvailable
-        self.authenticate = authenticate
-    }
 }
 
 extension BiometricsClient: DependencyKey {
-    // `.deviceOwnerAuthentication` falls back to the passcode, matching the legacy app lock.
+    // `.deviceOwnerAuthentication` falls back to the passcode.
     public static let liveValue = BiometricsClient(
         isAvailable: {
             var error: NSError?
@@ -43,11 +35,6 @@ extension BiometricsClient: DependencyKey {
     public static let testValue = BiometricsClient(
         isAvailable: unimplemented("BiometricsClient.isAvailable", placeholder: false),
         authenticate: unimplemented("BiometricsClient.authenticate", placeholder: false)
-    )
-
-    public static let previewValue = BiometricsClient(
-        isAvailable: { true },
-        authenticate: { _ in true }
     )
 }
 

@@ -6,10 +6,10 @@ import SwiftUI
 private typealias Action = L10n.Localizable.Gallery.Action
 
 extension View {
-    /// Declares Wall's dock (`wall.md` section 4): Favourite · "▶ Continue 23 / 48" (or "Read",
-    /// or "Read again" for a finished gallery) · More. It is declared from the first frame,
-    /// before the page has loaded, so that under the `command` bar the bar's shapes turn into
-    /// it instead of the bar cutting away.
+    /// Declares Wall's dock: Favourite · "▶ Continue 23 / 48" (or "Read", or "Read again" for a
+    /// finished gallery) · More. It is declared from the first frame, before the page has loaded,
+    /// so that under the `command` bar the bar's shapes turn into it instead of the bar cutting
+    /// away.
     func wallGalleryDock(
         _ model: GalleryDetailModel, signIn: @escaping () -> Void, search: @escaping (String) -> Void
     ) -> some View {
@@ -56,11 +56,10 @@ private struct WallGalleryDock: ViewModifier {
         )
     }
 
-    /// The page's other actions. What needs the loaded page, an account or a torrent is
-    /// greyed out until there is one, as v3's menu was.
+    /// The page's other actions. What needs the loaded page, an account or a torrent is greyed
+    /// out until there is one.
     private var moreMenu: DockMenu {
         let hasPage = model.detail != nil
-        let torrents = model.torrentCount
         return DockMenu(sections: [
             DockMenuSection(entries: [
                 DockMenuEntry(
@@ -81,8 +80,8 @@ private struct WallGalleryDock: ViewModifier {
                     action: .archive, isEnabled: model.canOpenArchives
                 ),
                 DockMenuEntry(
-                    title: torrents > 0 ? Action.Torrents.count(torrents) : Action.torrents,
-                    systemImage: "square.and.arrow.down", action: .torrents, isEnabled: torrents > 0
+                    title: model.torrentsTitle, systemImage: "square.and.arrow.down",
+                    action: .torrents, isEnabled: model.torrentCount > 0
                 ),
             ]),
         ])

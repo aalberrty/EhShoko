@@ -5,10 +5,9 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// The one closing page every reader design shows after a gallery's last page
-/// (`Design/designs/closing-page.md`): what was just read, the rating, Favourite, and the ways
-/// on. It sits in the reading engine's trailing slot, so it is not a page: it has no number,
-/// and nothing indexed by page sees it.
+/// The one closing page every reader design shows after a gallery's last page: what was just read,
+/// the rating, Favourite, and the ways on. It sits in the reading engine's trailing slot, so it is
+/// not a page: it has no number, and nothing indexed by page sees it.
 ///
 /// The engine asks for it once, through `makeController(gallery:pageCount:makeDetail:)`, after
 /// the first page and at rest within one page of the end, and keeps it for the life of the
@@ -16,30 +15,27 @@ import UIKit
 /// or a model of its own made when it first appears, which then makes the one detail request
 /// (`ReaderClosingContext`).
 ///
-/// It is content in the look's colours, never glass, with no gesture on its background, so
-/// the engine's tap zones work on every empty part of it (spike S7).
+/// It is content in the look's colours, never glass, with no gesture on its background, so the
+/// engine's tap zones work on every empty part of it.
 struct ReaderClosingPage: View {
     let gallery: Gallery
     let pageCount: Int
-    /// Tells the engine that the content's height changed, for the vertical strip.
     let sizeReporter: ReaderClosingSizeReporter
-    /// The detail model of its own, when no gallery page presented the reader.
     let ownDetail: ReaderClosingOwnDetail
     /// The space the engine draws in; `nil` in the reader harness.
     let viewport: ReaderViewport?
 
     @Environment(\.readerClosingContext) private var context
-    /// The look and accent the reader hands its engine's views (`ReaderScreen`).
     @Environment(\.readerPageStyle) private var style
     // The engine is UIKit, so the stores the shell puts in the environment do not reach here.
     @Dependency(\.settings) private var settings
     @Dependency(\.userStore) private var userStore
 
-    /// The room, above the bottom safe area, that the column keeps clear for the reader's
-    /// controls when they rest at the bottom: Shelf's panel reaches 172 pt above it (E1),
-    /// Ledger's resting sheet 151 pt (spike S4). A reader design whose controls rest higher
-    /// covers the column. In the vertical strip the closing block is this much taller than
-    /// the column, so the column clears the controls when the strip rests at its end.
+    /// The room, above the bottom safe area, that the column keeps clear for the reader's controls
+    /// when they rest at the bottom: Shelf's panel reaches 172 pt above it, Ledger's resting sheet
+    /// 151 pt. A reader design whose controls rest higher covers the column. In the vertical strip
+    /// the closing block is this much taller than the column, so the column clears the controls
+    /// when the strip rests at its end.
     static let bottomReserve: CGFloat = 176
 
     /// The reserve, or none while a design has shortened the engine's viewport (Ledger's open

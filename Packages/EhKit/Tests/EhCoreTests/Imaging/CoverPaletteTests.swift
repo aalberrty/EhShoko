@@ -1,10 +1,9 @@
 import CoreGraphics
+import EhModels
 import Testing
 @testable import EhCore
 
 @Suite struct CoverPaletteTests {
-    private typealias RGB = CoverPalette.RGB
-
     @Test func picksTheMostCommonColourFirstThenDistinctOnes() throws {
         let sand = Pixel(243, 217, 177), orange = Pixel(224, 122, 63), teal = Pixel(47, 122, 120)
         let pixels = Array(repeating: sand, count: 60) + Array(repeating: orange, count: 30)
@@ -25,9 +24,9 @@ import Testing
 
         let palette = try #require(CoverPaletteExtractor.palette(fromRGBA: rgba(pixels)))
 
-        // The mockup's "darker orange and teal".
-        #expect(palette.colors[3].isClose(to: orange.rgb.scaled(by: 0.72)))
-        #expect(palette.colors[4].isClose(to: teal.rgb.scaled(by: 0.72)))
+        // A darker orange and a teal.
+        #expect(palette.colors[3].isClose(to: orange.rgb(scaledBy: 0.72)))
+        #expect(palette.colors[4].isClose(to: teal.rgb(scaledBy: 0.72)))
     }
 
     @Test func aFlatCoverGetsSuccessivelyDarkerShades() throws {
@@ -36,7 +35,7 @@ import Testing
         )
 
         #expect(palette.colors.count == CoverPaletteExtractor.colorCount)
-        let brightness = palette.colors.map(\.brightness)
+        let brightness = palette.colors.map { max($0.red, $0.green, $0.blue) }
         #expect(zip(brightness, brightness.dropFirst()).allSatisfy { $0 > $1 })
     }
 
@@ -75,17 +74,8 @@ import Testing
 
         let palette = try #require(CoverPaletteExtractor.palette(of: image))
 
-        #expect(palette.colors[0].isClose(to: RGB(red: 0.1, green: 0.2, blue: 0.8), tolerance: 0.03))
-        #expect(palette.colors[1].isClose(to: RGB(red: 0.9, green: 0.9, blue: 0.1), tolerance: 0.03))
-    }
-
-    @Test func mixesAndScalesColours() {
-        let black = RGB(red: 0, green: 0, blue: 0), white = RGB(red: 1, green: 1, blue: 1)
-
-        #expect(black.mixed(with: white, by: 0.25) == RGB(red: 0.25, green: 0.25, blue: 0.25))
-        #expect(black.mixed(with: white, by: 2) == white)
-        #expect(RGB(red: 0.8, green: 0.4, blue: 0.2).scaled(by: 2) == RGB(red: 1, green: 0.8, blue: 0.4))
-        #expect(RGB(red: 0.2, green: 0.7, blue: 0.4).brightness == 0.7)
+        #expect(palette.colors[0].isClose(to: RGBColor(red: 0.1, green: 0.2, blue: 0.8), tolerance: 0.03))
+        #expect(palette.colors[1].isClose(to: RGBColor(red: 0.9, green: 0.9, blue: 0.1), tolerance: 0.03))
     }
 
     // MARK: - Helpers
@@ -100,8 +90,11 @@ import Testing
             self.alpha = alpha
         }
 
-        var rgb: RGB {
-            RGB(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255)
+        var rgb: RGBColor { rgb(scaledBy: 1) }
+
+        func rgb(scaledBy factor: Double) -> RGBColor {
+            let scale = factor / 255
+            return RGBColor(red: Double(red) * scale, green: Double(green) * scale, blue: Double(blue) * scale)
         }
     }
 
@@ -121,7 +114,7 @@ import Testing
     }
 }
 
-private extension CoverPalette.RGB {
+private extension RGBColor {
     func isClose(to other: Self, tolerance: Double = 0.005) -> Bool {
         abs(red - other.red) <= tolerance && abs(green - other.green) <= tolerance
             && abs(blue - other.blue) <= tolerance

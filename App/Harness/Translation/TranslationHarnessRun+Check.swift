@@ -13,7 +13,7 @@ extension TranslationHarnessRun {
         let store = try await waitForStore()
         let options = options
         let setup = try await MainActor.run { try TranslationHarnessEnvironment.setup(options, store: store) }
-        result.setup = Self.record(of: setup, options: options)
+        result.setup = Self.record(of: setup)
         guard let pipeline = setup.pipeline else { throw TranslationHarnessError("no pipeline") }
         let input = PageTranslationCheckInput(
             pipeline: pipeline, repaintModel: setup.repaintModel, repaintUnits: setup.repaintUnits

@@ -1,43 +1,7 @@
 import EhModels
 import SwiftUI
 
-// Gallery Name Display through Cover Scaling: how lists and galleries look on the site.
-
-struct GalleryNameSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: EhSetting.GalleryName
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.galleryNameDisplay,
-            description: L10n.Localizable.EhSettingView.Description.galleryName
-        ) {
-            OptionPicker(
-                title: L10n.Localizable.EhSettingView.Title.galleryName,
-                selection: editor.binding(\.galleryName, value),
-                options: EhSetting.GalleryName.allCases, name: \.localizedName
-            )
-        }
-    }
-}
-
-struct ArchiverSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: EhSetting.ArchiverBehavior
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.archiverSettings,
-            description: L10n.Localizable.EhSettingView.Description.archiverBehavior
-        ) {
-            OptionPicker(
-                title: L10n.Localizable.EhSettingView.Title.archiverBehavior,
-                selection: editor.binding(\.archiverBehavior, value),
-                options: EhSetting.ArchiverBehavior.allCases, name: \.localizedName
-            )
-        }
-    }
-}
+// How lists and galleries look on the site: the sections of more than one setting.
 
 struct FrontPageSection: View, Equatable {
     let editor: EhSettingEditor
@@ -56,8 +20,7 @@ struct FrontPageSection: View, Equatable {
         Section {
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.displayMode,
-                selection: editor.binding(\.displayMode, displayMode),
-                options: EhSetting.DisplayMode.allCases, name: \.localizedName
+                selection: editor.binding(\.displayMode, displayMode), name: \.localizedName
             )
         } footer: {
             Text(L10n.Localizable.EhSettingView.Description.displayMode)
@@ -71,7 +34,7 @@ struct FrontPageSection: View, Equatable {
     }
 }
 
-/// Category tiles; a dimmed tile is hidden from the front page (legacy `CategoryView`).
+/// A dimmed tile is hidden from the front page.
 private struct CategoryGrid: View {
     let host: GalleryHost
     @Binding var disabled: [Bool]
@@ -116,23 +79,6 @@ private struct CategoryTile: View {
     }
 }
 
-struct OptionalUISection: View, Equatable {
-    let editor: EhSettingEditor
-    let isOn: Bool
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.optionalUIElements,
-            description: L10n.Localizable.EhSettingView.Description.optionalUIElements
-        ) {
-            Toggle(
-                L10n.Localizable.EhSettingView.Title.enableGalleryThumbnailSelector,
-                isOn: editor.binding(\.enableGalleryThumbnailSelector, isOn)
-            )
-        }
-    }
-}
-
 struct FavoritesSection: View, Equatable {
     let editor: EhSettingEditor
     let host: GalleryHost
@@ -163,8 +109,7 @@ struct FavoritesSection: View, Equatable {
         Section {
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.favoritesSortOrder,
-                selection: editor.binding(\.favoritesSortOrder, sortOrder),
-                options: EhSetting.FavoritesSortOrder.allCases, name: \.localizedName
+                selection: editor.binding(\.favoritesSortOrder, sortOrder), name: \.localizedName
             )
         } footer: {
             Text(L10n.Localizable.EhSettingView.Description.favoritesSortOrder)
@@ -207,8 +152,7 @@ struct ThumbnailSection: View, Equatable {
         ) {
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.thumbnailLoadTiming,
-                selection: editor.binding(\.thumbnailLoadTiming, timing),
-                options: EhSetting.ThumbnailLoadTiming.allCases, name: \.localizedName
+                selection: editor.binding(\.thumbnailLoadTiming, timing), name: \.localizedName
             )
         }
         Section {
@@ -241,23 +185,6 @@ private struct SegmentedRow<Value: Hashable>: View {
             }
             .pickerStyle(.segmented)
             .fixedSize()
-        }
-    }
-}
-
-struct CoverScalingSection: View, Equatable {
-    let editor: EhSettingEditor
-    let value: Float
-
-    var body: some View {
-        EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.coverScaling,
-            description: L10n.Localizable.EhSettingView.Description.coverScaleFactor
-        ) {
-            ValueSlider(
-                title: L10n.Localizable.EhSettingView.Title.scaleFactor,
-                value: editor.binding(\.coverScaleFactor, value), range: 75...150, unit: "%"
-            )
         }
     }
 }

@@ -1,9 +1,8 @@
 import UIKit
 import VisionKit
 
-/// Live Text for one page, using the system's analyzer and interaction instead of the legacy
-/// Vision request and hand-drawn overlay. Recognised text is highlighted and can be selected,
-/// copied, looked up and translated through the system menu.
+/// Live Text for one page, using the system's analyzer and interaction. Recognised text is
+/// highlighted and can be selected, copied, looked up and translated through the system menu.
 final class ReaderLiveText {
     /// False on devices (and simulators) without Live Text.
     static var isSupported: Bool { ImageAnalyzer.isSupported }

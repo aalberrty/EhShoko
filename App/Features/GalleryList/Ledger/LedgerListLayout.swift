@@ -2,7 +2,7 @@ import EhFeatures
 import EhModels
 import Foundation
 
-/// How a Ledger list is cut into runs under small-capitals headings (`ledger.md` section 3).
+/// How a Ledger list is cut into runs under small-capitals headings.
 nonisolated enum LedgerGrouping: Equatable {
     /// One run, no headings: Popular, the favourites, a search within them.
     case none
@@ -13,7 +13,6 @@ nonisolated enum LedgerGrouping: Equatable {
     case pages
 }
 
-/// One run of rows under its heading.
 nonisolated struct LedgerSection: Identifiable, Equatable {
     /// The run's first row, which stays where it is when a page is appended.
     let id: Int
@@ -46,14 +45,12 @@ final class LedgerListLayout {
     private var days = DaySections()
     private var indexByID: [String: Int] = [:]
 
-    /// The index of the entry with `id` in the entries last given to `update`.
     func index(of id: String) -> Int? {
         indexByID[id]
     }
 
-    /// Brings the layout up to date with `entries`. Cheap when nothing changed: a comparison
-    /// of the ends of the list and its page starts. Returns whether the list was replaced
-    /// rather than unchanged or grown by a page.
+    /// Brings the layout up to date with `entries`; cheap when nothing changed. Returns whether
+    /// the list was replaced rather than unchanged or grown by a page.
     @discardableResult
     func update(
         _ entries: [GalleryEntry], grouping: LedgerGrouping, pageStarts: [PageStart], words: LedgerListWords,

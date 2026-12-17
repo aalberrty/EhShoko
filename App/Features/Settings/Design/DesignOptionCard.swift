@@ -1,13 +1,9 @@
 import EhModels
 import SwiftUI
 
-/// One choice of one page as a full-width card: its preview leading, then its name and
-/// description, and a radio mark trailing. The selected card has a ring in the tint and a
-/// filled mark. The options screen and the setup wizard both use it.
-///
-/// It draws its own card (the look's raised colour), so it can sit in a list row with a clear
-/// background or in a plain stack. To VoiceOver it is one button that reads the name and the
-/// description, with the selected trait. A tap calls `action`; the card decides nothing.
+/// One choice of one page as a full-width card, used by the options screen and the setup wizard.
+/// It draws its own card, so it can sit in a list row with a clear background or in a plain
+/// stack.
 struct DesignOptionCard: View {
     let part: DesignPart
     let option: DesignOption
@@ -16,34 +12,53 @@ struct DesignOptionCard: View {
     var look: DesignStyle?
     /// The wizard marks the option the app uses now with a small "Current" tag.
     var isCurrent = false
-    /// The preview's width; its height is 1.6 times that. 95 to 105 on the options screen,
-    /// 84 in the wizard on a phone, less in an iPad's form sheet so three cards fit.
+    /// The preview's height is 1.6 times that. 95 to 105 on the options screen, 84 in the
+    /// wizard on a phone, less in an iPad's form sheet so three cards fit.
     var previewWidth: CGFloat = 100
     let action: () -> Void
 
-    @Environment(\.look) private var appLook
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private static let cornerRadius: CGFloat = 20
-    /// The preview's height over its width.
     static let previewAspect: CGFloat = 1.6
-    /// The card's padding above and below its preview.
     static let verticalPadding = Tokens.Spacing.small * 2
 
     var body: some View {
+        DesignCard(
+            title: option.localizedName, description: part.localizedDescription(of: option),
+            isSelected: isSelected, isCurrent: isCurrent, action: action
+        ) {
+            DesignPreview(.option(part, option), look: look)
+                .frame(width: previewWidth, height: previewWidth * Self.previewAspect)
+        }
+    }
+}
+
+/// A card to choose with a tap: a picture, a title over its description, and a radio mark.
+struct DesignCard<Picture: View>: View {
+    let title: String
+    let description: String?
+    let isSelected: Bool
+    var isCurrent = false
+    /// The card of the setup's first step: a smaller title, nearer to its picture.
+    var isCompact = false
+    let action: () -> Void
+    @ViewBuilder let picture: Picture
+
+    @Environment(\.look) private var look
+
+    private static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 20, style: .continuous) }
+
+    var body: some View {
         Button(action: action) {
-            HStack(spacing: Tokens.Spacing.large) {
-                DesignPreview(.option(part, option), look: look)
-                    .frame(width: previewWidth, height: previewWidth * Self.previewAspect)
+            HStack(spacing: isCompact ? Tokens.Spacing.medium : Tokens.Spacing.large) {
+                picture
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
-                    Text(option.localizedName)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(appLook.label)
+                VStack(alignment: .leading, spacing: isCompact ? Tokens.Spacing.xxSmall : Tokens.Spacing.xSmall) {
+                    Text(title)
+                        .font(isCompact ? .headline : .title3.weight(.semibold))
+                        .foregroundStyle(look.label)
                     if let description {
                         Text(description)
                             .font(.subheadline)
-                            .foregroundStyle(appLook.secondaryLabel)
+                            .foregroundStyle(look.secondaryLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if isCurrent {
@@ -55,24 +70,15 @@ struct DesignOptionCard: View {
             }
             .padding(Tokens.Spacing.small)
             .padding(.trailing, Tokens.Spacing.small)
-            .background(appLook.raised, in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))
+            .background(look.raised, in: Self.shape)
             .overlay {
-                RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                Self.shape
                     .strokeBorder(.tint, lineWidth: 2)
                     .opacity(isSelected ? 1 : 0)
             }
-            .contentShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
+            .contentShape(Self.shape)
         }
-        .buttonStyle(.plain)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(option.localizedName))
-        .accessibilityValue(Text(accessibilityValue))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private var description: String? {
-        part.localizedDescription(of: option)
+        .designChoice(isSelected: isSelected, label: title, value: accessibilityValue)
     }
 
     private var accessibilityValue: String {
@@ -81,8 +87,32 @@ struct DesignOptionCard: View {
     }
 }
 
-/// An empty ring, or a filled circle with a check in the tint: the option card's mark, and the
-/// wizard's on its own "Keep what I have" card.
+extension View {
+    /// A button that is one choice of a design: no press style of its own, its change of
+    /// selection animated, one element for VoiceOver.
+    func designChoice(isSelected: Bool, label: String, value: String = "") -> some View {
+        modifier(DesignChoice(isSelected: isSelected, label: label, value: value))
+    }
+}
+
+private struct DesignChoice: ViewModifier {
+    let isSelected: Bool
+    let label: String
+    let value: String
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.plain)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: isSelected)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(Text(value))
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
 struct RadioMark: View {
     let isSelected: Bool
 
@@ -105,7 +135,6 @@ struct RadioMark: View {
     }
 }
 
-/// "Current", in the wizard, on the option the app uses now.
 private struct CurrentTag: View {
     @Environment(\.look) private var look
 

@@ -2,7 +2,7 @@ import EhFeatures
 import SwiftUI
 
 /// Writes a new comment or edits one. Confirm sends the text and closes the sheet at once; the
-/// result shows as a haptic and a refreshed list, as in legacy.
+/// result shows as a haptic and a refreshed list.
 struct PostCommentSheet: View {
     let composer: CommentComposer
     let onPost: (String) -> Void
@@ -39,11 +39,7 @@ struct PostCommentSheet: View {
                 }
         }
         .presentationDetents([.medium, .large])
-        // Legacy focused the editor once the sheet had finished appearing.
-        .task {
-            try? await Task.sleep(for: .milliseconds(750))
-            isFocused = true
-        }
+        .onAppear { isFocused = true }
     }
 
     private var title: String {

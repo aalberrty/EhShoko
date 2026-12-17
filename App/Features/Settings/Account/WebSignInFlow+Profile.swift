@@ -6,18 +6,15 @@ import WebKit
 /// What the web sign-in asks of its web view, the same for `WebPage` (iOS 26) and `WKWebView`.
 struct WebSignInWebView {
     let cookieStore: WKHTTPCookieStore
-    /// Loads a page.
     let load: (URL) -> Void
-    /// Runs a script's body in the page (`callAsyncJavaScript`), in the app's own script world
-    /// so that the page's scripts cannot see or change it, and returns its result.
+    /// Runs in the app's own script world, so the page's scripts cannot see or change it.
     let callJavaScript: (_ body: String, _ arguments: [String: Any]) async throws -> Any?
 }
 
 // MARK: Profile step
 
 extension WebSignInFlow {
-    /// Reads the name and picture in the web view, which has passed the forum's challenge
-    /// (`WebSignInProfile` decides, stores and keeps to the time limit).
+    /// Reads the name and picture in the web view, which has passed the forum's challenge.
     func readProfile(in webView: WebSignInWebView) async {
         let cookies = await webView.cookieStore.allCookies().map(WebCookie.init)
         let page = WebSignInPage(
@@ -37,7 +34,6 @@ extension WebSignInFlow {
         pendingLoad = nil
     }
 
-    /// Loads `url` and returns the page's HTML once a forum page has loaded.
     private func open(_ url: URL, in webView: WebSignInWebView) async throws -> String {
         let loaded = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -55,7 +51,7 @@ extension WebSignInFlow {
         return html
     }
 
-    /// Fetches the picture from inside the page, on the forum's own origin only.
+    /// From inside the page, on the forum's own origin only.
     private static func fetchImage(_ url: URL, in webView: WebSignInWebView) async throws -> WebImage? {
         guard url.scheme == "https", WebSignIn.isForum(url) else { return nil }
         let arguments: [String: Any] = [

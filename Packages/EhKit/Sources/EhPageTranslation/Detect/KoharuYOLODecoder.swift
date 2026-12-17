@@ -6,9 +6,10 @@ import Foundation
 /// those; no suppression, which the one-to-one head needs none of. Boxes are corners in input
 /// pixels. Classes: 0 frame, 1 dialogue text, 2 balloon, 3 onomatopoeia. The model card's
 /// threshold, 0.25, applies to every class.
-struct KoharuYOLODecoder: Sendable {
+struct KoharuYOLODecoder: DetectionDecoder {
     var maximumDetections = 300
-    static let threshold: Float = 0.25
+
+    static func threshold(for label: Int) -> Float { 0.25 }
 
     static func role(of label: Int) -> DetectionRole {
         switch label {
