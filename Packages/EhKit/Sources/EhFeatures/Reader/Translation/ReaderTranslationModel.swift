@@ -331,8 +331,11 @@ public final class ReaderTranslationModel {
         sentWindow = window
         let wanted = Set(window.pages.map(\.index))
         pageStatuses.keep(only: wanted)
-        // A page that is no longer wanted is not finished: its patches are not kept in memory.
-        overlays = overlays.filter { wanted.contains($0.key) || $0.value.drawn == nil }
+        // A page that is no longer wanted is not finished: its patches are not kept in memory,
+        // and its view, if it still has one, lets them go.
+        let unfinished = overlays.filter { !wanted.contains($0.key) && $0.value.drawn != nil }.keys
+        overlays = overlays.filter { !unfinished.contains($0.key) }
+        for page in unfinished { host.engine?.reloadTranslation(page) }
         session.setWindow(window)
     }
 
@@ -343,6 +346,7 @@ public final class ReaderTranslationModel {
     private func handle(_ event: PageTranslationEvent) {
         guard !isClosed else { return }
         let page = event.pageIndex
+        let isWanted = sentWindow.pages.contains { $0.index == page }
         switch event.status {
         case .translated(let overlay):
             show(overlay, on: page)
@@ -351,11 +355,12 @@ public final class ReaderTranslationModel {
                 host?.engine?.reloadTranslation(page)
             }
         case .loadingModels, .translating:
-            // The balloons of a page whose notes are still being painted over.
-            if let drawn = event.drawn { show(drawn, on: page) }
+            // The balloons of a page whose notes are still being painted over, unless the page
+            // has left the window, which gave its unfinished patches up.
+            if let drawn = event.drawn, isWanted { show(drawn, on: page) }
         }
         // A late event of a page that left the window, or of a reader that turned it off.
-        guard isOn, sentWindow.pages.contains(where: { $0.index == page }) else { return }
+        guard isOn, isWanted else { return }
         pageStatuses.record(event.status, of: page)
         if page == host?.currentPage || pagesOnScreen.contains(page) {
             refreshStatus()

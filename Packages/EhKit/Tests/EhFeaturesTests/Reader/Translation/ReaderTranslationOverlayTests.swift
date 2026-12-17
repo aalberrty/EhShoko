@@ -57,9 +57,18 @@ import Testing
 
         harness.service.yield(6, .translating, drawn: balloons)
         await eventually { model.translationOverlay(at: 6) == balloons }
+        harness.clearLog()
         model.currentPageDidChange(10)
         #expect(model.translationOverlay(at: 6) == nil)
         #expect(model.translationOverlay(at: 5) != nil)
+        // The view page 6 may still have lets its balloons go.
+        #expect(harness.log.contains("translation:6"))
+
+        // A drawing of page 6 that was under way when it left is not kept.
+        harness.service.yield(6, .translating, drawn: balloons)
+        harness.service.yield(10, .translating, drawn: balloons)
+        await eventually { model.translationOverlay(at: 10) == balloons }
+        #expect(model.translationOverlay(at: 6) == nil)
     }
 
     @Test func holdingTheOriginalKeepsTheOverlays() async throws {
