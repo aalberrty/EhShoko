@@ -18,6 +18,8 @@ final class LaunchHarness {
     let settings = SettingsStore(storage: .ephemeral())
     let clock = ShellTestClock()
     let transport = StubTransport()
+    /// The database the launch opened.
+    let database = LockIsolated<AppDatabase?>(nil)
     var model: AppModel!
 
     /// - Parameters:
@@ -27,9 +29,11 @@ final class LaunchHarness {
         openFailures: Int = 0, dropFails: Bool = false, isPad: Bool = false,
         biometrics: BiometricsClient = AppFixture.biometrics(),
         clipboard: ClipboardClient = AppFixture.clipboard(), expireGate: ShellGate? = nil,
-        tagTranslationRemote: TagTranslationRemote? = nil, cookieStorage: HTTPCookieStorage? = nil
+        tagTranslationRemote: TagTranslationRemote? = nil, cookieStorage: HTTPCookieStorage? = nil,
+        seed: (@Sendable (AppDatabase) async throws -> Void)? = nil
     ) {
         let events = events
+        let opened = database
         let opens = LockIsolated(0)
         let launchClient = LaunchClient(
             prepareCookies: { events.record("cookies") },
@@ -37,7 +41,10 @@ final class LaunchHarness {
                 events.record("open")
                 let attempt = opens.withValue { $0 += 1; return $0 }
                 if attempt <= openFailures { throw StubError.cannotOpen }
-                return try await AppDatabase.inMemory()
+                let database = try await AppDatabase.inMemory()
+                try await seed?(database)
+                opened.setValue(database)
+                return database
             },
             dropDatabase: {
                 events.record("drop")
@@ -296,6 +303,20 @@ final class LaunchHarness {
         #expect(harness.model.lock.isLocked)
         #expect(harness.model.lock.blurRadius == harness.settings.backgroundBlurRadius)
         #expect(harness.model.activationRequest?.work == .authenticate)
+    }
+
+    /// The app lock keeps no front page: one kept before the lock was turned on is deleted at
+    /// launch, and without the lock it stays.
+    @Test(arguments: [(AutoLockPolicy.min5, false), (.never, true)])
+    func theKeptFrontPageGoesAtLaunchUnderTheAppLock(policy: AutoLockPolicy, kept: Bool) async throws {
+        let harness = LaunchHarness(seed: { try await $0.saveListPage(["row"], list: "frontpage", request: "one") })
+        harness.settings.autoLockPolicy = policy
+
+        await harness.launch()
+
+        let database = try #require(harness.database.value)
+        let page = try await database.listPage([String].self, list: "frontpage", request: "one")
+        #expect((page != nil) == kept)
     }
 
     @Test func doesNotLockWithoutAPasscode() async {

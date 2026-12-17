@@ -129,6 +129,10 @@ extension AppModel {
             group.addTask { await self.account.refresh() }
             group.addTask { await self.prepareTagTranslations() }
             group.addTask { await self.launchClient.removeRetiredModels() }
+            // The app lock keeps no front page; one kept before it was turned on goes here.
+            if settings.autoLockPolicy != .never {
+                group.addTask { try? await database.deleteListPages() }
+            }
         }
     }
 
