@@ -125,7 +125,8 @@ private struct LedgerIndexPageFavorites: View {
     }
 }
 
-/// The saved searches, absent when there are none.
+/// The saved searches; with none, the heading and Edit alone, so that the first one can be
+/// saved here (I40).
 private struct LedgerIndexPageQuickSearches: View {
     let model: LedgerIndexModel
     let navigation: LedgerIndexNavigation
@@ -133,20 +134,18 @@ private struct LedgerIndexPageQuickSearches: View {
 
     var body: some View {
         let words = model.quickSearches
-        if !words.isEmpty {
-            LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-                LedgerIndexEditButton(action: edit)
-            }
-            .ledgerIndexPageHeader()
-            ForEach(words) { word in
-                LedgerIndexPageRow(isLast: word.id == words.last?.id) {
-                    navigation.run(word.content)
-                } label: {
-                    LedgerLine(
-                        mark: .symbol("magnifyingglass"), title: word.content,
-                        value: word.name.isEmpty ? nil : word.name, isSyntax: true
-                    )
-                }
+        LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
+            LedgerIndexEditButton(action: edit)
+        }
+        .ledgerIndexPageHeader()
+        ForEach(words) { word in
+            LedgerIndexPageRow(isLast: word.id == words.last?.id) {
+                navigation.run(word.content)
+            } label: {
+                LedgerLine(
+                    mark: .symbol("magnifyingglass"), title: word.content,
+                    value: word.name.isEmpty ? nil : word.name, isSyntax: true
+                )
             }
         }
     }
