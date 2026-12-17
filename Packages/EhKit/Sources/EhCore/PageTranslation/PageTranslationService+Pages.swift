@@ -364,6 +364,8 @@ extension PageTranslationService {
         work.task = nil
         switch outcome {
         case .ended(.cancelled):
+            // A drawing that gave way to the page on screen; drawn again, it begins a new interval.
+            work.interval?.end("gave way")
             store(requeued(work, phase: .needsDrawing(translation, nil)), key)
         case .ended(.skipped):
             sessions[key.session]?.skipped.insert(key.index)
