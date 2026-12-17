@@ -189,6 +189,11 @@ private final class Handler: NSObject, URLSessionDownloadDelegate, Sendable {
             let attaching = Task { [state = self.state] in
                 for task in await session.allTasks {
                     guard let ticket = ModelChunkTicket(description: task.taskDescription) else { continue }
+                    // An earlier build's download of a model the catalog no longer has stops here.
+                    if ticket.isOfRetiredModel {
+                        task.cancel()
+                        continue
+                    }
                     state.withLock { state in
                         // A task that ended while the list was on its way is not under way.
                         guard state.tasks[ticket] == nil, !state.ended.contains(task.taskIdentifier) else { return }

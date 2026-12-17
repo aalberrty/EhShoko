@@ -188,4 +188,13 @@ import Testing
         let ticket = ModelChunkTicket(path: "a/odd:name.bin.chunk-0", first: 0, count: 5)
         #expect(ModelChunkTicket(description: ticket.description) == ticket)
     }
+
+    /// An earlier build's range of a removed translator is cancelled at launch, not fetched on.
+    @Test func aRangeOfARemovedTranslatorIsRetired() {
+        for artifact in ModelStoreLayout.retiredArtifacts {
+            #expect(ModelChunkTicket(path: "\(artifact.rawValue)/model.gguf", first: 0, count: 5).isOfRetiredModel)
+        }
+        #expect(!ticket.isOfRetiredModel)
+        #expect(!ModelChunkTicket(path: "mt-sakura-1.5b-other/model.gguf", first: 0, count: 5).isOfRetiredModel)
+    }
 }
