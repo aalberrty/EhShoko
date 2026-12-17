@@ -1,21 +1,25 @@
 import EhFeatures
 import SwiftUI
 
-// The groups shown before anything is typed. Each is absent when it has nothing to show.
-// Tapping a quick search or a recent search searches it at once.
+// The groups shown before anything is typed. Each is absent when it has nothing to show, but
+// for the quick searches' heading. Tapping a quick search or a recent search searches it at once.
 
-/// "Quick searches" with Edit, over the chips. Shown while typing too.
+/// "Quick searches" with Edit, over the chips. Shown while typing too. With none saved, the
+/// heading and Edit stay before anything is typed, so that the first one can be saved here (I40).
 struct ShelfQuickSearches: View {
     let model: SearchSurfaceModel
+    let isTyping: Bool
 
     @Environment(\.look) private var look
 
     var body: some View {
         let keywords = model.root.quickSearchKeywords
-        if !keywords.isEmpty {
+        if !keywords.isEmpty || !isTyping {
             ShelfSearchHeading(title: L10n.Localizable.SearchView.Section.Title.quickSearch) {
                 EditLink(action: model.root.showQuickSearch)
             }
+        }
+        if !keywords.isEmpty {
             QuickSearchChips(keywords: keywords, height: 34, ground: look.surface, margin: 20)
                 .shelfSearchRow(insets: EdgeInsets())
         }

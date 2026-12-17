@@ -14,7 +14,7 @@ struct ShelfSearchList: View {
 
     var body: some View {
         List {
-            ShelfQuickSearches(model: model)
+            ShelfQuickSearches(model: model, isTyping: isTyping)
             if isTyping {
                 ShelfSearchSuggestions(model: model)
             } else {

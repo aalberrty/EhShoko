@@ -19,7 +19,7 @@ struct WallSearchStack: View {
                 if !isTyping {
                     WallRecentlySeen(model: model)
                 }
-                WallQuickSearches(model: model)
+                WallQuickSearches(model: model, isTyping: isTyping)
                 WallSearchFiltersRow(model: model)
                 if isTyping {
                     WallSearchSuggestions(model: model)

@@ -7,8 +7,8 @@ extension EnvironmentValues {
 
     /// The tab bar floats in this screen's navigation bar row, as an iPad's does at regular
     /// width and height, and the bar keeps no place there for a title of the bar's own row.
-    /// Set by the tabs bar on its tabs' stacks (`TabsBarStack`). `leadingLargeTitle(_:)` reads
-    /// it on iOS 18 only; Wall's list title on both (`WallListChrome`).
+    /// Set by the tabs bar on its tabs' stacks (`TabsBarStack`). `leadingLargeTitle(_:)` and
+    /// Wall's list title (`WallListChrome`) read it.
     @Entry var titleSharesRowWithTabBar = false
 }
 
@@ -25,9 +25,11 @@ extension View {
     /// and there the bar draws neither an inline nor an inline large title (the tab view does so
     /// for every tab, the side pane around it or not):
     /// - iOS 26 moves a title item (`ToolbarItemPlacement.title`) to a row of its own under the
-    ///   tab bar, leading, and puts it where the inline large title is on a bar of its own. So on
-    ///   iOS 26 the title is that item, on every device. The system's own large mode would show
-    ///   the title faded under the scroll edge effect of a bar pinned under it.
+    ///   tab bar, leading, and puts it where the inline large title is on a bar of its own. So
+    ///   there the title is that item. The system's own large mode would show the title faded
+    ///   under the scroll edge effect of a bar pinned under it. Only there: on a bar of its own
+    ///   iOS 27 draws its inline large title as well as the item, and a phone showed the title
+    ///   twice (I39).
     /// - iOS 18 centres a title item under the tab bar. There the title takes the standard
     ///   large mode wherever the tab bar shares its row (`titleSharesRowWithTabBar`) or a split
     ///   view's sidebar button stands in front of it (`titleBesideSidebarButton`), where an
@@ -49,15 +51,18 @@ private struct LeadingLargeTitle: ViewModifier {
         // modifier with a computed value for the same reason.
         if #available(iOS 26, *) {
             content
-                // For Back, the app switcher and the bar's accessibility; the item draws it.
+                // Under the tab bar the item draws it; the title stays for Back, the app
+                // switcher and the bar's accessibility.
                 .navigationTitle(title)
                 .toolbarTitleDisplayMode(.inlineLarge)
                 .toolbar {
-                    ToolbarItem(placement: .title) {
-                        Text(title)
-                            .font(.largeTitle.bold())
-                            .lineLimit(1)
-                            .accessibilityAddTraits(.isHeader)
+                    if sharesRow {
+                        ToolbarItem(placement: .title) {
+                            Text(title)
+                                .font(.largeTitle.bold())
+                                .lineLimit(1)
+                                .accessibilityAddTraits(.isHeader)
+                        }
                     }
                 }
         } else {
