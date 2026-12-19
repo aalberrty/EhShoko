@@ -104,18 +104,19 @@ extension PageTranslationMeasurements {
         // The device check's page, each stage with each choice, warm, on the phone: the time
         // the check holds a device to (three times the set's sum). The median of the harness's
         // timed runs: six for v4s, cpt2 and jmt-fast-1, three each for drawing with lama-manga
-        // and with repaint off. A set with a stage not measured is not judged for speed: the
-        // default set's detector and repaint model wait for the app's sitting on the phone.
-        row(.checkPage(.detector(.highRes)), .timePerPage, .notMeasured, .phone),
+        // and with repaint off, and three each for HighRes, Hayai Nano and Hayai OCR (on the
+        // graphics chip) in MT39's app sitting. A set with a stage not measured is not judged
+        // for speed.
+        row(.checkPage(.detector(.highRes)), .timePerPage, .seconds(0.390), .phone),
         row(.checkPage(.detector(.yolo26s)), .timePerPage, .notMeasured, .phone),
         row(.checkPage(.detector(.v4s)), .timePerPage, .seconds(0.042), .phone),
         row(.checkPage(.detector(.rtmdet2)), .timePerPage, .notMeasured, .phone),
         row(.checkPage(.reader(.cpt2)), .timePerPage, .seconds(0.157), .phone),
         row(.checkPage(.reader(.narSmall)), .timePerPage, .notMeasured, .phone),
-        row(.checkPage(.reader(.hayai)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.reader(.hayai)), .timePerPage, .seconds(1.886), .phone),
         row(.checkPage(.translator(.jmtFast1)), .timePerPage, .seconds(0.148), .phone),
         row(.checkPage(.drawing(.off)), .timePerPage, .seconds(0.051), .phone),
-        row(.checkPage(.drawing(.hayaiNano)), .timePerPage, .notMeasured, .phone),
+        row(.checkPage(.drawing(.hayaiNano)), .timePerPage, .seconds(0.102), .phone),
         row(.checkPage(.drawing(.lamaManga)), .timePerPage, .seconds(0.558), .phone),
         row(.checkPage(.drawing(.bigLama)), .timePerPage, .notMeasured, .phone),
 

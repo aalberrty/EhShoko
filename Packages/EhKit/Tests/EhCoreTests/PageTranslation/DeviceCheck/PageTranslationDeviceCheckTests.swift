@@ -71,7 +71,7 @@ import Testing
     /// The sittings against the reference the measured rows make: the phone's timed runs of
     /// ogkalu v4-s with the default reader and translator, with lama_large_512px and without a
     /// repaint model, pass, and the A12X iPad's run of the same set does not. The default set's
-    /// detector and repaint model were not timed on the check page yet, so it is not judged.
+    /// timed runs in MT39's app sitting pass too, with Hayai OCR as the reader as well.
     @Test func theSittingsTimedRunsAgainstTheReference() throws {
         func failures(_ seconds: Double, _ modelSet: PageTranslationModelSet, _ repaint: RepaintChoice) -> [PageTranslationCheckFailure] {
             let reference = PageTranslationMeasurements.checkPageReference(for: modelSet, repaint: repaint)
@@ -83,11 +83,20 @@ import Testing
         for seconds in [0.917, 0.909, 0.909] { #expect(failures(seconds, measuredSet, .lamaManga).isEmpty) }
         for seconds in [0.386, 0.393, 0.399] { #expect(failures(seconds, measuredSet, .off).isEmpty) }
         #expect(failures(14.42, measuredSet, .lamaManga).contains { if case .tooSlow = $0 { true } else { false } })
+        let defaultReference = try #require(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .default))
+        #expect(abs(defaultReference - 0.797) < 0.000_001)
+        for seconds in [0.88, 0.79, 0.78, 0.78] { #expect(failures(seconds, .default, .default).isEmpty) }
+        #expect(failures(2.4, .default, .default).contains { if case .tooSlow = $0 { true } else { false } })
+        let hayaiSet = PageTranslationModelSet(reader: .hayai)
+        let hayaiReference = try #require(PageTranslationMeasurements.checkPageReference(for: hayaiSet, repaint: .default))
+        #expect(abs(hayaiReference - 2.526) < 0.000_001)
+        for seconds in [2.76, 2.60, 2.45] { #expect(failures(seconds, hayaiSet, .default).isEmpty) }
         // A stage that was not measured leaves its sets unjudged.
-        #expect(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .default) == nil)
-        #expect(PageTranslationMeasurements.checkPageReference(for: measuredSet, repaint: .default) == nil)
-        #expect(PageTranslationMeasurements.checkPageReference(for: PageTranslationModelSet(detector: .yolo26s), repaint: .off) == nil)
-        #expect(failures(600, .default, .default).isEmpty)
+        let yolo = PageTranslationModelSet(detector: .yolo26s)
+        #expect(PageTranslationMeasurements.checkPageReference(for: yolo, repaint: .off) == nil)
+        #expect(PageTranslationMeasurements.checkPageReference(for: PageTranslationModelSet(reader: .narSmall), repaint: .default) == nil)
+        #expect(PageTranslationMeasurements.checkPageReference(for: measuredSet, repaint: .bigLama) == nil)
+        #expect(failures(600, yolo, .default).isEmpty)
     }
 
     // MARK: Fits

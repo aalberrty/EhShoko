@@ -38,10 +38,10 @@ import Testing
         #expect(record.modelSetKey == defaultKey)
         #expect(record.repaint == .hayaiNano)
         #expect(record.measurement == .passing)
-        // The iPhone's time for the page with these models: none yet for the default set, whose
-        // detector and repaint model wait for the app's sitting, so its speed is not judged.
-        #expect(record.reference == nil)
-        #expect(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .hayaiNano) == nil)
+        // The iPhone's time for the page with these models: the default set's every stage was
+        // timed on the phone, so the stub's 1.5 s is judged against three times their sum.
+        let reference = try #require(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .hayaiNano))
+        #expect(record.reference == reference)
         #expect(!harness.hasCheckStart)
     }
 
@@ -152,6 +152,9 @@ import Testing
     /// Other models are checked of their own; the switch for sound effects is not part of it.
     @Test func otherModelsAreCheckedOfTheirOwn() async throws {
         let stub = DeviceCheckStub()
+        // Within three times the phone's time for each set (0.797 and 0.449 s); 1.5 s is not
+        // for ogkalu v4-s with Hayai Nano.
+        stub.runs.set([.measures(.sample(seconds: 0.5)), .measures(.sample(seconds: 0.5))])
         let harness = try stub.harness()
         try harness.copyIn(.v4s)
         let store = harness.store
