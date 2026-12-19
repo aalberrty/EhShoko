@@ -1,11 +1,9 @@
 import EhCore
 import EhFeatures
 import EhModels
-import Kingfisher
 import UIKit
 
-/// What a page view is asked to show. The engine derives it from the host's page state and the
-/// image failures it remembers. A failure carries its reason when it is known.
+/// What a page view is asked to display.
 enum ReaderPageContent: Equatable {
     case pending
     case resolutionFailed(AppError?)
@@ -33,15 +31,9 @@ protocol ReaderPageViewDelegate: AnyObject {
     func pageView(_ pageView: ReaderPageView, didFailToShowTranslation overlay: PageTranslationOverlay)
 }
 
-/// One page: its image, or a placeholder that says what the page is waiting for.
-///
-/// It is the reader's "cell": both reading modes recycle these, and everything that changes for a
-/// page ends up as a call on its one view. Delegate callbacks are never made from inside
-/// `configure` or `setDecodeRequest`, so the scroll views can call those while laying out.
+/// Reusable reader page cell backed by native `AnimatedGIFImageView` and `ImagePipeline` (zero Kingfisher).
 final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     private struct Load: Equatable {
-        /// Tells apart two loads of the same image, so a cancelled one finishing late cannot be
-        /// mistaken for its replacement.
         var id: Int
         var url: URL
         var request: ReaderDecodeRequest
@@ -50,8 +42,7 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     weak var delegate: ReaderPageViewDelegate?
     private(set) var page = 0
 
-    // Not private: the translation overlay lies over it (`ReaderPageView+Translation.swift`).
-    let imageView = AnimatedImageView()
+    let imageView = AnimatedGIFImageView()
     private let statusView = ReaderPageStatusView()
     private var content: ReaderPageContent = .pending
     private var request: ReaderDecodeRequest?
@@ -59,13 +50,11 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     private var loading: Load?
     private var loadTask: Task<Void, Never>?
     private var lastLoadID = 0
-    /// What the status view is shown of the downloads, at most a few times a second.
     private var progressGate = ImageLoadProgressGate()
     private var liveText: ReaderLiveText?
     private var isLiveTextEnabled = false
     private var isLiveTextSuspended = false
     var translation = ReaderPageTranslation()
-    /// The read of the overlay's patch file. Apart from `translation`, so `deinit` can cancel it.
     var translationLoad: Task<Void, Never>?
 
     override init(frame: CGRect) {
@@ -134,25 +123,28 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         }
     }
 
-    func setFailedPageCount(_ count: Int) {
-        statusView.setFailedPageCount(count)
-    }
+    func setFailedPageCount(_ count: Int) { statusView.setFailedPageCount(count) }
 
     func setContent(_ newContent: ReaderPageContent) {
         guard page > 0, let request else { return }
         configure(page: page, content: newContent, request: request, isLiveTextEnabled: isLiveTextEnabled)
     }
 
-    /// Loads a larger decode if the source has more to give, and keeps the current image on screen
-    /// meanwhile.
+    /// Updates the desired decode target without cancelling an in-flight download for the same URL:
+    /// if the new target is already cached in memory it displays at once; otherwise the active download
+    /// finishes uninterrupted and upgrades from disk if useful.
     func setDecodeRequest(_ newRequest: ReaderDecodeRequest) {
         guard newRequest != request else { return }
         request = newRequest
         guard case .image(let url) = content else { return }
         if let shown, shown.url == url {
             upgradeIfUseful(from: shown, to: newRequest)
-        } else if loading?.url == url {
-            startLoad(makeLoad(url, newRequest))
+        } else if loading?.url == url,
+                  let cached = ImagePipeline.cachedImage(for: url, target: newRequest.target) {
+            let load = makeLoad(url, newRequest)
+            cancelLoad()
+            display(cached, for: load, animated: false)
+            Task { [weak self] in self?.reportLoaded(load) }
         }
     }
 
@@ -168,8 +160,6 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         }
     }
 
-    /// Text selection is off while the page shows its translation: it would select the original
-    /// under it. The analysis is kept.
     func setLiveTextSuspended(_ isSuspended: Bool) {
         isLiveTextSuspended = isSuspended
         liveText?.isSuspended = isSuspended
@@ -188,7 +178,6 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         request = nil
     }
 
-    /// Whether Live Text should get a touch at `point` rather than the reader's own tap handling.
     func liveTextWantsTouch(at point: CGPoint) -> Bool {
         liveText?.wantsTouch(at: convert(point, to: imageView)) ?? false
     }
@@ -202,8 +191,11 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
             return
         }
         if let loading, loading.url == url {
-            if loading.request != request {
-                startLoad(makeLoad(url, request))
+            if let cached = ImagePipeline.cachedImage(for: url, target: request.target) {
+                let load = makeLoad(url, request)
+                cancelLoad()
+                display(cached, for: load, animated: false)
+                Task { [weak self] in self?.reportLoaded(load) }
             }
             return
         }
@@ -212,10 +204,8 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         if let image = ImagePipeline.cachedImage(for: url, target: request.target) {
             cancelLoad()
             display(image, for: load, animated: false)
-            // Not from inside `configure`: the report can change the layout around this view.
             Task { [weak self] in self?.reportLoaded(load) }
         } else {
-            // A new image: its download is shown from its first report.
             progressGate = ImageLoadProgressGate()
             showStatus(.loading)
             startLoad(load)
@@ -224,15 +214,21 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
 
     private func upgradeIfUseful(from shown: Load, to request: ReaderDecodeRequest) {
         guard shown.request.target != request.target, loading?.request.target != request.target,
-              let image = imageView.image, image.kf.frameSource == nil
+              let image = imageView.image, !imageView.isAnimatedGIF
         else { return }
         let size = image.pixelSize
         let width = Int(size.width)
         let height = Int(size.height)
-        // Worth it only if the decode on screen was cut down and the new target cuts less.
         guard shown.request.target.limited(decodedWidth: width, height: height),
               request.target.allowsLargerDecode(thanWidth: width, height: height)
         else { return }
+        if let cached = ImagePipeline.cachedImage(for: shown.url, target: request.target) {
+            let load = makeLoad(shown.url, request)
+            cancelLoad()
+            display(cached, for: load, animated: false)
+            reportLoaded(load)
+            return
+        }
         startLoad(makeLoad(shown.url, request))
     }
 
@@ -273,19 +269,20 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     }
 
     private func finish(_ load: Load, with image: UIImage) {
-        // A load that was replaced or cancelled finishes without touching the view.
         guard loading == load else { return }
         loading = nil
         loadTask = nil
         display(image, for: load, animated: shown == nil)
         reportLoaded(load)
+        if let latest = request, latest != load.request {
+            upgradeIfUseful(from: load, to: latest)
+        }
     }
 
     private func fail(_ load: Load, reason: ReaderImageFailure?) {
         guard loading == load else { return }
         loading = nil
         loadTask = nil
-        // A failed upgrade leaves the image that is already there.
         guard shown == nil else { return }
         content = .imageFailed(reason)
         statusView.setFailureReason(reason?.text)
@@ -301,13 +298,11 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     // MARK: Display
 
     private func display(_ image: UIImage, for load: Load, animated: Bool) {
-        // A sharper decode of the picture that is already there keeps its text analysis.
         let isUpgrade = shown?.url == load.url
         shown = load
         imageView.image = image
         showImage()
         if animated {
-            // The image fades in over the placeholder.
             statusView.isHidden = false
             imageView.alpha = 0
             UIView.animate(withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
@@ -317,9 +312,7 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
                 statusView.isHidden = true
             }
         }
-        if !isUpgrade {
-            analyzeShownImage()
-        }
+        if !isUpgrade { analyzeShownImage() }
         translationImageDidChange(animated: animated)
     }
 
@@ -330,9 +323,7 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     }
 
     private func showStatus(_ mode: ReaderPageStatusView.Mode) {
-        if mode != .loading {
-            cancelLoad()
-        }
+        if mode != .loading { cancelLoad() }
         clearImage()
         statusView.isHidden = false
         statusView.setMode(mode)
@@ -343,17 +334,14 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         shown = nil
         imageView.layer.removeAllAnimations()
         imageView.alpha = 1
-        imageView.image = nil
+        imageView.clear()
         imageView.isHidden = true
         liveText?.clear()
         translationImageDidChange(animated: false)
     }
 
     private func analyzeShownImage() {
-        // Animated images change under the analysis, so they are left alone.
-        guard isLiveTextEnabled, shown != nil, let image = imageView.image, image.kf.frameSource == nil else {
-            return
-        }
+        guard isLiveTextEnabled, shown != nil, let image = imageView.image, !imageView.isAnimatedGIF else { return }
         if liveText == nil {
             liveText = ReaderLiveText(imageView: imageView)
             liveText?.isSuspended = isLiveTextSuspended
@@ -361,12 +349,11 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         liveText?.analyze(image)
     }
 
-    // MARK: Context menu
+    // MARK: Context Menu
 
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
-        // A long press on recognised text selects it instead.
         guard page > 0, !liveTextWantsTouch(at: location), let menu = delegate?.contextMenu(for: self) else {
             return nil
         }

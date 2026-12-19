@@ -4,24 +4,18 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The root of the app: the launch screens until the database is ready, then `ShellRoot`.
-///
-/// It also owns everything around the features: the look, the tint and the colour scheme,
-/// links opened from outside, the scene lifecycle and the privacy blur and lock, which live
-/// in a window above this one (see `SceneWindowBridge`).
+/// App root: shows launch status until the database is ready, then hands off to `ShellRoot`.
+/// Owns global look/accent environment, scene lifecycle, external links, and privacy lock bridge.
 struct AppShellView: View {
     @State private var model: AppModel = {
         let model = AppModel()
         model.lock.localizedReason = L10n.Localizable.LocalAuthorization.reason
-        // Before anything is shown, so the first frame is already on the remembered place.
+        // Restore remembered place before first render so frame 0 lands on the right screen.
         ShellLaunch.restorePlace(in: model.router)
         return model
     }()
 
     @Environment(\.scenePhase) private var scenePhase
-
-    // The settings decide the first frame's colours. The other shared services are injected
-    // by `ShellRoot`: the launch creates them off the main actor before the shell appears.
     @Dependency(\.settings) private var settings
 
     var body: some View {
@@ -35,9 +29,7 @@ struct AppShellView: View {
             }
         }
         .animation(.easeOut(duration: 0.25), value: model.launchState == .ready)
-        // The one place the look is set: every screen, sheet and cover below inherits it.
         .lookEnvironment(Look(settings.look), accent: settings.accentColor)
-        // And for the colours UIKit resolves itself: a list's separators (`LookTrait`).
         .windowLook(Look(settings.look))
         .environment(model.router)
         .environment(settings)
@@ -70,6 +62,143 @@ private extension AppModel.ScenePhase {
         case .active: self = .active
         case .background: self = .background
         default: self = .inactive
+        }
+    }
+}
+
+// MARK: - Shell Root & Place Memory
+
+/// Bar switch point (`TabsShell` vs `CommandShell`) with global presentations and services above it.
+/// Keeping presentations above the switch preserves open sheets/readers when design choices change.
+struct ShellRoot: View {
+    let model: AppModel
+
+    @State private var continueModel = ContinueModel()
+    @Namespace private var zoom
+    @Environment(SettingsStore.self) private var settings
+
+    @Dependency(\.filterStore) private var filterStore
+    @Dependency(\.userStore) private var userStore
+    @Dependency(\.tagTranslationService) private var tagTranslationService
+    @Dependency(\.accountSession) private var accountSession
+
+    var body: some View {
+        let router = model.router
+        bars
+            .modifier(ShellPresentations(model: model, bar: settings.designBar))
+            .modifier(ShellPlaceMemory(router: router))
+            .onChange(of: settings.designBar) { router.resetNavigation() }
+            .onChange(of: StartStructure.style(settings)) { router.resetNavigation() }
+            .task { await continueModel.observe() }
+            // TipKit opens off-main-actor after launch so it never blocks first frame.
+            .task { await TipsConfiguration.configure() }
+            .environment(\.zoomNamespace, zoom)
+            .environment(continueModel)
+            .environment(filterStore)
+            .environment(userStore)
+            .environment(tagTranslationService)
+            .environment(accountSession)
+    }
+
+    @ViewBuilder
+    private var bars: some View {
+        switch settings.designBar {
+        case .tabs:
+            TabsShell(model: model)
+                .environment(\.chrome, ChromeContext(bar: .tabs))
+        case .command:
+            CommandShell(model: model)
+                .environment(\.chrome, ChromeContext(bar: .command))
+        }
+    }
+}
+
+/// Isolated modifier so place navigation updates only this observer, never `ShellRoot.body`.
+private struct ShellPlaceMemory: ViewModifier {
+    let router: AppRouter
+    @Environment(SettingsStore.self) private var settings
+
+    func body(content: Content) -> some View {
+        content.onChange(of: router.place) { _, place in
+            ShellLaunch.remember(place, in: settings)
+        }
+    }
+}
+
+enum ShellLaunch {
+    static func restorePlace(in router: AppRouter) {
+        @Dependency(\.settings) var settings
+        guard StartStructure.style(settings) == .ledger, let place = settings.lastPlace else { return }
+        router.home.path = [.galleryList(place)]
+    }
+
+    static func remember(_ place: Place, in settings: SettingsStore) {
+        guard StartStructure.style(settings) == .ledger else { return }
+        let kind: GalleryListKind? = if case .list(let kind) = place { kind } else { nil }
+        if settings.lastPlace != kind {
+            settings.lastPlace = kind
+        }
+    }
+}
+
+// MARK: - Launch Status
+
+struct LaunchStatusView: View {
+    @Bindable var model: AppModel
+    @Environment(\.look) private var look
+
+    private static let progressDelay: Duration = .milliseconds(400)
+    @State private var showsProgress = false
+
+    var body: some View {
+        ZStack {
+            // Matches the empty launch storyboard until a slow load or error needs status UI.
+            Color(.systemBackground).ignoresSafeArea()
+            look.background
+                .ignoresSafeArea()
+                .opacity(showsStatus ? 1 : 0)
+            switch model.launchState {
+            case .launching:
+                if showsProgress {
+                    LoadingStateView(title: L10n.Localizable.LoadingView.Title.preparingDatabase)
+                        .transition(.opacity)
+                }
+            case .failed(let error):
+                failure(error)
+                    .transition(.opacity)
+            case .ready:
+                EmptyView()
+            }
+        }
+        .animation(.default, value: model.launchState)
+        .animation(.default, value: showsProgress)
+        .task(id: model.launchAttempt) {
+            showsProgress = model.launchAttempt > 0
+            guard (try? await Task.sleep(for: Self.progressDelay)) != nil else { return }
+            showsProgress = true
+        }
+    }
+
+    private var showsStatus: Bool {
+        switch model.launchState {
+        case .launching: showsProgress
+        case .failed: true
+        case .ready: false
+        }
+    }
+
+    private func failure(_ error: AppError) -> some View {
+        ErrorStateView(error: error, retryTitle: L10n.Localizable.ErrorView.Button.dropDatabase) {
+            model.isConfirmingDatabaseDrop = true
+        }
+        .confirmationDialog(
+            Text(verbatim: ""), isPresented: $model.isConfirmingDatabaseDrop, titleVisibility: .hidden
+        ) {
+            Button(L10n.Localizable.ConfirmationDialog.Button.dropDatabase, role: .destructive) {
+                model.dropDatabase()
+            }
+        } message: {
+            Text(L10n.Localizable.ConfirmationDialog.Title.dropDatabase)
         }
     }
 }

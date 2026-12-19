@@ -3,14 +3,8 @@ import EhModels
 import SwiftUI
 import UIKit
 
-/// The shell's handle on UIKit. It applies the colour scheme and the tint to every window of the
-/// scene, and shows the privacy blur and the lock in a window of its own above them.
-///
-/// Why a window: UIKit presents sheets and full-screen covers above the root view, so no SwiftUI
-/// overlay on the root can cover them. A window at
-/// a higher level covers the whole scene (tabs, every sheet and cover, alerts, the reader)
-/// without any feature doing anything. It shows a snapshot of the main window, blurred with
-/// `autoBlur(radius:)`, and swallows every touch while it is up.
+/// Bridges scene-level appearance (color scheme, tint) and hosts the privacy blur/lock overlay in
+/// a dedicated window above sheets, alerts, and full-screen covers.
 struct SceneWindowBridge: UIViewRepresentable {
     let colorScheme: PreferredColorScheme
     let look: Look
@@ -35,8 +29,6 @@ struct SceneWindowBridge: UIViewRepresentable {
     func updateUIView(_ view: AnchorView, context: Context) {
         context.coordinator.update(
             style: colorScheme.userInterfaceStyle,
-            // The look's tint, not the stored colour: a user who never chose an accent gets
-            // the look's own, in UIKit's alerts and menus too.
             tint: look.tint(for: accentColor).uiTint,
             look: look,
             accentColor: accentColor,
@@ -44,7 +36,6 @@ struct SceneWindowBridge: UIViewRepresentable {
         )
     }
 
-    /// An empty view that reports the window it lands in.
     final class AnchorView: UIView {
         var onMoveToWindow: ((UIWindow?) -> Void)?
 
@@ -55,9 +46,7 @@ struct SceneWindowBridge: UIViewRepresentable {
     }
 
     final class Coordinator {
-        /// Above the app's own windows and alerts. System windows such as the keyboard stay above.
         private static let overlayLevel = UIWindow.Level.alert + 1
-        /// Long enough for `autoBlur` to animate the blur out before the window goes.
         private static let hideDelay: Duration = .milliseconds(150)
 
         private let lock: AppLockModel
@@ -71,7 +60,6 @@ struct SceneWindowBridge: UIViewRepresentable {
         private var style: UIUserInterfaceStyle = .unspecified
         private var tint: UIColor?
         private var look: Look = .shelf
-        // Set by the first `update`, before any overlay exists.
         private var accentColor = RGBColor.systemBlue
         private var showsOverlay = false
         private var wasLocked = false
@@ -95,7 +83,6 @@ struct SceneWindowBridge: UIViewRepresentable {
             if look != self.look || accentColor != self.accentColor {
                 self.look = look
                 self.accentColor = accentColor
-                // The overlay's window is outside the root, so it gets the new look from here.
                 overlayController?.rootView = overlayView
             }
             showsOverlay = showsPrivacyOverlay
@@ -108,7 +95,6 @@ struct SceneWindowBridge: UIViewRepresentable {
 
         private func apply() {
             guard let hostWindow, let scene = hostWindow.windowScene else { return }
-            // Sheets and covers live in the window and follow its style.
             for window in [hostWindow, overlayWindow].compactMap(\.self) {
                 if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
                 if window.tintColor != tint { window.tintColor = tint }
@@ -119,7 +105,6 @@ struct SceneWindowBridge: UIViewRepresentable {
                 hideOverlay()
             }
             if lock.isLocked && !wasLocked {
-                // Nothing may be typed into the app behind the lock.
                 hostWindow.endEditing(true)
             }
             wasLocked = lock.isLocked
@@ -162,13 +147,11 @@ struct SceneWindowBridge: UIViewRepresentable {
     }
 }
 
-/// The main window as it looked when the overlay appeared.
 @Observable
 final class PrivacySnapshot {
     private(set) var view: UIView?
 
     func capture(_ window: UIWindow) {
-        // A render-server copy: no drawing on the CPU, so it is cheap enough for every resign.
         view = window.snapshotView(afterScreenUpdates: false)
     }
 
@@ -177,8 +160,7 @@ final class PrivacySnapshot {
     }
 }
 
-/// Drops the snapshot when the window is resized (rotation, Stage Manager): it no longer
-/// matches, and the overlay falls back to a material that blurs the live windows below.
+/// Drops the snapshot on resize/rotation so the overlay falls back to live material blur.
 private final class PrivacyOverlayController: UIHostingController<PrivacyOverlayView> {
     private let snapshot: PrivacySnapshot
 
@@ -195,5 +177,69 @@ private final class PrivacyOverlayController: UIHostingController<PrivacyOverlay
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         snapshot.clear()
+    }
+}
+
+// MARK: - Privacy Overlay
+
+struct PrivacyOverlayView: View {
+    let lock: AppLockModel
+    let snapshot: PrivacySnapshot
+    let unlock: () -> Void
+    let look: Look
+    let accentColor: RGBColor
+
+    var body: some View {
+        ZStack {
+            if let view = snapshot.view {
+                look.background
+                SnapshotView(view: view)
+                    .blur(radius: lock.blurRadius)
+                    .allowsHitTesting(lock.blurRadius < 1)
+                    .accessibilityHidden(lock.blurRadius >= 1)
+                    .animation(.linear(duration: 0.1), value: lock.blurRadius)
+            } else {
+                Rectangle()
+                    .fill(.ultraThickMaterial)
+                    .opacity(lock.blurRadius > 0 || lock.isLocked ? 1 : 0)
+                    .animation(.linear(duration: 0.1), value: lock.blurRadius)
+            }
+            if lock.isLocked {
+                LockControl(action: unlock)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+        }
+        .ignoresSafeArea()
+        .animation(.default, value: lock.isLocked)
+        .lookEnvironment(look, accent: accentColor)
+    }
+}
+
+private struct SnapshotView: UIViewRepresentable {
+    let view: UIView
+
+    func makeUIView(context: Context) -> UIView {
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+private struct LockControl: View {
+    let action: () -> Void
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 44, weight: .regular))
+                .foregroundStyle(look.label)
+                .frame(width: 96, height: 96)
+                .background(look.fill, in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.Localizable.LocalAuthorization.reason)
     }
 }

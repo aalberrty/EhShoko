@@ -2,14 +2,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Shelf's first screen, Home: the date and the title, the Continue and
-/// Popular shelves and the Front Page's heading, as the header of the Front Page list. The page
-/// is one lazy scroll: the header is the list's first item, and the rows are whatever the list
-/// part draws.
-///
-/// The screen owns Popular (`HomeModel`). The Front Page's models belong to the list's wrapper,
-/// and Continue is the shell's (`ContinueModel`); the shell also presents the reader Continue
-/// asks for.
+/// Shelf's Home screen: date + title, Continue and Popular shelves, and Front Page heading as
+/// the header of the Front Page list.
 struct ShelfHomeView: View {
     @State private var popular = HomeModel()
 
@@ -20,7 +14,6 @@ struct ShelfHomeView: View {
     @Environment(\.showLibraryHistory) private var showLibraryHistory
     @Environment(\.openContinueReader) private var openContinueReader
 
-    /// The header's identity in the list, for scrolling back to the top.
     private static let top = "ShelfHomeView.top"
 
     var body: some View {
@@ -29,37 +22,26 @@ struct ShelfHomeView: View {
                 ShelfHomeHeader(popular: popular, actions: actions)
                     .id(Self.top)
             }
-            // `AppModel.selectTab` plays the re-selection haptic.
             .onChange(of: appRouter.rootReselectionCount(for: .home)) {
                 popular.reload()
                 withAnimation { proxy.scrollTo(Self.top, anchor: .top) }
             }
         }
-        // The list's wrapper runs this with the list's own refresh: Popular and the Front Page.
         .refreshable { await popular.refresh() }
-        // The header draws the title; the bar keeps it for Back, the app switcher and VoiceOver.
         .hiddenBarTitle(L10n.Localizable.HomeView.Title.home)
-        // Home keeps its account button under `command`; under `tabs` the shell adds it.
         .startAccountButton()
-        // The model owns the load, so pushing a gallery does not cancel it; a failed load is
-        // tried again when Home appears again.
         .onAppear { popular.loadIfNeeded() }
     }
 
     private var actions: ShelfHomeActions {
         ShelfHomeActions(
-            // From the card, which the reader zooms out of, under either bar.
-            openReader: { item in openContinueReader(item, from: .card) },
+            openReader: { openContinueReader($0, from: .card) },
             openHistory: openHistory,
-            // Popular's covers are their own zoom sources: a gallery that is also in the Front
-            // Page below zooms back into the cover it was opened from.
-            openGallery: { gallery in openGallery(gallery, from: .coverShelf) },
+            openGallery: { openGallery($0, from: .coverShelf) },
             showPopular: { stack.push(.galleryList(.popular)) }
         )
     }
 
-    /// History is the Library tab's History segment under `tabs` and the History place under
-    /// `command`.
     private func openHistory() {
         switch chrome.bar {
         case .command:
@@ -70,12 +52,146 @@ struct ShelfHomeView: View {
     }
 }
 
-/// What the header's controls do, created by the screen so that the shelves stay layout.
 struct ShelfHomeActions {
-    /// Opens the reader at the item's page.
     let openReader: (ContinueItem) -> Void
     let openHistory: () -> Void
     let openGallery: (Gallery) -> Void
-    /// "See all": the Popular list.
     let showPopular: () -> Void
+}
+
+// MARK: - Header, Title & Headings
+
+struct ShelfHomeHeader: View {
+    let popular: HomeModel
+    let actions: ShelfHomeActions
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        let margins = ShelfHomeMargins(sizeClass)
+        VStack(alignment: .leading, spacing: 0) {
+            ShelfHomeTitle()
+                .padding(.horizontal, margins.leading)
+                .padding(.bottom, 8)
+            ShelfContinueSection(margins: margins, open: actions.openReader, openHistory: actions.openHistory)
+            ShelfPopularSection(
+                model: popular, margins: margins, open: actions.openGallery, showAll: actions.showPopular
+            )
+            ShelfFrontPageHeading(margins: margins)
+                .padding(.top, ShelfHomeHeading.spaceAbove)
+                .accessibilityIdentifier("shelf.home.frontPageHeading")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct ShelfHomeMargins: Equatable {
+    let leading: CGFloat
+    let trailing: CGFloat
+
+    init(_ sizeClass: UserInterfaceSizeClass?) {
+        leading = sizeClass == .regular ? 28 : 20
+        trailing = sizeClass == .regular ? 28 : 16
+    }
+}
+
+struct ShelfHomeTitle: View {
+    @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TimelineView(ShelfMidnightSchedule()) { context in
+                Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.footnote.weight(.semibold))
+                    .tracking(0.3)
+                    .textCase(.uppercase)
+                    .foregroundStyle(look.secondaryLabel)
+            }
+            Text(L10n.Localizable.HomeView.Title.home)
+                .font(.largeTitle.bold())
+                .foregroundStyle(look.label)
+                .accessibilityHidden(true)
+        }
+        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+        .minimumScaleFactor(0.8)
+    }
+}
+
+private nonisolated struct ShelfMidnightSchedule: TimelineSchedule {
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries { Entries(upcoming: startDate) }
+
+    struct Entries: Sequence, IteratorProtocol {
+        var upcoming: Date?
+        mutating func next() -> Date? {
+            guard let current = upcoming else { return nil }
+            upcoming = Calendar.current.nextDate(
+                after: current, matching: DateComponents(hour: 0, minute: 0, second: 0), matchingPolicy: .nextTime
+            )
+            return current
+        }
+    }
+}
+
+private struct ShelfFrontPageHeading: View {
+    let margins: ShelfHomeMargins
+    @Environment(\.listHeadingControl) private var control
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacks = typeSize.isAccessibilitySize
+        ShelfHomeHeading.layout(stacks: stacks) {
+            Text(GalleryListKind.frontpage.title).lookSectionHeader().lineLimit(stacks ? 2 : 1)
+            if !stacks { Spacer(minLength: 0) }
+            if let control, case .filter(let summary) = control.control {
+                ShelfListFilterPill(summary: summary) { control.perform(.filters) }.layoutPriority(1)
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.leading, margins.leading)
+        .padding(.trailing, margins.trailing)
+    }
+}
+
+struct ShelfHomeHeading: View {
+    let title: String
+    var link: String?
+    var action: () -> Void = {}
+    let margins: ShelfHomeMargins
+    static let spaceAbove: CGFloat = 11
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder
+    static func layout(stacks: Bool, @ViewBuilder content: () -> some View) -> some View {
+        if stacks {
+            VStack(alignment: .leading, spacing: 0, content: content)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8, content: content)
+        }
+    }
+
+    var body: some View {
+        let stacks = typeSize.isAccessibilitySize
+        Self.layout(stacks: stacks) {
+            Text(title).lookSectionHeader().lineLimit(stacks ? 2 : 1)
+            if !stacks { Spacer(minLength: 0) }
+            if let link {
+                Button(action: action) {
+                    HStack(spacing: 2) {
+                        Text(link)
+                        Image(systemName: "chevron.forward").imageScale(.small).fontWeight(.semibold)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                    .padding(.leading, stacks ? 0 : 8)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .frame(minHeight: 44)
+        .padding(.leading, margins.leading)
+        .padding(.trailing, margins.trailing)
+    }
 }

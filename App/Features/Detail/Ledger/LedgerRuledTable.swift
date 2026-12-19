@@ -1,45 +1,42 @@
+import EhCore
+import EhDatabase
+import EhFeatures
+import EhModels
 import SwiftUI
 
-// The pieces of Ledger's gallery page that read like a ruled ledger: tables of cells separated
-// by hairlines, labelled in small capitals (`ledgerSmallCaps`, in `Library/Shared`). They are
-// content, so they take the look's colours and nothing here is glass.
+private typealias MenuTitles = L10n.Localizable.DetailView.ContextMenu.Button
 
-/// A hairline in the look's separator colour, one pixel thick.
+// MARK: - Ledger Ruled Primitives
+
 struct LedgerRule: View {
     enum Axis { case horizontal, vertical }
-
     var axis: Axis = .horizontal
+
     @Environment(\.look) private var look
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let thickness = 1 / max(displayScale, 1)
         switch axis {
-        case .horizontal:
-            Rectangle().fill(look.separator).frame(height: thickness)
-        case .vertical:
-            Rectangle().fill(look.separator).frame(width: thickness)
+        case .horizontal: Rectangle().fill(look.separator).frame(height: thickness)
+        case .vertical: Rectangle().fill(look.separator).frame(width: thickness)
         }
     }
 }
 
-/// Cells in rows of `columns`, a hairline above every row and below the last, and a hairline
-/// between the columns of a row. A row is as tall as its tallest cell; a row that is not full
-/// leaves its last cells empty.
 struct LedgerRuledTable<Item: Identifiable, Cell: View>: View {
     let items: [Item]
     let columns: Int
     @ViewBuilder let cell: (Item) -> Cell
 
     var body: some View {
+        let rows = Array(stride(from: 0, to: items.count, by: max(columns, 1)))
         VStack(spacing: 0) {
             ForEach(rows, id: \.self) { start in
                 LedgerRule()
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(0..<columns, id: \.self) { column in
-                        if column > 0 {
-                            LedgerRule(axis: .vertical)
-                        }
+                        if column > 0 { LedgerRule(axis: .vertical) }
                         Group {
                             if start + column < items.count {
                                 cell(items[start + column])
@@ -53,15 +50,10 @@ struct LedgerRuledTable<Item: Identifiable, Cell: View>: View {
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
                 }
-                // The vertical rules take the height of the tallest cell, not the proposal.
                 .fixedSize(horizontal: false, vertical: true)
             }
             LedgerRule()
         }
-    }
-
-    private var rows: [Int] {
-        Array(stride(from: 0, to: items.count, by: max(columns, 1)))
     }
 }
 
@@ -71,9 +63,7 @@ struct LedgerLabelledCell<Value: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .ledgerSmallCaps()
-                .lineLimit(1)
+            Text(label).ledgerSmallCaps().lineLimit(1)
             value
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -81,19 +71,163 @@ struct LedgerLabelledCell<Value: View>: View {
     }
 }
 
-/// A section's heading line: the title as the look sets headings, and an optional control
-/// trailing ("Vote", "All 48").
 struct LedgerSectionHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .lookSectionHeader()
+            Text(title).lookSectionHeader()
             Spacer(minLength: 12)
-            trailing
-                .font(.subheadline)
+            trailing.font(.subheadline)
         }
+    }
+}
+
+// MARK: - LedgerGalleryTags
+
+/// Ledger's ruled tag lines: one `TagText` per namespace with link-based search/vote actions.
+struct LedgerGalleryTags: View {
+    let model: GalleryDetailModel
+
+    @Environment(SettingsStore.self) private var settings
+    @Environment(StackRouter.self) private var stack: StackRouter?
+    @Environment(\.onTint) private var onTint
+    @State private var isVoting = false
+    @State private var menuChip: DetailTagChip?
+    @State private var searchCount = 0
+
+    var body: some View {
+        let rows = model.tagRows
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                LedgerSectionHeading(
+                    title: L10n.Localizable.Gallery.Tags.count(rows.reduce(0) { $0 + $1.chips.count })
+                ) {
+                    if model.isLoggedIn { voteButton }
+                }
+                .padding(.bottom, 6)
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    LedgerRule()
+                    LedgerTagLine(
+                        row: row, rowIndex: index, translations: translations(of: row),
+                        showsImages: settings.showsImagesInTags
+                    )
+                    .equatable()
+                    .padding(.vertical, 8)
+                    .contextMenu { detailMenu(for: row) }
+                }
+            }
+            .environment(\.openURL, OpenURLAction { url in
+                guard let chip = LedgerTagLink.chip(for: url, in: rows) else { return .systemAction }
+                if isVoting {
+                    menuChip = chip
+                } else {
+                    searchCount += 1
+                    stack?.push(.search(keyword: chip.searchKeyword))
+                }
+                return .handled
+            })
+            .confirmationDialog(
+                menuChip.map { chipText($0) } ?? "",
+                isPresented: Binding(get: { menuChip != nil }, set: { if !$0 { menuChip = nil } }),
+                titleVisibility: .visible, presenting: menuChip
+            ) { chip in
+                ForEach(chip.votes) { vote in
+                    Button(vote.title) { model.voteTag(chip, vote: vote.id) }
+                }
+                if settings.translatesTags, let detail = chip.detail {
+                    Button(MenuTitles.detail) { model.showTagDetail(detail) }
+                }
+            }
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: searchCount)
+            .onChange(of: model.isLoggedIn) { _, isLoggedIn in
+                if !isLoggedIn { isVoting = false }
+            }
+        }
+    }
+
+    private var voteButton: some View {
+        Button {
+            withAnimation(.snappy) { isVoting.toggle() }
+        } label: {
+            Text(L10n.Localizable.Gallery.Tags.vote)
+                .fontWeight(isVoting ? .semibold : .regular)
+                .foregroundStyle(isVoting ? AnyShapeStyle(onTint) : AnyShapeStyle(.tint))
+                .padding(.horizontal, isVoting ? 10 : 0)
+                .padding(.vertical, isVoting ? 3 : 0)
+                .background { if isVoting { Capsule().fill(.tint) } }
+                .hitAreaOutset(HitArea.shortWord)
+        }
+        .buttonStyle(.plain)
+        .hitAreaOutsetReturned(HitArea.shortWord)
+        .accessibilityAddTraits(isVoting ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func detailMenu(for row: DetailTagRow) -> some View {
+        if settings.translatesTags {
+            let chips = row.chips.filter { $0.detail != nil }
+            if !chips.isEmpty {
+                Section(MenuTitles.detail) {
+                    ForEach(chips) { chip in
+                        if let detail = chip.detail {
+                            Button(chipText(chip), systemImage: "doc.richtext") {
+                                model.showTagDetail(detail)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func translations(of row: DetailTagRow) -> [String: TagTranslationDisplay] {
+        guard settings.translatesTags else { return [:] }
+        return row.chips.reduce(into: [:]) { result, chip in
+            result[chip.translationKey] = model.translation(for: chip)
+        }
+    }
+
+    private func chipText(_ chip: DetailTagChip) -> String {
+        let translation = settings.translatesTags ? model.translation(for: chip) : nil
+        return chip.content.chipText(translation: translation, showsImages: false)
+    }
+}
+
+private struct LedgerTagLine: View, Equatable {
+    let row: DetailTagRow
+    let rowIndex: Int
+    let translations: [String: TagTranslationDisplay]
+    let showsImages: Bool
+
+    var body: some View {
+        TagText(
+            namespace: row.tag.namespace?.localizedName ?? row.tag.rawNamespace,
+            color: (row.tag.namespace ?? .other).markColor,
+            tags: row.chips.enumerated().map { index, chip in
+                TagText.Tag(
+                    chip.content.chipText(translation: translations[chip.translationKey], showsImages: showsImages),
+                    isWeak: chip.content.isWeak,
+                    url: LedgerTagLink.url(row: rowIndex, chip: index)
+                )
+            }
+        )
+    }
+}
+
+private enum LedgerTagLink {
+    static let scheme = "ledger-tag"
+
+    static func url(row: Int, chip: Int) -> URL? {
+        URL(string: "\(scheme):\(row).\(chip)")
+    }
+
+    static func chip(for url: URL, in rows: [DetailTagRow]) -> DetailTagChip? {
+        guard url.scheme == scheme else { return nil }
+        let parts = url.absoluteString.dropFirst(scheme.count + 1).split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 2, rows.indices.contains(parts[0]), rows[parts[0]].chips.indices.contains(parts[1])
+        else { return nil }
+        return rows[parts[0]].chips[parts[1]]
     }
 }

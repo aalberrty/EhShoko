@@ -3,8 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// One tag as its chip shows it: translated when the user wants that, with the translation's
-/// picture.
+// MARK: - Tag Chips & Native Pipeline TagImage
+
 nonisolated struct GalleryTagChip: Identifiable, Equatable {
     let chip: DetailTagChip
     let namespace: TagNamespace?
@@ -15,8 +15,6 @@ nonisolated struct GalleryTagChip: Identifiable, Equatable {
 }
 
 extension GalleryDetailModel {
-    /// The first `limit` tags of `row`. A page looks their texts up here and hands them to its
-    /// chips, so these are drawn again only when one of the texts changes.
     func chips(of row: DetailTagRow, limit: Int, settings: SettingsStore) -> [GalleryTagChip] {
         let showsImages = settings.showsImagesInTags
         return row.chips.prefix(limit).map { chip in
@@ -42,12 +40,9 @@ struct GalleryTagActions {
     }
 }
 
-/// A tag in a capsule 28 high. A tap searches it; a long press offers the tag's details, while
-/// tags are translated, and, signed in, the votes.
 struct GalleryTagButton: View {
     let tag: GalleryTagChip
     let fill: Color
-    /// Wall marks a chip with its namespace's dot, where Shelf names the namespace beside it.
     var hasDot = false
     let offersDetail: Bool
     let isLoggedIn: Bool
@@ -107,14 +102,34 @@ private struct GalleryTagLabel: View {
         .padding(.leading, hasDot ? 9 : 11)
         .padding(.trailing, 11)
         .frame(minHeight: 28)
-        // A watched tag keeps the colour the site gives it.
         .background(content.backgroundColor?.color ?? fill, in: .capsule)
         .contentShape(.capsule)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A vote that can be cast on a tag. Its `id` is what the site is sent.
+/// Tag translation picture backed by `PipelineImage` (zero Kingfisher).
+struct TagImage: View {
+    let url: URL
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Image(systemName: "photo")
+            .hidden()
+            .overlay {
+                PipelineImage(
+                    url: url,
+                    downsample: DownsampleProcessor(
+                        size: CGSize(width: 48, height: 48), scale: displayScale, mode: .fit
+                    ),
+                    displayScale: displayScale,
+                    showsPlaceholder: false
+                )
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 struct TagVote: Identifiable {
     let id: Int
     let title: String
@@ -122,7 +137,6 @@ struct TagVote: Identifiable {
 }
 
 extension DetailTagChip {
-    /// Withdraw the vote there is, or vote up or down.
     var votes: [TagVote] {
         typealias Title = L10n.Localizable.DetailView.ContextMenu.Button
         guard !hasVote else {

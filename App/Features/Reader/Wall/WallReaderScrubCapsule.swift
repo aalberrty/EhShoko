@@ -1,32 +1,48 @@
 import EhFeatures
 import SwiftUI
+import UIKit
 
-/// The scrub capsule: "23 / 48" and a ruler of ticks with a needle at the page.
-///
-/// A finger anywhere on it scrubs. The needle keeps its place when the finger lands and then
-/// moves as far as the finger does, so nothing jumps under a touch and a touch that never
-/// moves chooses no page. While the finger is down the reader stays and the filmstrip shows
-/// the pages around the needle; letting go goes to the needle's page. The ruler runs with the
-/// reading direction: right to left puts page 1 on the right.
-///
-/// A gallery of one page shows "1 / 1" and does not scrub.
+// MARK: - WallReaderScrubCapsule (Observation-Gated + Isolated 120Hz Needle)
+
+/// Wall's scrub capsule with page indicator, static `Equatable` tick ruler, and isolated needle.
 struct WallReaderScrubCapsule: View {
+    private struct Snapshot {
+        var pageCount = 1
+        var sliderPage = 1
+        var isAtEnd = false
+        var showsPreview = false
+    }
+
     let model: ReaderModel
     let isReversed: Bool
+    var isShown = true
 
     @State private var scrub: WallReaderScrub?
     @State private var rulerWidth: CGFloat = 0
+    @State private var frozen = ReaderFrozenBox(Snapshot())
 
     var body: some View {
-        let scale = WallReaderScale(pageCount: model.pageCount)
-        let position = self.position
-        HStack(spacing: Tokens.Spacing.medium) {
-            WallReaderPageLabel(position: position)
+        let shown: Snapshot
+        if isShown {
+            let fresh = Snapshot(
+                pageCount: model.pageCount, sliderPage: model.sliderPage,
+                isAtEnd: model.isAtEnd, showsPreview: model.showsSliderPreview
+            )
+            frozen.value = fresh
+            shown = fresh
+        } else {
+            shown = frozen.value
+        }
+        let scale = WallReaderScale(pageCount: shown.pageCount)
+        let position = ReaderPagePosition(
+            page: shown.sliderPage, pageCount: shown.pageCount, isAtEnd: shown.isAtEnd && !shown.showsPreview
+        )
+        return HStack(spacing: Tokens.Spacing.medium) {
+            WallReaderPageLabel(position: position).equatable()
             WallReaderRuler(
-                // Under the finger the needle is where the finger put it, between pages too.
-                fraction: scrub?.fraction ?? scale.fraction(forPage: model.sliderPage),
+                fraction: scrub?.fraction ?? scale.fraction(forPage: shown.sliderPage),
                 travel: WallReaderRuler.travel(in: rulerWidth),
-                isReversed: isReversed, isScrubbing: scrub != nil
+                isReversed: isReversed, isScrubbing: scrub != nil, isShown: isShown
             )
             .opacity(scale.canScrub ? 1 : 0.4)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rulerWidth = $0 }
@@ -35,11 +51,9 @@ struct WallReaderScrubCapsule: View {
         .frame(maxWidth: .infinity)
         .frame(height: WallReaderMetrics.clusterHeight)
         .contentShape(.capsule)
-        // One adjustable element, "Page 23 of 48": VoiceOver's swipes turn the page.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(position.long)
         .accessibilityAdjustableAction { direction in
-            // Without the filmstrip the reader follows at once.
             switch direction {
             case .increment: model.setSliderPage(model.sliderPage + 1)
             case .decrement: model.setSliderPage(model.sliderPage - 1)
@@ -50,13 +64,6 @@ struct WallReaderScrubCapsule: View {
             handle(touch, scale: scale)
         })
         .glassSurface(in: .capsule, isInteractive: true)
-    }
-
-    private var position: ReaderPagePosition {
-        ReaderPagePosition(
-            page: model.sliderPage, pageCount: model.pageCount,
-            isAtEnd: model.isAtEnd && !model.showsSliderPreview
-        )
     }
 
     private func handle(_ touch: WallReaderScrubGesture.Touch, scale: WallReaderScale) {
@@ -74,12 +81,7 @@ struct WallReaderScrubCapsule: View {
         case .up:
             guard let current = scrub else { return }
             scrub = nil
-            if current.didChoose {
-                model.sliderEditingChanged(false)
-            } else {
-                // A touch that named no page goes nowhere, not even off the closing page.
-                model.cancelSliderEditing()
-            }
+            if current.didChoose { model.sliderEditingChanged(false) } else { model.cancelSliderEditing() }
         case .cancelled:
             scrub = nil
             model.cancelSliderEditing()
@@ -87,10 +89,8 @@ struct WallReaderScrubCapsule: View {
     }
 }
 
-/// The pages along the ruler: 0 at page 1, 1 at the last page.
 nonisolated struct WallReaderScale {
     let pageCount: Int
-
     var canScrub: Bool { pageCount > 1 }
 
     func fraction(forPage page: Int) -> CGFloat {
@@ -109,8 +109,6 @@ nonisolated struct WallReaderScrub {
     var x: CGFloat
     var didChoose = false
 
-    /// Moves the needle as far as the finger moved. It stops at the ruler's ends and turns
-    /// back as soon as the finger does, from wherever the finger then is.
     mutating func move(to newX: CGFloat, travel: CGFloat, isReversed: Bool) {
         let step = (newX - x) / travel
         fraction = min(max(fraction + (isReversed ? -step : step), 0), 1)
@@ -118,25 +116,49 @@ nonisolated struct WallReaderScrub {
     }
 }
 
-/// "23 / 48", the page in bold and the total smaller, or "End" on the closing page. It keeps
-/// the width of its widest value, so the ruler beside it does not move as the digits change.
-private struct WallReaderPageLabel: View {
-    let position: ReaderPagePosition
+// MARK: - Scrub Gesture, Page Label & Isolated Ruler/Needle
 
+struct WallReaderScrubGesture: UIGestureRecognizerRepresentable {
+    enum Touch { case down(CGFloat), moved(CGFloat), up, cancelled }
+
+    let isEnabled: Bool
+    let onTouch: (Touch) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        if recognizer.isEnabled != isEnabled { recognizer.isEnabled = isEnabled }
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        let x = recognizer.location(in: nil).x
+        switch recognizer.state {
+        case .began: onTouch(.down(x))
+        case .changed: onTouch(.moved(x))
+        case .ended: onTouch(.up)
+        case .cancelled, .failed: onTouch(.cancelled)
+        default: break
+        }
+    }
+}
+
+private struct WallReaderPageLabel: View, Equatable {
+    let position: ReaderPagePosition
     @Environment(\.look) private var look
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.position == rhs.position }
 
     var body: some View {
         ZStack(alignment: .leading) {
             pages(current: position.total).hidden()
-            if position.isAtEnd {
-                current(position.current)
-            } else {
-                pages(current: position.current)
-            }
+            if position.isAtEnd { current(position.current) } else { pages(current: position.current) }
         }
         .lineLimit(1)
         .fixedSize()
-        // The capsule has one line's height.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
@@ -158,49 +180,71 @@ private struct WallReaderPageLabel: View {
     }
 }
 
-/// The ruler: even ticks, and the needle in the tint with a faint halo. It is a picture; the
-/// capsule takes the touches.
 private struct WallReaderRuler: View {
     let fraction: CGFloat
     let travel: CGFloat
     let isReversed: Bool
     let isScrubbing: Bool
+    let isShown: Bool
 
     @Environment(\.look) private var look
-    @Environment(\.lookTint) private var tint
 
-    private static let needleSize = CGSize(width: 4, height: 26)
-    private static let halo: CGFloat = 3
+    static let needleSize = CGSize(width: 4, height: 26)
+    static let halo: CGFloat = 3
 
-    /// The needle's travel along a ruler of `width`: it stays whole inside it, halo included.
     static func travel(in width: CGFloat) -> CGFloat {
         max(width - needleSize.width - halo * 2, 1)
     }
 
     var body: some View {
-        WallReaderTicks()
-            .fill(look.tertiaryLabel)
-            .frame(maxWidth: .infinity)
-            .frame(height: Self.needleSize.height + Self.halo * 2)
+        WallReaderTicksLayer(look: look)
+            .equatable()
             .overlay(alignment: isReversed ? .trailing : .leading) {
-                needle.offset(x: (isReversed ? -fraction : fraction) * travel)
+                WallReaderNeedle(
+                    fraction: fraction, travel: travel, isReversed: isReversed,
+                    isScrubbing: isScrubbing, isShown: isShown
+                )
             }
-            // A turned page moves the needle with a short glide; under the finger it follows
-            // at once.
-            .animation(isScrubbing ? nil : .snappy(duration: 0.25), value: fraction)
-    }
-
-    private var needle: some View {
-        RoundedRectangle(cornerRadius: Self.needleSize.width / 2, style: .continuous)
-            .fill(tint)
-            .frame(width: Self.needleSize.width, height: Self.needleSize.height)
-            .padding(Self.halo)
-            .background(tint.opacity(0.25), in: .rect(cornerRadius: Self.halo + Self.needleSize.width / 2, style: .continuous))
     }
 }
 
-/// Ticks 1.5 pt wide and 10 pt high, 7 pt apart, centred in the ruler.
-private nonisolated struct WallReaderTicks: Shape {
+/// Static `Equatable` tick layer so 120Hz needle movement never redraws or diffs the tick path.
+private struct WallReaderTicksLayer: View, Equatable {
+    let look: Look
+
+    var body: some View {
+        WallReaderTicks()
+            .fill(look.tertiaryLabel)
+            .frame(maxWidth: .infinity)
+            .frame(height: WallReaderRuler.needleSize.height + WallReaderRuler.halo * 2)
+    }
+}
+
+/// Isolated needle subview; suppresses invisible spring animation when controls are hidden.
+private struct WallReaderNeedle: View {
+    let fraction: CGFloat
+    let travel: CGFloat
+    let isReversed: Bool
+    let isScrubbing: Bool
+    let isShown: Bool
+
+    @Environment(\.lookTint) private var tint
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: WallReaderRuler.needleSize.width / 2, style: .continuous)
+            .fill(tint)
+            .frame(width: WallReaderRuler.needleSize.width, height: WallReaderRuler.needleSize.height)
+            .padding(WallReaderRuler.halo)
+            .background(
+                tint.opacity(0.25),
+                in: .rect(cornerRadius: WallReaderRuler.halo + WallReaderRuler.needleSize.width / 2, style: .continuous)
+            )
+            .offset(x: (isReversed ? -fraction : fraction) * travel)
+            .animation(isScrubbing || !isShown ? nil : .snappy(duration: 0.25), value: fraction)
+    }
+}
+
+private nonisolated struct WallReaderTicks: Shape, Equatable {
     private static let size = CGSize(width: 1.5, height: 10)
     private static let pitch: CGFloat = 7
 

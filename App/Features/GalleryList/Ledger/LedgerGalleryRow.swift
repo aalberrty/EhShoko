@@ -1,26 +1,21 @@
+import EhCore
 import EhFeatures
 import EhModels
 import SwiftUI
 
-/// What a Ledger list works out once per screen and hands to every row.
+// MARK: - Row & Placeholders
+
 nonisolated struct LedgerRowStyle: Equatable {
-    /// The row with a cover; `false` is titles only (`ledgerShowsCovers` off).
     var showsCover: Bool
     var look: Look
 }
 
-/// Ledger's row, with a cover or titles only (`ledgerShowsCovers` off). It is a value of the
-/// entry, its line of facts (looked up by the list in `LedgerListWords`) and the screen's
-/// style: its body formats nothing and reads nothing from the environment. The list puts the
-/// tap, the swipe actions, the menu and the prefetch hook around it.
 struct LedgerGalleryRow: View, Equatable {
     let entry: GalleryEntry
     let facts: AttributedString
-    /// What VoiceOver reads in place of the row's texts, which abbreviate ("48 p", "★ 4.5",
-    /// "2h ago"); `nil` while VoiceOver is off.
-    let spoken: String?
-    /// Titles only, in favourites: the folder whose colour the square takes.
-    let folder: Int?
+    let accessibilityLabel: String
+    /// Non-nil only for titles-only rows in favorites lists; observed inside a leaf swatch view.
+    let folderActions: GalleryActionsModel?
     let style: LedgerRowStyle
 
     static let coverSize = CGSize(width: 54, height: 77)
@@ -34,22 +29,25 @@ struct LedgerGalleryRow: View, Equatable {
     static let creditFont = Font.caption2.weight(.semibold)
     static let titleFont = Font.callout.weight(.semibold)
     static let factsFont = Font.caption.monospacedDigit()
-    static let factsEmphasisFont = Font.caption.weight(.semibold).monospacedDigit()
 
-    /// Where the text starts, which is where the separator starts.
     static func textInset(showsCover: Bool) -> CGFloat {
         showsCover ? coverLeading + coverSize.width + textSpacing : squareLeading + squareSize + squareSpacing
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.entry == rhs.entry && lhs.facts == rhs.facts && lhs.accessibilityLabel == rhs.accessibilityLabel
+            && lhs.folderActions === rhs.folderActions && lhs.style == rhs.style
     }
 
     var body: some View {
         #if DEBUG || HARNESS
         let _ = ListHarnessCells.note(entry.id)
         #endif
-        if style.showsCover {
-            withCover
-        } else {
-            titlesOnly
+        Group {
+            if style.showsCover { withCover } else { titlesOnly }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: accessibilityLabel))
     }
 
     private var withCover: some View {
@@ -68,37 +66,34 @@ struct LedgerGalleryRow: View, Equatable {
                         .padding(.bottom, 1)
                 }
                 title
-                factsLine
-                    .padding(.top, 4)
+                factsLine.padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, Self.coverLeading)
-        .background(alignment: .leading) {
-            CategoryMark(entry.gallery.category, style: .bar)
-        }
+        .background(alignment: .leading) { CategoryMark(entry.gallery.category, style: .bar) }
         .padding(.vertical, 8)
-        .modifier(LedgerRowSpeech(spoken: spoken))
     }
 
     private var titlesOnly: some View {
         HStack(alignment: .firstTextBaseline, spacing: Self.squareSpacing) {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(folder.map(FolderColor.color(forFolder:)) ?? entry.gallery.category.markColor)
-                .frame(width: Self.squareSize, height: Self.squareSize)
-                .accessibilityHidden(true)
+            if let folderActions {
+                LedgerFavoriteSquare(entry: entry, actions: folderActions)
+            } else {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(entry.gallery.category.markColor)
+                    .frame(width: Self.squareSize, height: Self.squareSize)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 title
                 factsLine
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // No cover to zoom out of: the text is where the gallery and the reader start.
             .zoomSource(entry.id)
             .readerSource(.row(gid: entry.id))
         }
         .padding(.leading, Self.squareLeading)
         .padding(.vertical, 9)
-        .modifier(LedgerRowSpeech(spoken: spoken))
     }
 
     private var title: some View {
@@ -118,25 +113,27 @@ struct LedgerGalleryRow: View, Equatable {
     }
 }
 
-/// The row as one element: its texts combined (Voice Control and the walks name rows by
-/// them), or with VoiceOver on the same in words.
-private struct LedgerRowSpeech: ViewModifier {
-    let spoken: String?
+/// Leaf view observing `actions.favoriteFolder(of:)` only for titles-only rows in favorites lists.
+private struct LedgerFavoriteSquare: View {
+    let entry: GalleryEntry
+    let actions: GalleryActionsModel
 
-    func body(content: Content) -> some View {
-        content
-            .accessibilityElement(children: spoken == nil ? .combine : .ignore)
-            .accessibilityLabel(Text(verbatim: spoken ?? ""), isEnabled: spoken != nil)
+    var body: some View {
+        let folder = actions.favoriteFolder(of: entry)
+        RoundedRectangle(cornerRadius: 3, style: .continuous)
+            .fill(folder.map(FolderColor.color(forFolder:)) ?? entry.gallery.category.markColor)
+            .frame(width: LedgerGalleryRow.squareSize, height: LedgerGalleryRow.squareSize)
     }
 }
 
-/// A row while the list's first page or its next one is on its way: a cover block and three
-/// bars in the look's faintest fill, no shimmer.
 struct LedgerSkeletonRow: View {
     let style: LedgerRowStyle
 
     var body: some View {
-        HStack(alignment: .top, spacing: style.showsCover ? LedgerGalleryRow.textSpacing : LedgerGalleryRow.squareSpacing) {
+        HStack(
+            alignment: .top,
+            spacing: style.showsCover ? LedgerGalleryRow.textSpacing : LedgerGalleryRow.squareSpacing
+        ) {
             RoundedRectangle(cornerRadius: style.showsCover ? 5 : 3, style: .continuous)
                 .fill(style.look.fill3)
                 .frame(
@@ -165,12 +162,6 @@ struct LedgerSkeletonRow: View {
     }
 }
 
-/// A day's or a page's heading between the rows: small capitals, not pinned (pinned section
-/// headers cost every frame of scrolling).
-///
-/// The row keeps the list’s standard minimum height of 44 (a smaller `defaultMinListRowHeight` made
-/// the `List` estimate its content too short to scroll), so the text sits at the row's foot,
-/// next to the day's first gallery.
 struct LedgerHeadingRow: View {
     let title: String
     let look: Look
@@ -186,5 +177,133 @@ struct LedgerHeadingRow: View {
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .bottomLeading)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// MARK: - Swipe Actions & Row Dialogs
+
+struct LedgerSwipeActions: View {
+    nonisolated enum Form: Equatable { case ordinary, folder }
+
+    let entry: GalleryEntry
+    let actions: GalleryActionsModel
+    let form: Form
+    let present: (LedgerRowDialog) -> Void
+    @Environment(\.lookTint) private var tint
+
+    var body: some View {
+        let folder = actions.favoriteFolder(of: entry)
+        let gallery = entry.gallery
+        switch form {
+        case .ordinary:
+            if actions.isLoggedIn {
+                if folder == nil {
+                    Button(L10n.Localizable.List.Action.favorite, systemImage: "heart") { actions.favorite(gallery) }
+                        .tint(tint)
+                } else {
+                    Button(L10n.Localizable.List.Action.unfavorite, systemImage: "heart.slash") {
+                        actions.unfavorite(gallery)
+                    }
+                    .tint(.red)
+                }
+            }
+            more
+        case .folder:
+            if actions.isLoggedIn, folder != nil {
+                Button(L10n.Localizable.List.Action.remove, systemImage: "heart.slash") { actions.unfavorite(gallery) }
+                    .tint(.red)
+                Button(L10n.Localizable.List.Action.move, systemImage: "folder") { present(.move(entry)) }
+                    .tint(.gray)
+            } else {
+                more
+            }
+        }
+    }
+
+    private var more: some View {
+        Button(L10n.Localizable.List.Action.more, systemImage: "ellipsis.circle") { present(.more(entry)) }
+            .tint(.gray)
+    }
+}
+
+enum LedgerRowDialog: Identifiable {
+    case more(GalleryEntry)
+    case move(GalleryEntry)
+
+    var entry: GalleryEntry {
+        switch self { case .more(let entry), .move(let entry): entry }
+    }
+
+    var id: String {
+        switch self {
+        case .more(let entry): "more-" + entry.id
+        case .move(let entry): "move-" + entry.id
+        }
+    }
+}
+
+extension View {
+    func ledgerRowDialogs(_ dialog: Binding<LedgerRowDialog?>, actions: GalleryActionsModel) -> some View {
+        modifier(LedgerRowDialogs(dialog: dialog, actions: actions))
+    }
+}
+
+private struct LedgerRowDialogs: ViewModifier {
+    @Binding var dialog: LedgerRowDialog?
+    let actions: GalleryActionsModel
+
+    @State private var sharing: SharedLink?
+    @Environment(StackRouter.self) private var stack
+    @Environment(UserStore.self) private var userStore
+
+    private struct SharedLink: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                dialog?.entry.title.core ?? "",
+                isPresented: Binding(get: { dialog != nil }, set: { if !$0 { dialog = nil } }),
+                titleVisibility: .visible, presenting: dialog
+            ) { dialog in
+                switch dialog {
+                case .more(let entry): moreEntries(entry)
+                case .move(let entry): folders(entry)
+                }
+            }
+            .sheet(item: $sharing) { link in
+                ActivityView(items: [link.url]).presentationDetents([.medium, .large])
+            }
+    }
+
+    @ViewBuilder
+    private func moreEntries(_ entry: GalleryEntry) -> some View {
+        let gallery = entry.gallery
+        Button(L10n.Localizable.List.Action.read) { actions.read(gallery) }
+        if actions.isLoggedIn {
+            if actions.favoriteFolder(of: entry) == nil {
+                Button(L10n.Localizable.List.Action.favorite) { actions.favorite(gallery) }
+            } else {
+                Button(L10n.Localizable.List.Action.unfavorite, role: .destructive) { actions.unfavorite(gallery) }
+            }
+        }
+        ForEach(GalleryCreditSearch.targets(for: entry)) { target in
+            Button(L10n.Localizable.List.Action.searchArtist(target.name)) {
+                stack.push(.search(keyword: target.keyword))
+            }
+        }
+        if let url = gallery.galleryURL {
+            Button(L10n.Localizable.DetailView.ToolbarItem.Button.share) { sharing = SharedLink(url: url) }
+        }
+    }
+
+    @ViewBuilder
+    private func folders(_ entry: GalleryEntry) -> some View {
+        let current = actions.favoriteFolder(of: entry)
+        ForEach(Array(FavoriteReport.folders.filter { $0 != current }), id: \.self) { index in
+            Button(userStore.favoriteFolderName(index)) { actions.move(entry.gallery, to: index) }
+        }
     }
 }

@@ -1,13 +1,11 @@
 import SwiftUI
+#if DEBUG || HARNESS
+import EhCore
+import EhModels
+import UIKit
+#endif
 
-/// The app's root, or a harness in its place when the app is launched to measure one.
-///
-/// In debug builds, launching with `-Harness <name>` (`HarnessRequest`) shows that harness as
-/// the whole app: the shell, its launch sequence and the first screen's requests never start,
-/// so nothing else competes with the run being measured. `Scripts/measure.sh` and
-/// `Scripts/harness_check.sh` launch it this way. Each harness reads the rest of its arguments
-/// itself: `PartHarnessOptions`, `PartHarnessAccount` and `PartHarnessRichPage` (part),
-/// `ListHarnessOptions` (list), `ReaderHarnessOptions` (reader).
+/// The app's root, or a harness in its place when launched with `-Harness <name>`.
 struct HarnessGate<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
@@ -23,57 +21,101 @@ struct HarnessGate<Content: View>: View {
     @ViewBuilder
     private var gated: some View {
         switch HarnessRequest.atLaunch {
-        case .part:
-            // The part harness: one part of the selectable designs in each of its surroundings
-            // (`-Harness part`; `PartHarnessOptions` lists its arguments).
-            PartHarnessView()
-        case .list:
-            ListHarnessView(options: .atLaunch)
-        case .reader:
-            // The reader harness reads its checks (`-ReaderHarnessCheck calls|firstpage|rotation|walk`,
-            // `-ReaderHarnessModes`, `-ReaderHarnessRepeat`, `-ReaderHarnessPose`,
-            // `-ReaderHarnessLook`; `ReaderHarnessOptions`). Of the launch actions only
-            // `-HarnessExitAfter` means anything here: it ends a memory recording.
-            ReaderHarnessView()
-                .harnessLaunchActions { _ in }
-        case .previews:
-            PresetStageHarness()
-        case .rest:
-            // What a device shows between two recordings of a session (`measure.sh rest`).
-            HarnessRestView()
-        case .translation:
-            TranslationHarnessView()
-        case nil:
-            content()
+        case .part: PartHarnessView()
+        case .list: ListHarnessView(options: .atLaunch)
+        case .reader: ReaderHarnessView().harnessLaunchActions { _ in }
+        case .previews: PresetStageHarness()
+        case .rest: HarnessRestView()
+        case .translation: TranslationHarnessView()
+        case nil: content()
         }
     }
     #endif
 }
 
 #if DEBUG || HARNESS
-/// Which harness the launch arguments ask for.
 enum HarnessRequest: String {
-    case part
-    case list
-    case reader
-    case previews
-    case rest
-    case translation
-
-    /// `-Harness <name>`, read once.
+    case part, list, reader, previews, rest, translation
     static let atLaunch = UserDefaults.standard.string(forKey: "Harness").flatMap(HarnessRequest.init(rawValue:))
 }
 
-/// A launch that measures keeps the screen awake: its runs are scripted, nobody touches the
-/// device, and a display that dims or locks halfway ends the recording (and on a phone asks
-/// its owner to unlock it again). True for every harness, and for the real app launched with
-/// `-HarnessExitAfter`, which quits by itself.
 enum HarnessAwake {
     @MainActor
     static func keepIfMeasuring() {
-        let quitsByItself = UserDefaults.standard.double(forKey: "HarnessExitAfter") > 0
-        guard HarnessRequest.atLaunch != nil || quitsByItself else { return }
-        UIApplication.shared.isIdleTimerDisabled = true
+        let quits = UserDefaults.standard.double(forKey: "HarnessExitAfter") > 0
+        if HarnessRequest.atLaunch != nil || quits { UIApplication.shared.isIdleTimerDisabled = true }
+    }
+}
+
+/// Constrains a harness container to a fixed width and matching horizontal size class.
+struct HarnessWidthModifier: ViewModifier {
+    let width: Int
+    var centers = true
+
+    func body(content: Content) -> some View {
+        if width > 0 {
+            content
+                .frame(width: centers ? CGFloat(width) : nil)
+                .frame(maxWidth: centers ? .infinity : CGFloat(width))
+                .environment(\.horizontalSizeClass, width >= 700 ? .regular : .compact)
+        } else {
+            content.frame(maxWidth: centers ? nil : .infinity)
+        }
+    }
+}
+
+/// Rest screen between measuring-session recordings (`-Harness rest`, `-HarnessRestLabel`).
+struct HarnessRestView: View {
+    private let label = UserDefaults.standard.string(forKey: "HarnessRestLabel") ?? ""
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            GeometryReader { proxy in
+                let seconds = timeline.date.timeIntervalSinceReferenceDate
+                Text(verbatim: label.isEmpty ? "EhShoko is being measured" : "EhShoko is being measured · \(label)")
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(Color(white: 0.28))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(width: min(proxy.size.width - 48, 420))
+                    .position(Self.position(at: seconds, in: proxy.size))
+                    .animation(.linear(duration: 1), value: Int(seconds))
+            }
+        }
+        .background(Color.black)
+        .ignoresSafeArea()
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .preferredColorScheme(.dark)
+    }
+
+    private static func position(at seconds: Double, in size: CGSize) -> CGPoint {
+        func sweep(_ period: Double) -> Double {
+            let phase = seconds.truncatingRemainder(dividingBy: period) / period
+            return phase < 0.5 ? phase * 2 : 2 - phase * 2
+        }
+        let inset = CGSize(width: min(size.width / 2, 234), height: 60)
+        return CGPoint(
+            x: inset.width + (size.width - inset.width * 2) * sweep(97),
+            y: inset.height + (size.height - inset.height * 2) * sweep(61)
+        )
+    }
+}
+
+/// Moving preview (`PresetStage`) in a sheet for measuring (`-Harness previews`).
+struct PresetStageHarness: View {
+    @State private var selection: DesignStyle?
+    @State private var isPresented = false
+    @State private var store = SettingsStore(
+        defaults: UserDefaults(suiteName: "app.ehshoko.preview-harness") ?? .standard
+    )
+
+    var body: some View {
+        Button { isPresented = true } label: { Text(verbatim: "Open the moving preview") }
+            .sheet(isPresented: $isPresented) {
+                PresetStage(selection: $selection).lookEnvironment(.shelf, accent: .systemBlue).environment(store)
+            }
+            .task { isPresented = true }
     }
 }
 #endif

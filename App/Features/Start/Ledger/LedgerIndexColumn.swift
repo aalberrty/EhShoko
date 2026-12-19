@@ -3,13 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The Index as the split view's sidebar on regular width: the system's sidebar list, which is
-/// glass on iOS 26 and the standard sidebar on iOS 18, with the title (28), a smaller Continue
-/// card, the lists 36 pt high, the folders as rows with All first, and the saved searches.
-///
-/// The lists and the folders are the column's selection: choosing one makes it the list
-/// beside the column, and the one shown there gets the system's selection. A saved search is
-/// pushed over that list.
+// MARK: - iPad Sidebar Column
+
 struct LedgerIndexColumn: View {
     let model: LedgerIndexModel
     let navigation: LedgerIndexNavigation
@@ -32,31 +27,22 @@ struct LedgerIndexColumn: View {
         .ledgerBarTitle(L10n.Localizable.Shell.Place.index)
     }
 
-    /// The place at the bottom of the stack beside the column. Choosing a row goes through the
-    /// router, so the selection always follows the path and never holds a state of its own.
     private var selection: Binding<LedgerIndexPlace?> {
         Binding(
             get: { LedgerIndexPlace(base: navigation.stack.path.first) },
-            set: { place in
-                if let place { navigation.choose(place) }
-            }
+            set: { if let place = $0 { navigation.choose(place) } }
         )
     }
 }
 
-// MARK: Sections
-
 private struct LedgerIndexColumnContinue: View {
     let navigation: LedgerIndexNavigation
-
     @Environment(ContinueModel.self) private var continueModel
     @Environment(\.chrome) private var chrome
 
     var body: some View {
-        // Beside the column the tab bar's accessory is off, so the card shows under both bars.
         if !chrome.continueIsInChrome, let item = continueModel.first {
             LedgerIndexContinueCard(item: item, isCompact: true) { navigation.continueReading(item) }
-                // Content on the sidebar's glass: the card brings its own ground.
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
@@ -66,7 +52,6 @@ private struct LedgerIndexColumnContinue: View {
 
 private struct LedgerIndexColumnLists: View {
     let model: LedgerIndexModel
-
     @Environment(FilterStore.self) private var filterStore
     @Environment(AccountSession.self) private var accountSession
 
@@ -74,16 +59,13 @@ private struct LedgerIndexColumnLists: View {
         let items = LedgerIndexListItem.items(
             frontPage: FilterSummary(filterStore.globalFilter),
             watched: FilterSummary(filterStore.watchedFilter),
-            isSignedIn: accountSession.isLoggedIn,
-            historyCount: model.historyCount,
-            // The column is narrow: only History's count.
-            showsFilters: false
+            isSignedIn: accountSession.isLoggedIn, historyCount: model.historyCount, showsFilters: false
         )
         Section {
             ForEach(items) { item in
                 LedgerLine(
-                    mark: .symbol(item.kind.systemImage), title: item.kind.title, value: item.value,
-                    showsChevron: false
+                    mark: .symbol(item.kind.systemImage), title: item.kind.title,
+                    value: item.value, showsChevron: false
                 )
                 .tag(LedgerIndexPlace.list(item.kind))
             }
@@ -93,10 +75,8 @@ private struct LedgerIndexColumnLists: View {
     }
 }
 
-/// The folders as rows, every folder first; signed out, one row that leads to signing in.
 private struct LedgerIndexColumnFavorites: View {
     let navigation: LedgerIndexNavigation
-
     @Environment(UserStore.self) private var userStore
     @Environment(AccountSession.self) private var accountSession
 
@@ -110,16 +90,16 @@ private struct LedgerIndexColumnFavorites: View {
                 .tag(LedgerIndexPlace.folder(-1))
                 ForEach(userStore.libraryFolders) { folder in
                     LedgerLine(
-                        mark: .folder(folder.index), title: folder.name, value: folder.count?.formatted(),
-                        showsChevron: false
+                        mark: .folder(folder.index), title: folder.name,
+                        value: folder.count?.formatted(), showsChevron: false
                     )
                     .tag(LedgerIndexPlace.folder(folder.index))
                 }
             } else {
                 Button(action: navigation.signIn) {
                     LedgerLine(
-                        mark: .symbol("person.crop.circle"), title: L10n.Localizable.Start.Ledger.signInFavorites,
-                        showsChevron: false
+                        mark: .symbol("person.crop.circle"),
+                        title: L10n.Localizable.Start.Ledger.signInFavorites, showsChevron: false
                     )
                 }
                 .buttonStyle(.plain)
@@ -136,8 +116,6 @@ private struct LedgerIndexColumnQuickSearches: View {
     let edit: () -> Void
 
     var body: some View {
-        // With none saved, the heading and Edit alone, so that the first one can be saved
-        // here (I40).
         Section {
             ForEach(model.quickSearches) { word in
                 Button { navigation.run(word.content) } label: {
@@ -153,5 +131,106 @@ private struct LedgerIndexColumnQuickSearches: View {
                 EditLink(action: edit)
             }
         }
+    }
+}
+
+// MARK: - Section Header & Continue Card
+
+struct LedgerIndexSectionHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 4) {
+                heading
+                control
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                heading
+                Spacer(minLength: 8)
+                control
+            }
+        }
+    }
+
+    private var heading: some View { Text(title).lookSectionHeader().lineLimit(1) }
+    private var control: some View { trailing.font(.subheadline.weight(.medium)) }
+}
+
+extension LedgerIndexSectionHeader where Trailing == EmptyView {
+    init(title: String) { self.init(title: title) { EmptyView() } }
+}
+
+struct LedgerIndexContinueCard: View {
+    let item: ContinueItem
+    let isCompact: Bool
+    let open: () -> Void
+
+    @Environment(\.look) private var look
+    @Environment(\.onTint) private var onTint
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: isCompact ? 14 : 18, style: .continuous)
+        Button(action: open) {
+            content
+                .padding(.leading, 10)
+                .padding(.trailing, 12)
+                .padding(.vertical, isCompact ? 9 : 11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .readerSource(.continueCard(gid: item.gallery.gid))
+                .background(look.raised, in: shape)
+                .overlay(alignment: .bottom) { progressBar }
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(look.separator, lineWidth: 0.5) }
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.Localizable.Shell.Continue.reading)
+        .accessibilityValue(item.spokenProgress)
+    }
+
+    private var content: some View {
+        HStack(spacing: 12) {
+            CoverImage(
+                url: item.gallery.coverURL,
+                size: isCompact ? CGSize(width: 34, height: 49) : CGSize(width: 40, height: 57),
+                cornerRadius: 5
+            )
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isCompact ? L10n.Localizable.Shell.Continue.title : L10n.Localizable.Shell.Continue.reading)
+                    .ledgerSmallCaps()
+                Text(item.title.core)
+                    .font(isCompact ? .subheadline.weight(.semibold) : .headline)
+                    .lookTitleDesign()
+                    .foregroundStyle(look.label)
+                Text(item.progressText)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(look.secondaryLabel)
+            }
+            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            Spacer(minLength: 0)
+            if !isCompact, !typeSize.isAccessibilitySize {
+                Image(systemName: "play.fill")
+                    .font(.body)
+                    .foregroundStyle(onTint)
+                    .frame(width: 38, height: 38)
+                    .background(.tint, in: .circle)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var progressBar: some View {
+        ZStack(alignment: .leading) {
+            Rectangle().fill(look.fill2)
+            Rectangle().fill(.tint).scaleEffect(x: min(max(item.fraction, 0), 1), anchor: .leading)
+        }
+        .frame(height: 3)
+        .accessibilityHidden(true)
     }
 }

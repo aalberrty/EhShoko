@@ -3,21 +3,12 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Ledger's list of galleries: a plain `List` of dense rows with headings for each day or
-/// page, and swipe actions. It draws every list: Front Page, Popular, Watched, Toplists,
-/// History, a favourites folder, search results.
-///
-/// `GalleryListScreen` calls it with `input` and the `header`, which is the first item of the
-/// list and scrolls with the rows. The wrapper loads the list and presents what the controls
-/// open; this view draws the rows, the states and the controls' places.
-///
-/// What only Ledger needs (the rows' words, the headings' layout, the cover prefetcher) is
-/// `@State` here and goes with the view.
+/// Ledger's dense list of galleries with day/page headings and swipe actions.
 struct LedgerListView<Header: View>: View {
     let input: ListDesignInput
     @ViewBuilder var header: Header
 
-    @State private var words = LedgerListWords()
+    @State private var cache = ListRowCache()
     @State private var layout = LedgerListLayout()
     @State private var prefetcher = ListPrefetcher()
     @State private var visits = LedgerListVisits()
@@ -29,14 +20,11 @@ struct LedgerListView<Header: View>: View {
         let style = LedgerRowStyle(showsCover: settings.ledgerShowsCovers, look: look)
         content(style: style)
             .modifier(LedgerListChrome(
-                input: input, ownFolder: input.ownFolder(hasHeader: hasHeader), showsCovers: showsCovers
+                input: input, ownFolder: input.ownFolder(hasHeader: hasHeader),
+                showsCovers: Binding(get: { settings.ledgerShowsCovers }, set: { settings.ledgerShowsCovers = $0 })
             ))
             .onAppear {
-                // Rows read their reading progress when their page is mapped; a gallery or a
-                // reader opened from here may have moved it.
-                if visits.hasLeft {
-                    Task { await input.feed.refreshReadingProgress() }
-                }
+                if visits.hasLeft { Task { await input.feed.refreshReadingProgress() } }
             }
             .onDisappear { visits.hasLeft = true }
     }
@@ -44,21 +32,16 @@ struct LedgerListView<Header: View>: View {
     @ViewBuilder
     private func content(style: LedgerRowStyle) -> some View {
         let feed = input.feed
-        // A list under a header (a first screen's, the library's) keeps the header: its states
-        // are rows (in `LedgerListContent`), without glass. Otherwise they take the screen,
-        // where their buttons may be glass.
         switch (feed.phase, hasHeader) {
         case (.signedOut(let kind), false):
-            ListSignInState(kind: kind)
-                .background { look.background.ignoresSafeArea() }
+            ListSignInState(kind: kind).background { look.background.ignoresSafeArea() }
         case (.failed(let error), false):
-            ListFailedState(error: error, retry: feed.retry)
-                .background { look.background.ignoresSafeArea() }
+            ListFailedState(error: error, retry: feed.retry).background { look.background.ignoresSafeArea() }
         case (.empty, false):
             emptyState
         default:
             LedgerListContent(
-                input: input, header: header, style: style, words: words, layout: layout, prefetcher: prefetcher
+                input: input, header: header, style: style, cache: cache, layout: layout, prefetcher: prefetcher
             )
         }
     }
@@ -66,7 +49,7 @@ struct LedgerListView<Header: View>: View {
     @ViewBuilder
     private var emptyState: some View {
         if case .search(let keyword, _) = input.context.kind,
-           !SearchLoosening.actions(for: keyword, filter: filterForLoosening).isEmpty {
+           !SearchLoosening.actions(for: keyword, filter: filterStore[.search]).isEmpty {
             LedgerLooseningState(keyword: keyword, perform: input.perform)
         } else {
             ListEmptyState(message: L10n.Localizable.List.Empty.ledger, filters: input.filtersAction)
@@ -74,27 +57,12 @@ struct LedgerListView<Header: View>: View {
         }
     }
 
-    /// A first screen or the library passes a header; a list of its own passes none.
     private var hasHeader: Bool { !(Header.self is EmptyView.Type) }
-
-    /// The Search filter, which only a search's empty state reads.
-    private var filterForLoosening: Filter {
-        filterStore[.search]
-    }
-
-    private var showsCovers: Binding<Bool> {
-        Binding(get: { settings.ledgerShowsCovers }, set: { settings.ledgerShowsCovers = $0 })
-    }
 }
 
-/// Whether the list has been off screen since it first appeared.
-private final class LedgerListVisits {
-    var hasLeft = false
-}
+private final class LedgerListVisits { var hasLeft = false }
 
-fileprivate extension ListDesignInput {
-    /// Opens Filters when the list's filter narrows something; `nil` for the default filter
-    /// and for a list without one.
+private extension ListDesignInput {
     var filtersAction: (() -> Void)? {
         guard case .filter(let summary) = controls.primary, !summary.isDefault else { return nil }
         let perform = perform
@@ -106,7 +74,7 @@ private struct LedgerListContent<Header: View>: View {
     let input: ListDesignInput
     let header: Header
     let style: LedgerRowStyle
-    let words: LedgerListWords
+    let cache: ListRowCache
     let layout: LedgerListLayout
     let prefetcher: ListPrefetcher
 
@@ -120,13 +88,12 @@ private struct LedgerListContent<Header: View>: View {
         EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: LedgerGalleryRow.trailingInset)
     }
     private static var headingInsets: EdgeInsets { EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 16) }
-    private static var placeholders: Int { 8 }
 
     var body: some View {
         let feed = input.feed
         let entries = feed.entries
         let kind = LedgerListKind(input.context)
-        layout.update(entries, grouping: kind.grouping, pageStarts: feed.pageStarts, words: words)
+        layout.update(entries, grouping: kind.grouping, pageStarts: feed.pageStarts, cache: cache)
         prefetcher.isEnabled = style.showsCover
         prefetcher.update(entries)
         let rows = LedgerRows(
@@ -146,7 +113,7 @@ private struct LedgerListContent<Header: View>: View {
             }
             switch feed.phase {
             case .loading:
-                ForEach(0..<Self.placeholders, id: \.self) { _ in
+                ForEach(0..<8, id: \.self) { _ in
                     LedgerSkeletonRow(style: style)
                         .listRowInsets(Self.rowInsets)
                         .listRowSeparator(.hidden)
@@ -154,17 +121,17 @@ private struct LedgerListContent<Header: View>: View {
                 }
             case .content:
                 if layout.sections.isEmpty {
-                    ForEach(entries) { entry in
-                        row(entry, rank: nil, rows: rows)
-                    }
+                    ForEach(entries) { entry in row(entry, rank: nil, rows: rows) }
                 } else {
                     ForEach(layout.sections) { section in
                         LedgerHeadingRow(title: section.title, look: style.look)
                             .listRowInsets(Self.headingInsets)
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
-                        ForEach(entries[section.rows]) { entry in
-                            row(entry, rank: rank(of: entry, in: section), rows: rows)
+                        if !section.ranked.isEmpty {
+                            ForEach(section.ranked) { item in row(item.entry, rank: item.rank, rows: rows) }
+                        } else {
+                            ForEach(entries[section.rows]) { entry in row(entry, rank: nil, rows: rows) }
                         }
                     }
                 }
@@ -174,7 +141,6 @@ private struct LedgerListContent<Header: View>: View {
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             case .empty, .failed, .signedOut:
-                // Only under a header; see `LedgerListView.content`.
                 LedgerInlineState(phase: feed.phase, feed: feed, filters: input.filtersAction)
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -190,94 +156,164 @@ private struct LedgerListContent<Header: View>: View {
         .onDisappear { prefetcher.stop() }
     }
 
-    /// One gallery's row, with what the list puts around it in a measured order: the tap, the
-    /// insets and the separator, the swipe actions, the menu, the prefetch hook. Nothing around it
-    /// depends on a condition.
+    /// Does not read `actions.favoriteFolder(of:)` here; titles-only favorites delegate observation
+    /// to a leaf swatch inside `LedgerGalleryRow` so toggling a favorite never invalidates the list.
     private func row(_ entry: GalleryEntry, rank: Int?, rows: LedgerRows) -> some View {
         let actions = input.actions
-        let folder = rows.kind.marksFolders && !style.showsCover ? actions.favoriteFolder(of: entry) : nil
-        let facts = words.facts(for: entry, ending: rows.kind.age, rank: rank)
-        let spoken = rows.isSpoken ? words.spokenLine(for: entry, ending: rows.kind.age, rank: rank) : nil
-        return Button {
-            openGallery(entry.gallery)
-        } label: {
-            LedgerGalleryRow(entry: entry, facts: facts, spoken: spoken, folder: folder, style: style)
-                .equatable()
+        let facts = cache.factsLine(for: entry, ending: rows.kind.age, rank: rank)
+        let label = rows.isSpoken
+            ? cache.spokenLedgerLine(for: entry, ending: rows.kind.age, rank: rank)
+            : cache.compactLedgerLabel(for: entry, rank: rank)
+        return Button { openGallery(entry.gallery) } label: {
+            LedgerGalleryRow(
+                entry: entry, facts: facts, accessibilityLabel: label,
+                folderActions: rows.kind.marksFolders && !style.showsCover ? actions : nil,
+                style: style
+            )
+            .equatable()
         }
         .listRowInsets(Self.rowInsets)
         .alignmentGuide(.listRowSeparatorLeading) { _ in rows.textInset }
-        // To the trailing edge, past the row's trailing inset, as drawn.
         .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] + LedgerGalleryRow.trailingInset }
         .listRowBackground(entry.id == rows.selectedID ? tint.opacity(0.11) : style.look.background)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             LedgerSwipeActions(entry: entry, actions: actions, form: rows.kind.swipe) { dialog = $0 }
         }
-        .galleryContextMenu(entry, actions: actions, offersMove: rows.kind.offersMove)
+        .galleryContextMenu(entry, actions: actions, offersMove: rows.kind.marksFolders)
         .onAppear { prefetcher.appeared(entry.id) }
-    }
-
-    private func rank(of entry: GalleryEntry, in section: LedgerSection) -> Int? {
-        guard let first = section.firstRank, let index = layout.index(of: entry.id) else { return nil }
-        return first + index - section.rows.lowerBound
     }
 }
 
 private struct LedgerRows {
     let kind: LedgerListKind
     let textInset: CGFloat
-    /// The gallery in the side pane, whose row is tinted (iPad).
     let selectedID: String?
-    /// VoiceOver is on: rows read their words in full (`LedgerListWords.spokenLine`).
     let isSpoken: Bool
 }
 
-nonisolated struct LedgerListKind: Equatable {
+private nonisolated struct LedgerListKind: Equatable {
     var grouping: LedgerGrouping
-    var age: LedgerListWords.AgeKind
+    var age: ListRowCache.AgeKind
     var swipe: LedgerSwipeActions.Form
-    /// Favourites: titles-only rows take the folder's colour, and the menu offers Move.
     var marksFolders: Bool
-
-    var offersMove: Bool { marksFolders }
 
     init(_ context: ListContext) {
         switch context.kind {
         case .place(.frontpage), .place(.watched), .search, .scopedSearch(.watched, _), .scopedSearch(.everywhere, _):
-            self.init(grouping: .days(.posted), age: .posted, swipe: .ordinary, marksFolders: false)
+            grouping = .days(.posted)
+            age = .posted
+            swipe = .ordinary
+            marksFolders = false
         case .place(.history):
-            self.init(grouping: .days(.opened), age: .opened, swipe: .ordinary, marksFolders: false)
+            grouping = .days(.opened)
+            age = .opened
+            swipe = .ordinary
+            marksFolders = false
         case .place(.toplists):
-            self.init(grouping: .pages, age: .posted, swipe: .ordinary, marksFolders: false)
+            grouping = .pages
+            age = .posted
+            swipe = .ordinary
+            marksFolders = false
         case .folder, .scopedSearch(.favorites, _), .place(.favorites):
-            self.init(grouping: .none, age: .added, swipe: .folder, marksFolders: true)
+            grouping = .none
+            age = .added
+            swipe = .folder
+            marksFolders = true
         case .place(.popular):
-            self.init(grouping: .none, age: .posted, swipe: .ordinary, marksFolders: false)
+            grouping = .none
+            age = .posted
+            swipe = .ordinary
+            marksFolders = false
         }
-    }
-
-    init(grouping: LedgerGrouping, age: LedgerListWords.AgeKind, swipe: LedgerSwipeActions.Form, marksFolders: Bool) {
-        self.grouping = grouping
-        self.age = age
-        self.swipe = swipe
-        self.marksFolders = marksFolders
     }
 }
 
-/// The row after the last gallery: one placeholder row while the next page is on its way,
-/// "Couldn't load more · Retry" when it failed, a little space at the end. One view in every
-/// phase, so the next-page loader on it keeps its identity.
 private struct LedgerListFooter: View {
     let feed: ListFeed
     let style: LedgerRowStyle
 
     var body: some View {
         switch feed.footer {
-        case .more, .loading:
-            LedgerSkeletonRow(style: style)
-        case .failed:
-            ListLoadMoreFailedRow { feed.retryNextPage() }
-        case .end:
-            Color.clear.frame(height: Tokens.Spacing.small)
+        case .more, .loading: LedgerSkeletonRow(style: style)
+        case .failed: ListLoadMoreFailedRow { feed.retryNextPage() }
+        case .end: Color.clear.frame(height: Tokens.Spacing.small)
+        }
+    }
+}
+
+// MARK: - Section Layout
+
+private nonisolated enum LedgerGrouping: Equatable {
+    case none
+    case days(DaySections.Order)
+    case pages
+}
+
+private nonisolated struct LedgerSection: Identifiable, Equatable {
+    let id: Int
+    let title: String
+    let rows: Range<Int>
+    /// Precomputed ranked rows for `.pages` sections — avoids per-row dictionary lookups while scrolling.
+    let ranked: [RankedEntry]
+}
+
+private final class LedgerListLayout {
+    private struct Key: Equatable {
+        let count: Int
+        let firstID: String?
+        let lastID: String?
+        let grouping: LedgerGrouping
+        let pageStarts: [PageStart]
+        let calendar: Calendar
+    }
+
+    private(set) var sections: [LedgerSection] = []
+    private var key: Key?
+    private var days = DaySections()
+
+    func update(
+        _ entries: [GalleryEntry], grouping: LedgerGrouping, pageStarts: [PageStart], cache: ListRowCache,
+        calendar: Calendar = .autoupdatingCurrent
+    ) {
+        let next = Key(
+            count: entries.count, firstID: entries.first?.id, lastID: entries.last?.id, grouping: grouping,
+            pageStarts: grouping == .pages ? pageStarts : [], calendar: calendar
+        )
+        guard next != key else { return }
+        key = next
+        switch grouping {
+        case .none:
+            sections = []
+        case .days(let order):
+            days.update(with: entries, by: order, calendar: calendar)
+            sections = days.sections.map { section in
+                LedgerSection(
+                    id: section.rows.lowerBound, title: cache.dayTitle(for: section.day, calendar: calendar),
+                    rows: section.rows, ranked: []
+                )
+            }
+        case .pages:
+            sections = Self.pageSections(entries, starts: pageStarts)
+        }
+        if sections.first?.rows.lowerBound != 0 || sections.last?.rows.upperBound != entries.count
+            || zip(sections, sections.dropFirst()).contains(where: { $0.rows.upperBound != $1.rows.lowerBound }) {
+            sections = []
+        }
+    }
+
+    private static func pageSections(_ entries: [GalleryEntry], starts: [PageStart]) -> [LedgerSection] {
+        let pageSize = RankedPages.pageSize(of: starts)
+        return starts.enumerated().compactMap { offset, start in
+            let end = offset + 1 < starts.count ? starts[offset + 1].index : entries.count
+            guard start.index < end, end <= entries.count else { return nil }
+            let base = RankedPages.firstRank(ofPage: start.page, pageSize: pageSize)
+            let ranked = (start.index..<end).map { index in
+                RankedEntry(entry: entries[index], rank: base + index - start.index)
+            }
+            return LedgerSection(
+                id: start.page, title: L10n.Localizable.List.Page.divider(start.page),
+                rows: start.index..<end, ranked: ranked
+            )
         }
     }
 }

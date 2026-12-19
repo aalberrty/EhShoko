@@ -1,11 +1,11 @@
 import EhModels
 import UIKit
 
-/// What a page shows while it has no image, the same in every reader design: "PAGE 23" over a
-/// spinner while its URL is resolved; a progress ring, the percentage and "Loading · 1.4 MB of 2.3
-/// MB" while it downloads; a short card when it failed (`ReaderPageFailureCard`). It keeps the
-/// page's full height, and in a very long page its content stays near the top. It is content, never
-/// glass, in the look's colours and title face (`ReaderPageStyle`).
+// MARK: - ReaderPageStatusView (UIStackView + Swift FormatStyle)
+
+/// Placeholder shown while a reader page resolves, downloads, or failed to load.
+/// Uses `UIStackView` and Foundation `FormatStyle` (`.percent`, `.byteCount`) instead of manual
+/// frame arithmetic and `NSObject` formatters, keeping content near the top of tall strip pages.
 final class ReaderPageStatusView: UIView {
     enum Mode: Equatable {
         case resolving
@@ -16,7 +16,9 @@ final class ReaderPageStatusView: UIView {
     var onRetry: (() -> Void)?
     var onRetryAllFailed: (() -> Void)?
 
+    private let stack = UIStackView()
     private let kickerLabel = ReaderPageKickerLabel()
+    private let indicatorBox = UIView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let ring = ReaderProgressRing()
     private let percentLabel = UILabel()
@@ -28,28 +30,16 @@ final class ReaderPageStatusView: UIView {
     private var failureReason: String?
     private var failedPageCount = 0
 
-    /// In a very long page the middle can be screens away, so the content stays near the top.
+    /// Caps vertical centering so indicators stay visible near the top of tall webtoon strips.
     private static let maximumCenterY: CGFloat = 400
     private static let ringSize: CGFloat = 44
     private static let margin: CGFloat = 20
-    private static let percentFormatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .percent
-        formatter.maximumFractionDigits = 0
-        return formatter
-    }()
-    private static let byteFormatter: ByteCountFormatter = {
-        let formatter = ByteCountFormatter()
-        formatter.countStyle = .file
-        formatter.allowsNonnumericFormatting = false
-        return formatter
-    }()
+    private static let byteStyle = ByteCountFormatStyle(style: .file, spellsOutZero: false)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .readerBackground
-        // The card has to fit in the page it stands for, which in the vertical strip is as tall
-        // as a page's image: beyond this size its text would push Retry out of the page.
+        // Cap Dynamic Type so the failure card's retry button still fits inside a vertical strip page.
         maximumContentSizeCategory = .accessibilityMedium
 
         spinner.hidesWhenStopped = true
@@ -59,13 +49,13 @@ final class ReaderPageStatusView: UIView {
             label.isHidden = true
         }
         bytesLabel.numberOfLines = 0
-        [kickerLabel, spinner, ring, percentLabel, bytesLabel].forEach(addSubview)
 
+        configureIndicatorStack()
         applyStyle()
         registerForTraitChanges(
             [
-                ReaderPageStyleTrait.self, UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self,
-                UITraitPreferredContentSizeCategory.self
+                ReaderPageStyleTrait.self, UITraitUserInterfaceStyle.self,
+                UITraitAccessibilityContrast.self, UITraitPreferredContentSizeCategory.self,
             ],
             action: #selector(traitsDidChange)
         )
@@ -76,7 +66,31 @@ final class ReaderPageStatusView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    // MARK: State
+    private func configureIndicatorStack() {
+        indicatorBox.translatesAutoresizingMaskIntoConstraints = false
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        ring.translatesAutoresizingMaskIntoConstraints = false
+        indicatorBox.addSubview(spinner)
+        indicatorBox.addSubview(ring)
+        NSLayoutConstraint.activate([
+            indicatorBox.widthAnchor.constraint(equalToConstant: Self.ringSize),
+            indicatorBox.heightAnchor.constraint(equalToConstant: Self.ringSize),
+            spinner.centerXAnchor.constraint(equalTo: indicatorBox.centerXAnchor),
+            spinner.centerYAnchor.constraint(equalTo: indicatorBox.centerYAnchor),
+            ring.leadingAnchor.constraint(equalTo: indicatorBox.leadingAnchor),
+            ring.trailingAnchor.constraint(equalTo: indicatorBox.trailingAnchor),
+            ring.topAnchor.constraint(equalTo: indicatorBox.topAnchor),
+            ring.bottomAnchor.constraint(equalTo: indicatorBox.bottomAnchor),
+        ])
+
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 8
+        [kickerLabel, indicatorBox, percentLabel, bytesLabel].forEach(stack.addArrangedSubview)
+        stack.setCustomSpacing(14, after: kickerLabel)
+        stack.setCustomSpacing(2, after: percentLabel)
+        addSubview(stack)
+    }
 
     func setPageNumber(_ page: Int) {
         self.page = page
@@ -87,7 +101,7 @@ final class ReaderPageStatusView: UIView {
     func setMode(_ newMode: Mode) {
         guard newMode != mode else { return }
         mode = newMode
-        kickerLabel.isHidden = newMode == .failed
+        stack.isHidden = newMode == .failed
         ring.isHidden = newMode != .loading
         percentLabel.isHidden = newMode != .loading
         bytesLabel.isHidden = true
@@ -104,8 +118,6 @@ final class ReaderPageStatusView: UIView {
         setNeedsLayout()
     }
 
-    /// The bytes line appears with the first report: a download reports only once the server has
-    /// said how large the image is.
     func setProgress(_ progress: ImageLoadProgress) {
         ring.setProgress(CGFloat(progress.fraction), animated: true)
         let newPercent = Int(progress.fraction * 100)
@@ -113,8 +125,8 @@ final class ReaderPageStatusView: UIView {
             setProgressText(percent: newPercent)
         }
         let bytes = L10n.Localizable.Reader.Page.loading(
-            Self.byteFormatter.string(fromByteCount: progress.receivedBytes),
-            Self.byteFormatter.string(fromByteCount: progress.expectedBytes)
+            progress.receivedBytes.formatted(Self.byteStyle),
+            progress.expectedBytes.formatted(Self.byteStyle)
         )
         guard bytes != bytesLabel.text || bytesLabel.isHidden else { return }
         bytesLabel.text = bytes
@@ -149,11 +161,10 @@ final class ReaderPageStatusView: UIView {
 
     private func setProgressText(percent newPercent: Int) {
         percent = newPercent
-        percentLabel.text = Self.percentFormatter.string(from: NSNumber(value: Double(newPercent) / 100))
+        percentLabel.text = (Double(newPercent) / 100).formatted(.percent.precision(.fractionLength(0)))
     }
 
-    /// The card is made for the page's first failure: few pages fail, and its two buttons cost
-    /// more to make than the rest of the page view.
+    /// Lazily instantiates the failure card on first failure so healthy pages never allocate its buttons.
     private func updateFailureCard() {
         guard mode == .failed else { return }
         let card = failureCard ?? ReaderPageFailureCard(
@@ -168,8 +179,6 @@ final class ReaderPageStatusView: UIView {
         card.show(page: page, reason: failureReason, failedPageCount: failedPageCount, traits: traitCollection)
         setNeedsLayout()
     }
-
-    // MARK: Style
 
     @objc private func traitsDidChange() {
         applyStyle()
@@ -196,36 +205,170 @@ final class ReaderPageStatusView: UIView {
         updateFailureCard()
     }
 
-    // MARK: Layout
-
     override func layoutSubviews() {
         super.layoutSubviews()
         let centerY = min(bounds.midY, Self.maximumCenterY)
         if mode == .failed {
-            failureCard?.layOut(in: bounds, centerY: centerY)
-        } else {
-            layoutIndicator(centerY: centerY)
+            failureCard?.place(in: bounds, centerY: centerY)
+            return
+        }
+        let available = max(bounds.width - 2 * Self.margin, 0)
+        guard available > 0 else { return }
+        let fitted = stack.systemLayoutSizeFitting(
+            CGSize(width: available, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+        )
+        stack.frame = CGRect(
+            x: Self.margin, y: max(centerY - fitted.height / 2, 0), width: available, height: fitted.height
+        )
+    }
+}
+
+// MARK: - ReaderPageFailureCard & Kicker Label
+
+final class ReaderPageFailureCard: UIView {
+    private let stack = UIStackView()
+    private let kickerLabel = ReaderPageKickerLabel()
+    private let symbolView = UIImageView()
+    private let messageLabel = UILabel()
+    private let reasonLabel = UILabel()
+    private let retryButton = UIButton(configuration: .tinted())
+    private let retryAllButton = UIButton(configuration: .plain())
+
+    private static let maximumWidth: CGFloat = 300
+    private static let padding: CGFloat = 20
+
+    init(onRetry: @escaping () -> Void, onRetryAllFailed: @escaping () -> Void) {
+        super.init(frame: .zero)
+        layer.cornerRadius = 16
+        layer.cornerCurve = .continuous
+
+        symbolView.image = UIImage(systemName: "exclamationmark.triangle")
+        symbolView.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .title2)
+        symbolView.contentMode = .center
+        symbolView.isAccessibilityElement = false
+        symbolView.accessibilityElementsHidden = true
+
+        messageLabel.text = L10n.Localizable.Reader.Page.failed
+        for label in [messageLabel, reasonLabel] {
+            label.textAlignment = .center
+            label.numberOfLines = 0
+        }
+
+        configureButtons(onRetry: onRetry, onRetryAllFailed: onRetryAllFailed)
+        configureStack()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    private func configureButtons(onRetry: @escaping () -> Void, onRetryAllFailed: @escaping () -> Void) {
+        var retry = UIButton.Configuration.tinted()
+        retry.title = L10n.Localizable.ErrorView.Button.retry
+        retry.image = UIImage(systemName: "arrow.clockwise")
+        retry.imagePadding = 6
+        retry.cornerStyle = .capsule
+        retryButton.configuration = retry
+        retryButton.addAction(UIAction { _ in onRetry() }, for: .primaryActionTriggered)
+
+        var retryAll = UIButton.Configuration.plain()
+        retryAll.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
+        retryAll.titleLineBreakMode = .byWordWrapping
+        retryAllButton.configuration = retryAll
+        retryAllButton.addAction(UIAction { _ in onRetryAllFailed() }, for: .primaryActionTriggered)
+    }
+
+    private func configureStack() {
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 6
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(
+            top: Self.padding, leading: Self.padding, bottom: Self.padding, trailing: Self.padding
+        )
+        [kickerLabel, symbolView, messageLabel, reasonLabel, retryButton, retryAllButton]
+            .forEach(stack.addArrangedSubview)
+        stack.setCustomSpacing(12, after: kickerLabel)
+        stack.setCustomSpacing(8, after: symbolView)
+        stack.setCustomSpacing(16, after: reasonLabel)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    func show(page: Int, reason: String?, failedPageCount: Int, traits: UITraitCollection) {
+        kickerLabel.show(page: page, traits: traits)
+        reasonLabel.text = reason
+        reasonLabel.isHidden = reason == nil
+        stack.setCustomSpacing(reason == nil ? 16 : 6, after: messageLabel)
+        retryAllButton.isHidden = failedPageCount < 2
+        let title = L10n.Localizable.Reader.Page.reloadFailed(failedPageCount)
+        if !retryAllButton.isHidden, retryAllButton.configuration?.title != title {
+            retryAllButton.configuration?.title = title
         }
     }
 
-    private func layoutIndicator(centerY: CGFloat) {
-        let width = bounds.width
-        let fitting = CGSize(width: max(width - 2 * Self.margin, 0), height: .greatestFiniteMagnitude)
-        let kickerHeight = kickerLabel.sizeThatFits(bounds.size).height
-        let isLoading = mode == .loading
-        let percentHeight = isLoading ? percentLabel.sizeThatFits(fitting).height + 8 : 0
-        let bytesHeight = isLoading && !bytesLabel.isHidden ? bytesLabel.sizeThatFits(fitting).height + 2 : 0
-        let groupHeight = kickerHeight + 14 + Self.ringSize + percentHeight + bytesHeight
-        var y = max(centerY - groupHeight / 2, 0)
+    func applyStyle(traits: UITraitCollection) {
+        let style = traits.readerPageStyle
+        let look = style.look
+        let tint = look.pageTint(for: style.accent).uiTint
+        let secondary = look.uiSecondaryLabel.resolvedColor(with: traits)
 
-        kickerLabel.frame = CGRect(x: 0, y: y, width: width, height: kickerHeight)
-        y += kickerHeight + 14
-        let indicator = CGRect(x: bounds.midX - Self.ringSize / 2, y: y, width: Self.ringSize, height: Self.ringSize)
-        spinner.center = CGPoint(x: indicator.midX, y: indicator.midY)
-        ring.frame = indicator
-        y += Self.ringSize + 8
-        percentLabel.frame = CGRect(x: 0, y: y, width: width, height: max(percentHeight - 8, 0))
-        y += max(percentHeight - 8, 0) + 2
-        bytesLabel.frame = CGRect(x: Self.margin, y: y, width: fitting.width, height: max(bytesHeight - 2, 0))
+        backgroundColor = UIColor(look.raised).resolvedColor(with: traits)
+        symbolView.tintColor = secondary
+        let headline = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .headline, compatibleWith: traits)
+        let design: UIFontDescriptor.SystemDesign = look.titleDesign == .serif ? .serif : .default
+        messageLabel.font = UIFont(descriptor: headline.withDesign(design) ?? headline, size: 0)
+        messageLabel.textColor = look.uiLabel.resolvedColor(with: traits)
+        reasonLabel.font = .preferredFont(forTextStyle: .footnote, compatibleWith: traits)
+        reasonLabel.textColor = secondary
+
+        retryButton.configuration?.baseForegroundColor = tint
+        retryButton.configuration?.baseBackgroundColor = tint
+        retryAllButton.configuration?.baseForegroundColor = tint
+        let retryAllFont = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        retryAllButton.configuration?.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+            var outgoing = $0
+            outgoing.font = retryAllFont
+            return outgoing
+        }
+    }
+
+    func place(in bounds: CGRect, centerY: CGFloat) {
+        let width = min(bounds.width - 2 * Self.padding, Self.maximumWidth)
+        guard width > 2 * Self.padding else { return }
+        let size = systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+        )
+        frame = CGRect(
+            x: bounds.midX - width / 2, y: max(centerY - size.height / 2, 0),
+            width: width, height: size.height
+        )
+    }
+}
+
+final class ReaderPageKickerLabel: UILabel {
+    func show(page: Int, traits: UITraitCollection) {
+        let label = L10n.Localizable.Reader.Page.label(page)
+        let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .caption2, compatibleWith: traits)
+        attributedText = NSAttributedString(
+            string: label.localizedUppercase,
+            attributes: [
+                .font: UIFont(descriptor: descriptor.withSymbolicTraits(.traitBold) ?? descriptor, size: 0),
+                .kern: 0.9,
+                .foregroundColor: traits.readerPageStyle.look.uiSecondaryLabel.resolvedColor(with: traits),
+            ]
+        )
+        textAlignment = .center
+        adjustsFontForContentSizeCategory = true
+        accessibilityLabel = label
     }
 }

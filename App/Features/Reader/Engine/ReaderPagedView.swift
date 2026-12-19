@@ -1,17 +1,13 @@
 import EhFeatures
 import UIKit
 
-/// The horizontal reading modes: a paging scroll view that shows one spread at a time and keeps
-/// the neighbouring spreads ready on either side.
-///
-/// It tiles by hand instead of using a collection view. Only three or four spread views ever exist,
-/// and placing them is a few lines of arithmetic that can be redone in one step when the size,
-/// direction or page layout changes, which keeps rotation from jumping.
-final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentView {
+/// Horizontal paging reader view: tiles neighbouring spreads, preserves active pages across
+/// rotation & dual-page transitions, shares one memory-cache decode target across sheet inset
+/// animations, and drains pools on memory warnings.
+final class ReaderPagedView: UIScrollView, ReaderContentView {
     weak var host: ReaderContentHost?
 
     private var configuration: ReaderConfiguration
-    // Read by the geometry in `ReaderPagedView+Geometry.swift`.
     private(set) var spreads = ReaderSpreadLayout(pageCount: 0, isDualPage: false, exceptCover: false)
     private(set) var rightToLeft = false
     private(set) var viewportSize = CGSize.zero
@@ -21,16 +17,10 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
     private var visibleSlots: ClosedRange<Int>?
     private var spreadPool: [ReaderSpreadView] = []
     private var pagePool: [ReaderPageView] = []
-    /// The trailer's view while its place is among the tiled slots. The engine owns it.
     private var trailer: ReaderTrailerView?
 
-    /// The place the reader is on, in reading order: a spread, or `spreads.spreadCount` for a
-    /// trailer that has a slot of its own.
     private var currentSpread = 0
-    /// Where an animated scroll is heading, so that quick taps add up instead of restarting
-    /// from wherever the animation happens to be.
     private var targetSpread: Int?
-    /// Set while this view moves things itself; scroll callbacks are not user input then.
     private var isAdjusting = false
 
     init(configuration: ReaderConfiguration) {
@@ -63,16 +53,19 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
     }
 
     var visiblePages: ClosedRange<Int>? { pages(inSlots: visibleSlots) }
-
     var loadedPages: ClosedRange<Int>? { pages(inSlots: tiledSlots) }
+
+    var prefetchDecodeTarget: ImageDecodeTarget? {
+        guard viewportSize.width > 0, viewportSize.height > 0 else { return nil }
+        let cols = spreads.isDualPage ? 2 : 1
+        return decodeRequest(columns: cols, zoomed: false).target
+    }
 
     func apply(_ configuration: ReaderConfiguration) {
         self.configuration = configuration
         let maximum = configuration.sanitizedMaximumZoomScale
         for view in tiled.values {
-            if view.zoomScale > maximum {
-                view.resetZoom()
-            }
+            if view.zoomScale > maximum { view.resetZoom() }
             view.maximumZoomScale = maximum
         }
     }
@@ -90,17 +83,13 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
 
     func pageView(forPage page: Int) -> ReaderPageView? {
         for view in tiled.values {
-            if let match = view.pageViews.first(where: { $0.page == page }) {
-                return match
-            }
+            if let match = view.pageViews.first(where: { $0.page == page }) { return match }
         }
         return nil
     }
 
     func forEachPageView(_ body: (ReaderPageView) -> Void) {
-        for view in tiled.values {
-            view.pageViews.forEach(body)
-        }
+        for view in tiled.values { view.pageViews.forEach(body) }
     }
 
     func aspectRatioDidChange(forPage page: Int) {
@@ -108,17 +97,21 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         UIView.performWithoutAnimation { layoutPages(in: view) }
     }
 
-    /// Only a spread zooms: the trailer has no spread view under it, so a double tap on it finds
-    /// nothing here.
     func toggleZoom(at point: CGPoint) {
         guard let view = tiled.values.first(where: { $0.frame.contains(point) }) else { return }
         view.toggleZoom(at: convert(point, to: view), configuration: configuration)
     }
 
-    // MARK: Layout
+    func drainPools() {
+        spreadPool.removeAll()
+        pagePool.removeAll()
+        for (index, view) in tiled where visibleSlots?.contains(slot(forSpread: index)) != true {
+            view.pageViews.forEach { $0.dropTranslationForMemoryWarning() }
+        }
+    }
 
-    /// Applies a new size, page layout or reading direction in one step and stays on `page`,
-    /// or on the trailer when the reader was on it.
+    // MARK: Layout & Rotation Preservation
+
     func setLayout(
         viewportSize size: CGSize, spreads newSpreads: ReaderSpreadLayout, rightToLeft newRightToLeft: Bool,
         showing page: Int, onTrailer: Bool
@@ -126,17 +119,34 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         let pagesMoved = newSpreads != spreads || newRightToLeft != rightToLeft
         guard pagesMoved || size != viewportSize else { return }
         isAdjusting = true
+
+        // Harvest active pages so matching pages survive rotation / dual-page switches with
+        // their decoded images, translation overlays, and Live Text intact.
+        var preserved: [Int: ReaderPageView] = [:]
         if pagesMoved {
-            // A spread index now stands for different pages, or for a different place.
-            recycleAll()
+            for (index, view) in tiled {
+                tiled[index] = nil
+                for pageView in view.removePageViews() {
+                    if pageView.page > 0 {
+                        preserved[pageView.page] = pageView
+                    } else {
+                        pageView.prepareForReuse()
+                        pagePool.append(pageView)
+                    }
+                }
+                view.removeFromSuperview()
+                spreadPool.append(view)
+            }
+            tiledSlots = nil
+            visibleSlots = nil
+            placeTrailer()
         }
+
         spreads = newSpreads
         rightToLeft = newRightToLeft
         viewportSize = size
         currentSpread = spreads.spreadIndex(forPage: page)
-        if onTrailer, let slot = spreads.trailerSlot {
-            currentSpread = slot
-        }
+        if onTrailer, let slot = spreads.trailerSlot { currentSpread = slot }
         targetSpread = nil
 
         frame = CGRect(origin: .zero, size: size)
@@ -147,22 +157,29 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
             view.setViewportSize(view.frame.size)
             layoutPages(in: view)
             let request = decodeRequest(columns: columns(inSpread: index), zoomed: false)
-            view.pageViews.forEach { $0.setDecodeRequest(request) }
+            view.pageViews.forEach {
+                $0.setDecodeRequest(request)
+                $0.placeTranslationWipe()
+            }
         }
-        if let trailer, let frame = trailerFrame {
-            trailer.frame = frame
-        }
+        if let trailer, let frame = trailerFrame { trailer.frame = frame }
         isAdjusting = false
-        tile()
+
+        tile(reusing: &preserved)
+        for unretained in preserved.values {
+            unretained.prepareForReuse()
+            pagePool.append(unretained)
+        }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         guard !isAdjusting else { return }
-        tile()
+        var empty: [Int: ReaderPageView] = [:]
+        tile(reusing: &empty)
     }
 
-    private func tile() {
+    private func tile(reusing preserved: inout [Int: ReaderPageView]) {
         guard let visible = slots(margin: 0), let wanted = slots(margin: 1) else {
             if !tiled.isEmpty {
                 recycleAll()
@@ -178,11 +195,10 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
                 for (index, view) in tiled where !wanted.contains(slot(forSpread: index)) {
                     recycle(view, at: index)
                 }
-                // A trailer's own slot comes after the last spread and holds no spread view.
                 for slot in wanted {
                     let index = spread(forSlot: slot)
                     if index < spreads.spreadCount, tiled[index] == nil {
-                        addSpreadView(for: index)
+                        addSpreadView(for: index, reusing: &preserved)
                     }
                 }
             }
@@ -190,7 +206,6 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         if visible != visibleSlots {
             visibleSlots = visible
             changed = true
-            // Zoom belongs to the spread being looked at: once one is fully off screen it resets.
             for (index, view) in tiled where view.isZoomed && !visible.contains(slot(forSpread: index)) {
                 view.resetZoom()
             }
@@ -201,7 +216,7 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         }
     }
 
-    private func addSpreadView(for index: Int) {
+    private func addSpreadView(for index: Int, reusing preserved: inout [Int: ReaderPageView]) {
         let view = spreadPool.popLast() ?? ReaderSpreadView()
         view.frame = frame(forSpread: index)
         view.maximumZoomScale = configuration.sanitizedMaximumZoomScale
@@ -209,7 +224,14 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
 
         let pages = spreads.pagesOnScreen(inSpread: index, rightToLeft: rightToLeft)
         let request = decodeRequest(columns: columns(inSpread: index), zoomed: false)
-        let pageViews = pages.map { page in
+        var reattached: [ReaderPageView] = []
+        let pageViews = pages.map { page -> ReaderPageView in
+            if let existing = preserved.removeValue(forKey: page) {
+                existing.setDecodeRequest(request)
+                existing.setLiveTextEnabled(configuration.isLiveTextEnabled)
+                reattached.append(existing)
+                return existing
+            }
             let pageView = pagePool.popLast() ?? ReaderPageView()
             host?.configure(pageView, forPage: page, request: request)
             return pageView
@@ -223,6 +245,8 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
             view.pageViews.forEach { $0.setDecodeRequest(request) }
         }
         addSubview(view)
+        // Place after `addSubview` so `window != nil` preserves compare-wipe clipping on rotation.
+        reattached.forEach { $0.placeTranslation() }
         tiled[index] = view
     }
 
@@ -237,24 +261,17 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
     }
 
     private func recycleAll() {
-        for (index, view) in tiled {
-            recycle(view, at: index)
-        }
+        for (index, view) in tiled { recycle(view, at: index) }
         tiledSlots = nil
         visibleSlots = nil
         placeTrailer()
     }
 
-    /// Puts the trailer's view in its place while that place is among the tiled slots, and takes it
-    /// out otherwise. Until its content exists the host is asked for it here, and may answer that
-    /// this is not the moment.
     private func placeTrailer() {
         guard let tiledSlots, let index = spreads.trailerSlot, tiledSlots.contains(slot(forSpread: index)),
               let frame = trailerFrame
         else {
-            if let trailer, trailer.superview === self {
-                trailer.removeFromSuperview()
-            }
+            if let trailer, trailer.superview === self { trailer.removeFromSuperview() }
             trailer = nil
             return
         }
@@ -265,41 +282,42 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         }
         guard let trailer else { return }
         UIView.performWithoutAnimation {
-            if trailer.superview !== self {
-                addSubview(trailer)
-            }
-            if trailer.frame != frame {
-                trailer.frame = frame
-            }
+            if trailer.superview !== self { addSubview(trailer) }
+            if trailer.frame != frame { trailer.frame = frame }
         }
     }
 
-    func placeTrailerIfNeeded() {
-        placeTrailer()
-    }
+    func placeTrailerIfNeeded() { placeTrailer() }
 
     private func layoutPages(in view: ReaderSpreadView) {
         view.layoutPages(aspectRatios: view.pageViews.map { host?.aspectRatio(forPage: $0.page) })
     }
 
-    /// A page is decoded for the part of the viewport it can fill, one of `columns`; zoomed in, for
-    /// up to three times that (the target's pixel budget still applies).
+    /// Uses the unshrunken full-viewport height when only a bottom sheet inset reduces viewport
+    /// height (matching window width), so rest <-> open sheet transitions share one memory cache entry
+    /// and trigger zero re-decodes across the 24-frame sheet inset animation.
     private func decodeRequest(columns: Int, zoomed: Bool) -> ReaderDecodeRequest {
-        let box = CGSize(width: viewportSize.width / CGFloat(max(columns, 1)), height: viewportSize.height)
+        var height = viewportSize.height
+        if !zoomed, let windowSize = window?.bounds.size,
+           abs(viewportSize.width - windowSize.width) < 1, windowSize.height > height {
+            height = windowSize.height
+        }
+        let box = CGSize(width: viewportSize.width / CGFloat(max(columns, 1)), height: height)
         let zoom = zoomed ? min(configuration.sanitizedMaximumZoomScale, 3) : 1
         let target = ImageDecodeTarget(
             size: box, constrainsHeight: true, displayScale: traitCollection.displayScale, zoom: zoom
         )
         return ReaderDecodeRequest(target: target, keepsInMemory: !zoomed)
     }
+}
 
-    // MARK: Scrolling
+// MARK: - Scrolling & UIScrollViewDelegate
 
+extension ReaderPagedView: UIScrollViewDelegate {
     private func scroll(toSpread index: Int, animated: Bool) {
         guard spreads.slotCount > 0 else { return }
         let index = min(max(index, 0), spreads.slotCount - 1)
         guard viewportSize.width > 0 else {
-            // Not laid out yet: the first layout shows this spread.
             currentSpread = index
             return
         }
@@ -312,8 +330,6 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         }
         let origin = targetSpread ?? currentSpread
         if abs(index - origin) > 1 {
-            // Land next to the target first, so the animation crosses one spread instead of
-            // dragging every spread on the way through the view.
             let neighbour = index + (index > origin ? -1 : 1)
             setContentOffset(CGPoint(x: offsetX(forSpread: neighbour), y: 0), animated: false)
         }
@@ -334,25 +350,81 @@ final class ReaderPagedView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         host?.contentDidChangeTrailer(trailerState)
     }
 
-    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        targetSpread = nil
-    }
-
-    // The three ways the pager comes to rest. A trailer whose content was not made while the
-    // pager moved gets it now.
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { targetSpread = nil }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
         targetSpread = nil
         placeTrailer()
     }
 
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        placeTrailer()
-    }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { placeTrailer() }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate {
-            placeTrailer()
+        if !decelerate { placeTrailer() }
+    }
+}
+
+// MARK: - Paged Geometry
+
+extension ReaderPagedView {
+    func slots(margin: Int) -> ClosedRange<Int>? {
+        ReaderGeometry.slots(
+            fromX: bounds.minX, toX: bounds.maxX, pageWidth: viewportSize.width,
+            slotCount: spreads.slotCount, margin: margin
+        )
+    }
+
+    func slot(forSpread index: Int) -> Int {
+        ReaderGeometry.slot(forSpread: index, spreadCount: spreads.slotCount, rightToLeft: rightToLeft)
+    }
+
+    func spread(forSlot slot: Int) -> Int {
+        ReaderGeometry.spread(forSlot: slot, spreadCount: spreads.slotCount, rightToLeft: rightToLeft)
+    }
+
+    func offsetX(forSpread index: Int) -> CGFloat {
+        CGFloat(slot(forSpread: index)) * viewportSize.width
+    }
+
+    func frame(forSpread index: Int) -> CGRect {
+        var frame = CGRect(origin: CGPoint(x: offsetX(forSpread: index), y: 0), size: viewportSize)
+        if spreads.trailerPlacement == .besideLastPage(spread: index) {
+            frame.size.width = pageHalfWidth
+            if rightToLeft { frame.origin.x += viewportSize.width - pageHalfWidth }
         }
+        return frame
+    }
+
+    var trailerFrame: CGRect? {
+        guard let index = spreads.trailerSlot else { return nil }
+        var frame = CGRect(origin: CGPoint(x: offsetX(forSpread: index), y: 0), size: viewportSize)
+        if spreads.trailerPlacement == .besideLastPage(spread: index) {
+            frame.size.width -= pageHalfWidth
+            if !rightToLeft { frame.origin.x += pageHalfWidth }
+        }
+        return frame
+    }
+
+    private var pageHalfWidth: CGFloat {
+        let scale = max(traitCollection.displayScale, 1)
+        return (viewportSize.width / 2 * scale).rounded() / scale
+    }
+
+    func columns(inSpread index: Int) -> Int {
+        spreads.trailerPlacement == .besideLastPage(spread: index) ? 2 : spreads.pages(inSpread: index).count
+    }
+
+    var pagesOnScreen: [Int] {
+        guard spreads.spreadCount > 0, trailerState != .alone else { return [] }
+        return Array(spreads.pages(inSpread: spreads.spreadIndex(forPage: currentPage)))
+    }
+
+    func pages(inSlots slots: ClosedRange<Int>?) -> ClosedRange<Int>? {
+        guard let slots, spreads.spreadCount > 0 else { return nil }
+        let first = min(spread(forSlot: slots.lowerBound), spreads.spreadCount - 1)
+        let last = min(spread(forSlot: slots.upperBound), spreads.spreadCount - 1)
+        let lower = spreads.pages(inSpread: min(first, last)).lowerBound
+        let upper = spreads.pages(inSpread: max(first, last)).upperBound
+        return lower...upper
     }
 }

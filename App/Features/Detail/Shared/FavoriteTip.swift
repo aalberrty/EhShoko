@@ -116,7 +116,8 @@ private struct FavoriteTipSource: ViewModifier {
 
     func body(content: Content) -> some View {
         content.background {
-            FavoriteTipPresenter(tip: FavoriteTip(folderName: userStore.favoriteFolderName(settings.lastFavoriteFolder)))
+            let folderName = userStore.favoriteFolderName(settings.lastFavoriteFolder)
+            FavoriteTipPresenter(tip: FavoriteTip(folderName: folderName))
         }
     }
 }

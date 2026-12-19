@@ -1,71 +1,83 @@
 import EhCore
 import EhFeatures
 import UIKit
+#if DEBUG || HARNESS
+import Synchronization
+#endif
+
+// MARK: - Page Translation State & Wipe Line
 
 struct ReaderPageTranslation {
     var overlay: PageTranslationOverlay?
     var isDisplayed = false
-    /// Made when the first patches arrive. A page view that waits in a pool keeps it, empty.
     var view: ReaderTranslationOverlayView?
-    /// The compare wipe's line while the reader compares, `nil` otherwise.
     var wipe: ReaderTranslationWipeLine?
+    /// Set when an offscreen page drops its overlay bitmaps under memory pressure.
+    var needsReload = false
 }
 
-/// Where the compare wipe's line is: a vertical line fixed on the screen, at `fraction` of the
-/// width of `space` (the engine's view), with the translation on its right. Each page view converts
-/// it into its own overlay's pixels whenever it or the page moves
-/// (`ReaderPageView.placeTranslationWipe()`).
 struct ReaderTranslationWipeLine {
     var fraction: CGFloat
     weak var space: UIView?
 }
 
-// The page's translation: an overlay above its image. The page view loads the overlay's patch file
-// when it is given one and drops the patches when it is reused, so they live exactly as long as the
-// page has a view.
+// MARK: - ReaderPageView Translation Extension
+
 extension ReaderPageView {
     var showsTranslation: Bool { translation.view?.isHidden == false }
 
-    /// The same overlay again changes nothing; another one is read off the main actor and shown
-    /// when it is ready, over the image once there is one. Until then the page keeps what it
-    /// shows: the balloons stay while its notes come.
+    /// Applies an overlay update with O(N) incremental patch preparation during progressive
+    /// `.translating` draws. Finalized `.translated` (`drawn == nil`) always loads the written
+    /// patch file because `PageRenderer` emits `onDrawn` before—not after—the final repaint.
     func setTranslation(_ overlay: PageTranslationOverlay?, isDisplayed: Bool) {
         translation.isDisplayed = isDisplayed
         guard overlay != translation.overlay else {
             updateTranslationVisibility(animated: false)
             return
         }
+        let previous = translation.overlay
+        let sameStream = previous?.patchFile == overlay?.patchFile && previous?.variant == overlay?.variant
+
         translationLoad?.cancel()
         translationLoad = nil
         translation.overlay = overlay
         if overlay == nil { translation.view?.clear() }
         updateTranslationVisibility(animated: false)
         guard let overlay else { return }
+
+        let existingCount = incrementalExistingCount(for: overlay, sameStream: sameStream)
+        startTranslationLoad(overlay, existingCount: existingCount, appending: existingCount > 0)
+    }
+
+    private func incrementalExistingCount(for overlay: PageTranslationOverlay, sameStream: Bool) -> Int {
+        guard sameStream, let drawn = overlay.drawn, let view = translation.view, view.canAppend(drawn) else {
+            return 0
+        }
+        return view.patchCount
+    }
+
+    private func startTranslationLoad(_ overlay: PageTranslationOverlay, existingCount: Int, appending: Bool) {
         translationLoad = Task { [weak self] in
             do {
-                let patches = try await ReaderTranslationOverlayLoader.load(overlay)
-                // A load that was replaced or cancelled ends without touching the view.
+                let patches = try await ReaderTranslationOverlayLoader.load(overlay, existingCount: existingCount)
                 guard !Task.isCancelled, let self, translation.overlay == overlay else { return }
                 translationLoad = nil
-                show(patches)
+                show(patches, appending: appending)
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError), let self, translation.overlay == overlay
                 else { return }
-                // The overlay stays set: asked for again, the same file is not read again.
                 translationLoad = nil
                 delegate?.pageView(self, didFailToShowTranslation: overlay)
             }
         }
     }
 
-    /// Hides or shows one view: no load, no decode and no layout, so it can follow a finger.
     func setTranslationDisplayed(_ isDisplayed: Bool) {
         guard isDisplayed != translation.isDisplayed else { return }
         translation.isDisplayed = isDisplayed
         updateTranslationVisibility(animated: false)
     }
 
-    /// The overlay shows only over an image, and comes in with it.
     func translationImageDidChange(animated: Bool) {
         placeTranslation()
         updateTranslationVisibility(animated: animated)
@@ -77,26 +89,49 @@ extension ReaderPageView {
         translation.overlay = nil
         translation.isDisplayed = false
         translation.wipe = nil
+        translation.needsReload = false
         translation.view?.clear()
         updateTranslationVisibility(animated: false)
     }
 
-    /// `nil` when the reader does not compare: the overlay then shows all of its patches again.
+    func dropTranslationForMemoryWarning() {
+        guard translation.overlay != nil || translation.view?.hasPatches == true else { return }
+        translationLoad?.cancel()
+        translationLoad = nil
+        translation.overlay = nil
+        translation.needsReload = true
+        translation.view?.clear()
+        updateTranslationVisibility(animated: false)
+    }
+
     func setTranslationWipe(_ wipe: ReaderTranslationWipeLine?) {
         translation.wipe = wipe
         placeTranslationWipe()
     }
 
-    /// Lets the overlay show only the translation's side of the wipe's line, where the line falls
-    /// on this page now. Called when the line moves, when the page moves under it
-    /// (`ReaderContentHost.contentDidMove()`) and when the overlay is laid out.
     func placeTranslationWipe() {
         guard let view = translation.view, view.hasPatches else { return }
         guard let wipe = translation.wipe, let space = wipe.space, let window, space.window === window else {
             view.showOnly(fromX: nil)
             return
         }
+        guard !view.isHidden else { return }
         let line = CGPoint(x: space.bounds.minX + space.bounds.width * wipe.fraction, y: space.bounds.midY)
+        view.showOnly(fromX: view.convert(line, from: space).x)
+    }
+
+    /// Scroll/zoom hot path: skips hidden overlays and offscreen overlays already clamped to the edge.
+    func placeTranslationWipeOnMove() {
+        guard let view = translation.view, !view.isHidden, view.hasPatches,
+              let wipe = translation.wipe, let space = wipe.space, let window, space.window === window
+        else { return }
+        let frameInSpace = convert(bounds, to: space)
+        let lineX = space.bounds.minX + space.bounds.width * wipe.fraction
+        if !frameInSpace.intersects(space.bounds) {
+            if frameInSpace.maxX <= lineX, view.visibleFromX == view.pageSize.width { return }
+            if frameInSpace.minX >= lineX, view.visibleFromX == 0 { return }
+        }
+        let line = CGPoint(x: lineX, y: space.bounds.midY)
         view.showOnly(fromX: view.convert(line, from: space).x)
     }
 
@@ -104,7 +139,6 @@ extension ReaderPageView {
         guard let view = translation.view, view.hasPatches, let size = imageView.image?.size,
               size.width > 0, size.height > 0
         else { return }
-        // The image view fills the page view and fits its image, centred.
         let fitted = ReaderGeometry.aspectFitSize(aspectRatio: size.width / size.height, in: bounds.size)
         let imageRect = CGRect(
             x: bounds.midX - fitted.width / 2, y: bounds.midY - fitted.height / 2,
@@ -114,7 +148,7 @@ extension ReaderPageView {
         placeTranslationWipe()
     }
 
-    private func show(_ patches: PageTranslationPatches) {
+    private func show(_ patches: PageTranslationPatches, appending: Bool) {
         let view: ReaderTranslationOverlayView
         if let existing = translation.view {
             view = existing
@@ -123,11 +157,10 @@ extension ReaderPageView {
             insertSubview(view, aboveSubview: imageView)
             translation.view = view
         }
-        view.show(patches)
-        // Its first place is not a move, whatever animation this happens to run inside.
+        let wasHidden = view.isHidden
+        view.show(patches, appending: appending)
         UIView.performWithoutAnimation { placeTranslation() }
-        // Like the image, a translation that arrives fades in.
-        updateTranslationVisibility(animated: true)
+        updateTranslationVisibility(animated: wasHidden)
     }
 
     private func updateTranslationVisibility(animated: Bool) {
@@ -137,7 +170,7 @@ extension ReaderPageView {
             view.layer.removeAllAnimations()
             view.alpha = 1
             view.isHidden = !shows
-            // With Reduce Motion the translation is simply there, as the page's own controls are.
+            if shows { placeTranslationWipe() }
             if shows, animated, !UIAccessibility.isReduceMotionEnabled {
                 view.alpha = 0
                 UIView.animate(withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
@@ -146,5 +179,146 @@ extension ReaderPageView {
             }
         }
         setLiveTextSuspended(shows)
+    }
+}
+
+// MARK: - ReaderTranslationOverlayLoader (O(N) Incremental)
+
+nonisolated enum ReaderTranslationOverlayLoader {
+    /// Prepares only newly added patches (`patches[existingCount...]`) off the main actor.
+    @concurrent
+    static func load(_ overlay: PageTranslationOverlay, existingCount: Int = 0) async throws -> PageTranslationPatches {
+        #if DEBUG || HARNESS
+        loads.withLock { $0 += 1 }
+        #endif
+        var patches = try await overlay.patches()
+        let start = min(max(existingCount, 0), patches.patches.count)
+        for index in start..<patches.patches.count {
+            try Task.checkCancellation()
+            if let prepared = UIImage(cgImage: patches.patches[index].image).preparingForDisplay()?.cgImage {
+                patches.patches[index].image = prepared
+            }
+        }
+        return patches
+    }
+
+    #if DEBUG || HARNESS
+    static var loadCount: Int { loads.withLock { $0 } }
+    private static let loads = Mutex(0)
+    #endif
+}
+
+// MARK: - ReaderTranslationOverlayView
+
+/// Axis-aligned `CALayer` patch overlay supporting incremental append and zero-bitmap compare wipe.
+final class ReaderTranslationOverlayView: UIView {
+    private(set) var pageSize = CGSize.zero
+    private(set) var visibleFromX: CGFloat?
+
+    private var patchLayers: [CALayer] = []
+    private var usesMipmaps = false
+    private var imageRect = CGRect.zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isOpaque = false
+        isHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    var hasPatches: Bool { !patchLayers.isEmpty }
+    var patchCount: Int { patchLayers.count }
+
+    func canAppend(_ patches: PageTranslationPatches) -> Bool {
+        guard !patchLayers.isEmpty, pageSize == patches.pageSize,
+              patchLayers.count <= patches.patches.count
+        else { return false }
+        for index in patchLayers.indices where patchLayers[index].frame != patches.patches[index].rect {
+            return false
+        }
+        return true
+    }
+
+    /// Appends only newly added patch layers when `appending` and leading rects match, preserving
+    /// existing layers and compare-wipe state (`visibleFromX`/`clipsToBounds`).
+    func show(_ patches: PageTranslationPatches, appending: Bool = true) {
+        guard patches.pageSize.width > 0, patches.pageSize.height > 0 else {
+            clear()
+            return
+        }
+        let incremental = appending && canAppend(patches)
+        if !incremental {
+            clear()
+            pageSize = patches.pageSize
+        }
+        let startIndex = incremental ? patchLayers.count : 0
+        guard startIndex < patches.patches.count else { return }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for patch in patches.patches[startIndex...] {
+            let layer = CALayer()
+            layer.frame = patch.rect
+            layer.contents = patch.image
+            layer.contentsGravity = .resize
+            layer.minificationFilter = usesMipmaps ? .trilinear : .linear
+            self.layer.addSublayer(layer)
+            patchLayers.append(layer)
+        }
+        CATransaction.commit()
+    }
+
+    func clear() {
+        visibleFromX = nil
+        clipsToBounds = false
+        guard !patchLayers.isEmpty else { return }
+        patchLayers.forEach { $0.removeFromSuperlayer() }
+        patchLayers = []
+        pageSize = .zero
+    }
+
+    func showOnly(fromX x: CGFloat?) {
+        let clamped = x.map { min(max($0, 0), pageSize.width) }
+        guard clamped != visibleFromX else { return }
+        visibleFromX = clamped
+        clipsToBounds = clamped != nil
+        layOutVisiblePart()
+    }
+
+    func place(over imageRect: CGRect, displayScale: CGFloat) {
+        guard pageSize.width > 0, pageSize.height > 0, imageRect.width > 0, imageRect.height > 0 else { return }
+        self.imageRect = imageRect
+        let scale = layOutVisiblePart()
+
+        let needsMipmaps = scale.a * max(displayScale, 1) < 0.5
+        guard needsMipmaps != usesMipmaps else { return }
+        usesMipmaps = needsMipmaps
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let filter: CALayerContentsFilter = needsMipmaps ? .trilinear : .linear
+        for layer in patchLayers { layer.minificationFilter = filter }
+        CATransaction.commit()
+    }
+
+    @discardableResult
+    private func layOutVisiblePart() -> CGAffineTransform {
+        guard pageSize.width > 0, pageSize.height > 0, imageRect.width > 0, imageRect.height > 0 else {
+            return transform
+        }
+        let start = visibleFromX ?? 0
+        let shown = CGRect(x: start, y: 0, width: pageSize.width - start, height: pageSize.height)
+        let scaleX = imageRect.width / pageSize.width
+        let scaleY = imageRect.height / pageSize.height
+        let scale = CGAffineTransform(scaleX: scaleX, y: scaleY)
+        let centre = CGPoint(x: imageRect.minX + shown.midX * scaleX, y: imageRect.minY + shown.midY * scaleY)
+        if bounds != shown { bounds = shown }
+        if center != centre { center = centre }
+        if transform != scale { transform = scale }
+        return scale
     }
 }

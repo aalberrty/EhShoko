@@ -2,13 +2,6 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// How the reader is presented: whoever opens it, a gallery page, a list or the shell, presents it
-// with `readerCover`, and it zooms out of the control that opened it when that control marked
-// itself with `readerSource`.
-
-/// The control a reader zooms out of and back into. One zoom namespace from the root serves
-/// every presenter, because the dock and the tab accessory sit outside the stacks, so an id
-/// must be unique across the app: each names its place and its gallery.
 enum ReaderSourceID: Hashable, Sendable {
     case dock(gid: String)
     case continueBar(gid: String)
@@ -17,8 +10,6 @@ enum ReaderSourceID: Hashable, Sendable {
     case preview(gid: String, page: Int)
 }
 
-/// Where the closing page sends the reader. The reader closes, and once it has gone its presenter
-/// goes there, so the reader never navigates by itself.
 enum ReaderExit: Hashable, Sendable {
     case gallery
     case comments
@@ -27,27 +18,10 @@ enum ReaderExit: Hashable, Sendable {
 }
 
 extension View {
-    /// Marks this view, the content of a control that opens the reader, as where the reader zooms
-    /// out of. On iOS 26 a marker around glass does nothing, so it goes on the label, **inside**
-    /// the glass: `Text(…).readerSource(.dock(gid: gid)).glassSurface(in: .capsule)`. Never on an
-    /// empty shape.
     func readerSource(_ id: ReaderSourceID) -> some View {
         modifier(ReaderSourceMarker(id: id))
     }
 
-    ///
-    /// - Parameters:
-    ///   - detail: the gallery page's model, when a gallery page presents it. The closing page
-    ///     shows it, so a rating or favourite made there is on the page when the reader closes;
-    ///     without it, the closing page makes a model of its own when it is reached.
-    ///   - source: the control the reader zooms out of, asked when it opens. `nil`, or no
-    ///     namespace in the environment, gives the system's cover transition; the choice
-    ///     cannot be made when it closes. A control that has gone while reading is zoomed back
-    ///     to where it was.
-    ///   - onExit: where to go after the closing page closed the reader, called once the reader
-    ///     has gone, before `onDismiss`.
-    ///   - onDismiss: after the reader went away, however it was closed: a list refreshes its
-    ///     rows' reading progress here.
     func readerCover(
         item: Binding<ReadingRequest?>,
         detail: GalleryDetailModel? = nil,
@@ -70,9 +44,7 @@ extension View {
                 guard case .reader(let page)? = destination.wrappedValue else { return nil }
                 return ReadingRequest(gallery: model.gallery, page: page)
             },
-            set: { request in
-                if request == nil { destination.wrappedValue = nil }
-            }
+            set: { if $0 == nil { destination.wrappedValue = nil } }
         )
         return readerCover(item: item, detail: model, source: { _ in source }, onExit: onExit, onDismiss: onDismiss)
     }
@@ -83,11 +55,7 @@ private struct ReaderSourceMarker: ViewModifier {
     @Environment(\.zoomNamespace) private var namespace
 
     func body(content: Content) -> some View {
-        if let namespace {
-            content.matchedTransitionSource(id: id, in: namespace)
-        } else {
-            content
-        }
+        if let namespace { content.matchedTransitionSource(id: id, in: namespace) } else { content }
     }
 }
 
@@ -99,8 +67,6 @@ private struct ReaderCover: ViewModifier {
     let onDismiss: (() -> Void)?
 
     @Environment(\.zoomNamespace) private var namespace
-    /// Where the closing page asked to go, kept until the reader has gone, so that the
-    /// presenter pushes or presents over a settled screen rather than under a leaving cover.
     @State private var pendingExit: ReaderExit?
 
     func body(content: Content) -> some View {
@@ -131,8 +97,6 @@ private struct ReaderZoom: ViewModifier {
         if let sourceID, let namespace {
             content
                 .navigationTransition(.zoom(sourceID: sourceID, in: namespace))
-                // The zoom's pull-down, pinch and edge-swipe dismissals would take the page's own
-                // drags and pinches. Leaving is Close's job.
                 .interactiveDismissDisabled()
         } else {
             content

@@ -3,36 +3,29 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Wall's library: the favourites as eleven piles of covers, All and the ten folders. A tap
-/// pushes that folder's list, which the list part draws with the folder's name as its title
-/// (`Route.favoritesFolder`). Signed out, the shared sign-in state.
-///
-/// The piles make no request of their own. They draw the first page of All favourites in
-/// `LibraryScreen`'s model, the one request that also brings every folder's name and count; each
-/// pile takes the newest covers of its folder that the page holds, or, for a folder opened this
-/// session, that folder's own newest. The model keeps the pages, so coming back to the library,
-/// or another library design, asks for nothing, and the Library tab's re-selection reloads
-/// All's page. A pile pushes its folder with the model, so the folder shows the list the model
-/// keeps, and a folder opened that way gives its pile its own covers.
-///
-/// Under `command` the screen is "Favorites" with a large title, and the bar's trailing
-/// control is the favourites' Sort. Under `tabs` the Library tab names the screen above its
-/// switch, so the screen sets no title and adds nothing to the bar.
+/// Wall's library: eleven cover piles (All + ten folders); tapping pushes that folder's list.
+/// Caches preview covers for opened folders outside `body` so paging a pushed folder never
+/// invalidates this hidden root or re-evaluates its 33 `CoverImage`s.
 struct WallLibraryView: View {
-    /// `LibraryScreen`'s model. The library shows its All favourites.
     let model: FavoritesModel
 
+    @State private var folderCovers: [Int: [URL]] = [:]
     @Environment(AccountSession.self) private var accountSession
     @Environment(StackRouter.self) private var stack
     @Environment(\.chrome) private var chrome
     @Environment(\.look) private var look
     @Environment(\.tabsBarRootReselections) private var rootReselections
 
+    private static let orders = FavoritesSortOrder.allCases
+
     var body: some View {
         let isSignedIn = accountSession.isLoggedIn
         Group {
             if isSignedIn {
-                WallLibraryPage(list: allFavorites, folders: openedFolders, showsSummary: hasTitle, open: open)
+                WallLibraryPage(
+                    list: model.category == WallPile.allFolders ? model.list : nil,
+                    folderCovers: folderCovers, showsSummary: hasTitle, open: open
+                )
             } else {
                 ListSignInState(kind: .favorites)
             }
@@ -40,56 +33,41 @@ struct WallLibraryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { look.background.ignoresSafeArea() }
         .modifier(WallLibraryTitle(isShown: hasTitle))
-        .barControl(isSignedIn && chrome.barHoldsPrimaryControl ? sortControl : nil) { action in
-            sort(action)
+        .barControl(isSignedIn && chrome.barHoldsPrimaryControl ? sortControl : nil) { sort($0) }
+        .onAppear { syncOpenedFolderCovers() }
+        .onChange(of: stack.isAtRoot) { _, isAtRoot in
+            if isAtRoot { syncOpenedFolderCovers() }
         }
-        // Again when the user signs in on this screen, and whenever the list asks to be
-        // loaded again (a retry, a re-selection, a change of order).
         .task(id: WallLibraryLoad(isSignedIn: isSignedIn, list: model.list.loadTrigger)) {
             guard isSignedIn else { return }
             guard model.category == WallPile.allFolders else {
-                // Shelf's library may have left another folder chosen. Choosing All again
-                // keeps that folder's list in the model and gives this task a new id.
                 model.select(category: WallPile.allFolders)
                 return
             }
             await model.list.loadIfNeeded()
+            syncOpenedFolderCovers()
         }
-        // The Library tab re-selected at its root: All again, which the task above loads.
         .onChange(of: rootReselections) { model.reloadForTabReselection() }
     }
 
-    private var allFavorites: GalleryListModel? {
-        model.category == WallPile.allFolders ? model.list : nil
-    }
-
-    /// What each folder opened this session in the model has loaded: the newest covers of that
-    /// folder, which All's first page may not hold. Reading the lists here, not in the page,
-    /// redraws the page when one is opened.
-    private var openedFolders: [Int: [GalleryEntry]] {
-        var folders: [Int: [GalleryEntry]] = [:]
-        for folder in 0..<WallPile.folderCount {
-            if let entries = model.loadedList(for: folder)?.entries, !entries.isEmpty {
-                folders[folder] = entries
-            }
-        }
-        return folders
-    }
-
-    private var hasTitle: Bool {
-        chrome.bar != .tabs
-    }
+    private var hasTitle: Bool { chrome.bar != .tabs }
 
     private func open(_ folder: Int) {
         _ = model.list(for: folder)
         stack.push(.favoritesFolder(folder, library: model))
     }
 
-    // MARK: Sort
+    /// Snapshots at most 3 cover URLs from folders loaded this session without observing them in `body`.
+    private func syncOpenedFolderCovers() {
+        var next: [Int: [URL]] = [:]
+        for folder in 0..<WallPile.folderCount {
+            if let entries = model.loadedList(for: folder)?.entries, !entries.isEmpty {
+                next[folder] = Array(entries.lazy.compactMap(\.gallery.coverURL).prefix(WallPile.coversPerPile))
+            }
+        }
+        if next != folderCovers { folderCovers = next }
+    }
 
-    private static let orders = FavoritesSortOrder.allCases
-
-    /// The order the site reports, as a menu in the command bar's trailing circle.
     private var sortControl: BarControl {
         let orders = Self.orders
         let picker = ListMenuPicker(
@@ -100,32 +78,291 @@ struct WallLibraryView: View {
         return .menu(systemImage: picker.systemImage, title: picker.title, controls: ListMenuControls(sort: picker))
     }
 
-    /// The site's order is the account's setting: changing it reloads All, and the piles
-    /// with it.
     private func sort(_ action: BarAction) {
         guard case .menu(.sort(let index)) = action, Self.orders.indices.contains(index) else { return }
         model.setSortOrder(Self.orders[index])
     }
 }
 
-/// The id of the library's load: who is signed in, and the list's own trigger.
 private struct WallLibraryLoad: Hashable {
     let isSignedIn: Bool
     let list: GalleryListModel.LoadTrigger
 }
 
-/// "Favorites" as the bar's large title, which the system draws and folds into the bar as the
-/// piles scroll under it. Nothing under `tabs`.
 private struct WallLibraryTitle: ViewModifier {
     let isShown: Bool
 
     func body(content: Content) -> some View {
         if isShown {
-            content
-                .navigationTitle(L10n.Localizable.Shell.Place.favorites)
-                .toolbarTitleDisplayMode(.large)
+            content.navigationTitle(L10n.Localizable.Shell.Place.favorites).toolbarTitleDisplayMode(.large)
         } else {
             content
         }
+    }
+}
+
+// MARK: - Page & Piles
+
+private struct WallLibraryPage: View {
+    let list: GalleryListModel?
+    let folderCovers: [Int: [URL]]
+    let showsSummary: Bool
+    let open: (Int) -> Void
+
+    @Environment(UserStore.self) private var userStore
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var width: CGFloat = 0
+
+    private static let margin: CGFloat = 12
+    private static let columnSpacing: CGFloat = 4
+    private static let wideWidth: CGFloat = 600
+
+    var body: some View {
+        let hasEntries = list?.entries.isEmpty == false
+        let error = list?.loadingState.failed
+        if let error, !hasEntries, error != .notFound {
+            ListFailedState(error: error) { list?.retry() }
+        } else {
+            piles(isLoaded: hasEntries || error != nil, isOffline: hasEntries && error?.isNetworkError == true)
+        }
+    }
+
+    private func piles(isLoaded: Bool, isOffline: Bool) -> some View {
+        let covers = WallPileCovers.covers(in: list?.entries ?? [], folderCovers: folderCovers)
+        let columns = columnCount
+        let metrics = WallPileMetrics(
+            columnWidth: columnWidth(columns), nameLines: typeSize.isAccessibilitySize ? 2 : 1
+        )
+        let gridColumns = Array(
+            repeating: GridItem(.flexible(), spacing: Self.columnSpacing, alignment: .top), count: columns
+        )
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if showsSummary {
+                    WallLibrarySummary()
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 4)
+                }
+                if isOffline {
+                    ListOfflineBanner(form: .card) { list?.retry() }
+                        .padding(.horizontal, Self.margin)
+                        .padding(.vertical, 8)
+                }
+                LazyVGrid(columns: gridColumns, spacing: 16) {
+                    ForEach(pileValues(covers, isLoaded: isLoaded)) { pile in
+                        Button { open(pile.folder) } label: {
+                            WallPileView(pile: pile, metrics: metrics).equatable()
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, Self.margin)
+                .padding(.top, 4)
+            }
+            .padding(.bottom, 24)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .refreshable { await list?.refresh() }
+    }
+
+    private func pileValues(_ covers: [Int: [URL]], isLoaded: Bool) -> [WallPile] {
+        userStore.shortLibraryFolders.map { folder in
+            WallPile(
+                folder: folder.index, name: folder.name, count: folder.count?.formatted(),
+                cards: WallPileCovers.cards(
+                    covers[folder.index] ?? [], isLoaded: isLoaded || folderCovers[folder.index] != nil
+                )
+            )
+        }
+    }
+
+    private var columnCount: Int {
+        switch (width >= Self.wideWidth, typeSize.isAccessibilitySize) {
+        case (false, false): 3
+        case (false, true): 1
+        case (true, false): 5
+        case (true, true): 3
+        }
+    }
+
+    private func columnWidth(_ columns: Int) -> CGFloat {
+        guard width > 0 else { return 0 }
+        let gaps = Self.columnSpacing * CGFloat(columns - 1)
+        return (width - 2 * Self.margin - gaps) / CGFloat(columns)
+    }
+}
+
+private struct WallLibrarySummary: View {
+    @Environment(UserStore.self) private var userStore
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let counts = userStore.favoriteFolderCounts
+        let summary = userStore.favoriteTotalCount.map {
+            L10n.Localizable.Library.summary($0.formatted(), counts.count)
+        }
+        Text(summary ?? " ")
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(look.secondaryLabel)
+            .lineLimit(2)
+            .accessibilityHidden(summary == nil)
+    }
+}
+
+// MARK: - Pile Model & View
+
+nonisolated struct WallPile: Identifiable, Equatable, Sendable {
+    enum Card: Equatable, Sendable { case cover(URL), pending, tile }
+
+    let folder: Int
+    let name: String
+    let count: String?
+    let cards: [Card]
+
+    var id: Int { folder }
+
+    static let allFolders = -1
+    static let coversPerPile = 3
+    static let folderCount = 10
+}
+
+nonisolated enum WallPileCovers {
+    static func covers(in entries: [GalleryEntry], folderCovers: [Int: [URL]] = [:]) -> [Int: [URL]] {
+        var covers = folderCovers
+        var openPiles = WallPile.folderCount + 1 - folderCovers.count
+        for entry in entries {
+            guard openPiles > 0 else { break }
+            guard let url = entry.gallery.coverURL else { continue }
+            if add(url, to: WallPile.allFolders, in: &covers) { openPiles -= 1 }
+            if let folder = entry.favorite?.folder, folderCovers[folder] == nil,
+               add(url, to: folder, in: &covers) {
+                openPiles -= 1
+            }
+        }
+        return covers
+    }
+
+    static func cards(_ covers: [URL], isLoaded: Bool) -> [WallPile.Card] {
+        (0..<WallPile.coversPerPile).map { place in
+            guard place < covers.count else { return isLoaded ? .tile : .pending }
+            return .cover(covers[place])
+        }
+    }
+
+    private static func add(_ url: URL, to pile: Int, in covers: inout [Int: [URL]]) -> Bool {
+        var pileCovers = covers[pile, default: []]
+        guard pileCovers.count < WallPile.coversPerPile else { return false }
+        pileCovers.append(url)
+        covers[pile] = pileCovers
+        return pileCovers.count == WallPile.coversPerPile
+    }
+}
+
+private nonisolated struct WallPileMetrics: Equatable, Sendable {
+    let scale: CGFloat
+    let nameLines: Int
+
+    static let coverSize = CGSize(width: 76, height: 109)
+    static let stackHeight: CGFloat = 122
+    static let fanOffset = CGSize(width: 19, height: 3)
+    static let leftTurn: Double = -9
+    static let rightTurn: Double = 8
+    static let fanWidth: CGFloat = 130
+
+    init(columnWidth width: CGFloat, nameLines: Int) {
+        scale = width > 0 ? min(1, width / Self.fanWidth) : 1
+        self.nameLines = nameLines
+    }
+
+    var coverSize: CGSize {
+        CGSize(width: (Self.coverSize.width * scale).rounded(), height: (Self.coverSize.height * scale).rounded())
+    }
+
+    var stackHeight: CGFloat { (Self.stackHeight * scale).rounded() }
+    var offset: CGSize { CGSize(width: Self.fanOffset.width * scale, height: Self.fanOffset.height * scale) }
+    var cornerRadius: CGFloat { 7 * scale }
+    var top: CGFloat { 6 * scale }
+}
+
+private struct WallPileView: View, Equatable {
+    let pile: WallPile
+    let metrics: WallPileMetrics
+
+    @Environment(\.look) private var look
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.pile == rhs.pile && lhs.metrics == rhs.metrics
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            fan
+            HStack(spacing: 5) {
+                if pile.folder != WallPile.allFolders {
+                    Circle().fill(FolderColor.color(forFolder: pile.folder)).frame(width: 8, height: 8)
+                }
+                Text(pile.name)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(look.label)
+                    .lineLimit(metrics.nameLines)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 6)
+            Text(pile.count ?? "0")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(look.secondaryLabel)
+                .lineLimit(1)
+                .opacity(pile.count == nil ? 0 : 1)
+                .accessibilityHidden(pile.count == nil)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var fan: some View {
+        let offset = metrics.offset
+        return ZStack {
+            WallPileCard(card: pile.cards[1], place: 1, folder: pile.folder, metrics: metrics)
+                .rotationEffect(.degrees(WallPileMetrics.leftTurn))
+                .offset(x: -offset.width, y: offset.height)
+            WallPileCard(card: pile.cards[2], place: 2, folder: pile.folder, metrics: metrics)
+                .rotationEffect(.degrees(WallPileMetrics.rightTurn))
+                .offset(x: offset.width, y: offset.height)
+            WallPileCard(card: pile.cards[0], place: 0, folder: pile.folder, metrics: metrics)
+        }
+        .padding(.top, metrics.top)
+        .frame(height: metrics.stackHeight, alignment: .top)
+    }
+}
+
+private struct WallPileCard: View {
+    let card: WallPile.Card
+    let place: Int
+    let folder: Int
+    let metrics: WallPileMetrics
+
+    @Environment(\.look) private var look
+    private static let tileOpacity: [Double] = [1, 0.7, 0.45]
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous)
+        let size = metrics.coverSize
+        let tileColor = folder == WallPile.allFolders ? look.fill : FolderColor.color(forFolder: folder)
+        Group {
+            switch card {
+            case .cover(let url):
+                CoverImage(url: url, size: size, cornerRadius: metrics.cornerRadius)
+            case .pending:
+                shape.fill(look.fill2).frame(width: size.width, height: size.height)
+            case .tile:
+                shape.fill(tileColor.opacity(Self.tileOpacity[place])).frame(width: size.width, height: size.height)
+            }
+        }
+        .background(look.background, in: shape)
+        .overlay { shape.strokeBorder(look.separator, lineWidth: 0.5) }
     }
 }

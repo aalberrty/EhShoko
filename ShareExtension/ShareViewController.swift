@@ -9,7 +9,11 @@ final class ShareViewController: UIViewController {
     }
 
     private func forwardSharedLink() async {
-        let appURL = await sharedLink().flatMap(Self.appURL(for:))
+        let appURL = await sharedLink().flatMap { link -> URL? in
+            guard var components = URLComponents(url: link, resolvingAgainstBaseURL: false) else { return nil }
+            components.scheme = "ehshoko"
+            return components.url
+        }
         extensionContext?.completeRequest(returningItems: nil) { [weak self] _ in
             guard let appURL else { return }
             Task { @MainActor in self?.openInMainApp(appURL) }
@@ -17,30 +21,20 @@ final class ShareViewController: UIViewController {
     }
 
     private func sharedLink() async -> URL? {
-        let typeIdentifier = UTType.url.identifier
+        let typeID = UTType.url.identifier
         guard let item = extensionContext?.inputItems.first as? NSExtensionItem,
-              let provider = item.attachments?.first(where: { $0.hasItemConformingToTypeIdentifier(typeIdentifier) })
+              let provider = item.attachments?.first(where: { $0.hasItemConformingToTypeIdentifier(typeID) })
         else { return nil }
-
         return await withCheckedContinuation { continuation in
-            _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                continuation.resume(returning: url)
-            }
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in continuation.resume(returning: url) }
         }
     }
 
-    private static func appURL(for link: URL) -> URL? {
-        guard var components = URLComponents(url: link, resolvingAgainstBaseURL: false) else { return nil }
-        components.scheme = "ehshoko"
-        return components.url
-    }
-
-    /// Extensions have no `UIApplication.shared`, so the application is found through the responder chain.
     private func openInMainApp(_ url: URL) {
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {
-                application.open(url)
+                application.open(url, options: [:], completionHandler: nil)
                 return
             }
             responder = current.next

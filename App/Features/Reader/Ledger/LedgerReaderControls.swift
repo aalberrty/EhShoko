@@ -2,24 +2,13 @@ import EhCore
 import EhFeatures
 import SwiftUI
 
-/// Ledger's reader controls: Close in the top leading corner and one system sheet with two heights.
-/// The sheet is not modal: the page behind it scrolls, zooms and turns as usual, and a tap in the
-/// middle of the page hides and shows the sheet and Close together.
-///
-/// The sheet is the system's, so on iOS 26 it is glass, and what sits on it is fills. Close is
-/// the one custom glass shape; it is in the reader's own view, where it stays reachable above
-/// the sheet.
-///
-/// At its open height the sheet would cover the lower half of the page, so in a paged direction, in
-/// portrait, the engine gives up that room: this is the design that sets the viewport's inset.
-/// Nothing else of the engine is touched, so showing, hiding or dragging the sheet re-renders
-/// nothing of it.
+// MARK: - LedgerReaderControls
+
+/// Ledger's reader controls: top-leading Close and a non-modal two-detent system sheet.
 struct LedgerReaderControls: View {
     let model: ReaderModel
     let viewport: ReaderViewport
 
-    /// What the sheet keeps while it is hidden. It belongs to this view, so it goes when the
-    /// design does.
     @State private var sheet: LedgerSheetState
 
     init(model: ReaderModel, viewport: ReaderViewport) {
@@ -41,37 +30,24 @@ struct LedgerReaderControls: View {
         .background { LedgerPageInsetDriver(model: model, viewport: viewport, sheet: sheet) }
         .background { LedgerTranslationPresence(model: model, sheet: sheet) }
         .background { LedgerScreenDestinations(model: model) }
-        // Closing needs nothing taken down first: the sheet leaves with the reader.
         .sheet(isPresented: $model.showsPanel) {
             LedgerReaderSheet(model: model, sheet: sheet)
         }
     }
 }
 
-/// What Ledger's sheet keeps for as long as the reader is open under this design. The sheet
-/// is taken down and put up again with every tap in the middle of the page, and comes back as
-/// it was left.
+// MARK: - LedgerSheetState
+
 @Observable
 final class LedgerSheetState {
     var isOpen = false
-    /// The open height, above the safe area: what the open rows need. It starts at what they
-    /// need at the default text size and follows them once they are laid out (a larger text
-    /// size, the two-page rows in landscape), up to `LedgerSheetHeights.maximumOpen`.
     private(set) var openHeight: CGFloat
-    /// Whether the reader's screen is wider than tall. The sheet cannot see that itself.
     private(set) var isLandscape = false
     private(set) var autoPlayInterval: ReaderAutoPlayPolicy = .fiveSeconds
-    /// Where the sheet's top edge is in the window, in whole points; `nil` until it is laid
-    /// out. In regular width the system floats the sheet as a card above the screen's bottom
-    /// edge, where its own heights do not say what it covers.
     var top: CGFloat?
-
-    /// Whether the open rows hold the translation group: where the gallery offers Translate,
-    /// which most do (and every gallery until its language is known).
     private(set) var showsTranslation = true
 
     private let hasPages: Bool
-    /// The reader's screen's height as it stands; 0 until measured.
     @ObservationIgnored private var screenHeight: CGFloat = 0
     @ObservationIgnored private var defaultOpenHeight: CGFloat
     @ObservationIgnored private var maximumOpenHeight: CGFloat
@@ -83,13 +59,9 @@ final class LedgerSheetState {
         openHeight = heights.open
         defaultOpenHeight = heights.open
         maximumOpenHeight = LedgerSheetHeights.maximumOpen(hasPages: hasPages, showsTranslation: true)
-        // Always a pull above the resting height, so the two never meet.
         minimumOpenHeight = heights.rest + LedgerReaderMetrics.minimumPull
     }
 
-    /// The open rows differ between portrait and landscape (landscape adds the two-page rows), and
-    /// in portrait the open sheet takes at most a share of the screen, so the open height starts
-    /// over from what portrait needs and follows the rows from there.
     func screenDidChange(isLandscape: Bool, height: CGFloat) {
         guard isLandscape != self.isLandscape || height != screenHeight else { return }
         self.isLandscape = isLandscape
@@ -97,8 +69,6 @@ final class LedgerSheetState {
         resetOpenHeight()
     }
 
-    /// The translation group came or went (a gallery's language became known). The open height
-    /// starts over from what the rows need with or without it.
     func translationDidChange(isShown: Bool) {
         guard isShown != showsTranslation else { return }
         showsTranslation = isShown
@@ -117,64 +87,37 @@ final class LedgerSheetState {
 
     func openRowsDidLayOut(height: CGFloat) {
         let fitted = min(max(height.rounded(.up), minimumOpenHeight), maximumOpenHeight)
-        if abs(fitted - openHeight) >= 1 {
-            openHeight = fitted
-        }
+        if abs(fitted - openHeight) >= 1 { openHeight = fitted }
     }
 
-    /// An interval is also remembered for the switch.
     func setAutoPlay(_ policy: ReaderAutoPlayPolicy, of model: ReaderModel) {
-        if policy != .off {
-            autoPlayInterval = policy
-        }
+        if policy != .off { autoPlayInterval = policy }
         model.setAutoPlay(policy)
     }
 
-    /// It applies at once while auto-play runs.
     func setAutoPlayInterval(_ interval: ReaderAutoPlayPolicy, of model: ReaderModel) {
         guard interval != .off else { return }
         autoPlayInterval = interval
-        if model.autoPlay != .off {
-            model.setAutoPlay(interval)
-        }
+        if model.autoPlay != .off { model.setAutoPlay(interval) }
     }
 }
 
-/// How much of the screen's bottom the page gives up: what the open sheet covers, and only while
-/// the controls show, at the open height, in a paged direction, in portrait on a screen of compact
-/// width. Otherwise nothing: at rest the sheet covers the page's foot, in the vertical direction
-/// the strip scrolls behind the sheet (and only the closing page makes room, `coveredBottom`), and
-/// in landscape there is no room above it.
-///
-/// What the sheet covers is its open height and the safe area under it: sizes, never the
-/// sheet's position, which has values in flight while the system moves it. So the inset has
-/// two values and changes in one animation, which the engine follows frame by frame.
+// MARK: - Page Inset, Screen Shape & Auxiliary Drivers
+
 nonisolated struct LedgerPageInset: Equatable {
     var isShown: Bool
     var isOpen: Bool
     var isPaged: Bool
     var isPortrait: Bool
-    /// Where the sheet is attached to the bottom edge. In regular width the system may show it
-    /// as a card in the middle of the screen (an iPad), which covers no foot of the page.
     var isCompactWidth: Bool
     var openHeight: CGFloat
     var safeAreaBottom: CGFloat
-    /// In regular width: from the sheet's top edge to the screen's bottom edge, at rest or open.
-    /// Unused in compact width.
     var floatingCover: CGFloat = 0
 
     var value: CGFloat {
         isShown && isOpen && isPaged && isPortrait && isCompactWidth ? covered : 0
     }
 
-    /// What the sheet covers while the engine keeps drawing under it, which the closing page
-    /// keeps as room under its column so that it rises above the sheet.
-    ///
-    /// - Compact width: the open sheet in the vertical direction, in portrait, where the strip
-    ///   scrolls behind it. In landscape the open sheet leaves no room above it.
-    /// - Regular width: the floating card, at rest or open, in every direction and
-    ///   orientation. The engine is never shortened there, and the card sits higher than the
-    ///   room the closing page keeps for controls resting at the bottom.
     var coveredBottom: CGFloat {
         guard isShown else { return 0 }
         guard isCompactWidth else { return floatingCover }
@@ -184,9 +127,6 @@ nonisolated struct LedgerPageInset: Equatable {
     private var covered: CGFloat { (openHeight + safeAreaBottom).rounded() }
 }
 
-/// Sets the viewport's inset: one animated change whenever what decides it changes, and back to
-/// nothing when the design goes away. A view of its own, so that these changes re-render nothing
-/// else.
 private struct LedgerPageInsetDriver: View {
     let model: ReaderModel
     let viewport: ReaderViewport
@@ -202,8 +142,6 @@ private struct LedgerPageInsetDriver: View {
             isShown: model.showsPanel, isOpen: sheet.isOpen, isPaged: settings.readingDirection != .vertical,
             isPortrait: !screen.isLandscape, isCompactWidth: isCompactWidth,
             openHeight: sheet.openHeight, safeAreaBottom: screen.safeAreaBottom,
-            // Read only in regular width, so that the sheet's top moving under a finger
-            // re-renders nothing on a phone.
             floatingCover: isCompactWidth ? 0 : screen.cover(below: sheet.top)
         )
         let inset = page.value
@@ -215,13 +153,8 @@ private struct LedgerPageInsetDriver: View {
                 screen = shape
                 sheet.screenDidChange(isLandscape: shape.isLandscape, height: shape.height)
             }
-            .onChange(of: inset, initial: true) { _, inset in
-                set(inset)
-            }
-            // Not animated: only the closing page reads it, and the strip moves to keep it in view.
-            .onChange(of: covered, initial: true) { _, covered in
-                viewport.coveredBottom = covered
-            }
+            .onChange(of: inset, initial: true) { _, inset in set(inset) }
+            .onChange(of: covered, initial: true) { _, covered in viewport.coveredBottom = covered }
             .onDisappear {
                 set(0)
                 viewport.coveredBottom = 0
@@ -230,15 +163,10 @@ private struct LedgerPageInsetDriver: View {
 
     private func set(_ inset: CGFloat) {
         guard viewport.bottomInset != inset else { return }
-        withAnimation(LedgerReaderMetrics.pageAnimation) {
-            viewport.bottomInset = inset
-        }
+        withAnimation(LedgerReaderMetrics.pageAnimation) { viewport.bottomInset = inset }
     }
 }
 
-/// What the controls take from the reader's screen: whether it is wider than tall, the safe area at
-/// its bottom (also under the sheet), where its bottom edge is in the window, and its height with
-/// safe areas. Changes only when the screen turns or changes size.
 nonisolated struct LedgerScreenShape: Equatable {
     var isLandscape = false
     var safeAreaBottom: CGFloat = 0
@@ -261,10 +189,6 @@ nonisolated struct LedgerScreenShape: Equatable {
     }
 }
 
-/// The reading settings and the share sheet while the control sheet is down: a page's long-press
-/// menu can ask for the share sheet then. While the control sheet is up they are presented from
-/// inside it, because a second sheet on the reader's screen would wait until the control sheet went
-/// away.
 private struct LedgerScreenDestinations: View {
     let model: ReaderModel
 
@@ -274,6 +198,98 @@ private struct LedgerScreenDestinations: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .readerDestinationSheets(model)
+        }
+    }
+}
+
+struct LedgerTranslationPresence: View {
+    let model: ReaderModel
+    let sheet: LedgerSheetState
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: model.translationAvailability != .unavailable, initial: true) { _, isShown in
+                sheet.translationDidChange(isShown: isShown)
+            }
+    }
+}
+
+// MARK: - LedgerReaderMetrics, Stage & Sheet Heights
+
+nonisolated enum LedgerReaderMetrics {
+    static let restHeight: CGFloat = 150
+    static let maximumOpenHeight: CGFloat = 456
+    static let maximumOpenShare: CGFloat = 0.6
+    static let minimumPull: CGFloat = 60
+    static let restTolerance: CGFloat = 10
+
+    static let topInset: CGFloat = 22
+    static let bottomInset: CGFloat = 16
+    static let headerHeight: CGFloat = 44
+    static let sliderHeight: CGFloat = 36
+    static let restRowGap: CGFloat = 12
+    static let roundButton: CGFloat = 46
+    static let stripHeight: CGFloat = 62
+    static let rowHeight: CGFloat = 46
+    static let directionRowHeight: CGFloat = 50
+    static let groupCornerRadius: CGFloat = 20
+    static let groupGap: CGFloat = 10
+    static let pillHeight: CGFloat = 40
+    static let pillSpacing: CGFloat = 8
+    static let sideInset: CGFloat = 16
+    static let textInset: CGFloat = 20
+    static let translationLineHeight: CGFloat = 26
+    static let translationLineInset: CGFloat = 16
+    static let translationGroupHeight: CGFloat = translationLineHeight + rowHeight + directionRowHeight
+
+    static let pageAnimation: Animation = .snappy(duration: 0.35)
+    static let rowsAnimation: Animation = .snappy(duration: 0.3)
+    static let openRowsDelay: Duration = .milliseconds(700)
+}
+
+nonisolated enum LedgerSheetStage: Hashable, Sendable {
+    case rest, rising, open
+}
+
+nonisolated struct LedgerSheetHeights: Equatable, Sendable {
+    let rest: CGFloat
+    let open: CGFloat
+
+    init(hasPages: Bool, showsTranslation: Bool = false, open: CGFloat? = nil) {
+        typealias Metrics = LedgerReaderMetrics
+        let slider = hasPages ? Metrics.sliderHeight : 0
+        rest = hasPages ? Metrics.restHeight : Metrics.restHeight - Metrics.sliderHeight - Metrics.restRowGap
+        let rows = Metrics.topInset + Metrics.headerHeight + slider + (hasPages ? Metrics.stripHeight : 0)
+            + (showsTranslation ? Metrics.translationGroupHeight : 0)
+            + Metrics.groupGap + Metrics.directionRowHeight + 2 * Metrics.rowHeight
+            + Metrics.groupGap + Metrics.pillHeight + Metrics.bottomInset
+        self.open = open ?? rows
+    }
+
+    static func maximumOpen(hasPages: Bool, showsTranslation: Bool) -> CGFloat {
+        max(LedgerReaderMetrics.maximumOpenHeight, Self(hasPages: hasPages, showsTranslation: showsTranslation).open)
+    }
+
+    static func maximumOpen(
+        hasPages: Bool, showsTranslation: Bool, screenHeight: CGFloat, isLandscape: Bool
+    ) -> CGFloat {
+        let cap = maximumOpen(hasPages: hasPages, showsTranslation: showsTranslation)
+        guard !isLandscape, screenHeight > 0 else { return cap }
+        return min(cap, (screenHeight * LedgerReaderMetrics.maximumOpenShare).rounded(.down))
+    }
+
+    var restDetent: PresentationDetent { .height(rest) }
+    var openDetent: PresentationDetent { .height(open) }
+
+    func stage(at height: CGFloat) -> LedgerSheetStage {
+        if height <= rest + LedgerReaderMetrics.restTolerance {
+            .rest
+        } else if height < (rest + open) / 2 {
+            .rising
+        } else {
+            .open
         }
     }
 }

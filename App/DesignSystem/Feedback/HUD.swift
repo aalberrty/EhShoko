@@ -1,15 +1,55 @@
+import Foundation
 import SwiftUI
 
+// MARK: - HUDConfiguration
+
+struct HUDConfiguration: Equatable {
+    enum Kind: Equatable {
+        case loading
+        case success
+        case error
+        case symbol(String)
+    }
+
+    let kind: Kind
+    let title: String
+    var caption: String?
+
+    var announcement: String {
+        [title, caption].compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+extension HUDConfiguration {
+    static var loading: Self { HUDConfiguration(kind: .loading, title: L10n.Localizable.Hud.Title.loading) }
+    static var communicating: Self { HUDConfiguration(kind: .loading, title: L10n.Localizable.Hud.Title.communicating) }
+    static var error: Self { error(caption: nil) }
+    static var savedToPhotoLibrary: Self { success(caption: L10n.Localizable.Hud.Caption.savedToPhotoLibrary) }
+    static var copiedToClipboard: Self { success(caption: L10n.Localizable.Hud.Caption.copiedToClipboard) }
+
+    static func error(caption: String?) -> Self {
+        HUDConfiguration(kind: .error, title: L10n.Localizable.Hud.Title.error, caption: caption)
+    }
+
+    static func success(caption: String?) -> Self {
+        HUDConfiguration(kind: .success, title: L10n.Localizable.Hud.Title.success, caption: caption)
+    }
+
+    static func symbol(_ systemName: String, title: String) -> Self {
+        HUDConfiguration(kind: .symbol(systemName), title: title)
+    }
+}
+
+// MARK: - HUD Modifier
+
 extension View {
-    /// Shows a centred glass HUD while `configuration` is non-nil. A loading HUD blocks touches
-    /// to the content underneath; any other sets the binding back to `nil` after a second, unless
-    /// it changed in the meantime. VoiceOver announces the title and caption.
     func hud(_ configuration: Binding<HUDConfiguration?>) -> some View {
         modifier(HUDModifier(configuration: configuration))
     }
 
-    /// A HUD for a model's state, which `dismiss` clears.
-    func hud(_ configuration: @autoclosure @escaping () -> HUDConfiguration?, dismiss: @escaping () -> Void) -> some View {
+    func hud(
+        _ configuration: @autoclosure @escaping () -> HUDConfiguration?, dismiss: @escaping () -> Void
+    ) -> some View {
         hud(Binding(get: { configuration() }, set: { if $0 == nil { dismiss() } }))
     }
 }
@@ -21,19 +61,20 @@ private struct HUDModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                if let configuration {
-                    HUDCard(configuration: configuration)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background {
-                            if configuration.kind == .loading {
-                                Color.clear.contentShape(.rect).ignoresSafeArea()
-                            }
+                // Animation lives inside the overlay so toggling the HUD never animates the wrapped screen.
+                ZStack {
+                    if let configuration {
+                        if configuration.kind == .loading {
+                            Color.clear.contentShape(.rect).ignoresSafeArea()
                         }
-                        // Reduce Motion: it fades in place.
-                        .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+                        HUDCard(configuration: configuration)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(configuration?.kind == .loading)
+                .animation(.spring(duration: 0.3), value: configuration)
             }
-            .animation(.spring(duration: 0.3), value: configuration)
             .task(id: configuration) { await dismissAfterDelay() }
             .onChange(of: configuration, initial: true) { _, newValue in
                 guard let announcement = newValue?.announcement else { return }
@@ -77,14 +118,10 @@ private struct HUDCard: View {
     @ViewBuilder
     private var icon: some View {
         switch configuration.kind {
-        case .loading:
-            ProgressView().controlSize(.large)
-        case .success:
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .error:
-            Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
-        case .symbol(let name):
-            Image(systemName: name).foregroundStyle(.tint)
+        case .loading: ProgressView().controlSize(.large)
+        case .success: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .error: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+        case .symbol(let name): Image(systemName: name).foregroundStyle(.tint)
         }
     }
 }

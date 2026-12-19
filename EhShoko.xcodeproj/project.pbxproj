@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		E10000000000000000000B01 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000F02 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E10000000000000000000B02 /* EhKit in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D01 /* EhKit */; };
-		E10000000000000000000B03 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D02 /* Kingfisher */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXAggregateTarget section */
@@ -104,7 +103,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				E10000000000000000000B02 /* EhKit in Frameworks */,
-				E10000000000000000000B03 /* Kingfisher in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -180,7 +178,6 @@
 			name = EhShoko;
 			packageProductDependencies = (
 				E10000000000000000000D01 /* EhKit */,
-				E10000000000000000000D02 /* Kingfisher */,
 			);
 			productName = EhShoko;
 			productReference = E10000000000000000000F01 /* EhShoko.app */;
@@ -273,7 +270,6 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				E10000000000000000000601 /* XCLocalSwiftPackageReference "Packages/EhKit" */,
-				E10000000000000000000602 /* XCRemoteSwiftPackageReference "Kingfisher" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E10000000000000000000402 /* Products */;
@@ -547,7 +543,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Manual;
 				DEVELOPMENT_TEAM = RYCYM2Y5FL;
-				ENABLE_PREVIEWS = YES;
+				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Configuration/EhShoko-Info.plist";
 				INFOPLIST_PREFIX_HEADER = "$(CONFIGURATION_TEMP_DIR)/BuildNumber.h";
@@ -726,26 +722,10 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		E10000000000000000000602 /* XCRemoteSwiftPackageReference "Kingfisher" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/onevcat/Kingfisher";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 8.15.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
 /* Begin XCSwiftPackageProductDependency section */
 		E10000000000000000000D01 /* EhKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = EhKit;
-		};
-		E10000000000000000000D02 /* Kingfisher */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E10000000000000000000602 /* XCRemoteSwiftPackageReference "Kingfisher" */;
-			productName = Kingfisher;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
