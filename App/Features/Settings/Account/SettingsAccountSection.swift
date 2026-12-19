@@ -86,9 +86,9 @@ private struct SettingsAccountHeader: View {
         return user.displayName ?? L10n.Localizable.Settings.Account.signedIn
     }
 
-    /// "Signed in" until the credits are known; what an account is for while signed out.
+    /// "Signed in" until the credits are known; omitted while signed out.
     private var subtitle: String? {
-        guard isSignedIn else { return L10n.Localizable.Settings.Account.SignedOut.body }
+        guard isSignedIn else { return nil }
         if let credits = user.credits {
             return L10n.Localizable.Settings.Account.SignedIn.credits(credits)
         }

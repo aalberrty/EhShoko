@@ -374,7 +374,6 @@
 
 "eh_setting_view.section.title.image_size_settings" = "图像大小";
 "eh_setting_view.title.image_resolution" = "分辨率";
-"eh_setting_view.description.image_resolution" = "图像通常会缩放到 1280 像素宽以供浏览。你可以在这里选择其他宽度。目前，超过 1280 的宽度仅限捐助者、拥有 Hath Perk 的用户以及用户 ID 小于 3,000,000 的账户使用。";
 "eh_setting_view.title.image_size" = "最大尺寸";
 "eh_setting_view.description.image_size" = "网站会自动缩小图像以适应屏幕。你也可以在这里限制图像的最大显示尺寸，图像本身不会被重新采样。设为 0 表示不限制。";
 "eh_setting_view.title.horizontal" = "宽度";
@@ -384,14 +383,12 @@
 
 "eh_setting_view.section.title.gallery_name_display" = "画廊标题";
 "eh_setting_view.title.gallery_name" = "标题";
-"eh_setting_view.description.gallery_name" = "许多画廊同时有英文或罗马字标题和日文标题。请选择默认显示哪一个。";
 // EhSetting.GalleryName
 "enum.eh_setting.gallery_name.value.default" = "默认标题";
 "enum.eh_setting.gallery_name.value.japanese" = "日文标题（如有）";
 
 "eh_setting_view.section.title.archiver_settings" = "归档工具";
 "eh_setting_view.title.archiver_behavior" = "行为";
-"eh_setting_view.description.archiver_behavior" = "默认情况下，归档工具会先让你确认费用并选择原图或重采样版本，然后给出下载链接。你可以在这里更改此行为。";
 // EhSetting.ArchiverBehavior
 "enum.eh_setting.archiver_behavior.value.manual_select_manual_start" = "手动选择、手动开始（默认）";
 "enum.eh_setting.archiver_behavior.value.manual_select_auto_start" = "手动选择、自动开始";
@@ -402,7 +399,6 @@
 
 "eh_setting_view.section.title.front_page_settings" = "最新与搜索";
 "eh_setting_view.title.display_mode" = "布局";
-"eh_setting_view.description.display_mode" = "网站在最新页面和搜索结果中使用的布局。";
 "eh_setting_view.section.title.show_search_range_indicator" = "结果范围";
 "eh_setting_view.title.show_search_range_indicator" = "显示结果范围";
 "eh_setting_view.description.gallery_category" = "选择最新页面和搜索默认显示的分类。变暗的分类将被隐藏。";
@@ -414,13 +410,10 @@
 "enum.eh_setting.display_mode.value.minimalPlus" = "简洁+";
 
 "eh_setting_view.section.title.optional_UI_elements" = "可选元素";
-"eh_setting_view.description.optional_UI_elements" = "网站界面中一些较旧的元素默认处于关闭状态，可在此开启。";
 "eh_setting_view.title.enable_gallery_thumbnail_selector" = "在画廊页面显示缩略图选择器";
 
 "eh_setting_view.section.title.favorites" = "收藏";
-"eh_setting_view.description.favorite_categories" = "可在此重命名收藏夹。";
 "eh_setting_view.title.favorites_sort_order" = "排序方式";
-"eh_setting_view.description.favorites_sort_order" = "收藏中画廊的默认排序。2016 年 3 月之前加入的收藏没有记录时间，因此无论如何设置，都会按发布时间排序。";
 // EhSetting.FavoritesSortOrder
 "enum.eh_setting.favorites_sort_order.value.last_update_time" = "更新时间";
 "enum.eh_setting.favorites_sort_order.value.favorited_time" = "收藏时间";
@@ -439,11 +432,9 @@
 "eh_setting_view.description.tag_watching_threshold" = "当新画廊至少有一个正权重的订阅标签，且其订阅标签的权重总和达到此值或更高时，就会出现在“订阅”中。可输入 0 到 9999 之间的值。";
 
 "eh_setting_view.section.title.filtered_removal_count" = "过滤数量";
-"eh_setting_view.description.filtered_removal_count" = "显示一行文字，说明你的默认过滤从页面中移除了多少个画廊。";
 "eh_setting_view.title.show_filtered_removal_count" = "显示过滤数量";
 
 "eh_setting_view.section.title.excluded_languages" = "隐藏的语言";
-"eh_setting_view.description.excluded_languages" = "在此选择的语言的画廊不会出现在列表和搜索结果中，无论你搜索什么。";
 // EhSetting.ExcludedLanguagesCategory
 "enum.eh_setting.excluded_languages_category.value.original" = "原文";
 "enum.eh_setting.excluded_languages_category.value.translated" = "翻译";
@@ -455,19 +446,14 @@
 
 "eh_setting_view.section.title.search_result_count" = "每页结果数";
 "eh_setting_view.title.result_count" = "结果数";
-"eh_setting_view.description.result_count" = "最新页面、搜索和种子搜索中每页显示的结果数。\n（需要 Hath Perk：Paging Enlargement。）";
 
 "eh_setting_view.section.title.thumbnail_settings" = "缩略图";
 "eh_setting_view.title.thumbnail_load_timing" = "缩略图载入";
-"eh_setting_view.description.thumbnail_load_timing" = "网站列表视图中，悬停时弹出的缩略图在何时载入。";
-"eh_setting_view.description.thumbnail_configuration" = "打开任何画廊时使用的缩略图大小和行数。";
 "eh_setting_view.title.thumbnail_size" = "大小";
 "eh_setting_view.title.thumbnail_row_count" = "行数";
 // EhSetting.ThumbnailLoadTiming
 "enum.eh_setting.thumbnail_load_timing.value.on_mouse_over" = "悬停时";
 "enum.eh_setting.thumbnail_load_timing.value.on_page_load" = "随页面载入";
-"enum.eh_setting.thumbnail_load_timing.description.on_mouse_over" = "页面载入更快，但缩略图可能要稍等片刻才会出现。";
-"enum.eh_setting.thumbnail_load_timing.description.on_page_load" = "页面载入较慢，但缩略图会立即出现。";
 // EhSetting.ThumbnailSize
 "enum.eh_setting.thumbnail_size.value.normal" = "标准";
 "enum.eh_setting.thumbnail_size.value.large" = "大";
@@ -476,7 +462,6 @@
 
 "eh_setting_view.section.title.cover_scaling" = "封面大小";
 "eh_setting_view.title.scale_factor" = "缩放比例";
-"eh_setting_view.description.cover_scale_factor" = "在缩略图和扩展布局中，封面可以按 75%% 至 150%% 的大小显示。";
 
 "eh_setting_view.section.title.viewport_override" = "页面宽度";
 "eh_setting_view.title.virtual_width" = "宽度";
@@ -718,7 +703,6 @@
 "settings.account.signed_in" = "已登录";
 "settings.account.signed_in.credits" = "已登录 · %@ Credits";
 "settings.account.signed_out" = "未登录";
-"settings.account.signed_out.body" = "收藏、订阅、评分、评论和 ExHentai 需要账户";
 "settings.account.site" = "网站账户设置";
 "settings.account.cookies" = "Cookie";
 "settings.design.custom" = "自定义";
@@ -728,7 +712,6 @@
 "settings.design.from" = "%1$@ 用 %2$@";
 "settings.design.changed" = "有 %1$d 个页面与 %2$@ 不同";
 "settings.design.pages" = "页面";
-"settings.design.footer" = "任何组合都可以使用。“配色与字体”作用于整个 App，因此混搭后看起来仍是一个整体。";
 "settings.design.part.bar" = "底部栏";
 "settings.design.part.start" = "起始画面";
 "settings.design.part.list" = "列表";
@@ -762,22 +745,18 @@
 "settings.design.desc.library.shelf" = "列表上方的收藏夹按钮";
 "settings.design.desc.library.wall" = "以封面堆叠表示收藏夹";
 "settings.design.desc.library.ledger" = "收藏夹网格和简洁列表";
-"settings.row.reading.desc" = "方向、预载、双页、间距、缩放";
-"settings.row.laboratory.desc" = "适用于受限地区的网络选项";
 "settings.row.about.desc" = "版本 %1$@（%2$@）";
 
 // MARK: Selectable designs: Experience, the wizard, the offer, the tip and the closing page
 "settings.design" = "体验";
 "settings.design.customise" = "自定义";
 "settings.design.look" = "外观";
-"settings.design.look.footer" = "“配色与字体”决定调色板和字体；“主题”选择其浅色或深色版本；“强调色”替换该配色自带的颜色。";
 "settings.design.accent" = "强调色";
 "settings.design.accent.own" = "跟随配色";
 "settings.design.accent.custom" = "自定义…";
 "settings.design.lists.header" = "列表中";
 "settings.design.lists.tags_note" = "Ledger 的列表行不显示标签。";
 "settings.design.gallery.header" = "此页面";
-"settings.row.general.desc" = "语言、标签、链接、锁定、缓存、日志";
 "settings.design.caption.bar" = "在各列表间切换，以及进入搜索、继续阅读和设置的方式。";
 "settings.design.caption.start" = "最先看到的内容，位于第一个列表之前或上方。";
 "settings.design.caption.list" = "所有画廊列表：最新、订阅、排行榜、历史记录、收藏夹和搜索结果。";
@@ -786,10 +765,7 @@
 "settings.design.caption.search" = "输入搜索的地方：输入框、建议、快速搜索和最近搜索。";
 "settings.design.caption.library" = "收藏夹的显示方式。";
 "settings.design.caption.look" = "整个 App 的配色、字体和强调色，与各页面的选择无关。";
-"settings.design.option.applies" = "轻点后立即生效，其他页面保持不变。";
-"settings.design.look.note" = "设置中的所有预览都使用此处选择的配色。";
 "settings.design.setup" = "逐步设置";
-"settings.design.setup.desc" = "九个步骤，每个选项都有预览";
 "settings.design.setup.title" = "体验设置";
 "settings.design.setup.step" = "%1$d / %2$d";
 "settings.design.setup.summary" = "摘要";
@@ -905,7 +881,6 @@
 "translation.check.figure.slow" = "测试页在此设备上耗时 %1$@，在 %3$@ 上为 %2$@。上限为后者的 %4$d 倍。";
 "translation.check.figure.memory" = "检查额外占用了 %1$@ 内存，上限为 %2$@。";
 "settings.translation" = "页面翻译";
-"settings.translation.desc" = "在本机将日语译为中文、模型、储存空间";
 "settings.translation.headline" = "日语 → %1$@，在此 %2$@ 上";
 "settings.translation.status.none" = "未下载";
 "settings.translation.status.downloading" = "正在下载 · %1$@ / %2$@";

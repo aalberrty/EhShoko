@@ -104,13 +104,6 @@ extension EhSetting.ThumbnailLoadTiming {
         case .onPageLoad: L10n.Localizable.Enum.EhSetting.ThumbnailLoadTiming.Value.onPageLoad
         }
     }
-
-    var localizedDescription: String {
-        switch self {
-        case .onMouseOver: L10n.Localizable.Enum.EhSetting.ThumbnailLoadTiming.Description.onMouseOver
-        case .onPageLoad: L10n.Localizable.Enum.EhSetting.ThumbnailLoadTiming.Description.onPageLoad
-        }
-    }
 }
 
 extension EhSetting.ThumbnailSize {

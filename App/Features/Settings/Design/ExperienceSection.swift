@@ -16,10 +16,7 @@ struct ExperienceSection: View {
                 )
             }
             NavigationLink(value: Route.settings(.designSetup())) {
-                SettingsRowLabel(
-                    symbol: "wand.and.stars", title: L10n.Localizable.Settings.Design.setup,
-                    description: L10n.Localizable.Settings.Design.Setup.desc
-                )
+                SettingsRowLabel(symbol: "wand.and.stars", title: L10n.Localizable.Settings.Design.setup)
             }
         } header: {
             Text(L10n.Localizable.Settings.design).settingsSectionHeader()

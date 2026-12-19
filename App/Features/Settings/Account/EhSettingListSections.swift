@@ -22,8 +22,6 @@ struct FrontPageSection: View, Equatable {
                 title: L10n.Localizable.EhSettingView.Title.displayMode,
                 selection: editor.binding(\.displayMode, displayMode), name: \.localizedName
             )
-        } footer: {
-            Text(L10n.Localizable.EhSettingView.Description.displayMode)
         }
         EhSettingSection(title: L10n.Localizable.EhSettingView.Section.Title.showSearchRangeIndicator) {
             Toggle(
@@ -87,8 +85,7 @@ struct FavoritesSection: View, Equatable {
 
     var body: some View {
         EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.favorites,
-            description: L10n.Localizable.EhSettingView.Description.favoriteCategories
+            title: L10n.Localizable.EhSettingView.Section.Title.favorites
         ) {
             let names = editor.binding(\.favoriteCategories, names)
             ForEach(Array(Category.allFavoritesCases.enumerated()), id: \.element) { index, category in
@@ -111,8 +108,6 @@ struct FavoritesSection: View, Equatable {
                 title: L10n.Localizable.EhSettingView.Title.favoritesSortOrder,
                 selection: editor.binding(\.favoritesSortOrder, sortOrder), name: \.localizedName
             )
-        } footer: {
-            Text(L10n.Localizable.EhSettingView.Description.favoritesSortOrder)
         }
     }
 }
@@ -124,8 +119,7 @@ struct SearchResultCountSection: View, Equatable {
 
     var body: some View {
         EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.searchResultCount,
-            description: L10n.Localizable.EhSettingView.Description.resultCount
+            title: L10n.Localizable.EhSettingView.Section.Title.searchResultCount
         ) {
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.resultCount,
@@ -145,10 +139,7 @@ struct ThumbnailSection: View, Equatable {
 
     var body: some View {
         EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.thumbnailSettings,
-            description: [
-                L10n.Localizable.EhSettingView.Description.thumbnailLoadTiming, timing.localizedDescription
-            ].joined(separator: "\n")
+            title: L10n.Localizable.EhSettingView.Section.Title.thumbnailSettings
         ) {
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.thumbnailLoadTiming,
@@ -164,8 +155,6 @@ struct ThumbnailSection: View, Equatable {
                 title: L10n.Localizable.EhSettingView.Title.thumbnailRowCount,
                 selection: editor.binding(\.thumbnailConfigRows, rows), options: rowOptions, name: \.localizedName
             )
-        } footer: {
-            Text(L10n.Localizable.EhSettingView.Description.thumbnailConfiguration)
         }
     }
 }
