@@ -1391,9 +1391,6 @@ internal enum L10n {
       internal enum Translation {
         internal static let `default` = L10n.tr("Localizable", "settings.translation.default", fallback: "Default")
         internal static let detector = L10n.tr("Localizable", "settings.translation.detector", fallback: "Find text")
-        internal static func footer(_ p1: Any) -> String {
-          return L10n.tr("Localizable", "settings.translation.footer", String(describing: p1), fallback: "Pages are translated on this %@. Nothing is uploaded.")
-        }
         internal static func headline(_ p1: Any, _ p2: Any) -> String {
           return L10n.tr("Localizable", "settings.translation.headline", String(describing: p1), String(describing: p2), fallback: "Japanese → %1$@, on this %2$@")
         }
@@ -1404,9 +1401,6 @@ internal enum L10n {
           return L10n.tr("Localizable", "settings.translation.needs", String(describing: p1), fallback: "Needs %@")
         }
         internal static let notPublic = L10n.tr("Localizable", "settings.translation.not_public", fallback: "Not in the public store")
-        internal static func pair(_ p1: Int, _ p2: Int, _ p3: Int) -> String {
-          return L10n.tr("Localizable", "settings.translation.pair", p1, p2, p3, fallback: "This pair read %1$d of %2$d lines exactly on our %3$d test pages")
-        }
         internal static let reader = L10n.tr("Localizable", "settings.translation.reader", fallback: "Read text")
         internal static let repaint = L10n.tr("Localizable", "settings.translation.repaint", fallback: "Repaint artwork")
         internal static let soundEffects = L10n.tr("Localizable", "settings.translation.sound_effects", fallback: "Translate drawn sound effects")
@@ -1415,18 +1409,14 @@ internal enum L10n {
         internal static let translator = L10n.tr("Localizable", "settings.translation.translator", fallback: "Translate")
         internal enum Basis {
           internal static let mac = L10n.tr("Localizable", "settings.translation.basis.mac", fallback: "On a Mac")
-          internal static func pages(_ p1: Int) -> String {
-            return L10n.tr("Localizable", "settings.translation.basis.pages", p1, fallback: "On our %d test pages")
-          }
-          internal static func pagesMac(_ p1: Int) -> String {
-            return L10n.tr("Localizable", "settings.translation.basis.pages_mac", p1, fallback: "On our %d test pages, run on a Mac")
-          }
-          internal static func phone(_ p1: Any) -> String {
-            return L10n.tr("Localizable", "settings.translation.basis.phone", String(describing: p1), fallback: "On %@")
-          }
         }
         internal enum Check {
           internal static let again = L10n.tr("Localizable", "settings.translation.check.again", fallback: "Check again")
+        }
+        internal enum Compare {
+          internal static func rank(_ p1: Int, _ p2: Int) -> String {
+            return L10n.tr("Localizable", "settings.translation.compare.rank", p1, p2, fallback: "Rank %1$d of %2$d")
+          }
         }
         internal enum Credit {
           internal static let author = L10n.tr("Localizable", "settings.translation.credit.author", fallback: "Author")
@@ -1435,24 +1425,12 @@ internal enum L10n {
           internal static let nc = L10n.tr("Localizable", "settings.translation.credit.nc", fallback: "Non-commercial use only")
           internal static let source = L10n.tr("Localizable", "settings.translation.credit.source", fallback: "Source")
         }
-        internal enum Desc {
-          internal enum Repaint {
-            internal static let bigLama = L10n.tr("Localizable", "settings.translation.desc.repaint.big_lama", fallback: "The same with a general model, larger")
-            internal static let lamaManga = L10n.tr("Localizable", "settings.translation.desc.repaint.lama_manga", fallback: "Redraws the artwork behind the text")
-            internal static let off = L10n.tr("Localizable", "settings.translation.desc.repaint.off", fallback: "No download; a smooth fill behind text on artwork")
-          }
-        }
         internal enum Figure {
-          internal static let firstLoad = L10n.tr("Localizable", "settings.translation.figure.first_load", fallback: "First load")
           internal static let foundBalloon = L10n.tr("Localizable", "settings.translation.figure.found_balloon", fallback: "Balloon text found")
-          internal static let foundNotes = L10n.tr("Localizable", "settings.translation.figure.found_notes", fallback: "Handwritten notes found")
-          internal static let heat = L10n.tr("Localizable", "settings.translation.figure.heat", fallback: "Heat")
           internal static let memory = L10n.tr("Localizable", "settings.translation.figure.memory", fallback: "Memory")
-          internal static let memoryGpu = L10n.tr("Localizable", "settings.translation.figure.memory_gpu", fallback: "Graphics memory")
           internal static let picture = L10n.tr("Localizable", "settings.translation.figure.picture", fallback: "Picture matches the reference")
           internal static let readExact = L10n.tr("Localizable", "settings.translation.figure.read_exact", fallback: "Lines read exactly")
           internal static let `right` = L10n.tr("Localizable", "settings.translation.figure.right", fallback: "Lines translated fully right")
-          internal static let serious = L10n.tr("Localizable", "settings.translation.figure.serious", fallback: "Lines with a serious error")
           internal static let timeBlock = L10n.tr("Localizable", "settings.translation.figure.time_block", fallback: "Time for a block of text")
           internal static let timePage = L10n.tr("Localizable", "settings.translation.figure.time_page", fallback: "Time for a page")
           internal static let timeTile = L10n.tr("Localizable", "settings.translation.figure.time_tile", fallback: "Time for a tile of artwork")
@@ -1465,18 +1443,13 @@ internal enum L10n {
         internal enum NotPublic {
           internal static let why = L10n.tr("Localizable", "settings.translation.not_public.why", fallback: "Its license does not let this project pass it on. It can be chosen with a private source.")
         }
-        internal enum Pair {
-          internal static let notMeasured = L10n.tr("Localizable", "settings.translation.pair.not_measured", fallback: "This pair was not tested together")
-        }
         internal enum SoundEffects {
-          internal static let footer = L10n.tr("Localizable", "settings.translation.sound_effects.footer", fallback: "When on, sound effects drawn on the artwork are also erased and translated, so pages change more and take about three times as long. Pages already translated are translated again when you read them.")
           internal static func unavailable(_ p1: Any) -> String {
             return L10n.tr("Localizable", "settings.translation.sound_effects.unavailable", String(describing: p1), fallback: "%@ does not tell sound effects from other text, so this changes nothing.")
           }
         }
         internal enum Source {
           internal static let address = L10n.tr("Localizable", "settings.translation.source.address", fallback: "Address")
-          internal static let footer = L10n.tr("Localizable", "settings.translation.source.footer", fallback: "Optional. For models this project may not pass on, and for your own copies. Everything else comes from public sources.")
           internal static let token = L10n.tr("Localizable", "settings.translation.source.token", fallback: "Access token")
           internal enum Address {
             internal static let invalid = L10n.tr("Localizable", "settings.translation.source.address.invalid", fallback: "Not valid")
@@ -1519,9 +1492,6 @@ internal enum L10n {
           }
         }
         internal enum Value {
-          internal static func heatCool(_ p1: Int) -> String {
-            return L10n.tr("Localizable", "settings.translation.value.heat_cool", p1, fallback: "Stays cool for %d pages in a row")
-          }
           internal static func milliseconds(_ p1: Any) -> String {
             return L10n.tr("Localizable", "settings.translation.value.milliseconds", String(describing: p1), fallback: "%@ ms")
           }

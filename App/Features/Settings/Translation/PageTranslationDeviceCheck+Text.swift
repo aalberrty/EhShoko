@@ -5,7 +5,7 @@ import Foundation
 
 // What the reader's note and Settings say when this device cannot translate pages, and while
 // the app checks that it can. The figures are the measured ones, formatted as the selection
-// cards format theirs.
+// cards format theirs (`MeasuredText`).
 
 private typealias Check = L10n.Localizable.Translation.Check
 private typealias Status = L10n.Localizable.Settings.Translation.Status
@@ -32,11 +32,10 @@ extension PageTranslationDeviceRefusal {
     /// What the A12X iPad measured, or `nil` while one of its figures is not measured.
     private static var chipFigure: String? {
         let figures = PageTranslationMeasurements.figures(for: .a12x)
-        guard let time = figures.first(where: { $0.kind == .timePerPage })?.value,
-              let memory = figures.first(where: { $0.kind == .memory })?.value,
-              time != .notMeasured, memory != .notMeasured
+        guard case .seconds(let time)? = figures.first(where: { $0.kind == .timePerPage })?.value,
+              case .megabytes(let memory)? = figures.first(where: { $0.kind == .memory })?.value
         else { return nil }
-        return Check.Figure.chip(time.text, memory.text)
+        return Check.Figure.chip(MeasuredText.seconds(time), MeasuredText.megabytes(memory))
     }
 }
 
@@ -57,7 +56,7 @@ extension PageTranslationCheckFailure {
             PageTranslationRefusalReason(
                 reason: Check.Reason.slow,
                 figure: Check.Figure.slow(
-                    MeasuredFigure.Value.seconds(seconds).text, MeasuredFigure.Value.seconds(reference).text,
+                    MeasuredText.seconds(seconds), MeasuredText.seconds(reference),
                     PageTranslationMeasurements.phoneName, factor
                 )
             )
@@ -87,6 +86,6 @@ extension PageTranslationCheckActivity {
 private extension Int64 {
     /// Megabytes of 1,048,576 bytes, as the figures measured in the harnesses are.
     var megabyteText: String {
-        MeasuredFigure.Value.megabytes(Int((Double(self) / 1_048_576).rounded())).text
+        MeasuredText.megabytes(Int((Double(self) / 1_048_576).rounded()))
     }
 }

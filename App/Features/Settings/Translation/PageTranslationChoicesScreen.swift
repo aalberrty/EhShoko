@@ -2,9 +2,10 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// A card for every choice of the catalog with what was measured for it. A tap applies an
+/// A card for every choice of the catalog, comparing it with the others. A tap applies an
 /// installed model at once; a missing one downloads and applies when it is installed. A choice
-/// this user's sources cannot provide is listed and cannot be chosen.
+/// this user's sources cannot provide is listed and cannot be chosen. The footer is the one
+/// place that says what the figures were measured on; a card marks only what was run on a Mac.
 struct PageTranslationChoicesScreen: View {
     let model: PageTranslationSettingsModel
     let role: ModelRole

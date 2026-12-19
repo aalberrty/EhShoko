@@ -164,7 +164,8 @@ import Testing
         // is not the reason.
         #expect(cards[2].availability == .notOffered)
         #expect(!cards[2].isPrivateOnly)
-        #expect(koharu.figureGroups.flatMap(\.figures) == PageTranslationMeasurements.figures(for: .highRes))
+        // It is listed with its figures all the same.
+        #expect(koharu.figures.map(\.kind) == [.balloonTextFound, .timePerPage, .memory])
 
         await model.choose(.detector(.highRes))
         await model.choose(.detector(.yolo26s))
@@ -206,9 +207,6 @@ import Testing
             let cards = model.cards(for: role)
             #expect(cards.filter(\.isSelected).count == 1)
             #expect(cards.filter(\.isDefault).count == 1)
-            for card in cards {
-                #expect(card.figureGroups == MeasuredFigureGroup.grouping(card.choice.figures))
-            }
         }
         let needs = model.cards(for: .reader).first?.availability
         #expect(needs == .needs(bytes: TranslationSamples.size(of: .cpt2)))
@@ -231,45 +229,9 @@ import Testing
         #expect(harness.store.requiredArtifacts == [.yolo26s, .narSmall, .jmtFast1])
     }
 
-    @Test func figuresAreGroupedByWhatTheyWereMeasuredOn() {
-        let detector = MeasuredFigureGroup.grouping(PageTranslationMeasurements.figures(for: TextDetectorChoice.rtmdet2))
-        #expect(detector.map(\.basis) == [.pagesMac, .phone])
-        #expect(detector.map(\.figures.count) == [2, 3])
-        let translator = MeasuredFigureGroup.grouping(PageTranslationMeasurements.figures(for: TranslatorChoice.jmtFast1))
-        #expect(translator.map(\.basis) == [.pagesMac, .phone])
-        let off = MeasuredFigureGroup.grouping(PageTranslationMeasurements.figures(for: RepaintChoice.off))
-        #expect(off.map(\.basis) == [.phone])
-        #expect(off[0].figures.map(\.value) == [.notMeasured])
-
-        // A basis that comes back starts a group of its own: the table's order stays.
-        let mixed = [
-            MeasuredFigure(kind: .memory, value: .megabytes(1), basis: .phone),
-            MeasuredFigure(kind: .linesReadExactly, value: .tally(1, of: 2), basis: .pagesMac),
-            MeasuredFigure(kind: .firstLoad, value: .seconds(1), basis: .phone)
-        ]
-        #expect(MeasuredFigureGroup.grouping(mixed).map(\.basis) == [.phone, .pagesMac, .phone])
-        #expect(MeasuredFigureGroup.grouping([]).isEmpty)
-    }
-
-    // MARK: The top card
-
-    @Test func thePairLineIsTheCurrentDetectorAndReader() async throws {
-        let harness = TranslationStoreHarness()
-        try harness.copyIn([.v4s])
-        try await harness.installDefaultSet()
-        let model = harness.makeModel()
-        await model.load()
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2))
-        #expect(model.pair.value == .tally(88, of: 130))
-
-        await model.choose(.detector(.v4s))
-
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .v4s, reader: .cpt2))
-    }
-
     // MARK: Drawn sound effects
 
-    @Test func theSwitchForSoundEffectsIsTheSettingAndThePairLineFollowsIt() async throws {
+    @Test func theSwitchForSoundEffectsIsTheSetting() async throws {
         let harness = TranslationStoreHarness()
         try await harness.installDefaultSet()
         let model = harness.makeModel()
@@ -281,14 +243,11 @@ import Testing
 
         #expect(harness.settings.pageTranslationTranslatesSoundEffects)
         #expect(harness.store.resolvedModelSet?.key == "highres768.cpt2.jmt1.t1.sfx")
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2, withSoundEffects: true))
-        #expect(model.pair != PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2))
         // Nothing to download, nothing pending: it is no model.
         #expect(harness.transport.requests.count == before && model.pending.isEmpty && model.setState == .ready)
 
         model.translatesSoundEffects = false
         #expect(!harness.settings.pageTranslationTranslatesSoundEffects)
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2))
     }
 
     /// ogkalu v4-s has no sound-effect class: the switch changes nothing, and the screen
@@ -305,13 +264,14 @@ import Testing
 
         #expect(!model.soundEffectsCanBeTranslated)
         #expect(model.translatesSoundEffects)
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .v4s, reader: .cpt2))
         #expect(harness.store.resolvedModelSet?.key == PageTranslationModelSet(detector: .v4s).key)
 
         await model.choose(.detector(.highRes))
         #expect(model.soundEffectsCanBeTranslated)
         #expect(harness.store.resolvedModelSet?.readsSoundEffects == true)
     }
+
+    // MARK: The top card
 
     @Test func theTopCardDownloadsPausesAndResumesTheSet() async {
         let harness = TranslationStoreHarness()

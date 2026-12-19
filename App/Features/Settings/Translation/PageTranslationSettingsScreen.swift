@@ -55,8 +55,6 @@ struct PageTranslationSettingsScreen: View {
             NavigationLink(value: child(.licences)) {
                 Text(Strings.licences).foregroundStyle(look.label)
             }
-        } footer: {
-            Text(Strings.footer(PageTranslationDevice.name)).settingsFootnote()
         }
         .settingsRow()
     }
@@ -76,9 +74,8 @@ extension PageTranslationSettingsModel {
     }
 }
 
-/// Where the current models stand, their one button (Download with the size, Pause, Resume or
-/// Try again), and under it what the current detector and reader read together on the test
-/// pages, as the switch for sound effects has them read.
+/// Where the current models stand and their one button (Download with the size, Pause, Resume
+/// or Try again).
 private struct PageTranslationTopCard: View {
     let model: PageTranslationSettingsModel
 
@@ -131,8 +128,6 @@ private struct PageTranslationTopCard: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, Tokens.Spacing.xSmall)
-        } footer: {
-            Text(model.pair.pairText).settingsFootnote()
         }
         .settingsRow()
     }
@@ -177,15 +172,8 @@ private struct PageTranslationStorageSection: View {
         LabeledContent {
             Text(installed.bytes.byteText)
         } label: {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.xxSmall) {
-                Text(verbatim: installed.choice?.displayName ?? installed.name)
-                    .foregroundStyle(look.label)
-                if let role = installed.choice?.role {
-                    Text(role.title)
-                        .font(.footnote)
-                        .foregroundStyle(look.secondaryLabel)
-                }
-            }
+            Text(verbatim: installed.choice?.displayName ?? installed.name)
+                .foregroundStyle(look.label)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(L10n.Localizable.ConfirmationDialog.Button.delete, systemImage: "trash", role: .destructive) {
@@ -242,8 +230,6 @@ private struct PageTranslationSourceSection: View {
             tokenRow
         } header: {
             Text(L10n.Localizable.Settings.Translation.source).settingsSectionHeader()
-        } footer: {
-            Text(Source.footer).settingsFootnote()
         }
         .settingsRow()
         .onChange(of: focus) { previous, _ in
