@@ -201,8 +201,11 @@ import Testing
 
     /// Hayai Inpaint Nano through the app's `LamaInpainter`, unchanged: its inputs and output
     /// have LaMa's names and sizes. Its half-precision package against its single-precision
-    /// one: MT38 measured 54.8 dB in the hole at worst against the publisher's ONNX, on the CPU
-    /// and on this Mac's GPU, and nothing changed outside it.
+    /// one's output: on the CPU 54.8 dB in the hole at worst, the same in every run. This Mac's
+    /// GPU now and then returns one tile far off (12.5 and 33.0 dB in two of four runs, a
+    /// different tile each time; LaMa does the same here), so on the GPU the median tile is
+    /// held: a conversion that is wrong there, as this one is on the Neural Engine (22 dB on
+    /// the phone), is wrong on every tile. The phone's GPU gave all ten right (MT38).
     @Test func theDefaultRepaintModelGivesTheResearchsTiles() async throws {
         let folder = try PrivateFolder.required()
         let model = try await Self.compiledDefaultRepaintModel(folder)
@@ -217,11 +220,18 @@ import Testing
                 format: "hayaiNano tile %d, %@: %.1f dB in the hole, %.1f dB in all, largest difference %d, %.0f ms",
                 result.tile, result.units, result.psnrInMask, result.psnr, result.largestDifference, result.seconds * 1000
             ))
-            #expect(result.psnrInMask >= Self.minimumNanoPSNR, "tile \(result.tile) on \(result.units): \(result.psnrInMask) dB")
         }
+        for result in onCPU {
+            #expect(result.psnrInMask >= Self.minimumNanoPSNR, "tile \(result.tile) on the CPU: \(result.psnrInMask) dB")
+            #expect(result.largestDifference <= Self.largestNanoDifferenceOnCPU, "tile \(result.tile) on the CPU")
+        }
+        let medianOnGPU = DetectorsPrivateTests.median(onGPU.map(\.psnrInMask))
+        #expect(medianOnGPU >= Self.minimumNanoPSNR, "the median tile on the GPU: \(medianOnGPU) dB")
     }
 
-    static let minimumNanoPSNR = 45.0
+    /// Measured on the development Mac: 54.8 dB and 7 levels on the CPU at worst.
+    static let minimumNanoPSNR = 54.0
+    static let largestNanoDifferenceOnCPU = 8
 
     // MARK: Pictures for the owner
 
