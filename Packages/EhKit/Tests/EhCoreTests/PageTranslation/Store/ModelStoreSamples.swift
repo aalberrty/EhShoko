@@ -15,7 +15,7 @@ enum StoreSamples {
     static let publisher = URL(string: "https://author.example/model/resolve/abc123")!
     static let mirror = URL(string: "https://mirror.example/model/resolve/master")!
     static let token = "made-up-token"
-    static let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
+    static let defaultSet: [ModelArtifactID] = [.highRes, .cpt2, .jmtFast1, .hayaiNano]
 
     /// Bytes that differ from file to file and from range to range.
     static func bytes(_ count: Int, seed: UInt8) -> Data {
@@ -47,7 +47,7 @@ enum StoreSamples {
 
     /// The contents of each artifact's files, by path.
     static let contents: [ModelArtifactID: [(path: String, data: Data)]] = [
-        .k2xl: package("K2XL.mlpackage", weights: 5300, seed: 1) + notices(seed: 2),
+        .highRes: package("HighRes.mlpackage", weights: 5300, seed: 1) + notices(seed: 2),
         .v4s: package("V4S.mlpackage", weights: 2100, seed: 3) + notices(seed: 4),
         .cpt2: package("Encoder.mlpackage", weights: 4096, seed: 5) + package("Decoder.mlpackage", weights: 1500, seed: 6)
             + [("vocab.txt", bytes(700, seed: 7))] + notices(seed: 8),
@@ -55,7 +55,7 @@ enum StoreSamples {
             ("coreml/host/table.npy", bytes(2500, seed: 10)), ("tokenizer/tokenizer.json", bytes(300, seed: 11))
         ],
         singleFile: [("model.bin", bytes(10_500, seed: 12))] + notices(seed: 13),
-        .lamaManga: package("LaMa.mlpackage", weights: 2048, seed: 14) + notices(seed: 15)
+        .hayaiNano: package("Nano.mlpackage", weights: 2048, seed: 14) + notices(seed: 15)
     ]
 
     private static func package(_ name: String, weights: Int, seed: UInt8) -> [(path: String, data: Data)] {
@@ -80,9 +80,8 @@ enum StoreSamples {
 
     static let catalog = ModelCatalog(version: 7, artifacts: [
         ModelArtifact(
-            id: .k2xl, version: "1", role: .detector, sharing: .privateOnly,
-            credit: credit("Detector A", nonCommercial: true), loading: .coreML(.cpuAndNeuralEngine), files: files(of: .k2xl),
-            build: StoreBuildSamples.plan
+            id: .highRes, version: "1", role: .detector, sharing: .privateOnly,
+            credit: credit("Detector A", nonCommercial: true), loading: .coreML(.cpuAndNeuralEngine), files: files(of: .highRes)
         ),
         ModelArtifact(
             id: .v4s, version: "2", role: .detector, sharing: .publicStore, credit: credit("Detector B"),
@@ -103,8 +102,8 @@ enum StoreSamples {
             files: files(of: singleFile)
         ),
         ModelArtifact(
-            id: .lamaManga, version: "1", role: .repaint, sharing: .publicStore, credit: credit("Repaint"),
-            loading: .coreML(.cpuAndGPU), files: files(of: .lamaManga)
+            id: .hayaiNano, version: "1", role: .repaint, sharing: .publicStore, credit: credit("Repaint"),
+            loading: .coreML(.cpuAndGPU), files: files(of: .hayaiNano)
         )
     ])
 
@@ -138,7 +137,6 @@ final class StoreHarness {
     let root: URL
     let transport: StubModelTransport
     let compiler = StubCompiler()
-    let builder = StubBuilder()
     let tokens: ModelSourceTokenStore
     let settings = StoreChoices()
     let freeSpace = Shared<Int64>(.max)
@@ -177,7 +175,6 @@ final class StoreHarness {
             layout: ModelStoreLayout(root: root),
             transport: transport,
             compiler: compiler.compiler,
-            builder: builder.builder,
             tokens: tokens,
             publicStore: publicStore,
             freeSpace: { _ in freeSpace.get() },
@@ -213,7 +210,7 @@ final class StoreHarness {
     /// Everything the default choices need, where the owner gets it: the private store and
     /// the translator's author.
     func publishDefaultSet() {
-        for id in [ModelArtifactID.k2xl, .cpt2, .lamaManga] { publish(id, at: StoreSamples.privateStore) }
+        for id in [ModelArtifactID.highRes, .cpt2, .hayaiNano] { publish(id, at: StoreSamples.privateStore) }
         publish(.jmtFast1, atPublisher: StoreSamples.publisher)
     }
 

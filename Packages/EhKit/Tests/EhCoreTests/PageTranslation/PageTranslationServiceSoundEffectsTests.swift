@@ -24,7 +24,7 @@ import Testing
         let session = await service.open()
 
         await service.show(session, onScreen: [1])
-        let overlay = PageTranslationOverlay(patchFile: world.patchFile(of: 1), variant: "k2xl768.cpt2.jmt1.t1.sfx.fill.r1")
+        let overlay = PageTranslationOverlay(patchFile: world.patchFile(of: 1), variant: "highres768.cpt2.jmt1.t1.sfx.fill.r1")
         try await eventually("page 1 to be translated with the switch on") { session.events.status(of: 1) == .translated(overlay) }
 
         // Not the stored page: the models were loaded and the page made anew, under its own key.
@@ -49,7 +49,7 @@ import Testing
         #expect(world.pipelineLoads.isEmpty)
         #expect(world.log.isEmpty)
         #expect(session.events.status(of: 1) == .translated(PageTranslationOverlay(
-            patchFile: world.patchFile(of: 1), variant: "k2xl768.cpt2.jmt1.t1.fill.r1"
+            patchFile: world.patchFile(of: 1), variant: "highres768.cpt2.jmt1.t1.fill.r1"
         )))
     }
 
@@ -63,7 +63,7 @@ import Testing
 
         world.set { $0.setup = TranslationWorld.setup(Self.on) }
         await service.show(session, onScreen: [1], ahead: [2])
-        let overlay = PageTranslationOverlay(patchFile: world.patchFile(of: 1), variant: "k2xl768.cpt2.jmt1.t1.sfx.fill.r1")
+        let overlay = PageTranslationOverlay(patchFile: world.patchFile(of: 1), variant: "highres768.cpt2.jmt1.t1.sfx.fill.r1")
         try await eventually("page 1 to be translated again with the switch on") {
             session.events.status(of: 1) == .translated(overlay) && session.events.isTranslated(2)
         }

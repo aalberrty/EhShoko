@@ -4,8 +4,10 @@ import CoreGraphics
 import EhModels
 import Foundation
 
-/// The research's files the opt-in drawing tests read: the default detector's reference
-/// output for a page, as the blocks the pipeline will hand to drawing, and the truth.
+/// The research's files the opt-in drawing tests read: a detector's reference output for a
+/// page, as the blocks the pipeline will hand to drawing, and the truth. The detector is
+/// KoharuLayout 2XL, the default until MT39: its figures are the drawing's, whatever finds
+/// the text.
 enum ResearchReferences {
     static let pages = "research/mt-spike/ocr/pages"
     static let truth = "research/mt-det/truth"

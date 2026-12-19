@@ -41,7 +41,7 @@ import Testing
         await model.choose(.detector(.yolo26s))
 
         #expect(harness.settings.pageTranslationPendingDetector == .yolo26s)
-        await model.choose(.detector(.k2xl))
+        await model.choose(.detector(.highRes))
         #expect(harness.settings.pageTranslationPendingDetector == nil)
     }
 
@@ -88,7 +88,7 @@ import Testing
         await model.load()
 
         #expect(model.pending[.detector] == .detector(.yolo26s))
-        #expect(harness.settings.pageTranslationDetector == .k2xl)
+        #expect(harness.settings.pageTranslationDetector == .highRes)
         #expect(harness.settings.pageTranslationPendingDetector == .yolo26s)
         harness.release(.yolo26s)
         await eventually("the detector is chosen") { harness.settings.pageTranslationDetector == .yolo26s }

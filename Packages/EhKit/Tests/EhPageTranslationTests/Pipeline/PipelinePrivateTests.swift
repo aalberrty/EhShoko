@@ -28,9 +28,9 @@ import Testing
     static func detector(_ choice: TextDetectorChoice) async throws -> any TextDetector {
         let root = "models/det-phone"
         switch choice {
-        case .k2xl:
+        case .highRes:
             return try await TextDetectors.load(
-                .k2xl, compiledModel: ReferenceSupport.compiledModel("\(root)/k2xl/K2XL-r768-fp16.mlpackage"), computeUnits: .cpuOnly
+                .highRes, compiledModel: ReferenceSupport.compiledModel(highResPackage), computeUnits: .cpuOnly
             )
         case .v4s:
             // The shipped half-precision file scores every query as text on this Intel Mac's
@@ -57,8 +57,13 @@ import Testing
                 compiledModel: ReferenceSupport.compiledModel("\(ReadersPrivateTests.nar)/coreml/mangaocr_nar_small_fp16.mlpackage"),
                 vocabulary: PrivateFolder.required().url("\(ReadersPrivateTests.nar)/nar_vocabulary_6817.json"), computeUnits: .cpuOnly
             )
+        // On this Mac's CPU it reads the 316 truth crops as the publisher's ONNX does.
+        case .hayai: return try await ReadersPrivateTests.hayaiReader(.cpuOnly)
         }
     }
+
+    /// Koharu Layout HighRes as MT38 converted it: the file the stores hold.
+    static let highResPackage = "research/mt38/det/hr/HR-r768-fp16.mlpackage"
 
     /// The test pages whose picture is on disk (17 of the 18: the 7-megapixel page is missing).
     static func pages() throws -> [String] {
@@ -78,17 +83,20 @@ import Testing
         var detectedBlocks = 0, soundEffects = 0, soundEffectsInBalloons = 0
     }
 
-    /// The default detector's readings at full size, made once: two tests score them.
+    /// The default detector's readings at full size with the two readers whose pairs the
+    /// default detector's own test scores, made once: three tests score them.
     actor DefaultReadings {
         static let shared = DefaultReadings()
         private var task: Task<Readings, any Error>?
 
         func readings() async throws -> Readings {
             if let task { return try await task.value }
-            let task = Task { try await PipelinePrivateTests.readings(.k2xl, readers: [.cpt2, .narSmall]) }
+            let task = Task { try await PipelinePrivateTests.readings(.highRes, readers: Self.readers) }
             self.task = task
             return try await task.value
         }
+
+        static let readers: [TextReaderChoice] = [.cpt2, .narSmall]
     }
 
     /// Every box read, none relabelled and none dropped: the rules the readings are made
@@ -171,38 +179,42 @@ import Testing
 
     // MARK: The default detector
 
-    /// KoharuLayout 2XL with both readers: the lines read exactly beside the research's, and
-    /// the balloon rule.
+    /// Koharu Layout HighRes with CPT v2 and nar-small: the lines read exactly beside the
+    /// research's, and the balloon rule.
     @Test func theDefaultDetectorsLinesAndTheBalloonRule() async throws {
         let folder = try PrivateFolder.required()
         let readings = try await DefaultReadings.shared.readings()
         Self.report(
-            "k2xl on \(readings.bitmaps.count) pages: \(readings.detectedBlocks) blocks, \(readings.soundEffects) labelled "
+            "highRes on \(readings.bitmaps.count) pages: \(readings.detectedBlocks) blocks, \(readings.soundEffects) labelled "
                 + "sound effects, \(readings.soundEffectsInBalloons) of them with their centre in a balloon"
         )
-        for (reader, pair, floor) in [(TextReaderChoice.cpt2, "koharu_2xl+mocr_cpt", Self.floors.k2xlCPT), (.narSmall, "koharu_2xl+nar_small", Self.floors.k2xlNAR)] {
-            let scores = try Self.summary("k2xl+\(reader.rawValue)", readings, reader: reader)
+        let research: [TextReaderChoice: String] = [.cpt2: "highres_768+mocr_cpt"]
+        for (reader, floor) in [(TextReaderChoice.cpt2, Self.floors.highResCPT), (.narSmall, Self.floors.highResNAR)] {
+            let scores = try Self.summary("highRes+\(reader.rawValue)", readings, reader: reader)
             let every = try #require(scores[.everyBox]), text = try #require(scores[.textOnly])
             let rule = try #require(scores[.balloonRule])
 
-            // The research read every box, sound effects too; on the pages that are on disk
-            // its run gave this many of these lines.
-            let research = try Scoring.researchExactLines(pair: pair, in: folder).intersection(every.lines)
-            Self.report(
-                "k2xl+\(reader.rawValue), research on the same \(every.lines.count) lines: \(research.count) exact; "
-                    + "here \(every.exact.count): \(every.exact.intersection(research).count) the same lines, "
-                    + "\(every.exact.subtracting(research).count) gained, \(research.subtracting(every.exact).count) lost"
-            )
+            // The research (MT37) read every box, sound effects too, with CPT v2; on the pages
+            // that are on disk its run gave this many of these lines.
+            if let pair = research[reader] {
+                let lines = try Scoring.researchExactLines(pair: pair, file: Scoring.highResResearch, in: folder)
+                    .intersection(every.lines)
+                Self.report(
+                    "highRes+\(reader.rawValue), research on the same \(every.lines.count) lines: \(lines.count) exact; "
+                        + "here \(every.exact.count): \(every.exact.intersection(lines).count) the same lines, "
+                        + "\(every.exact.subtracting(lines).count) gained, \(lines.subtracting(every.exact).count) lost"
+                )
+            }
             #expect(every.lines.count == 130, "the 149 lines without the missing page's 19")
-            // Not the research's count: its 115 of 149 (102 of these 130) read every box,
-            // sound effects too, from PyTorch's boxes. The floors are what this code reads.
+            // Not the research's count: its 108 of these 130 read every box, sound effects too,
+            // from PyTorch's boxes. The floors are what this code reads.
             #expect(every.exact.count >= floor.everyBox)
             #expect(text.exact.count >= floor.textOnly)
             #expect(rule.exact.count >= text.exact.count)
 
             // The rule is kept only if it gains lines and loses none.
             let gained = rule.exact.subtracting(text.exact), lost = text.exact.subtracting(rule.exact)
-            Self.report("k2xl+\(reader.rawValue), balloon rule against text boxes only: \(gained.count) lines gained, \(lost.count) lost")
+            Self.report("highRes+\(reader.rawValue), balloon rule against text boxes only: \(gained.count) lines gained, \(lost.count) lost")
             #expect(PipelineRules.readsSoundEffectsInBalloonsByDefault == (!gained.isEmpty && lost.isEmpty))
         }
         // What the rule reads that is no dialogue: a box in a balloon that lies on a drawn
@@ -220,7 +232,7 @@ import Testing
             }
         }
         Self.report(
-            "k2xl, the \(readings.soundEffectsInBalloons) boxes the balloon rule adds: \(onLines) lie on dialogue or notes, "
+            "highRes, the \(readings.soundEffectsInBalloons) boxes the balloon rule adds: \(onLines) lie on dialogue or notes, "
                 + "\(onSoundEffects) on drawn sound effects, \(onNothing) on nothing in the truth"
         )
     }
@@ -270,7 +282,7 @@ import Testing
     @Test func thePagesOnDiskReducedLikeThePageOverTheCap() async throws {
         let factor = 4_000_000.0 / (2297.0 * 3123.0)
         let full = try await DefaultReadings.shared.readings()
-        let reduced = try await Self.readings(.k2xl, readers: [.cpt2], reducedTo: factor)
+        let reduced = try await Self.readings(.highRes, readers: [.cpt2], reducedTo: factor)
         let atFullSize = try Self.score(full, reader: .cpt2, rule: .everyBox)
         // The truth is in full-size pixels: the reduced page's boxes are scaled back up.
         var scaled = reduced
@@ -288,7 +300,7 @@ import Testing
         }
         let atTheFactor = try Self.score(scaled, reader: .cpt2, rule: .everyBox)
         Self.report(String(
-            format: "k2xl+cpt2, every box, pages reduced to %.0f%% of their pixels: %d/%d lines exact against %d at full size "
+            format: "highRes+cpt2, every box, pages reduced to %.0f%% of their pixels: %d/%d lines exact against %d at full size "
                 + "(%d lost, %d gained)",
             factor * 100, atTheFactor.exact.count, atTheFactor.lines.count, atFullSize.exact.count,
             atFullSize.exact.subtracting(atTheFactor.exact).count, atTheFactor.exact.subtracting(atFullSize.exact).count
@@ -357,7 +369,7 @@ import Testing
     static func defaultConfiguration(_ modelSet: PageTranslationModelSet, in folder: PrivateFolder) async throws -> PipelineConfiguration {
         PipelineConfiguration(
             modelSet: modelSet,
-            detector: try await ReferenceSupport.compiledModel("models/det-phone/k2xl/K2XL-r768-fp16.mlpackage"),
+            detector: try await ReferenceSupport.compiledModel(highResPackage),
             reader: .cpt2(
                 encoder: try await ReferenceSupport.compiledModel("\(ReadersPrivateTests.cpt)/CPTEncoder-fp16.mlpackage"),
                 decoder: try await ReferenceSupport.compiledModel("\(ReadersPrivateTests.cpt)/CPTDecoder-fp16.mlpackage"),
@@ -390,14 +402,14 @@ import Testing
     /// The lines read exactly on the 17 pages on disk (130 of the 149 lines), measured on
     /// this Mac. The tests fail when a change reads fewer.
     ///
-    /// - KoharuLayout 2XL with CPT v2: 98 with every box read, where the research's run
-    ///   (PyTorch, every box) read 102 of the same lines; 79 with text boxes only and 83 with
-    ///   the balloon rule, which is what the app does. With nar-small: 91, 73 and 78.
+    /// - Koharu Layout HighRes with CPT v2: 103 with every box read, where the research's run
+    ///   (PyTorch, every box) read 108 of the same lines; 79 with text boxes only and 88 with
+    ///   the balloon rule, which is what the app does (MT38). With nar-small: 93, 71 and 80.
     ///
     /// Every pair's figure with the switch off and on is in `PageTranslationMeasurements`, which
-    /// `everyPairWithTheSwitchOffAndOn` holds to what this tier scores.
+    /// `everyPairWithTheSwitchOffAndOn` and `everyPairWithHayaiOCR` hold to what this tier scores.
     static let floors = (
-        k2xlCPT: (everyBox: 98, textOnly: 79), k2xlNAR: (everyBox: 91, textOnly: 73)
+        highResCPT: (everyBox: 103, textOnly: 79), highResNAR: (everyBox: 93, textOnly: 71)
     )
 }
 

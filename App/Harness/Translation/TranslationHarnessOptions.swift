@@ -26,11 +26,11 @@ import Foundation
 /// | `-TranslationHarnessAfterClose <s,s>` | `3` | The seconds after each close at which memory is noted. |
 /// | `-TranslationHarnessKeepFreedMemory YES` | NO | The service does not hand freed memory back to the system after the close, as before MT31: the figure to compare with. |
 /// | `-TranslationHarnessWindow <single\|reader>` | `single` | `single`: only the page on screen is asked for, so every call is that page's. `reader`: the window a reader sends (the page, three ahead, the one before), trimmed by the service's policy. |
-/// | `-TranslationHarnessDetector <choice>` | `k2xl` | `TextDetectorChoice`'s raw value. |
+/// | `-TranslationHarnessDetector <choice>` | `highRes` | `TextDetectorChoice`'s raw value. |
 /// | `-TranslationHarnessReader <choice>` | `cpt2` | `TextReaderChoice`'s raw value. |
 /// | `-TranslationHarnessTranslator <choice>` | `jmtFast1` | `TranslatorChoice`'s raw value. |
 /// | `-TranslationHarnessSoundEffects YES` | NO | The switch "Translate drawn sound effects" (`translatesSoundEffects`): every box the detector finds is read, translated and drawn. Off, as in the app by default, a box called a sound effect is read only in a balloon. |
-/// | `-TranslationHarnessRepaint <choice>` | `lamaManga` | `RepaintChoice`'s raw value; `off` draws without the repaint model. |
+/// | `-TranslationHarnessRepaint <choice>` | `hayaiNano` | `RepaintChoice`'s raw value; `off` draws without the repaint model. |
 /// | `-TranslationHarness{Detector,Reader,Translator,Repaint}Units <units>` | the catalog's | `cpuOnly`, `cpuAndGPU`, `cpuAndNeuralEngine` or `all`. |
 /// | `-TranslationHarnessBallast <MB>` | 0 | Memory held, written to, for the whole run: a full image cache is 512. |
 /// | `-TranslationHarnessStartWhenWarm YES` | NO | Start although the thermal state is above nominal. Otherwise the run refuses and says so. |
@@ -65,7 +65,7 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
     var interval: Double = 0
     var window = Window.single
     var modelSet = PageTranslationModelSet.default
-    var repaint = RepaintChoice.lamaManga
+    var repaint = RepaintChoice.default
     var detectorUnits: MLComputeUnits?
     var readerUnits: MLComputeUnits?
     var translatorUnits: MLComputeUnits?
@@ -118,7 +118,7 @@ nonisolated struct TranslationHarnessOptions: Sendable, Equatable {
             translator: string("Translator").flatMap(TranslatorChoice.init(rawValue:)) ?? .default,
             translatesSoundEffects: flag("SoundEffects")
         )
-        repaint = string("Repaint").flatMap(RepaintChoice.init(rawValue:)) ?? .lamaManga
+        repaint = string("Repaint").flatMap(RepaintChoice.init(rawValue:)) ?? .default
         detectorUnits = string("DetectorUnits").flatMap(Self.units)
         readerUnits = string("ReaderUnits").flatMap(Self.units)
         translatorUnits = string("TranslatorUnits").flatMap(Self.units)

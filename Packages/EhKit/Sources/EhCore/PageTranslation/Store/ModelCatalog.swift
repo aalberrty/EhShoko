@@ -44,13 +44,10 @@ public struct ModelArtifact: Sendable, Hashable, Codable, Identifiable {
     /// followed by a file's path. Empty unless `sharing` is `.fromPublisher`.
     public var publisherAddresses: [URL]
     public var files: [ModelFile]
-    /// How a device builds the artifact's package from its author's file, for an artifact
-    /// whose package no store may pass on; `nil` for every other.
-    public var build: ModelBuildPlan?
 
     public init(
         id: ModelArtifactID, version: String, role: ModelRole, sharing: ArtifactSharing, credit: ArtifactCredit,
-        loading: ModelLoading, publisherAddresses: [URL] = [], files: [ModelFile], build: ModelBuildPlan? = nil
+        loading: ModelLoading, publisherAddresses: [URL] = [], files: [ModelFile]
     ) {
         self.id = id
         self.version = version
@@ -60,7 +57,6 @@ public struct ModelArtifact: Sendable, Hashable, Codable, Identifiable {
         self.loading = loading
         self.publisherAddresses = publisherAddresses
         self.files = files
-        self.build = build
     }
 
     /// What there is to download from a store or its publisher, in bytes.

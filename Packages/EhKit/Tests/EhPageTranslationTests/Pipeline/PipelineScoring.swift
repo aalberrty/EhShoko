@@ -162,14 +162,19 @@ enum PipelineScoring {
 
     /// The ids of the lines the research's run of a pair read exactly
     /// (`research/mt-det/results/e2e.json`, such as `koharu_2xl+mocr_cpt`).
-    static func researchExactLines(pair: String, in folder: PrivateFolder) throws -> Set<String> {
+    /// MT37's run of Koharu Layout HighRes, in the same form as the first research's.
+    static let highResResearch = "research/mt37/detwork/results/e2e.json"
+
+    static func researchExactLines(
+        pair: String, file: String = "research/mt-det/results/e2e.json", in folder: PrivateFolder
+    ) throws -> Set<String> {
         struct Row: Decodable {
             let id: String
             let edits: Int?
         }
         struct Run: Decodable { let rows: [String: [Row]] }
         let runs = try JSONDecoder().decode(
-            [String: Run].self, from: Data(contentsOf: folder.url("research/mt-det/results/e2e.json"))
+            [String: Run].self, from: Data(contentsOf: folder.url(file))
         )
         guard let run = runs[pair] else { return [] }
         return Set(["bubble", "free"].flatMap { run.rows[$0] ?? [] }.filter { $0.edits == 0 }.map(\.id))

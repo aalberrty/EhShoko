@@ -35,6 +35,8 @@ extension NetworkDetector: RunnableDetector {}
         var load: @Sendable (URL, MLComputeUnits) async throws -> any RunnableDetector
         /// Where the fp16 model runs on this Mac.
         var fp16Units: MLComputeUnits = .cpuOnly
+        /// The pages its references cover.
+        var pageNames = ReferenceSupport.pageNames
     }
 
     static let root = "models/det-phone"
@@ -49,16 +51,20 @@ extension NetworkDetector: RunnableDetector {}
         run.detections.map { ReferenceBox($0.inputBox, score: $0.score, label: $0.label) }
     }
 
-    static let k2xl = Case(
-        name: "k2xl", fp16: "\(root)/k2xl/K2XL-r768-fp16.mlpackage", fp32: "\(root)/k2xl/K2XL-r768-fp32.mlpackage",
-        inputs: "\(root)/k2xl/inputs768", placement: .stretched, resampling: .coreGraphics, padding: 0, threshold: 0,
+    /// Its research (MT38) has no page p2.
+    static let highRes = Case(
+        name: "highRes", fp16: "\(highResRoot)/HR-r768-fp16.mlpackage", fp32: "\(highResRoot)/HR-r768-fp32.mlpackage",
+        inputs: "\(highResRoot)/inputs768", placement: .stretched, resampling: .coreGraphics, padding: 0, threshold: 0,
         reference: { name in
-            let pages = try #require((try ReferenceSupport.json("\(root)/k2xl/mac_ref768.json") as? [String: Any])?["pages"] as? [String: Any])
+            let pages = try #require((try ReferenceSupport.json("\(highResRoot)/mac_ref768.json") as? [String: Any])?["pages"] as? [String: Any])
             return try #require(pages[name] as? [[Any]]).compactMap(ReferenceBox.init)
         },
         found: { run, page in normalised(run, page) { $0.score >= KoharuLayoutDecoder.threshold(for: $0.label) } },
-        load: { try await NetworkDetector<KoharuLayoutDecoder>.load(compiledModel: $0, computeUnits: $1) }
+        load: { try await NetworkDetector<KoharuLayoutDecoder>.load(compiledModel: $0, computeUnits: $1) },
+        pageNames: ReferenceSupport.pageNames.filter { $0 != "p2" }
     )
+
+    static let highResRoot = "research/mt38/det/hr"
 
     static let yolo26s = Case(
         name: "yolo26s", fp16: "\(root)/yolo26/YOLO26-fp16.mlpackage", fp32: "\(root)/yolo26/YOLO26-fp32.mlpackage",
@@ -105,7 +111,7 @@ extension NetworkDetector: RunnableDetector {}
     /// The research's own inputs, each fed as the page: the model sees exactly what it saw.
     static func onResearchInputs(_ detector: any RunnableDetector, _ test: Case) async throws -> BoxMatch {
         var total = BoxMatch()
-        for name in ReferenceSupport.pageNames {
+        for name in test.pageNames {
             let input = try ReferenceSupport.page("\(test.inputs)/\(name).png")
             let run = try await detector.run(input, in: input.fullRect)
             total = total + BoxMatch(reference: try test.reference(name), found: test.found(run, input), threshold: test.threshold)
@@ -117,7 +123,7 @@ extension NetworkDetector: RunnableDetector {}
     static func onPages(_ detector: any RunnableDetector, _ test: Case) async throws -> (BoxMatch, [Double], [Double]) {
         var total = BoxMatch(), decoding: [Double] = [], network: [Double] = []
         let folder = try PrivateFolder.required()
-        for name in ReferenceSupport.pageNames {
+        for name in test.pageNames {
             guard let url = try? folder.url("\(ReferenceSupport.pagesFolder)/\(name).png") else { continue }
             let page = try PageBitmap(data: Data(contentsOf: url))
             let run = try await detector.run(page, in: page.fullRect)
@@ -191,10 +197,12 @@ extension NetworkDetector: RunnableDetector {}
 
     // The floors are what this code measured (the runs are deterministic on this Mac). The fp32
     // rates equal the research's Swift code on its own inputs; the fp16 rates are above the phone's
-    // (2XL 90.4% and 77.3%, YOLO26s 98%, v4-s 98.9% and 95.3%, RTMDet2 91.2%).
+    // (YOLO26s 98%, v4-s 98.9% and 95.3%, RTMDet2 91.2%). HighRes's fp16 on the research's
+    // inputs is MT38's 473 of 486; on pages resized here by Core Graphics 424 of 486 (the 2XL's
+    // were 469 of 579).
 
-    @Test func koharuLayout2XL() async throws {
-        try await Self.check(Self.k2xl, macRate: 1, fp16InputRate: 0.954, pageRate: 0.81) // 605/634, 469/579
+    @Test func koharuLayoutHighRes() async throws {
+        try await Self.check(Self.highRes, macRate: 1, fp16InputRate: 0.973, pageRate: 0.872) // 473/486, 424/486
     }
 
     @Test func koharuYOLO26s() async throws {

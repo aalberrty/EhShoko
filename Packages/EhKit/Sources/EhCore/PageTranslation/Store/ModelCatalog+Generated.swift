@@ -9,71 +9,44 @@ extension ModelCatalog {
         version: 1,
         artifacts: [
             ModelArtifact(
-                id: ModelArtifactID("det-k2xl-768"), version: "1",
-                role: .detector, sharing: .privateOnly,
+                id: ModelArtifactID("det-highres-768"), version: "1",
+                role: .detector, sharing: .publicStore,
                 credit: ArtifactCredit(
-                    name: "KoharuLayout RF-DETR-Seg-2XL (768 px)",
-                    author: "mayocream",
-                    source: .catalog("https://huggingface.co/mayocream/koharu-layout-rfdetr-seg-2xl-1152"),
-                    licence: "\"other\" (no licence stated for the weights; RF-DETR software Apache-2.0; training images under Manga109's academic-use terms)",
-                    licenceText: .catalog("https://huggingface.co/mayocream/koharu-layout-rfdetr-seg-2xl-1152"),
-                    changes: "Converted to Core ML with 16-bit floats at 768 x 768 (the author's model is 1152 px); one layer rewritten for the conversion.",
+                    name: "Koharu Layout HighRes (768 px)",
+                    author: "Mayo Takanashi (mayocream); fine-tuned from RF-DETR Seg 2XL by Roboflow",
+                    source: .catalog("https://huggingface.co/mayocream/koharu-layout-highres"),
+                    licence: "Apache-2.0",
+                    licenceText: .catalog("https://www.apache.org/licenses/LICENSE-2.0.txt"),
+                    changes: "Converted to Core ML with 16-bit floats at 768 x 768 (the author's model is 1920 px); its deformable attention rewritten for the conversion.",
                     nonCommercial: false
                 ),
                 loading: .coreML(.cpuAndNeuralEngine),
                 files: [
                     ModelFile(
-                        "K2XL-r768-fp16.mlpackage/Manifest.json",
-                        617, "cbb1226401e21abed64ed5ac76b8132dbe0f4ab545d764021555797800f93b4e"
+                        "HighRes-r768-fp16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+                        410_529, "1565c29ff0ebde5126dfb0f25ccd7bea5e659616cf78de0d8441ab10dafe2b35"
                     ),
                     ModelFile(
-                        "K2XL-r768-fp16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
-                        410_529, "6c4bd587a6f390eaa5a60d5c400a54641ad8882f2d8af202c6c25b6e02308e28"
+                        "HighRes-r768-fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+                        70_085_504, "ccfac82e6e934d7b7491b8173c82344674e35843702ced56cf41ca07e92ab9c5"
                     ),
                     ModelFile(
-                        "K2XL-r768-fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
-                        70_085_504, "12da7fd49267f67ab056e30443dfa3c2bf98104c1e61f8efeb6fca0faa56177f"
+                        "HighRes-r768-fp16.mlpackage/Manifest.json",
+                        617, "a57a4206f4f5247fa81fd85a29361ae41d71d593081ae8c142f477a2bd658c38"
+                    ),
+                    ModelFile(
+                        "NOTICE",
+                        410, "b4a60a07c4f220ae8799e551d7a00101dc50def9ccf925695cdc9e3ec58af3c9"
                     ),
                     ModelFile(
                         "LICENSE",
-                        733, "7b15a0ad0a74f7754f2e5d26f5d7b60c03ff9d897eb0b41f030cfb25e7974c2d"
+                        11_358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
                     ),
                     ModelFile(
                         "CREDITS.md",
-                        622, "37d0df43ea192736ed0826fac1ed7229f519adce566f699271aa9db825455dec"
+                        1_090, "0e66926cc232e991cb75b8380fb5c7141d207f3aaf431f54db335a99062c2526"
                     )
-                ],
-                build: ModelBuildPlan(
-                    source: ModelFile(
-                        "source/model.safetensors",
-                        161_292_684, "9bf6d2cbd7793c956d8c857bb1672a396eb7f100eb0682f86830d05e31168efb"
-                    ),
-                    sourceAddress: .catalog("https://huggingface.co/mayocream/koharu-layout-rfdetr-seg-2xl-1152/resolve/aed55fdb8ca953c6bec33cf6ed6dd52a9b72bfa2/model.safetensors"),
-                    recipe: ModelFile(
-                        "recipe/recipe.json",
-                        44_488, "7a274049a5cc4130d3e93e6b339c76ac99340064e3ea9e27a35cb0c03068e7e0"
-                    ),
-                    template: ModelFile(
-                        "recipe/model.mlmodel.template",
-                        410_529, "131005c43c0740abd447ba67ef85c609e58e71644c3109d6d346c36fd0c60879"
-                    ),
-                    manifest: ModelFile(
-                        "recipe/Manifest.json",
-                        617, "cbb1226401e21abed64ed5ac76b8132dbe0f4ab545d764021555797800f93b4e"
-                    ),
-                    notices: [
-                        ModelFile(
-                            "recipe/NOTICE.md",
-                            2_389, "a7551772aadedbfb642ae2e34246d56df12acdf8b5545f6c5b6c99a0c7e43f3b"
-                        ),
-                        ModelFile(
-                            "recipe/LICENSE",
-                            11_345, "8cabf52c61130fc97a7e5da5e3685ccf44841c0c53d6f881189369b136603cca"
-                        )
-                    ],
-                    noticeName: "RF-DETR, the software whose network this model is: Apache-2.0",
-                    authorsTerms: "Users are responsible for obtaining Manga109 and complying with its terms and all applicable rights."
-                )
+                ]
             ),
             ModelArtifact(
                 id: ModelArtifactID("det-yolo26s"), version: "1",
@@ -272,6 +245,50 @@ extension ModelCatalog {
                 ]
             ),
             ModelArtifact(
+                id: ModelArtifactID("ocr-hayai"), version: "1",
+                role: .reader, sharing: .publicStore,
+                credit: ArtifactCredit(
+                    name: "Hayai OCR v2.7 Supernova",
+                    author: "JustANormalTinkerer",
+                    source: .catalog("https://huggingface.co/JustANormalTinkerer/hayai-ocr-v2.7-supernova-onnx"),
+                    licence: "Apache-2.0 (the model's card)",
+                    licenceText: .catalog("https://www.apache.org/licenses/LICENSE-2.0.txt"),
+                    changes: "Converted from the ONNX files to one Core ML package, 16-bit floats: a prefill for each of four patch budgets and a one-step decoder, with its norms and GELU rewritten to stay within 16-bit range; the vocabulary and position embeddings supplied as files.",
+                    nonCommercial: false
+                ),
+                loading: .coreML(.cpuAndGPU),
+                files: [
+                    ModelFile(
+                        "HayaiOCR-fp16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+                        3_698_361, "137702a96a02b296e3aa39e30f39a4c3b9a04dded081f8a9ac43a06305cd6146"
+                    ),
+                    ModelFile(
+                        "HayaiOCR-fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+                        304_179_970, "4b04100041b4b83e773e9a92c7b68e381bfcc45b9b3c54db55805976b7a4b98a"
+                    ),
+                    ModelFile(
+                        "HayaiOCR-fp16.mlpackage/Manifest.json",
+                        617, "d5c26a93de266fdbb5409190776b5ae285ab90c63ffa482a6006e01f7a93fcb5"
+                    ),
+                    ModelFile(
+                        "hayai-pos.f32",
+                        786_432, "3ccaf8e1522519f21a04298eaaa51c06a6213de60f13f5ed01b0ed531d6b1275"
+                    ),
+                    ModelFile(
+                        "hayai-vocab.txt",
+                        191_973, "c120d7d9804d14f093d390657a586e3fd6cdbbdb3c1f6d8d4d976664778c647b"
+                    ),
+                    ModelFile(
+                        "LICENSE",
+                        11_357, "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+                    ),
+                    ModelFile(
+                        "CREDITS.md",
+                        1_176, "abbf1f77d929ebeb903e481f317dc89b0539c2d0f10e6d56e1665e3a33cf4fa5"
+                    )
+                ]
+            ),
+            ModelArtifact(
                 id: ModelArtifactID("mt-jmt-fast-1"), version: "1",
                 role: .translator, sharing: .fromPublisher,
                 credit: ArtifactCredit(
@@ -352,6 +369,42 @@ extension ModelCatalog {
                     ModelFile(
                         "tokenizer/tokenizer_config.json",
                         343, "fc82435162ba22ea960203a81fd10a0102b765282435b624ee0d1395e5fef3d2"
+                    )
+                ]
+            ),
+            ModelArtifact(
+                id: ModelArtifactID("inp-hayai-nano"), version: "1",
+                role: .repaint, sharing: .publicStore,
+                credit: ArtifactCredit(
+                    name: "Hayai Inpaint Nano (512 px)",
+                    author: "JustANormalTinkerer",
+                    source: .catalog("https://huggingface.co/JustANormalTinkerer/hayai-inpaint-nano"),
+                    licence: "Apache-2.0",
+                    licenceText: .catalog("https://www.apache.org/licenses/LICENSE-2.0.txt"),
+                    changes: "Converted from the ONNX file to Core ML, 16-bit floats, 512 x 512, its inputs and output renamed.",
+                    nonCommercial: false
+                ),
+                loading: .coreML(.cpuAndGPU),
+                files: [
+                    ModelFile(
+                        "HayaiNano-fp16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+                        474_289, "d48763b646fd0202611f7009c68ad908422ea79bd35fe497e90a3217960647af"
+                    ),
+                    ModelFile(
+                        "HayaiNano-fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+                        3_765_528, "b4bc89ab24ac1433f8dafa008513220d39c3c613ba567fc8e4a32d9579ecf5f9"
+                    ),
+                    ModelFile(
+                        "HayaiNano-fp16.mlpackage/Manifest.json",
+                        617, "a0dfa6c625b23e4b912805d46ecdf94ad1b46b12185435348c92ce7dbe04c1b6"
+                    ),
+                    ModelFile(
+                        "LICENSE",
+                        11_357, "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+                    ),
+                    ModelFile(
+                        "CREDITS.md",
+                        637, "d72cbb73dbbd8a466d866b741b5bc175dd55fd21d5b67c6e7209a51a27daf199"
                     )
                 ]
             ),

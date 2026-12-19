@@ -185,7 +185,7 @@ import Testing
     static func patchStoreWithAFile() async throws -> (PageTranslationPatchStore, URL) {
         let directory = try TestDatabase.makeTemporaryDirectory().appending(path: "PageTranslation")
         let store = PageTranslationPatchStore(directory: directory)
-        let variant = PageTranslationPatchVariant(modelSet: .default, repaint: .lamaManga, renderVersion: 1)
+        let variant = PageTranslationPatchVariant(modelSet: .default, repaint: .hayaiNano, renderVersion: 1)
         let url = try await store.prepareToWrite(gid: "1", pageIndex: 1, variant: variant)
         try Data(repeating: 1, count: 4_096).write(to: url)
         await store.didWrite(url)

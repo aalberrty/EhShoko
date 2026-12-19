@@ -5,12 +5,12 @@ import Testing
 @Suite struct PageTranslationModelSetTests {
     @Test func theDefaultSetIsTheResearchDefault() {
         let set = PageTranslationModelSet.default
-        #expect(set.detector == .k2xl)
+        #expect(set.detector == .highRes)
         #expect(set.reader == .cpt2)
         #expect(set.translator == .jmtFast1)
-        #expect(set.key == "k2xl768.cpt2.jmt1.t1")
-        #expect(set.artifacts == [.k2xl, .cpt2, .jmtFast1])
-        #expect(RepaintChoice.default == .lamaManga)
+        #expect(set.key == "highres768.cpt2.jmt1.t1")
+        #expect(set.artifacts == [.highRes, .cpt2, .jmtFast1])
+        #expect(RepaintChoice.default == .hayaiNano)
     }
 
     @Test func everyDetectorReaderAndTranslatorGivesItsOwnKey() {
@@ -19,7 +19,7 @@ import Testing
                 TranslatorChoice.allCases.map { PageTranslationModelSet(detector: detector, reader: reader, translator: $0) }
             }
         }
-        #expect(sets.count == 4 * 2 * 1)
+        #expect(sets.count == 4 * 3 * 1)
         #expect(Set(sets.map(\.key)).count == sets.count)
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "."))
         #expect(sets.allSatisfy { $0.key.unicodeScalars.allSatisfy(allowed.contains) })
@@ -35,7 +35,7 @@ import Testing
         let on = PageTranslationModelSet(translatesSoundEffects: true)
         #expect(!off.translatesSoundEffects && !off.readsSoundEffects)
         #expect(on.readsSoundEffects)
-        #expect(on.key == "k2xl768.cpt2.jmt1.t1.sfx")
+        #expect(on.key == "highres768.cpt2.jmt1.t1.sfx")
         #expect(on.key != off.key && on != off)
         #expect(on.artifacts == off.artifacts)
         for detector in TextDetectorChoice.allCases where detector.labelsSoundEffects {
@@ -57,22 +57,24 @@ import Testing
         let artifacts = TextDetectorChoice.allCases.map(\.artifact) + TextReaderChoice.allCases.map(\.artifact)
             + TranslatorChoice.allCases.map(\.artifact) + RepaintChoice.allCases.compactMap(\.artifact)
         #expect(Set(artifacts).count == artifacts.count)
-        #expect(artifacts.count == 9)
+        #expect(artifacts.count == 11)
         #expect(RepaintChoice.off.artifact == nil)
     }
 
     /// The raw values are the names in the table of measured figures and in preferences.
     @Test func storedNamesNeverChange() {
-        #expect(TextDetectorChoice.allCases.map(\.rawValue) == ["k2xl", "yolo26s", "v4s", "rtmdet2"])
-        #expect(TextReaderChoice.allCases.map(\.rawValue) == ["cpt2", "narSmall"])
+        #expect(TextDetectorChoice.allCases.map(\.rawValue) == ["highRes", "yolo26s", "v4s", "rtmdet2"])
+        #expect(TextReaderChoice.allCases.map(\.rawValue) == ["cpt2", "narSmall", "hayai"])
         #expect(TranslatorChoice.allCases.map(\.rawValue) == ["jmtFast1"])
-        #expect(RepaintChoice.allCases.map(\.rawValue) == ["off", "lamaManga", "bigLama"])
+        #expect(RepaintChoice.allCases.map(\.rawValue) == ["off", "hayaiNano", "lamaManga", "bigLama"])
     }
 }
 
 @Suite struct ModelArtifactIDTests {
     @Test func catalogNames() {
-        #expect(ModelArtifactID.k2xl.rawValue == "det-k2xl-768")
+        #expect(ModelArtifactID.highRes.rawValue == "det-highres-768")
+        #expect(ModelArtifactID.hayai.rawValue == "ocr-hayai")
+        #expect(ModelArtifactID.hayaiNano.rawValue == "inp-hayai-nano")
         #expect(ModelArtifactID.narSmall.rawValue == "ocr-nar-small")
         #expect(ModelArtifactID.jmtFast1.rawValue == "mt-jmt-fast-1")
         #expect(ModelArtifactID.lamaManga.description == "inp-lama-manga")

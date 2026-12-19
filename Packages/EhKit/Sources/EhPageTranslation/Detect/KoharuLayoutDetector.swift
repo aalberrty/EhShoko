@@ -1,7 +1,7 @@
 import CoreML
 
-/// KoharuLayout RF-DETR-Seg-2XL at a 768 × 768 input, the default detector: the page stretched
-/// to the input with Core Graphics, blocks of text with their classes and masks.
+/// Koharu Layout HighRes (an RF-DETR Seg 2XL) at a 768 × 768 input, the default detector: the
+/// page stretched to the input with Core Graphics, blocks of text with their classes and masks.
 extension NetworkDetector<KoharuLayoutDecoder> {
     static func load(compiledModel url: URL, computeUnits: MLComputeUnits) async throws -> Self {
         let network = try await DetectorNetwork.load(url, computeUnits: computeUnits) { _ in
@@ -11,12 +11,12 @@ extension NetworkDetector<KoharuLayoutDecoder> {
     }
 }
 
-/// The outputs of KoharuLayout RF-DETR-Seg-2XL decoded as rfdetr's post-processor does: the best
-/// 160 (query, class) pairs, then the per-class thresholds of the model's
-/// `inference_config.json`. Classes: 0 text, 1 onomatopoeia, 2 bubble, 3 panel.
+/// The outputs of Koharu Layout HighRes decoded as rfdetr's post-processor does: the best 160
+/// (query, class) pairs, then the per-class thresholds the model's `config.json` recommends.
+/// Classes: 0 text, 1 onomatopoeia, 2 bubble, 3 panel.
 struct KoharuLayoutDecoder: DetectionDecoder {
     static let linesAreBlocks = true
-    static let thresholds: [Float] = [0.25, 0.20, 0.50, 0.50]
+    static let thresholds: [Float] = [0.25, 0.30, 0.50, 0.40]
 
     static func threshold(for label: Int) -> Float {
         label < thresholds.count ? thresholds[label] : 0.5

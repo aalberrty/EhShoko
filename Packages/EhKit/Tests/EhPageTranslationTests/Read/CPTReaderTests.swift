@@ -117,8 +117,8 @@ struct CPTDecoderStateTests {
         let int32 = try MLMultiArray(shape: [1], dataType: .int32)
         int32[0] = 417
         let float = try Tensors.make([1], values: [96])
-        #expect(try CPTReader.nextToken(int32) == 417)
-        #expect(try CPTReader.nextToken(float) == 96)
+        #expect(try DecoderArrays.token(int32) == 417)
+        #expect(try DecoderArrays.token(float) == 96)
     }
 }
 

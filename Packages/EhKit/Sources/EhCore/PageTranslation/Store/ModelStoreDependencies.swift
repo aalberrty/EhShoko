@@ -95,9 +95,6 @@ extension ModelStoreEnvironment {
                 compile: unimplemented("ModelCompiler.compile", placeholder: URL(fileURLWithPath: "/dev/null")),
                 prepare: unimplemented("ModelCompiler.prepare")
             ),
-            builder: ModelBuilder(
-                build: unimplemented("ModelBuilder.build", placeholder: URL(fileURLWithPath: "/dev/null"))
-            ),
             tokens: .inMemory(),
             publicStore: nil,
             freeSpace: { _ in .max }

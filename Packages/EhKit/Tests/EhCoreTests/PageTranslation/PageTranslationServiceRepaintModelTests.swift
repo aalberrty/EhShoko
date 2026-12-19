@@ -16,7 +16,7 @@ import Testing
     }
 
     @Test func textTheDetectorFindsOutsideABalloonStartsTheLoadWhileThePageIsStillRead() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano) {
             $0.pagesWithNotes = [1]
         }
         // The page stays in its drawing, which has asked for nothing.
@@ -34,7 +34,7 @@ import Testing
     }
 
     @Test func aStoredPageWithTextOutsideABalloonStartsTheLoadWhenItsDrawingBegins() async throws {
-        let world = try await TranslationWorld(setup: TranslationWorld.setup(repaint: .lamaManga))
+        let world = try await TranslationWorld(setup: TranslationWorld.setup(repaint: .hayaiNano))
         await world.writer.add(TranslationWorld.storedPage(1, note: true))
         let service = world.service()
         let session = await service.open()
@@ -49,7 +49,7 @@ import Testing
     }
 
     @Test func aStoredPageWhoseTextIsAllInBalloonsLoadsNothingAhead() async throws {
-        let world = try await TranslationWorld(setup: TranslationWorld.setup(repaint: .lamaManga))
+        let world = try await TranslationWorld(setup: TranslationWorld.setup(repaint: .hayaiNano))
         await world.writer.add(TranslationWorld.storedPage(1))
         let service = world.service()
         let session = await service.open()
@@ -71,7 +71,7 @@ import Testing
     }
 
     @Test func onlyWhatThePageOnScreenWaitsForRunsAtAHighPriorityAndNoRepaintingDoes() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano) {
             $0.pagesWithNotes = [1]
         }
 
@@ -90,7 +90,7 @@ import Testing
     /// What is drawn before the notes are painted over comes while the page is still being
     /// translated, without a file; the page's file follows.
     @Test func theBalloonsOfAPageAreShownWhileItsNotesArePaintedOver() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano) {
             $0.pagesWithNotes = [1]
             $0.drawingAsksForTheRepaintModel = true
         }
@@ -111,7 +111,7 @@ import Testing
     /// The repaint model is the first thing to go on a memory warning; it comes back with the
     /// block that needs it, not ahead of it, until the reader moves.
     @Test func afterAMemoryWarningNothingIsLoadedAheadUntilTheReaderMoves() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano) {
             $0.pagesWithNotes = [5, 6]
         }
         world.textGates.hold(5)
@@ -133,7 +133,7 @@ import Testing
 
     /// A page that was being read when the reader closed must not bring the model back.
     @Test func aLoadAskedForByWorkFromBeforeTheModelsWereLetGoIsDropped() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga)
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano)
         try await service.translate(session, page: 1)
         let token = await service.modelToken
 

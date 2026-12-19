@@ -12,7 +12,7 @@ public enum ModelRole: String, Codable, Sendable, Hashable, CaseIterable {
     case repaint
 }
 
-/// One model with the files it needs, as the model catalog names it (`det-k2xl-768`, …).
+/// One model with the files it needs, as the model catalog names it (`det-highres-768`, …).
 ///
 /// A struct rather than an enum, so that the generated catalog and a stored list of installed
 /// files can name an artifact this build does not know without failing to decode.
@@ -46,16 +46,18 @@ public struct ModelArtifactID: RawRepresentable, Codable, Sendable, Hashable, Co
 
 extension ModelArtifactID {
     // Detectors
-    public static let k2xl = ModelArtifactID("det-k2xl-768")
+    public static let highRes = ModelArtifactID("det-highres-768")
     public static let yolo26s = ModelArtifactID("det-yolo26s")
     public static let v4s = ModelArtifactID("det-v4s")
     public static let rtmdet2 = ModelArtifactID("det-rtmdet2")
     // Readers
     public static let cpt2 = ModelArtifactID("ocr-cpt2")
     public static let narSmall = ModelArtifactID("ocr-nar-small")
+    public static let hayai = ModelArtifactID("ocr-hayai")
     // Translators
     public static let jmtFast1 = ModelArtifactID("mt-jmt-fast-1")
     // Repaint
+    public static let hayaiNano = ModelArtifactID("inp-hayai-nano")
     public static let lamaManga = ModelArtifactID("inp-lama-manga")
     public static let bigLama = ModelArtifactID("inp-big-lama")
 }

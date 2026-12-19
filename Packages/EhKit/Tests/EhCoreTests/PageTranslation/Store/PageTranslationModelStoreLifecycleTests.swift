@@ -121,14 +121,14 @@ import Testing
     /// Models copied in from a Mac are checked and adopted with no download.
     @Test func filesCopiedInAreAdopted() async throws {
         let harness = StoreHarness(privateStore: false)
-        try harness.copyIn(.k2xl)
+        try harness.copyIn(.highRes)
         let store = harness.store
 
         await store.refresh()
         await store.waitUntilIdle()
 
-        #expect(store.state(of: .k2xl) == .installed)
-        #expect(harness.compiler.compiled == ["K2XL.mlpackage"])
+        #expect(store.state(of: .highRes) == .installed)
+        #expect(harness.compiler.compiled == ["HighRes.mlpackage"])
         #expect(harness.transport.requests.isEmpty)
         #expect(store.uncheckedCopies.isEmpty)
         // A second look changes nothing and compiles nothing.
@@ -138,7 +138,7 @@ import Testing
     }
 
     /// A copy that cannot be checked is refused, for every artifact.
-    @Test(arguments: [ModelArtifactID.k2xl, .v4s, StoreSamples.singleFile])
+    @Test(arguments: [ModelArtifactID.highRes, .v4s, StoreSamples.singleFile])
     func aCopyThatDoesNotMatchIsNotUsed(id: ModelArtifactID) async throws {
         let harness = StoreHarness()
         let path = StoreSamples.contents[id]![0].path
@@ -185,7 +185,7 @@ import Testing
         #expect(store.installedFiles(of: .cpt2) == nil)
         #expect(harness.files(in: .cpt2).isEmpty)
         #expect(store.installedBytes == before - (4096 + 1500 + 700 + 400 + 120))
-        #expect(store.state(of: .k2xl) == .installed)
+        #expect(store.state(of: .highRes) == .installed)
         #expect(store.requiredModelsState == .missing(bytes: StoreSamples.artifact(.cpt2).downloadSize))
     }
 
@@ -212,7 +212,7 @@ import Testing
     @Test func aDownloadWithoutANetworkWaitsAndSaysSo() async throws {
         let harness = StoreHarness()
         harness.publishDefaultSet()
-        harness.transport.hang(harness.address(of: "K2XL.mlpackage/Manifest.json", in: .k2xl))
+        harness.transport.hang(harness.address(of: "HighRes.mlpackage/Manifest.json", in: .highRes))
         let store = await harness.loadedStore()
         #expect(store.isConnected)
 

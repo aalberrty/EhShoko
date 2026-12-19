@@ -70,7 +70,7 @@ import Testing
     // MARK: Memory
 
     @Test func aMemoryWarningLetsTheRepaintModelGoAndKeepsOnlyThePagesOnScreen() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano) {
             $0.drawingAsksForTheRepaintModel = true
         }
         world.textGates.hold(6)
@@ -103,17 +103,17 @@ import Testing
     }
 
     @Test func aPageWithoutTextOnArtworkNeverLoadsTheRepaintModel() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga)
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano)
 
         await service.show(session, onScreen: [1], ahead: [2])
         try await eventually("both pages to be translated") { session.events.isTranslated(1) && session.events.isTranslated(2) }
 
         #expect(world.value(\.inpainterLoads) == 0)
-        #expect(world.patchFile(of: 1).path.contains("lamamanga"))
+        #expect(world.patchFile(of: 1).path.contains("hayainano"))
     }
 
     @Test func aPageWhoseRepaintFailedIsNotKeptAsTheRepaintModelsDrawing() async throws {
-        let (world, service, session) = try await TranslationWorld.opened(repaint: .lamaManga) {
+        let (world, service, session) = try await TranslationWorld.opened(repaint: .hayaiNano) {
             $0.failedRepaints = 1
         }
 
@@ -122,7 +122,7 @@ import Testing
 
         // Shown now, from a file that says it was filled; the next time it is drawn again.
         guard case let .translated(overlay) = session.events.status(of: 1) else { return }
-        #expect(overlay.variant == "k2xl768.cpt2.jmt1.t1.fill.r1")
+        #expect(overlay.variant == "highres768.cpt2.jmt1.t1.fill.r1")
         #expect(FileManager.default.fileExists(atPath: overlay.patchFile.path))
         #expect(!world.hasPatchFile(of: 1))
         #expect(session.events.report(of: 1)?.failedRepaints == 1)
@@ -158,7 +158,7 @@ import Testing
         await service.perform(.unload([.bigLama]))
         if case .ready = await service.pipelineState {} else { Issue.record("the models were let go for nothing") }
 
-        await service.perform(.unload([.k2xl]))
+        await service.perform(.unload([.highRes]))
         if case .unloaded = await service.pipelineState {} else { Issue.record("a model about to be deleted is still loaded") }
 
         // Still installed after all: the next page loads them again.

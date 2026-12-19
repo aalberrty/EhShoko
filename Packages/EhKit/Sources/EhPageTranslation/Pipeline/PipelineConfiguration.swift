@@ -21,11 +21,14 @@ public struct PipelineConfiguration: Sendable, Equatable {
         case cpt2(encoder: URL, decoder: URL, vocabulary: URL)
         /// The compiled model and `nar_vocabulary_6817.json`.
         case narSmall(model: URL, vocabulary: URL)
+        /// The compiled model, `hayai-pos.f32` and `hayai-vocab.txt`.
+        case hayai(model: URL, positions: URL, vocabulary: URL)
 
         public var choice: TextReaderChoice {
             switch self {
             case .cpt2: .cpt2
             case .narSmall: .narSmall
+            case .hayai: .hayai
             }
         }
     }
@@ -64,7 +67,7 @@ extension PagePipeline {
     /// page on screen waits for all three.
     ///
     /// The first load of a Core ML model builds its program for the Neural Engine and takes
-    /// seconds (9.4, 6.7 and about 9 on the phone); later loads take tenths of a second. The
+    /// seconds (8.7, 6.7 and about 9 on the phone); later loads take tenths of a second. The
     /// Core ML translator returns once its shortest input length and its decoder are loaded
     /// and loads the longer lengths behind.
     ///
@@ -95,6 +98,10 @@ extension PagePipeline {
                 )
             case let .narSmall(model, vocabulary):
                 try await NARReader.load(compiledModel: model, vocabulary: vocabulary, computeUnits: readerUnits)
+            case let .hayai(model, positions, vocabulary):
+                try await HayaiReader.load(
+                    compiledModel: model, positions: positions, vocabulary: vocabulary, computeUnits: readerUnits
+                )
             }
         }
         async let translator = timed { [loader] in

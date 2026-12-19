@@ -74,7 +74,7 @@ public enum TextDetectors {
     /// but ogkalu v4-s, which runs no operation there and fails to load with `.all`.
     public static func preferredComputeUnits(for choice: TextDetectorChoice) -> MLComputeUnits {
         switch choice {
-        case .k2xl, .yolo26s, .rtmdet2: .cpuAndNeuralEngine
+        case .highRes, .yolo26s, .rtmdet2: .cpuAndNeuralEngine
         case .v4s: .cpuOnly
         }
     }
@@ -85,7 +85,7 @@ public enum TextDetectors {
     ) async throws -> any TextDetector {
         let units = computeUnits ?? preferredComputeUnits(for: choice)
         switch choice {
-        case .k2xl: return try await NetworkDetector<KoharuLayoutDecoder>.load(compiledModel: url, computeUnits: units)
+        case .highRes: return try await NetworkDetector<KoharuLayoutDecoder>.load(compiledModel: url, computeUnits: units)
         case .yolo26s: return try await NetworkDetector<KoharuYOLODecoder>.load(compiledModel: url, computeUnits: units)
         case .v4s: return try await NetworkDetector<OgkaluDecoder>.load(compiledModel: url, computeUnits: units)
         case .rtmdet2: return try await NetworkDetector<RTMDetDecoder>.load(compiledModel: url, computeUnits: units)

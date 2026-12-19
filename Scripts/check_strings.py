@@ -78,7 +78,6 @@ def skipped_position(found):
 # say "this device" (本机) where the others name it, so the device's name is the last argument.
 # An argument that no specifier reads is ignored when it is a last one, as in printf.
 MAY_LEAVE_OUT_LAST = {
-    "settings.translation.built", "settings.translation.built.confirm",
     "reader.translate.unavailable", "settings.translation.status.unavailable",
     "settings.translation.status.checking", "settings.translation.status.waiting_heat",
 }

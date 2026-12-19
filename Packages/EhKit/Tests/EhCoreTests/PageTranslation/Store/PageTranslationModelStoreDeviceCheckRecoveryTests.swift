@@ -101,7 +101,7 @@ import Testing
         await store.waitUntilIdle()
         await waitUntil("the run started") { stub.isHoldingLateRun }
 
-        let deleting = Task { await store.delete([.k2xl]) }
+        let deleting = Task { await store.delete([.highRes]) }
         await waitUntil("the mark is gone") { !harness.hasCheckStart }
         #expect(stub.isHoldingLateRun)
 
@@ -187,7 +187,7 @@ import Testing
     @Test func aResultsModelsAreReadFromItsKey() {
         let record = PageTranslationDeviceCheckRecord(
             install: DeviceCheckStub.install, modelSetKey: PageTranslationModelStore.deviceCheckKey(.default),
-            repaint: .lamaManga, date: .now, measurement: nil, reference: nil, failures: []
+            repaint: .hayaiNano, date: .now, measurement: nil, reference: nil, failures: []
         )
         #expect(PageTranslationModelStore.artifacts(measuredBy: record) == Set(defaultSet))
         var unknown = record
@@ -236,7 +236,7 @@ import Testing
 
         let start = PageTranslationCheckStart(
             install: DeviceCheckStub.install, modelSetKey: PageTranslationModelStore.deviceCheckKey(.default),
-            repaint: .lamaManga, date: .now
+            repaint: .hayaiNano, date: .now
         )
         try JSONEncoder().encode(start).write(to: harness.layout.deviceCheckStartURL)
         await store.refresh()

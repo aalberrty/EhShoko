@@ -36,7 +36,7 @@ import Testing
         let pipeline = try await PagePipeline.load(configuration, rules: PipelineRules(kindsRead: PipelineRules.textKinds))
         try await pipeline.translator.finishLoading()
         let inpainter = try await LamaInpainter(
-            compiledModel: try await RenderPrivateTests.compiledRepaintModel(folder), computeUnits: .cpuAndGPU
+            compiledModel: try await RenderPrivateTests.compiledDefaultRepaintModel(folder), computeUnits: .cpuAndGPU
         )
         let loaded = clock.now - start
         let warmUp = try await CheckPageRun.run(page, pipeline: pipeline, inpainter: inpainter, maximumEditDistance: Self.maximumEditDistance)
@@ -59,7 +59,7 @@ import Testing
         let loaded = try await PagePipeline.load(configuration, rules: PipelineRules(kindsRead: PipelineRules.textKinds))
         try await loaded.translator.finishLoading()
         let inpainter = try await LamaInpainter(
-            compiledModel: try await RenderPrivateTests.compiledRepaintModel(folder), computeUnits: .cpuAndGPU
+            compiledModel: try await RenderPrivateTests.compiledDefaultRepaintModel(folder), computeUnits: .cpuAndGPU
         )
         for choice in TextDetectorChoice.allCases {
             var pipeline = loaded

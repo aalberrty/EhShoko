@@ -14,8 +14,6 @@ struct PageTranslationLicencesScreen: View {
             ForEach(model.credits) { credit in
                 CreditSection(credit: credit) {
                     Task { await model.showLicence(of: credit.id) }
-                } showBuildNotices: {
-                    Task { await model.showBuildNotices(of: credit.id) }
                 }
             }
             ForEach(model.notices) { notice in
@@ -36,7 +34,6 @@ struct PageTranslationLicencesScreen: View {
 private struct CreditSection: View {
     let credit: PageTranslationModelCredit
     let showLicenceFile: () -> Void
-    let showBuildNotices: () -> Void
 
     @Environment(\.look) private var look
 
@@ -69,25 +66,8 @@ private struct CreditSection: View {
                 Label(Credit.nc, systemImage: "exclamationmark.circle")
                     .foregroundStyle(look.label)
             }
-            if let notice = credit.buildNotice {
-                buildRow(notice)
-            }
         }
         .settingsRow()
-    }
-
-    /// Once the model is installed, it opens the notices of the software it follows from the
-    /// files kept beside the model.
-    @ViewBuilder
-    private func buildRow(_ notice: String) -> some View {
-        let label = L10n.Localizable.Settings.Translation.built(PageTranslationDevice.name)
-        if credit.hasBuildNoticeFiles {
-            Button(action: showBuildNotices) {
-                CreditLine(label: label, value: notice, isLink: true)
-            }
-        } else {
-            CreditLine(label: label, value: notice)
-        }
     }
 
     /// Opens the file that came with the model when it is installed, else the licence's own

@@ -4,9 +4,7 @@ import SwiftUI
 
 /// A card for every choice of the catalog with what was measured for it. A tap applies an
 /// installed model at once; a missing one downloads and applies when it is installed. A choice
-/// this user's sources cannot provide is listed and cannot be chosen. One that is built on
-/// this device is asked about first: what it is built from, how much that is to download, and
-/// what its author says about the file's terms.
+/// this user's sources cannot provide is listed and cannot be chosen.
 struct PageTranslationChoicesScreen: View {
     let model: PageTranslationSettingsModel
     let role: ModelRole
@@ -36,27 +34,6 @@ struct PageTranslationChoicesScreen: View {
         .navigationTitle(role.title)
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: choices)
-        .alert(
-            Text(verbatim: model.builtOffer?.choice.displayName ?? ""),
-            isPresented: isOffering, presenting: model.builtOffer
-        ) { offer in
-            Button(L10n.Localizable.Translation.Download.start(offer.bytes.byteText)) {
-                Task { await model.accept(offer) }
-            }
-            AlertCancelButton(title: L10n.Localizable.JumpPageView.Button.cancel)
-        } message: { offer in
-            Text(verbatim: offer.message)
-        }
-    }
-}
-
-extension PageTranslationChoicesScreen {
-    private var isOffering: Binding<Bool> {
-        Binding {
-            model.builtOffer != nil
-        } set: { isShown in
-            if !isShown { model.builtOffer = nil }
-        }
     }
 }
 

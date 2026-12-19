@@ -36,12 +36,33 @@ import Testing
         #expect(record.passed)
         #expect(record.install == DeviceCheckStub.install)
         #expect(record.modelSetKey == defaultKey)
-        #expect(record.repaint == .lamaManga)
+        #expect(record.repaint == .hayaiNano)
         #expect(record.measurement == .passing)
-        // The iPhone's time for the page with these models.
-        #expect(record.reference != nil)
-        #expect(record.reference == PageTranslationMeasurements.checkPageReference(for: .default, repaint: .lamaManga))
+        // The iPhone's time for the page with these models: none yet for the default set, whose
+        // detector and repaint model wait for the app's sitting, so its speed is not judged.
+        #expect(record.reference == nil)
+        #expect(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .hayaiNano) == nil)
         #expect(!harness.hasCheckStart)
+    }
+
+    /// A set whose every stage was timed on the iPhone is held to the time the phone took.
+    @Test func aMeasuredSetKeepsThePhonesTimeAsItsReference() async throws {
+        let stub = DeviceCheckStub()
+        // Within three times the phone's 0.398 s; the stub's usual 1.5 s is not.
+        stub.runs.set([.measures(.sample(seconds: 0.5)), .measures(.sample(seconds: 0.5))])
+        let harness = try stub.harness()
+        let measured = PageTranslationModelSet(detector: .v4s)
+        try harness.copyIn(.v4s)
+        harness.settings.modelSet = measured
+        harness.settings.repaint = .off
+
+        await harness.store.installAndCheck()
+
+        let record = try storedRecord(harness)
+        #expect(record.passed && record.repaint == .off)
+        #expect(record.modelSetKey == PageTranslationModelStore.deviceCheckKey(measured))
+        let reference = try #require(PageTranslationMeasurements.checkPageReference(for: measured, repaint: .off))
+        #expect(record.reference == reference)
     }
 
     @Test func aFailingCheckSaysWhyAndKeepsTheModels() async throws {
@@ -145,7 +166,7 @@ import Testing
         store.checkDeviceIfDue()
         await store.waitUntilDeviceCheckEnds()
         #expect(store.requiredModelsState == .ready)
-        #expect(stub.inputs.get().map(\.pipeline.modelSet.detector) == [.k2xl, .v4s])
+        #expect(stub.inputs.get().map(\.pipeline.modelSet.detector) == [.highRes, .v4s])
     }
 
     // MARK: Waiting
@@ -237,7 +258,7 @@ import Testing
     }
 
     private func writeStart(install: PageTranslationInstall, in harness: StoreHarness) throws {
-        let start = PageTranslationCheckStart(install: install, modelSetKey: defaultKey, repaint: .lamaManga, date: .now)
+        let start = PageTranslationCheckStart(install: install, modelSetKey: defaultKey, repaint: .hayaiNano, date: .now)
         try FileManager.default.createDirectory(at: harness.root, withIntermediateDirectories: true)
         try JSONEncoder().encode(start).write(to: harness.layout.deviceCheckStartURL)
     }
@@ -286,10 +307,10 @@ import Testing
         await store.waitUntilIdle()
         await waitUntil("the run started") { stub.calls == 1 }
 
-        await store.delete([.k2xl])
+        await store.delete([.highRes])
 
         #expect(store.deviceCheckActivity == nil)
-        #expect(store.state(of: .k2xl) == .missing)
+        #expect(store.state(of: .highRes) == .missing)
         if case .missing = store.requiredModelsState {} else { Issue.record("\(store.requiredModelsState)") }
         #expect(!harness.hasCheckRecord)
         #expect(stub.calls == 1)

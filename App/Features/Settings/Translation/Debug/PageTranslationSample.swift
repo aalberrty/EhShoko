@@ -28,23 +28,19 @@ import Foundation
 /// | `failed` | The same with sources that answer 404: the download stops at once |
 /// | `noSource` | Nothing, and no private source whatever the settings say: no detector can be had. The store and the Translation screen read settings of the sample's own, a copy of the app's with the address blank, so both show no source and an address typed there is the sample's |
 /// | `publicStore` | Nothing, no private source as in `noSource`, and the public store: what someone who builds the app sees first |
-/// | `built` | The public store's set, no private source: KoharuLayout 2XL is a choice that is built on the device, and asks first |
-/// | `builtInstalled` | The same with KoharuLayout 2XL installed as a build leaves it, its notices beside it |
 /// | `chip`, `missed`, `misread`, `untranslated`, `misplaced`, `slow`, `memory`, `interrupted`, `modelsFailed`, `checking`, `waitingHeat`, `waitingLowPower` | The device check's states (`PageTranslationSample+DeviceCheck.swift`) |
 ///
-/// Only `publicStore` and the two built states have the public store; the other states have
-/// none. Nothing is ever built: a download in the sample ends with a checksum that does not
-/// match, before a build would start. The states that download need a private source for the
-/// detector, which is private-only: launch them with
+/// Only `publicStore` has the public store; the other states have none, so the states that
+/// download need a private source: launch them with
 /// `-settings.pageTranslationSourceAddress https://models.example` unless the settings hold one.
 enum PageTranslationSample: String {
     case ready, partial, empty, preparing, paused
-    case downloading, offline, noSpace, failed, noSource, publicStore, built, builtInstalled
+    case downloading, offline, noSpace, failed, noSource, publicStore
     case chip, missed, misread, untranslated, misplaced, slow, memory, interrupted, modelsFailed
     case checking, waitingHeat, waitingLowPower
 
     private var isPublicUser: Bool {
-        self == .publicStore || self == .built || self == .builtInstalled
+        self == .publicStore
     }
 
     static let atLaunch = UserDefaults.standard.string(forKey: "PageTranslationSample").flatMap(Self.init)
@@ -65,8 +61,6 @@ enum PageTranslationSample: String {
                 compile: { $0 },
                 prepare: { _, _ in try await Task.sleep(for: .seconds(atLaunch == .preparing ? 20 : 0)) }
             ),
-            // Nothing is built in the sample, whatever a download gives.
-            builder: ModelBuilder { _ in throw ModelBuildError.unreadableSource("the sample builds nothing") },
             tokens: .inMemory(UserDefaults.standard.string(forKey: "PageTranslationSampleToken")),
             publicStore: state.isPublicUser ? ModelCatalog.publicStoreAddress : nil,
             // Less than any download needs (`spaceNeeded` adds 200 MB to what is left).
@@ -115,24 +109,22 @@ enum PageTranslationSample: String {
     private nonisolated static func write(_ state: Self, catalog: ModelCatalog, root: URL, chosen: ChosenSet) async {
         let files = FileManager()
         try? files.removeItem(at: root)
-        let defaultSet: [ModelArtifactID] = [.k2xl, .cpt2, .jmtFast1, .lamaManga]
-        let publicSet: [ModelArtifactID] = [.v4s, .cpt2, .jmtFast1, .lamaManga]
+        let defaultSet: [ModelArtifactID] = [.highRes, .cpt2, .jmtFast1, .hayaiNano]
         writeDeviceCheck(state, chosen: chosen, root: root)
         let installed: [ModelArtifactID] = switch state {
         case .ready: defaultSet + [.v4s]
-        case .partial, .paused, .downloading, .offline, .noSpace, .failed: [.cpt2, .jmtFast1, .lamaManga]
+        case .partial, .paused, .downloading, .offline, .noSpace, .failed: [.cpt2, .jmtFast1, .hayaiNano]
         case .empty, .noSource, .publicStore: []
         case .preparing: defaultSet
-        case .built: publicSet
-        case .builtInstalled: publicSet + [.k2xl]
         case .chip: []
         case .missed, .misread, .untranslated, .misplaced, .slow, .memory, .interrupted, .modelsFailed, .checking,
              .waitingHeat, .waitingLowPower:
             chosen.artifacts
         }
         switch state {
-        case .paused: writeDownload(of: .k2xl, isPaused: true, catalog: catalog, root: root)
-        case .downloading, .offline, .noSpace, .failed: writeDownload(of: .k2xl, isPaused: false, catalog: catalog, root: root)
+        case .paused: writeDownload(of: .highRes, isPaused: true, catalog: catalog, root: root)
+        case .downloading, .offline, .noSpace, .failed:
+            writeDownload(of: .highRes, isPaused: false, catalog: catalog, root: root)
         default: break
         }
         for id in installed {
@@ -145,22 +137,11 @@ enum PageTranslationSample: String {
                 let text = "The full text of \(artifact.credit.licence), as the file beside the model holds it."
                 files.createFile(atPath: folder.appending(path: "LICENSE").path(percentEncoded: false), contents: Data(text.utf8))
             }
-            var items: [[String: Any]] = [["path": item, "isCompiledModel": true]]
+            let items: [[String: Any]] = [["path": item, "isCompiledModel": true]]
             var record: [String: Any] = [
                 "catalogVersion": catalog.version, "artifact": id.rawValue, "version": artifact.version,
                 "bytes": artifact.downloadSize, "isPrepared": state != .preparing
             ]
-            // As a build leaves it: the notices that came with what it was built by, kept.
-            if state == .builtInstalled, let plan = artifact.build {
-                for notice in plan.notices {
-                    let url = folder.appending(path: notice.path)
-                    try? files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    let text = "The notice \(notice.path), as the file kept beside the built model holds it."
-                    files.createFile(atPath: url.path(percentEncoded: false), contents: Data(text.utf8))
-                    items.append(["path": notice.path, "isCompiledModel": false])
-                }
-                record["builtOnDevice"] = true
-            }
             record["items"] = items
             if let data = try? JSONSerialization.data(withJSONObject: record) {
                 files.createFile(atPath: folder.appending(path: "installed.json").path(percentEncoded: false), contents: data)

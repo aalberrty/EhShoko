@@ -9,7 +9,7 @@ struct GridWindow: Equatable {
 
 /// Turns a network's low-resolution mask output into masks in page-bitmap pixels.
 ///
-/// The networks give a grid of values over their square input (the 2XL's mask logits, YOLO's
+/// The networks give a grid of values over their square input (Koharu Layout's mask logits, YOLO's
 /// prototype products, RTMDet's dynamic-convolution logits). A page pixel is set where the
 /// grid, sampled bilinearly with half-pixel centres at that pixel's centre in the input, passes
 /// the threshold. With the page as the input this is the research's upsampling exactly; for a

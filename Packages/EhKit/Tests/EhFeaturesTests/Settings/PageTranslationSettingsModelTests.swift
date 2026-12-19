@@ -80,19 +80,19 @@ import Testing
         #expect(harness.settings.pageTranslationDetector == .v4s)
         #expect(model.pending.isEmpty)
         #expect(harness.transport.requests.isEmpty)
-        let set: [ModelArtifactID] = [.v4s, .cpt2, .jmtFast1, .lamaManga]
+        let set: [ModelArtifactID] = [.v4s, .cpt2, .jmtFast1, .hayaiNano]
         #expect(model.topAction == .download(bytes: set.reduce(0) { $0 + TranslationSamples.size(of: $1) }))
     }
 
     @Test func aModelChosenWhileTheSetDownloadsJoinsTheDownload() async {
         let harness = TranslationStoreHarness()
-        harness.hold(.k2xl)
+        harness.hold(.highRes)
         harness.hold(.cpt2)
         let model = harness.makeModel()
         await model.load()
         model.performTopAction()
         await eventually("the detector and the reader are being fetched") {
-            harness.isWaiting(.k2xl) && harness.isWaiting(.cpt2)
+            harness.isWaiting(.highRes) && harness.isWaiting(.cpt2)
         }
 
         await model.choose(.detector(.v4s))
@@ -101,8 +101,8 @@ import Testing
         harness.release(.cpt2)
         await eventually("the new set is ready") { model.setState == .ready }
         // The detector it replaced was not kept.
-        #expect(harness.store.state(of: .k2xl) == .missing)
-        #expect(!harness.folderExists(of: .k2xl))
+        #expect(harness.store.state(of: .highRes) == .missing)
+        #expect(!harness.folderExists(of: .highRes))
     }
 
     @Test func choosingTheCurrentModelAgainGivesUpTheOneThatWaited() async throws {
@@ -155,7 +155,7 @@ import Testing
         await model.load()
 
         let cards = model.cards(for: .detector)
-        #expect(cards.map(\.choice) == [.detector(.k2xl), .detector(.yolo26s), .detector(.v4s)])
+        #expect(cards.map(\.choice) == [.detector(.highRes), .detector(.yolo26s), .detector(.v4s)])
         let koharu = cards[0]
         #expect(koharu.availability == .notOffered)
         #expect(!koharu.canBeChosen)
@@ -164,12 +164,12 @@ import Testing
         // is not the reason.
         #expect(cards[2].availability == .notOffered)
         #expect(!cards[2].isPrivateOnly)
-        #expect(koharu.figureGroups.flatMap(\.figures) == PageTranslationMeasurements.figures(for: .k2xl))
+        #expect(koharu.figureGroups.flatMap(\.figures) == PageTranslationMeasurements.figures(for: .highRes))
 
-        await model.choose(.detector(.k2xl))
+        await model.choose(.detector(.highRes))
         await model.choose(.detector(.yolo26s))
 
-        #expect(harness.settings.pageTranslationDetector == .k2xl)
+        #expect(harness.settings.pageTranslationDetector == .highRes)
         #expect(harness.transport.requests.isEmpty)
         // Without any source nothing can be had, and the screen says a source is needed.
         #expect(model.setState == .unavailable)
@@ -200,7 +200,7 @@ import Testing
         #expect(model.cards(for: .reader).map(\.choice) == [.reader(.cpt2), .reader(.narSmall)])
         #expect(model.cards(for: .translator).map(\.choice) == [.translator(.jmtFast1)])
         // Off needs no model, so it is always there.
-        #expect(model.cards(for: .repaint).map(\.choice) == [.repaint(.off), .repaint(.lamaManga)])
+        #expect(model.cards(for: .repaint).map(\.choice) == [.repaint(.off), .repaint(.hayaiNano)])
         #expect(model.cards(for: .repaint).first?.availability == .noDownload)
         for role in ModelRole.allCases {
             let cards = model.cards(for: role)
@@ -259,8 +259,8 @@ import Testing
         try await harness.installDefaultSet()
         let model = harness.makeModel()
         await model.load()
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .k2xl, reader: .cpt2))
-        #expect(model.pair.value == .tally(83, of: 130))
+        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2))
+        #expect(model.pair.value == .tally(88, of: 130))
 
         await model.choose(.detector(.v4s))
 
@@ -280,15 +280,15 @@ import Testing
         model.translatesSoundEffects = true
 
         #expect(harness.settings.pageTranslationTranslatesSoundEffects)
-        #expect(harness.store.resolvedModelSet?.key == "k2xl768.cpt2.jmt1.t1.sfx")
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .k2xl, reader: .cpt2, withSoundEffects: true))
-        #expect(model.pair != PageTranslationMeasurements.linesReadExactly(detector: .k2xl, reader: .cpt2))
+        #expect(harness.store.resolvedModelSet?.key == "highres768.cpt2.jmt1.t1.sfx")
+        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2, withSoundEffects: true))
+        #expect(model.pair != PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2))
         // Nothing to download, nothing pending: it is no model.
         #expect(harness.transport.requests.count == before && model.pending.isEmpty && model.setState == .ready)
 
         model.translatesSoundEffects = false
         #expect(!harness.settings.pageTranslationTranslatesSoundEffects)
-        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .k2xl, reader: .cpt2))
+        #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .highRes, reader: .cpt2))
     }
 
     /// ogkalu v4-s has no sound-effect class: the switch changes nothing, and the screen
@@ -308,7 +308,7 @@ import Testing
         #expect(model.pair == PageTranslationMeasurements.linesReadExactly(detector: .v4s, reader: .cpt2))
         #expect(harness.store.resolvedModelSet?.key == PageTranslationModelSet(detector: .v4s).key)
 
-        await model.choose(.detector(.k2xl))
+        await model.choose(.detector(.highRes))
         #expect(model.soundEffectsCanBeTranslated)
         #expect(harness.store.resolvedModelSet?.readsSoundEffects == true)
     }
@@ -318,7 +318,7 @@ import Testing
         harness.hold(.jmtFast1)
         let model = harness.makeModel()
         await model.load()
-        let total: Int64 = [ModelArtifactID.k2xl, .cpt2, .jmtFast1, .lamaManga]
+        let total: Int64 = [ModelArtifactID.highRes, .cpt2, .jmtFast1, .hayaiNano]
             .reduce(0) { $0 + TranslationSamples.size(of: $1) }
         #expect(model.setState == .missing(bytes: total))
         #expect(model.topAction == .download(bytes: total))

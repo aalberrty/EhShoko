@@ -5,7 +5,7 @@ import Testing
 @testable import EhCore
 
 @Suite struct PageTranslationPatchStoreTests {
-    static let variant = PageTranslationPatchVariant(modelSet: .default, repaint: .lamaManga, renderVersion: 1)
+    static let variant = PageTranslationPatchVariant(modelSet: .default, repaint: .hayaiNano, renderVersion: 1)
     static let otherVariant = PageTranslationPatchVariant(modelSet: .default, repaint: .off, renderVersion: 1)
     /// Files are written in whole blocks, so a file's size on disk is its length.
     static let fileSize = 8_192
@@ -13,9 +13,9 @@ import Testing
     @Test func filesAreKeptByGalleryVariantAndPage() throws {
         let directory = URL(filePath: "/tmp/PageTranslation", directoryHint: .isDirectory)
         let store = PageTranslationPatchStore(directory: directory)
-        #expect(Self.variant.folderName == "k2xl768.cpt2.jmt1.t1.lamamanga.r1")
+        #expect(Self.variant.folderName == "highres768.cpt2.jmt1.t1.hayainano.r1")
         #expect(store.fileURL(gid: "123", pageIndex: 7, variant: Self.variant).path
-            == "/tmp/PageTranslation/123/k2xl768.cpt2.jmt1.t1.lamamanga.r1/7.patch")
+            == "/tmp/PageTranslation/123/highres768.cpt2.jmt1.t1.hayainano.r1/7.patch")
         // A gid that is not digits cannot reach outside the store.
         let odd = store.fileURL(gid: "../x", pageIndex: 1, variant: Self.variant)
         #expect(odd.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path

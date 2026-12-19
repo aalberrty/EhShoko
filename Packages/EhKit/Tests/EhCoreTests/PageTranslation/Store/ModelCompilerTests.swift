@@ -71,14 +71,15 @@ import Testing
         #expect(!ModelCompiler.runsOnceWhenPrepared(.all))
     }
 
-    /// Every artifact the catalog runs on the GPU is a repaint model or a detector; the
-    /// repaint models are the ones with array inputs, which the run on zeros is made for.
+    /// The artifacts the catalog runs on the GPU are the repaint models and Hayai OCR, whose
+    /// inputs are all arrays: the run on zeros is made for them.
     @Test func theCatalogsRepaintModelsAreTheOnesRunOnce() {
         let onGPU = ModelCatalog.generated.artifacts.filter { artifact in
             if case .coreML(let units) = artifact.loading { return ModelCompiler.runsOnceWhenPrepared(units) }
             return false
         }
-        #expect(Set(onGPU.filter { $0.role == .repaint }.map(\.id)) == [.lamaManga, .bigLama])
+        #expect(Set(onGPU.filter { $0.role == .repaint }.map(\.id)) == [.hayaiNano, .lamaManga, .bigLama])
+        #expect(Set(onGPU.map(\.id)) == [.hayaiNano, .lamaManga, .bigLama, .hayai])
     }
 
     /// The folder with the model files that only the development Mac has (the opt-in tier of
@@ -86,15 +87,17 @@ import Testing
     private static let privateFolder = ProcessInfo.processInfo.environment["PAGE_TRANSLATION_PRIVATE"]
         .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
 
-    /// The real repaint model: the inputs made from its description are the ones it takes,
-    /// and preparing it as the store does, the run on zeros included, ends without an error.
+    /// The real repaint models, lama_large_512px and the default Hayai Nano: the inputs made
+    /// from a description are the ones the model takes, and preparing it as the store does,
+    /// the run on zeros included, ends without an error.
     @Test(
         .enabled(if: privateFolder != nil, "Set PAGE_TRANSLATION_PRIVATE to run the opt-in tests"),
-        .timeLimit(.minutes(10))
+        .timeLimit(.minutes(10)),
+        arguments: ["models/render/coreml/LaMa-fp16.mlpackage", "research/mt38/lama/HayaiNano-fp16.mlpackage"]
     )
-    func theRepaintModelTakesTheInputsOfZerosAndIsPrepared() async throws {
+    func theRepaintModelTakesTheInputsOfZerosAndIsPrepared(package: String) async throws {
         let folder = try #require(Self.privateFolder)
-        let compiled = try await MLModel.compileModel(at: folder.appending(path: "models/render/coreml/LaMa-fp16.mlpackage"))
+        let compiled = try await MLModel.compileModel(at: folder.appending(path: package))
         defer { try? FileManager.default.removeItem(at: compiled) }
         let configuration = MLModelConfiguration()
         configuration.computeUnits = .cpuOnly

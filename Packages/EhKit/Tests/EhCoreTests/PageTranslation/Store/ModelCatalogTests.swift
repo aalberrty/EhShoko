@@ -87,32 +87,37 @@ import Testing
         #expect(catalog.artifacts.allSatisfy { $0.files.allSatisfy { !$0.path.hasSuffix(".gguf") } })
     }
 
-    /// The default detector comes first, and the one everyone may have before the last.
-    @Test func detectorsFallBackInTheCatalogsOrder() {
-        let detectors = catalog.artifacts.filter { $0.role == .detector }
-        #expect(detectors.first?.id == TextDetectorChoice.default.artifact)
-        let shareable = detectors.filter { $0.sharing == .publicStore }.map(\.id)
-        #expect(shareable.first == .v4s)
+    /// Each default comes first of its kind, and everyone may have it: a user without a
+    /// private store gets the owner's default set.
+    @Test func theDefaultsComeFirstAndEveryoneMayHaveThem() throws {
+        let defaults = [
+            TextDetectorChoice.default.artifact, TextReaderChoice.default.artifact, TranslatorChoice.default.artifact
+        ] + [RepaintChoice.default.artifact].compactMap { $0 }
+        for id in defaults {
+            let artifact = try #require(catalog.artifact(id))
+            #expect(catalog.artifacts.first { $0.role == artifact.role }?.id == id, "\(id)")
+            #expect(ModelSourceConfiguration().offers(artifact), "\(id)")
+        }
     }
 
-    /// Detector, reader, translator and the repaint model: about 1,175 MB.
+    /// Detector, reader, translator and the repaint model: about 1,077 MB.
     @Test func theDefaultSetIsWhatThePlanSays() {
         let ids = PageTranslationModelSet.default.artifacts + [RepaintChoice.default.artifact].compactMap { $0 }
         let bytes = ids.reduce(Int64(0)) { $0 + (catalog.artifact($1)?.downloadSize ?? 0) }
-        #expect((1_170_000_000...1_180_000_000).contains(bytes), "\(bytes)")
+        #expect((1_072_000_000...1_082_000_000).contains(bytes), "\(bytes)")
     }
 
     /// The models the project converted itself say what was changed. A licence's own
     /// "non-commercial" is kept apart from a card that states no licence at all.
     @Test func theConvertedModelsSayWhatWasChanged() throws {
-        for id in [ModelArtifactID.k2xl, .yolo26s, .v4s, .rtmdet2, .cpt2, .lamaManga, .bigLama] {
+        for id in [ModelArtifactID.highRes, .yolo26s, .v4s, .rtmdet2, .cpt2, .hayai, .hayaiNano, .lamaManga, .bigLama] {
             let credit = try #require(catalog.artifact(id)).credit
             #expect(credit.changes?.contains("Core ML") == true, "\(id)")
         }
         #expect(catalog.artifact(.cpt2)?.credit.nonCommercial == true)
         #expect(catalog.artifact(.jmtFast1)?.credit.nonCommercial == true)
-        #expect(catalog.artifact(.k2xl)?.credit.nonCommercial == false)
-        #expect(catalog.artifact(.k2xl)?.credit.licence.contains("no licence stated") == true)
+        #expect(catalog.artifact(.highRes)?.credit.licence == "Apache-2.0")
+        #expect(catalog.artifact(.hayaiNano)?.credit.licence == "Apache-2.0")
         #expect(catalog.artifact(.v4s)?.credit.licence == "Apache-2.0")
     }
 
@@ -229,40 +234,40 @@ import Testing
         let configuration = ModelSourceConfiguration(privateStore: privateStore, token: "t", publicStore: nil)
         #expect(kinds(.jmtFast1, configuration) == [.publisher, .publisher, .privateStore])
         #expect(kinds(.cpt2, configuration) == [.privateStore])
-        #expect(kinds(.k2xl, configuration) == [.privateStore])
+        #expect(kinds(.highRes, configuration) == [.privateStore])
     }
 
     @Test func everyoneElseOnceThereIsAPublicStore() {
         let configuration = ModelSourceConfiguration(privateStore: nil, token: nil, publicStore: publicStore)
         #expect(kinds(.jmtFast1, configuration) == [.publisher, .publisher])
         #expect(kinds(.cpt2, configuration) == [.publicStore])
-        #expect(kinds(.k2xl, configuration).isEmpty)
+        #expect(kinds(.highRes, configuration).isEmpty)
     }
 
     @Test func someoneWithTheirOwnStoreBesideThePublicOne() {
         let configuration = ModelSourceConfiguration(privateStore: privateStore, token: nil, publicStore: publicStore)
         #expect(kinds(.jmtFast1, configuration) == [.publisher, .publisher, .privateStore])
         #expect(kinds(.cpt2, configuration) == [.privateStore, .publicStore])
-        #expect(kinds(.k2xl, configuration) == [.privateStore])
+        #expect(kinds(.highRes, configuration) == [.privateStore])
     }
 
     @Test func withoutAnyStoreOnlyAuthorsAreAsked() {
         let configuration = ModelSourceConfiguration(privateStore: nil, token: nil, publicStore: nil)
         #expect(kinds(.jmtFast1, configuration) == [.publisher, .publisher])
         #expect(kinds(.cpt2, configuration).isEmpty)
-        #expect(kinds(.k2xl, configuration).isEmpty)
+        #expect(kinds(.highRes, configuration).isEmpty)
         #expect(configuration.offers(StoreSamples.artifact(.jmtFast1)))
         #expect(!configuration.offers(StoreSamples.artifact(.cpt2)))
-        #expect(!configuration.offers(StoreSamples.artifact(.k2xl)))
+        #expect(!configuration.offers(StoreSamples.artifact(.highRes)))
     }
 
     @Test func whatASourceOffersFollowsTheSharingKind() {
         let withPublic = ModelSourceConfiguration(privateStore: nil, token: nil, publicStore: publicStore)
         #expect(withPublic.offers(StoreSamples.artifact(.cpt2)))
-        #expect(!withPublic.offers(StoreSamples.artifact(.k2xl)))
+        #expect(!withPublic.offers(StoreSamples.artifact(.highRes)))
         let withPrivate = ModelSourceConfiguration(privateStore: privateStore, token: nil, publicStore: nil)
         #expect(withPrivate.offers(StoreSamples.artifact(.cpt2)))
-        #expect(withPrivate.offers(StoreSamples.artifact(.k2xl)))
+        #expect(withPrivate.offers(StoreSamples.artifact(.highRes)))
     }
 
     // MARK: Addresses and the token

@@ -35,13 +35,13 @@ nonisolated enum TranslationSamples {
 
     /// Each artifact's files, by path: a model file and, for most, its licence.
     static let contents: [ModelArtifactID: [(path: String, data: Data)]] = [
-        .k2xl: [("model.bin", bytes(700, seed: 1)), ("LICENSE", Data("The detector's licence.".utf8))],
+        .highRes: [("model.bin", bytes(700, seed: 1)), ("LICENSE", Data("The detector's licence.".utf8))],
         .yolo26s: [("model.bin", bytes(600, seed: 2)), ("LICENSE", Data("The second detector's licence.".utf8))],
         .v4s: [("model.bin", bytes(500, seed: 3)), ("LICENSE", Data("Apache License 2.0".utf8))],
         .cpt2: [("model.bin", bytes(900, seed: 4)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
         .jmtFast1: [("model.bin", bytes(800, seed: 5))],
         .narSmall: [("model.bin", bytes(1300, seed: 6)), ("LICENSE", Data("CC BY-NC-SA 4.0".utf8))],
-        .lamaManga: [("model.bin", bytes(400, seed: 7)), ("LICENSE", Data("MIT".utf8))]
+        .hayaiNano: [("model.bin", bytes(400, seed: 7)), ("LICENSE", Data("MIT".utf8))]
     ]
 
     static func files(of id: ModelArtifactID) -> [ModelFile] {
@@ -75,13 +75,13 @@ nonisolated enum TranslationSamples {
 
     /// In the real catalog's order. RTMDet2 and big-lama are not listed.
     static let catalog = ModelCatalog(version: 3, artifacts: [
-        artifact(.k2xl, .detector, .privateOnly, "Detector A"),
+        artifact(.highRes, .detector, .privateOnly, "Detector A"),
         artifact(.yolo26s, .detector, .privateOnly, "Detector B"),
         artifact(.v4s, .detector, .publicStore, "Detector C"),
         artifact(.cpt2, .reader, .publicStore, "Reader", nonCommercial: true),
         artifact(.narSmall, .reader, .publicStore, "Second reader", nonCommercial: true),
         artifact(.jmtFast1, .translator, .fromPublisher, "Translator", nonCommercial: true),
-        artifact(.lamaManga, .repaint, .publicStore, "Repaint")
+        artifact(.hayaiNano, .repaint, .publicStore, "Repaint")
     ])
 
     static func temporaryFolder() -> URL {
@@ -179,12 +179,10 @@ final class TranslationStoreHarness {
     let settings: SettingsStore
     /// The artifacts whose files were put in place.
     private(set) var copied: Set<ModelArtifactID> = []
-    /// The catalog, the public store and the builder; set before the store is first used.
-    /// The samples' catalog, no public store and a builder that builds nothing unless a
-    /// test says otherwise.
+    /// The catalog and the public store; set before the store is first used. The samples'
+    /// catalog and no public store unless a test says otherwise.
     var catalog = TranslationSamples.catalog
     var publicStore: URL?
-    var builder = ModelBuilder { _ in throw ModelBuildError.invalidRecipe("this test builds nothing") }
     /// The device check; none unless a test gives one, so installed models are ready.
     var deviceCheck: PageTranslationDeviceCheckEnvironment?
     /// What compiles a copied-in package; set before the store is first used. The samples
@@ -196,7 +194,6 @@ final class TranslationStoreHarness {
             layout: ModelStoreLayout(root: root),
             transport: transport,
             compiler: compiler,
-            builder: builder,
             tokens: tokens,
             publicStore: publicStore,
             freeSpace: { _ in .max },
@@ -261,7 +258,7 @@ final class TranslationStoreHarness {
 
     /// The default choices' four models installed, with whatever else was copied in.
     func installDefaultSet() async throws {
-        try copyIn([.k2xl, .cpt2, .jmtFast1, .lamaManga])
+        try copyIn([.highRes, .cpt2, .jmtFast1, .hayaiNano])
         await store.refresh()
         await eventually("the models copied in are installed") {
             self.copied.allSatisfy { self.store.state(of: $0) == .installed }

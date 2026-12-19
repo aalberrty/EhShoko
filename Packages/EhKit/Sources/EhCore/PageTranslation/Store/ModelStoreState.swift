@@ -112,8 +112,6 @@ public struct ModelStoreEnvironment: Sendable {
     public var layout: ModelStoreLayout
     public var transport: any ModelTransport
     public var compiler: ModelCompiler
-    /// Builds a package from its author's file, for an artifact the catalog has a plan for.
-    public var builder: ModelBuilder
     public var tokens: ModelSourceTokenStore
     public var publicStore: URL?
     /// The free bytes of the volume that holds a folder.
@@ -137,7 +135,6 @@ public struct ModelStoreEnvironment: Sendable {
         layout: ModelStoreLayout,
         transport: any ModelTransport,
         compiler: ModelCompiler,
-        builder: ModelBuilder = .recipes,
         tokens: ModelSourceTokenStore,
         publicStore: URL? = ModelCatalog.publicStoreAddress,
         freeSpace: @escaping @Sendable (URL) -> Int64,
@@ -152,7 +149,6 @@ public struct ModelStoreEnvironment: Sendable {
         self.layout = layout
         self.transport = transport
         self.compiler = compiler
-        self.builder = builder
         self.tokens = tokens
         self.publicStore = publicStore
         self.freeSpace = freeSpace
@@ -168,9 +164,7 @@ public struct ModelStoreEnvironment: Sendable {
     public static let standardChunkSize: Int64 = 32 << 20
 
     /// The room a download needs: one and a half times what is left to fetch plus 200 MB,
-    /// because during an install a package and its compiled copy exist together. It also
-    /// covers a package built on the device, where what is fetched is the author's file,
-    /// more than twice the package, and the two exist together until the build is checked.
+    /// because during an install a package and its compiled copy exist together.
     public static func spaceNeeded(forDownloading bytes: Int64) -> Int64 {
         bytes + bytes / 2 + 200_000_000
     }

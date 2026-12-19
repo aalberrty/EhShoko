@@ -1427,9 +1427,6 @@ internal enum L10n {
         }
       }
       internal enum Translation {
-        internal static func built(_ p1: Any) -> String {
-          return L10n.tr("Localizable", "settings.translation.built", String(describing: p1), fallback: "Built on this %@ from its author's file")
-        }
         internal static let `default` = L10n.tr("Localizable", "settings.translation.default", fallback: "Default")
         internal static let desc = L10n.tr("Localizable", "settings.translation.desc", fallback: "Japanese to Chinese on this device, models, storage")
         internal static let detector = L10n.tr("Localizable", "settings.translation.detector", fallback: "Find text")
@@ -1465,11 +1462,6 @@ internal enum L10n {
           }
           internal static func phone(_ p1: Any) -> String {
             return L10n.tr("Localizable", "settings.translation.basis.phone", String(describing: p1), fallback: "On %@")
-          }
-        }
-        internal enum Built {
-          internal static func confirm(_ p1: Any, _ p2: Any) -> String {
-            return L10n.tr("Localizable", "settings.translation.built.confirm", String(describing: p1), String(describing: p2), fallback: "This model is built on this %2$@ from its author's file, a %1$@ download. Its author states:")
           }
         }
         internal enum Check {

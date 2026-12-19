@@ -34,7 +34,7 @@ import Testing
         let settings = SettingsStore(storage: .ephemeral())
         settings.pageTranslationPendingDetector = .yolo26s
         settings.pageTranslationPendingRepaint = .bigLama
-        let store = Self.store(settings, installed: [.k2xl, .yolo26s, .cpt2, .jmtFast1, .lamaManga, .bigLama])
+        let store = Self.store(settings, installed: [.highRes, .yolo26s, .cpt2, .jmtFast1, .hayaiNano, .bigLama])
 
         store.applyPendingChoices(in: settings)
 
@@ -47,14 +47,14 @@ import Testing
         let settings = SettingsStore(storage: .ephemeral())
         settings.pageTranslationPendingReader = .narSmall
         settings.pageTranslationPendingDetector = .v4s
-        let store = Self.store(settings, installed: [.k2xl, .cpt2, .jmtFast1])
+        let store = Self.store(settings, installed: [.highRes, .cpt2, .jmtFast1])
         store.states[.narSmall] = .downloading(ModelTransferProgress(completedBytes: 1, totalBytes: 2))
         store.states[.v4s] = .preparing
 
         store.applyPendingChoices(in: settings)
 
         #expect(settings.pageTranslationReader == .cpt2 && settings.pageTranslationPendingReader == .narSmall)
-        #expect(settings.pageTranslationDetector == .k2xl && settings.pageTranslationPendingDetector == .v4s)
+        #expect(settings.pageTranslationDetector == .highRes && settings.pageTranslationPendingDetector == .v4s)
     }
 
     @Test func aChoiceThatCannotBeAppliedIsForgotten() {
@@ -62,14 +62,14 @@ import Testing
         settings.pageTranslationPendingDetector = .rtmdet2       // its download failed
         settings.pageTranslationPendingReader = .cpt2            // the choice already
         settings.pageTranslationPendingRepaint = .off            // needs no model
-        let store = Self.store(settings, installed: [.k2xl, .cpt2, .jmtFast1, .lamaManga])
+        let store = Self.store(settings, installed: [.highRes, .cpt2, .jmtFast1, .hayaiNano])
         store.states[.rtmdet2] = .failed(.unreachable)
 
         store.applyPendingChoices(in: settings)
 
-        #expect(settings.pageTranslationPendingDetector == nil && settings.pageTranslationDetector == .k2xl)
+        #expect(settings.pageTranslationPendingDetector == nil && settings.pageTranslationDetector == .highRes)
         #expect(settings.pageTranslationPendingReader == nil && settings.pageTranslationReader == .cpt2)
         #expect(settings.pageTranslationPendingTranslator == nil && settings.pageTranslationTranslator == .jmtFast1)
-        #expect(settings.pageTranslationPendingRepaint == nil && settings.pageTranslationRepaint == .lamaManga)
+        #expect(settings.pageTranslationPendingRepaint == nil && settings.pageTranslationRepaint == .hayaiNano)
     }
 }
