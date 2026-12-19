@@ -404,12 +404,12 @@ import Testing
     ///
     /// - Koharu Layout HighRes with CPT v2: 103 with every box read, where the research's run
     ///   (PyTorch, every box) read 108 of the same lines; 79 with text boxes only and 88 with
-    ///   the balloon rule, which is what the app does (MT38). With nar-small: NAR_EVERY, NAR_TEXT and 80.
+    ///   the balloon rule, which is what the app does (MT38). With nar-small: 93, 71 and 80.
     ///
     /// Every pair's figure with the switch off and on is in `PageTranslationMeasurements`, which
     /// `everyPairWithTheSwitchOffAndOn` and `everyPairWithHayaiOCR` hold to what this tier scores.
     static let floors = (
-        highResCPT: (everyBox: 103, textOnly: 79), highResNAR: (everyBox: 0, textOnly: 0)
+        highResCPT: (everyBox: 103, textOnly: 79), highResNAR: (everyBox: 93, textOnly: 71)
     )
 }
 
