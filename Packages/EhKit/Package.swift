@@ -26,10 +26,8 @@ let package = Package(
     ],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.0"),
-        .package(url: "https://github.com/tid-kijyun/Kanna", from: "6.1.0"),
         .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.2"),
-        .package(url: "https://github.com/pointfreeco/xctest-dynamic-overlay", from: "1.13.1"),
-        .package(url: "https://github.com/ddddxxx/SwiftyOpenCC", from: "2.0.0-beta")
+        .package(url: "https://github.com/pointfreeco/xctest-dynamic-overlay", from: "1.13.1")
     ],
     targets: [
         // Plain value types shared by every layer. No dependencies, no UI, no localization.
@@ -39,7 +37,7 @@ let package = Package(
         // HTML / JSON responses → EhModels.
         .target(
             name: "EhParser",
-            dependencies: ["EhModels", .product(name: "Kanna", package: "Kanna")]
+            dependencies: ["EhModels"]
         ),
         .testTarget(name: "EhParserTests", dependencies: ["EhParser", "EhTestSupport"]),
 
@@ -65,8 +63,7 @@ let package = Package(
             name: "EhCore",
             dependencies: [
                 "EhModels", "EhParser", "EhNetworking", "EhDatabase", "EhPageTranslation",
-                .product(name: "Dependencies", package: "swift-dependencies"),
-                .product(name: "OpenCC", package: "SwiftyOpenCC")
+                .product(name: "Dependencies", package: "swift-dependencies")
             ]
         ),
         .testTarget(name: "EhCoreTests", dependencies: ["EhCore", "EhTestSupport", issueReportingTestSupport]),

@@ -2,53 +2,25 @@ import EhModels
 import EhNetworking
 import Foundation
 
-/// Resolves the pages of a gallery to image URLs: a few requests at a time, and always the
-/// page nearest to where the reader is first.
-///
-/// A page takes two steps, and each is reported the moment it is done:
-///
-/// 1. its viewer-page link, read from the preview page that lists it. One request serves
-///    every page on that preview page, however many of them are waiting. A link the detail
-///    screen, the previews grid or the slider already read is taken over (`restore`, `adopt`)
-///    and this step is skipped;
-/// 2. its image, read from the viewer page (or, for a gallery that uses the multi-page
-///    viewer, from the `imagedispatch` API once the gallery's keys are known).
-///
-/// **Scheduling.** The reader says which pages it needs (`need`, `release`) and which one it
-/// is on (`setFocus`). At most `limit` requests run. When a slot is free, the needed page
-/// nearest to the focus that is still waiting gets it. While the focus page itself has no
-/// image, one slot is kept for it, and if every slot is busy when the reader lands on such a
-/// page, the request for the farthest page is cancelled to make room: the page being looked
-/// at never waits behind pages that are not. Releasing a page cancels its request. A failure
-/// stays with its page.
-///
-/// It lives on the main actor because the engine's data source reads page states
-/// synchronously there. Everything it does itself is bookkeeping over a few dozen pages;
-/// requests and parsing run inside `EhClient`, off the main actor.
+/// Resolves gallery page indices to image URLs with focus-first scheduling, bounded concurrency,
+/// preview-page coalescing, and MPV API support.
 final class ReaderPageResolver {
     nonisolated enum Event: Sendable, Equatable {
-        /// A page has an image, for the first time or a different one after a refetch.
         case resolved(PageImage)
         case failed(page: Int, error: AppError)
-        /// A page's state changed without a new image: it is waiting again, or it shows the
-        /// image it already had again.
         case updated(page: Int)
     }
 
     nonisolated enum Status: Equatable {
         case unresolved
         case resolved
-        /// Has an image that is being replaced with one from another image server.
         case refetching
-        /// `waitingFor` is the shared request that failed, if that is why the page failed.
         case failed(AppError, waitingFor: Job?)
     }
 
     nonisolated enum Job: Hashable {
-        /// The links on one preview page.
         case links(previewPage: Int)
         case mpvKeys
-        /// The image of one page.
         case page(Int)
     }
 
@@ -64,14 +36,11 @@ final class ReaderPageResolver {
     }
 
     let pageCount: Int
-    /// Called on the main actor, after the state it describes is in place.
     var onEvent: ((Event) -> Void)?
 
     let gid: String
     let galleryURL: URL?
     let client: EhClient
-    /// Fetches a preview page. The reader passes its `ReaderPreviewLoader`, which the slider
-    /// reads preview pages through as well, so a page both want is requested once.
     let fetchPreviewPage: @MainActor (Int) async throws -> PreviewPage
     private let limit: Int
 
@@ -80,22 +49,17 @@ final class ReaderPageResolver {
     var images: [Int: PageImage] = [:]
     var statuses: [Int: Status] = [:]
 
-    /// Set when a preview page links to the multi-page viewer; the keys come from this URL.
     var mpvURL: URL?
-    /// Memory only: the keys belong to the session.
     var mpvKeys: MPVKeys?
     var skipServerIdentifiers: [Int: String] = [:]
 
     private var needed: Set<Int> = []
-    /// Pages resolved without being asked for (pages 1 to 3 of an MPV gallery, as soon as it
-    /// has the keys). They come after every needed page.
     var eager: [Int] = []
     private var focus = 1
     private(set) var running: [Job: Running] = [:]
     private var lastJobID = 0
     private var isPumpScheduled = false
 
-    /// - Parameter previewPage: How a preview page is fetched; the client's request by default.
     init(
         gallery: Gallery, client: EhClient, previewConfig: PreviewConfig? = nil,
         maximumConcurrentRequests: Int = 4,
@@ -118,35 +82,26 @@ final class ReaderPageResolver {
 
     func state(of page: Int) -> ReaderPageState {
         switch status(of: page) {
-        case .resolved:
-            images[page].map { .image($0.imageURL) } ?? .pending
-        case .failed:
-            .failed
-        case .unresolved, .refetching:
-            .pending
+        case .resolved: images[page].map { .image($0.imageURL) } ?? .pending
+        case .failed: .failed
+        case .unresolved, .refetching: .pending
         }
     }
 
-    func image(of page: Int) -> PageImage? {
-        images[page]
-    }
+    func image(of page: Int) -> PageImage? { images[page] }
 
     func failure(of page: Int) -> AppError? {
         if case .failed(let error, _) = status(of: page) { error } else { nil }
     }
 
-    func status(of page: Int) -> Status {
-        statuses[page] ?? .unresolved
-    }
+    func status(of page: Int) -> Status { statuses[page] ?? .unresolved }
 
-    // MARK: Start-up
+    // MARK: Start-up & demand
 
-    /// Takes over what an earlier session stored. Call it before any page is needed.
     func restore(previewConfig: PreviewConfig?, links: [Int: URL], images: [Int: PageImage]) {
         paging = PreviewPaging(config: previewConfig)
         for (page, link) in links where isValid(page) {
             if EhURL.isMPVURL(link) {
-                // Not a viewer page. It does say where the keys are, which saves a request.
                 mpvURL = mpvURL ?? link
             } else {
                 self.links[page] = link
@@ -158,16 +113,11 @@ final class ReaderPageResolver {
         }
     }
 
-    // MARK: Demand
-
-    /// These pages are on screen or about to be.
     func need(_ pages: [Int]) {
         needed.formUnion(pages.filter(isValid))
         schedulePump()
     }
 
-    /// These pages moved out of reach. Their requests are cancelled, except a refetch the
-    /// user asked for, which is short and finishes.
     func release(_ pages: [Int]) {
         for page in pages where needed.remove(page) != nil {
             if status(of: page) != .refetching, !eager.contains(page) {
@@ -178,7 +128,6 @@ final class ReaderPageResolver {
         schedulePump()
     }
 
-    /// The page the reader is on. Needed pages are resolved in order of distance from it.
     func setFocus(_ page: Int) {
         guard page != focus else { return }
         focus = page
@@ -187,16 +136,12 @@ final class ReaderPageResolver {
 
     // MARK: Commands
 
-    /// Tries a failed page again: through another image server when it had an image (its
-    /// refetch failed), from the start otherwise.
     func retry(_ page: Int) {
         guard isValid(page), case .failed = status(of: page) else { return }
         statuses[page] = images[page] == nil ? .unresolved : .refetching
         requestNow(page)
     }
 
-    /// Asks for the page's image through another image server ("Reload", and the retry of an
-    /// image that failed to load). A page without an image is simply resolved.
     func refetch(_ page: Int) {
         guard isValid(page) else { return }
         switch status(of: page) {
@@ -210,10 +155,6 @@ final class ReaderPageResolver {
         }
     }
 
-    /// Forgets the page's image and resolves it afresh from its viewer page, without asking
-    /// for another server. For an image URL that has expired, not one whose server is broken.
-    /// The failure of a prefetched image can be reported after its page has left the reader's
-    /// reach; such a page is resolved when it is needed again, not now.
     func resolveAgain(_ page: Int) {
         guard isValid(page) else { return }
         cancel(.page(page))
@@ -222,8 +163,6 @@ final class ReaderPageResolver {
         requestNow(page)
     }
 
-    /// "Retry all failed images": every failed page goes back to idle. One that has an
-    /// image shows it again; the others resolve when they are needed.
     func retryAllFailed() {
         for (page, status) in statuses {
             guard case .failed = status else { continue }
@@ -233,8 +172,6 @@ final class ReaderPageResolver {
         schedulePump()
     }
 
-    /// "Reload all images": forgets every link, image and key. Needed pages stay
-    /// needed and resolve again. Sends no events; the caller reloads the reader as a whole.
     func reset() {
         cancelAll()
         links = [:]
@@ -247,7 +184,6 @@ final class ReaderPageResolver {
         schedulePump()
     }
 
-    /// Stops every request, for when the reader closes.
     func stop() {
         cancelAll()
         needed = []
@@ -256,60 +192,49 @@ final class ReaderPageResolver {
 
     // MARK: Scheduling
 
-    private func isValid(_ page: Int) -> Bool {
-        page >= 1 && page <= pageCount
-    }
+    private func isValid(_ page: Int) -> Bool { page >= 1 && page <= pageCount }
 
-    /// The page's status changed and it wants a request. It gets one if the reader needs the
-    /// page, which is what makes it a candidate; a page outside the reader's reach waits until
-    /// it is needed. Adding it to `needed` here would keep it there for good, since only the
-    /// reader takes pages out and it has already taken this one out.
     private func requestNow(_ page: Int) {
         onEvent?(.updated(page: page))
         schedulePump()
     }
 
-    /// Runs the queue on the next turn of the main actor, so a burst of calls (the engine
-    /// reports released pages, needed pages and the new current page one after the other) is
-    /// seen as a whole before anything starts.
     func schedulePump() {
         guard !isPumpScheduled else { return }
         isPumpScheduled = true
-        Task { [weak self] in self?.pump() }
+        Task { [weak self] in
+            guard let self, self.isPumpScheduled else { return }
+            self.pump()
+        }
     }
 
     private func pump() {
         isPumpScheduled = false
         let focusJob = needed.contains(focus) ? nextJob(for: focus) : nil
         if let focusJob, running[focusJob] == nil {
-            if running.count >= limit {
-                preempt()
-            }
-            if running.count < limit {
-                start(focusJob)
-            }
+            if running.count >= limit { preempt() }
+            if running.count < limit { start(focusJob) }
         }
-        // While the focus page has no image, one slot is its own.
         let slotsForOthers = focusJob == nil ? limit : limit - 1
+        var nonFocusRunning = running.count - (focusJob.flatMap { running[$0] } != nil ? 1 : 0)
+        guard nonFocusRunning < slotsForOthers else { return }
         for page in candidates() where page != focus {
             guard let job = nextJob(for: page), running[job] == nil else { continue }
-            guard running.keys.count(where: { $0 != focusJob }) < slotsForOthers else { return }
             start(job)
+            nonFocusRunning += 1
+            if nonFocusRunning >= slotsForOthers { return }
         }
     }
 
-    /// Pages that may be worked on, most urgent first.
     private func candidates() -> [Int] {
         let focus = focus
         let ordered = needed.sorted { lhs, rhs in
             let left = abs(lhs - focus), right = abs(rhs - focus)
-            // At the same distance the page ahead comes first.
             return left == right ? lhs > rhs : left < right
         }
         return ordered + eager.filter { !needed.contains($0) }
     }
 
-    /// The request a page is waiting for, or `nil` when it needs none.
     private func nextJob(for page: Int) -> Job? {
         switch status(of: page) {
         case .resolved, .failed:
@@ -322,7 +247,6 @@ final class ReaderPageResolver {
         }
     }
 
-    /// The pages whose next step is `job`.
     func pages(waitingFor job: Job) -> [Int] {
         candidates().filter { nextJob(for: $0) == job }
     }
@@ -344,26 +268,19 @@ final class ReaderPageResolver {
     }
 
     private func finish(_ job: Job, id: Int, result: Result<Output, any Error>) {
-        // A cancelled or replaced request is no longer registered; its result is dropped.
         guard running[job]?.id == id else { return }
         running[job] = nil
         handle(result, of: job)
-        schedulePump()
+        pump()
     }
 
-    private func cancel(_ job: Job) {
-        running.removeValue(forKey: job)?.task.cancel()
-    }
+    private func cancel(_ job: Job) { running.removeValue(forKey: job)?.task.cancel() }
 
     private func cancelAll() {
-        for entry in running.values {
-            entry.task.cancel()
-        }
+        for entry in running.values { entry.task.cancel() }
         running = [:]
     }
 
-    /// Frees a slot for the focus page by cancelling the request for the page farthest from
-    /// it. That page stays unresolved and gets its turn again later.
     private func preempt() {
         let focus = focus
         let pages = running.keys.compactMap { job -> Int? in
@@ -374,12 +291,170 @@ final class ReaderPageResolver {
         cancel(.page(farthest))
     }
 
-    /// A preview page or the keys are only fetched while a page is waiting for them.
     private func cancelUnwantedSharedJobs() {
-        let wanted = Set(candidates().compactMap(nextJob(for:)))
-        for job in Array(running.keys) where !wanted.contains(job) {
+        var sharedJobs: [Job] = []
+        for job in running.keys {
             if case .page = job { continue }
+            sharedJobs.append(job)
+        }
+        guard !sharedJobs.isEmpty else { return }
+        var wanted = Set<Job>()
+        for page in needed {
+            if let job = nextJob(for: page) { wanted.insert(job) }
+        }
+        for page in eager {
+            if let job = nextJob(for: page) { wanted.insert(job) }
+        }
+        for job in sharedJobs where !wanted.contains(job) {
             cancel(job)
+        }
+    }
+}
+
+// MARK: - Requests & results
+
+extension ReaderPageResolver {
+    typealias Work = @Sendable () async throws -> Output
+
+    func work(for job: Job) -> Work {
+        let client = client
+        switch job {
+        case .links(let previewPage):
+            let fetchPreviewPage = fetchPreviewPage
+            return { .previewPage(try await fetchPreviewPage(previewPage)) }
+        case .mpvKeys:
+            let mpvURL = mpvURL
+            return {
+                guard let mpvURL else { throw AppError.notFound }
+                return .mpvKeys(try await client.mpvKeys(mpvURL: mpvURL))
+            }
+        case .page(let page):
+            return imageWork(for: page)
+        }
+    }
+
+    private func imageWork(for page: Int) -> Work {
+        let client = client
+        let isRefetch = status(of: page) == .refetching
+        if let keys = mpvKeys {
+            guard let imageKey = keys.imageKeys[page] else { return { throw AppError.notFound } }
+            let gid = gid
+            let mpvURL = mpvURL
+            let identifier = isRefetch ? skipServerIdentifiers[page] : nil
+            return {
+                let result = try await client.mpvPageImage(
+                    gid: gid, index: page, mpvKey: keys.mpvKey, imageKey: imageKey, mpvURL: mpvURL,
+                    skipServerIdentifier: identifier
+                )
+                return .image(result.image, skipServerIdentifier: result.skipServerIdentifier)
+            }
+        }
+        guard let link = links[page] else { return { throw AppError.notFound } }
+        if isRefetch, let storedImageURL = images[page]?.imageURL {
+            return {
+                let image = try await client.refetchPageImage(
+                    index: page, pageLink: link, storedImageURL: storedImageURL
+                )
+                return .image(image, skipServerIdentifier: nil)
+            }
+        }
+        return { .image(try await client.pageImage(pageLink: link, index: page), skipServerIdentifier: nil) }
+    }
+
+    func handle(_ result: Result<Output, any Error>, of job: Job) {
+        switch result {
+        case .success(.previewPage(let listed)):
+            if case .links(let previewPage) = job {
+                previewPageDidLoad(listed, previewPage: previewPage)
+            }
+        case .success(.mpvKeys(let keys)):
+            mpvKeysDidLoad(keys)
+        case .success(.image(let image, let identifier)):
+            imageDidLoad(image, skipServerIdentifier: identifier)
+        case .failure(let error):
+            if let error = error as? AppError { fail(job, with: error) }
+        }
+    }
+
+    func adopt(_ listed: PreviewPage, previewPage: Int) {
+        take(listed, previewPage: previewPage)
+        schedulePump()
+    }
+
+    @discardableResult
+    private func take(_ listed: PreviewPage, previewPage: Int) -> Bool? {
+        let job = Job.links(previewPage: previewPage)
+        let found = listed.pageURLs
+        // Fast-path skips sorting all 40 keys on standard non-MPV preview pages.
+        if found.values.contains(where: EhURL.isMPVURL),
+           let mpvLink = found.keys.sorted().lazy.compactMap({ found[$0] }).first(where: { EhURL.isMPVURL($0) }) {
+            mpvURL = mpvLink
+            recoverPages(failedBy: job)
+            return nil
+        }
+        let learned = paging.learn(listed: listed.indices, onPreviewPage: previewPage, pageCount: pageCount)
+        links.merge(found) { _, new in new }
+        recoverPages(failedBy: job)
+        return learned
+    }
+
+    private func previewPageDidLoad(_ listed: PreviewPage, previewPage: Int) {
+        let job = Job.links(previewPage: previewPage)
+        let waiting = pages(waitingFor: job)
+        guard let learned = take(listed, previewPage: previewPage) else { return }
+        for page in waiting where links[page] == nil {
+            if !learned || paging.previewPage(for: page) == previewPage {
+                setFailed(page, .notFound, waitingFor: job)
+            }
+        }
+    }
+
+    private func mpvKeysDidLoad(_ keys: MPVKeys) {
+        guard keys.imageKeys.count == pageCount else {
+            fail(.mpvKeys, with: .notFound)
+            return
+        }
+        mpvKeys = keys
+        eager = Array(1...min(3, max(pageCount, 1)))
+        recoverPages(failedBy: .mpvKeys)
+    }
+
+    private func imageDidLoad(_ image: PageImage, skipServerIdentifier: String?) {
+        var image = image
+        if image.originalImageURL == nil {
+            image.originalImageURL = images[image.index]?.originalImageURL
+        }
+        images[image.index] = image
+        statuses[image.index] = .resolved
+        if let skipServerIdentifier {
+            skipServerIdentifiers[image.index] = skipServerIdentifier
+        }
+        eager.removeAll { $0 == image.index }
+        onEvent?(.resolved(image))
+    }
+
+    private func fail(_ job: Job, with error: AppError) {
+        switch job {
+        case .page(let page):
+            eager.removeAll { $0 == page }
+            setFailed(page, error, waitingFor: nil)
+        case .links, .mpvKeys:
+            for page in pages(waitingFor: job) {
+                setFailed(page, error, waitingFor: job)
+            }
+        }
+    }
+
+    private func setFailed(_ page: Int, _ error: AppError, waitingFor job: Job?) {
+        statuses[page] = .failed(error, waitingFor: job)
+        onEvent?(.failed(page: page, error: error))
+    }
+
+    private func recoverPages(failedBy job: Job) {
+        for (page, status) in statuses {
+            guard case .failed(_, let failedJob) = status, failedJob == job else { continue }
+            statuses[page] = images[page] == nil ? .unresolved : .refetching
+            onEvent?(.updated(page: page))
         }
     }
 }

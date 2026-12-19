@@ -1,7 +1,6 @@
 import EhParser
 import EhTestSupport
 import Foundation
-import Kanna
 
 /// Parses a fixture under `Fixtures/Parser/`, e.g. `"List/FrontPageMinimalList.html"`.
 func parserFixture(_ path: String) throws -> HTMLDocument {

@@ -5,36 +5,21 @@ import EhNetworking
 import Foundation
 import Observation
 
-/// Opens gallery links from outside the app: `ehshoko://` URLs (the share extension rewrites
-/// shared links to that scheme) and links found on the clipboard.
-///
-/// A link is resolved to its gallery, from the history when it was opened before, otherwise from
-/// the site behind a loading HUD, and the gallery is presented in the shell's gallery sheet. A
-/// link to an image page also opens the reader at that page; a link to a comment opens the
-/// comments (see `GalleryLinkTarget`).
+/// Resolves incoming gallery links (`ehshoko://`, share extension, clipboard) and presents them.
 @Observable
 public final class DeepLinkModel {
-    /// The HUD shown while a link is resolved.
     public enum Progress: Equatable, Sendable {
         case loading
-        /// Resolving failed. The HUD dismisses itself and sets `progress` back to `nil`.
         case failed
     }
 
-    /// One link to handle. A new request cancels the one in progress.
     public struct Request: Equatable, Sendable {
         let id: Int
         let url: URL
     }
 
     public var progress: Progress?
-    /// The link waiting to be handled. The shell runs `handleRequest()` in `.task(id:)` on it, so
-    /// a newer link cancels the previous one and links that arrive during launch wait until the
-    /// tabs exist.
     public private(set) var request: Request?
-
-    /// Set once the database is installed. Until then requests wait: resolving a link reads
-    /// the history.
     @ObservationIgnored var isAcceptingLinks = false
 
     private let router: AppRouter
@@ -52,7 +37,6 @@ public final class DeepLinkModel {
         self.router = router
     }
 
-    /// Queues `url`; links the app cannot open are ignored when handled.
     public func open(_ url: URL) {
         requestCount += 1
         request = Request(id: requestCount, url: url)
@@ -66,8 +50,6 @@ public final class DeepLinkModel {
         }
     }
 
-    /// When "Detects links from clipboard" is on and the pasteboard changed since the last
-    /// check, opens the link on it. The same contents are therefore offered only once.
     func checkClipboard() {
         guard settings.detectsLinksFromClipboard else { return }
         let changeCount = clipboard.changeCount()
@@ -84,7 +66,6 @@ public final class DeepLinkModel {
         let url = LinkRedirection(settings: settings).redirect(link)
         async let found = resolve(url, gid: gid)
         if router.presentedGallery != nil {
-            // Let the current sheet finish dismissing before presenting the next one.
             router.dismissPresentedGallery()
             do {
                 try await clock.sleep(for: .seconds(1))
@@ -113,7 +94,6 @@ public final class DeepLinkModel {
         router.present(gallery, target: target)
     }
 
-    /// The gallery from the history, or else from the site with the loading HUD.
     private func resolve(_ url: URL, gid: String) async -> Gallery? {
         if let stored = try? await database.gallery(gid: gid) {
             return LinkRedirection(settings: settings).redirect(stored)
@@ -134,4 +114,29 @@ public final class DeepLinkModel {
     }
 
     nonisolated static let logCategory = "DeepLink"
+}
+
+/// Applies "Redirects links to the selected host" for in-app gallery links.
+nonisolated struct LinkRedirection: Sendable {
+    let host: GalleryHost?
+
+    init(host: GalleryHost?) {
+        self.host = host
+    }
+
+    @MainActor init(settings: SettingsStore) {
+        host = settings.redirectsLinksToSelectedHost ? settings.galleryHost : nil
+    }
+
+    func redirect(_ url: URL) -> URL {
+        guard let host, let linkHost = EhURL.galleryHost(of: url), linkHost != host else { return url }
+        return EhURL.replacingHost(of: url, with: host) ?? url
+    }
+
+    func redirect(_ gallery: Gallery) -> Gallery {
+        guard let galleryURL = gallery.galleryURL else { return gallery }
+        let redirected = redirect(galleryURL)
+        guard redirected != galleryURL else { return gallery }
+        return gallery.moved(to: redirected)
+    }
 }

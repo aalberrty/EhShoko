@@ -6,7 +6,7 @@ import Testing
 struct DocumentTests {
     @Test func parsesUTF8() throws {
         let doc = try Parser.htmlDocument(data: Data("<p id='x'>héllo</p>".utf8))
-        #expect(doc.at_xpath("//p [@id='x']")?.text == "héllo")
+        #expect(doc.firstElementText(named: "p", id: "x") == "héllo")
     }
 
     @Test func invalidUTF8NeedsRecovery() throws {
@@ -16,7 +16,7 @@ struct DocumentTests {
 
         #expect(throws: AppError.parseFailed) { try Parser.htmlDocument(data: data) }
         let doc = try Parser.htmlDocument(data: data, recoversInvalidUTF8: true)
-        #expect(doc.at_xpath("//p [@id='x']")?.text == "ok \u{FFFD}\u{FFFD} end")
+        #expect(doc.firstElementText(named: "p", id: "x") == "ok \u{FFFD}\u{FFFD} end")
     }
 
     @Test func rippingStopsAtNUL() {

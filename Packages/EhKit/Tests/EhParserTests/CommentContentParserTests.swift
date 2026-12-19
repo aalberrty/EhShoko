@@ -5,8 +5,7 @@ import Testing
 
 struct CommentContentParserTests {
     private func contents(_ body: String) throws -> [CommentContent] {
-        let doc = try html(#"<div class="c6" id="comment_1">\#(body)</div>"#)
-        return Parser.parseCommentContent(node: try #require(doc.at_xpath("//div [@class='c6']")))
+        Parser.parseCommentContent(html: body)
     }
 
     private func summary(_ contents: [CommentContent]) -> [String] {

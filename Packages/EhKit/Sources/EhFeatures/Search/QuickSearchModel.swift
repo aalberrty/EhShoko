@@ -5,7 +5,7 @@ import EhModels
 import Foundation
 import Observation
 
-/// The Quick Search sheet: saved keywords that can be added, edited, deleted and reordered.
+/// Quick Search sheet managing saved keywords: add, edit, delete and reorder.
 @Observable
 public final class QuickSearchModel {
     public private(set) var words: [QuickSearchWord] = []
@@ -27,16 +27,11 @@ public final class QuickSearchModel {
                 isLoading = false
             }
         } catch {
-            // Only a broken database fails an observation; show what we have.
             isLoading = false
         }
     }
 
-    public func toggleEditing() {
-        isEditing.toggle()
-    }
-
-    // MARK: Form
+    public func toggleEditing() { isEditing.toggle() }
 
     public func startAdding() {
         draft = .empty
@@ -48,12 +43,10 @@ public final class QuickSearchModel {
         editor = .editWord(word.id)
     }
 
-    /// A word with empty content would search for nothing.
     public var canSaveDraft: Bool {
         !draft.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Closes the form. Does nothing while the content is empty.
     public func saveDraft() async {
         guard canSaveDraft, let editor else { return }
         let word = QuickSearchWord(
@@ -74,8 +67,6 @@ public final class QuickSearchModel {
         self.editor = nil
     }
 
-    // MARK: Deleting and moving
-
     public func requestDeletion(of word: QuickSearchWord) {
         pendingDeletion = word
     }
@@ -86,7 +77,6 @@ public final class QuickSearchModel {
         await delete(ids: [word.id])
     }
 
-    /// Deletion from the list's edit mode, which does not confirm.
     public func delete(atOffsets offsets: IndexSet) async {
         await delete(ids: offsets.compactMap { words.indices.contains($0) ? words[$0].id : nil })
     }
@@ -96,8 +86,6 @@ public final class QuickSearchModel {
         try? await database.reorderQuickSearchWords(words.map(\.id))
     }
 
-    /// `List.onMove` semantics (SwiftUI's `move(fromOffsets:toOffset:)`, unavailable here):
-    /// `destination` is an offset in the list before the move.
     nonisolated static func moving<Element>(
         _ elements: [Element], fromOffsets source: IndexSet, toOffset destination: Int
     ) -> [Element] {
@@ -109,9 +97,7 @@ public final class QuickSearchModel {
     }
 
     private func delete(ids: [UUID]) async {
-        // The list updates at once; the observation then confirms it.
         words.removeAll { ids.contains($0.id) }
-        // The system delete affordance removes one row at a time, so this is a single write.
         for id in ids {
             try? await database.deleteQuickSearchWord(id: id)
         }

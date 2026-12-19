@@ -1,80 +1,83 @@
 import CoreGraphics
 import EhModels
 
-/// The main colours of a gallery cover, for the cover glow and Home's cards.
-///
-/// `colors[0]` is the cover's most common colour; the rest differ from it and from each other,
-/// most common first. A cover with fewer distinct colours is filled up with darker shades of
-/// the ones it has, so there are always ``CoverPaletteExtractor/colorCount`` colours.
+/// Dominant and distinct accent colours of a gallery cover (`CoverPaletteExtractor.colorCount` entries).
 public struct CoverPalette: Hashable, Sendable {
     public let colors: [RGBColor]
 }
 
-/// Finds a cover's palette in a small thumbnail of it. Pure CPU work: call it off the main actor.
+/// Extracts a cover palette from a thumbnail off the main actor.
 public enum CoverPaletteExtractor {
-    /// How many colours a palette has.
     public static let colorCount = 5
-    /// The thumbnail the app decodes for extraction: enough pixels to find the main colours.
     public static let samplePixelSize = CGSize(width: 24, height: 33)
 
-    /// The palette of `image`, drawn at no more than twice ``samplePixelSize``.
     public static func palette(of image: CGImage) -> CoverPalette? {
         rgbaPixels(of: image).flatMap(palette(fromRGBA:))
     }
 
-    /// The palette of 8-bit RGBA pixels. Colours are counted in a coarse 4-bit histogram; the
-    /// most common bucket comes first, then the next most common buckets that are far enough
-    /// from those already picked. Mostly transparent pixels are skipped. `nil` when no pixel is
-    /// opaque enough.
     public static func palette(fromRGBA pixels: [UInt8]) -> CoverPalette? {
         let ranked = rankedColors(fromRGBA: pixels)
         guard let dominant = ranked.first else { return nil }
-
         var picked = [dominant]
-        // Unit-cube distances: 0.3 separates clearly different hues, 0.15 still a visible shade.
-        for threshold in [0.3, 0.15] where picked.count < colorCount {
+        for thresholdSq in [0.09, 0.0225] where picked.count < colorCount {
             for color in ranked where picked.count < colorCount {
-                if picked.allSatisfy({ distance($0, color) > threshold }) {
+                if picked.allSatisfy({ let delta = $0 - color; return (delta * delta).sum() > thresholdSq }) {
                     picked.append(color)
                 }
             }
         }
-        // Too few distinct colours: add darker shades, accents first, so the glow keeps depth.
         var sources = picked.count > 1 ? Array(picked.dropFirst()) : picked
         var next = 0
         while picked.count < colorCount {
             let shade = sources[next] * 0.72
             picked.append(shade)
-            // Once every source has a shade, the next round darkens the shades.
             sources[next] = shade
             next = (next + 1) % sources.count
         }
         return CoverPalette(colors: picked.map { RGBColor(red: $0.x, green: $0.y, blue: $0.z) })
     }
 
-    /// The mean colour of each occupied histogram bucket, most common first. Ties keep bucket
-    /// order, so the result does not depend on hashing.
     private static func rankedColors(fromRGBA pixels: [UInt8]) -> [SIMD3<Double>] {
-        var counts = [Int](repeating: 0, count: 4096)
-        var sums = [SIMD3<Double>](repeating: .zero, count: 4096)
-        for offset in stride(from: 0, to: pixels.count - 3, by: 4) where pixels[offset + 3] > 127 {
-            let red = Int(pixels[offset]), green = Int(pixels[offset + 1]), blue = Int(pixels[offset + 2])
-            let bucket = (red >> 4) << 8 | (green >> 4) << 4 | blue >> 4
-            counts[bucket] += 1
-            sums[bucket] += SIMD3(Double(red), Double(green), Double(blue)) / 255
+        guard pixels.count >= 4 else { return [] }
+        // 8 KB bucket->slot map + dense per-occupied-bucket counts & RGB sums (~12-16 KB vs 160 KB).
+        var slots = [UInt16](repeating: 0, count: 4096)
+        var touched = [UInt16]()
+        var counts = [UInt32]()
+        var rgbSums = [UInt32]()
+        var offset = 0
+        while offset < pixels.count - 3 {
+            if pixels[offset + 3] > 127 {
+                let red = Int(pixels[offset]), green = Int(pixels[offset + 1]), blue = Int(pixels[offset + 2])
+                let bucket = (red >> 4) << 8 | (green >> 4) << 4 | (blue >> 4)
+                let slot: Int
+                if slots[bucket] == 0 {
+                    slot = touched.count
+                    slots[bucket] = UInt16(slot + 1)
+                    touched.append(UInt16(bucket))
+                    counts.append(0)
+                    rgbSums.append(contentsOf: [0, 0, 0])
+                } else {
+                    slot = Int(slots[bucket] - 1)
+                }
+                counts[slot] &+= 1
+                let base = slot * 3
+                rgbSums[base] &+= UInt32(red)
+                rgbSums[base + 1] &+= UInt32(green)
+                rgbSums[base + 2] &+= UInt32(blue)
+            }
+            offset += 4
         }
-        return counts.indices
-            .filter { counts[$0] > 0 }
-            .sorted { counts[$0] != counts[$1] ? counts[$0] > counts[$1] : $0 < $1 }
-            .map { sums[$0] / Double(counts[$0]) }
+        return (0..<touched.count)
+            .sorted { counts[$0] != counts[$1] ? counts[$0] > counts[$1] : touched[$0] < touched[$1] }
+            .map { slot in
+                let inv = 1.0 / (Double(counts[slot]) * 255.0)
+                let base = slot * 3
+                return SIMD3(
+                    Double(rgbSums[base]) * inv, Double(rgbSums[base + 1]) * inv, Double(rgbSums[base + 2]) * inv
+                )
+            }
     }
 
-    private static func distance(_ lhs: SIMD3<Double>, _ rhs: SIMD3<Double>) -> Double {
-        let delta = lhs - rhs
-        return (delta * delta).sum().squareRoot()
-    }
-
-    /// `image` redrawn as 8-bit sRGB RGBA, no larger than twice the sample size.
     static func rgbaPixels(of image: CGImage) -> [UInt8]? {
         let width = min(image.width, Int(samplePixelSize.width) * 2)
         let height = min(image.height, Int(samplePixelSize.height) * 2)
@@ -83,8 +86,7 @@ public enum CoverPaletteExtractor {
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
                 data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                bytesPerRow: width * 4, space: colorSpace,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                bytesPerRow: width * 4, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ) else { return false }
             context.interpolationQuality = .low
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))

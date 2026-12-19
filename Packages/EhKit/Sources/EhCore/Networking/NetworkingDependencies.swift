@@ -2,50 +2,21 @@ import Dependencies
 import EhModels
 import EhNetworking
 import Foundation
+import Synchronization
 
-// MARK: Live pieces
-
-/// The app's one network stack: a single `URLSessionTransport` on the shared cookie jar, so
-/// the client, the cookie store and the domain-fronting switch all act on the same sessions.
+/// Shared live network stack on the system cookie jar.
 enum LiveNetwork {
     static let transport = URLSessionTransport(cookieStorage: .shared)
-
-    /// The site in use, read on every call so a switch applies to the next request.
     static let hostProvider = GalleryHostProvider(defaults: .standard)
-
-    /// Where the live client reports ExHentai's refusals, so the site can go back to E-Hentai.
     static let exhentaiRefusals = ExhentaiRefusals()
 }
 
-// MARK: Cookie store
-
 extension CookieStore: DependencyKey {
-    /// The system cookie jar, which `URLSessionTransport` and web views also use.
     public static let liveValue = CookieStore(storage: .shared)
-
-    /// A jar of its own that never persists anything: on Apple platforms a plain
-    /// `HTTPCookieStorage()` is not the shared jar and silently drops what it is given, so
-    /// tests cannot read or change the user's real cookies, and tests cannot leak cookies into
-    /// each other through this value. A test that needs working cookies installs
-    /// `CookieStore(storage: InMemoryCookieStorage())` from `EhTestSupport`.
-    public static var testValue: CookieStore {
-        CookieStore(storage: HTTPCookieStorage())
-    }
+    public static var testValue: CookieStore { CookieStore(storage: HTTPCookieStorage()) }
 }
-
-extension DependencyValues {
-    public var cookieStore: CookieStore {
-        get { self[CookieStore.self] }
-        set { self[CookieStore.self] = newValue }
-    }
-}
-
-// MARK: Client
 
 extension EhClient: DependencyKey {
-    /// Built once from the shared transport (with retries) and `CookieStore.liveValue`. It
-    /// does not read `\.cookieStore` because a live value is cached on first use, and an
-    /// override active at that moment would stick to the client for good.
     public static let liveValue = EhClient(
         transport: HeadStartTransport(RetryingTransport(LiveNetwork.transport)),
         cookies: .liveValue,
@@ -55,22 +26,11 @@ extension EhClient: DependencyKey {
             LiveNetwork.exhentaiRefusals.report(failure)
         }
     )
-
-    /// Fails the test for any request, so a test that forgets to install a client with a
-    /// `StubTransport` can never reach the network.
     public static var testValue: EhClient {
         EhClient(transport: UnimplementedTransport(), cookies: .testValue, host: { .ehentai })
     }
 }
 
-extension DependencyValues {
-    public var ehClient: EhClient {
-        get { self[EhClient.self] }
-        set { self[EhClient.self] = newValue }
-    }
-}
-
-/// Reports an issue and fails every request.
 struct UnimplementedTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> HTTPResponse {
         reportIssue(
@@ -78,5 +38,65 @@ struct UnimplementedTransport: HTTPTransport {
                 + "Install an EhClient with a StubTransport."
         )
         throw URLError(.unsupportedURL)
+    }
+}
+
+public struct DomainFrontingClient: Sendable {
+    public var isEnabled: @Sendable () -> Bool
+    public var setEnabled: @Sendable (Bool) -> Void
+
+    public init(isEnabled: @escaping @Sendable () -> Bool, setEnabled: @escaping @Sendable (Bool) -> Void) {
+        self.isEnabled = isEnabled
+        self.setEnabled = setEnabled
+    }
+
+    public static func transport(_ transport: URLSessionTransport) -> DomainFrontingClient {
+        DomainFrontingClient(
+            isEnabled: { transport.isDomainFrontingEnabled },
+            setEnabled: { transport.isDomainFrontingEnabled = $0 }
+        )
+    }
+}
+
+extension DomainFrontingClient: DependencyKey {
+    public static let liveValue = DomainFrontingClient.transport(LiveNetwork.transport)
+    public static let testValue = DomainFrontingClient(
+        isEnabled: unimplemented("DomainFrontingClient.isEnabled", placeholder: false),
+        setEnabled: unimplemented("DomainFrontingClient.setEnabled")
+    )
+}
+
+/// Relays ExHentai access refusals from any request to the account session listener.
+public final class ExhentaiRefusals: Sendable {
+    private let listener = Mutex<(@Sendable () -> Void)?>(nil)
+    public init() {}
+    public func listen(_ body: @escaping @Sendable () -> Void) { listener.withLock { $0 = body } }
+    public func report(_ failure: EhClientFailure) {
+        guard failure.isExhentaiRefusal else { return }
+        listener.withLock { $0 }?()
+    }
+}
+
+extension ExhentaiRefusals: DependencyKey {
+    public static let liveValue = LiveNetwork.exhentaiRefusals
+    public static var testValue: ExhentaiRefusals { ExhentaiRefusals() }
+}
+
+extension DependencyValues {
+    public var cookieStore: CookieStore {
+        get { self[CookieStore.self] }
+        set { self[CookieStore.self] = newValue }
+    }
+    public var ehClient: EhClient {
+        get { self[EhClient.self] }
+        set { self[EhClient.self] = newValue }
+    }
+    public var domainFronting: DomainFrontingClient {
+        get { self[DomainFrontingClient.self] }
+        set { self[DomainFrontingClient.self] = newValue }
+    }
+    public var exhentaiRefusals: ExhentaiRefusals {
+        get { self[ExhentaiRefusals.self] }
+        set { self[ExhentaiRefusals.self] = newValue }
     }
 }

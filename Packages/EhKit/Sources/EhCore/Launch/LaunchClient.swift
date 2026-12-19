@@ -1,41 +1,30 @@
 import Dependencies
 import EhDatabase
+import EhModels
 import EhNetworking
 import Foundation
 
-/// The launch work that touches disk, as replaceable steps. `AppModel` decides the order.
+/// Disk-touching launch steps, orchestrated by `AppModel`.
 public struct LaunchClient: Sendable {
-    /// Cookie housekeeping. Runs off the main actor.
     public var prepareCookies: @Sendable () async -> Void
-    /// Opens, creating or migrating it if needed, the app database.
     public var openDatabase: @Sendable () async throws -> AppDatabase
-    /// Deletes the database files so the next open starts empty ("Drop the database").
     public var dropDatabase: @Sendable () async throws -> Void
-    /// Makes the database available to everything that reads `\.database`.
     public var installDatabase: @Sendable (AppDatabase) -> Void
-    /// Deletes the stored page URLs of galleries not opened within `pageLifetime`; the site's
-    /// image URLs expire.
     public var expirePages: @Sendable (AppDatabase) async throws -> Void
-    /// Deletes the files of the translators the app no longer offers.
     public var removeRetiredModels: @Sendable () async -> Void
 
-    /// Page URLs are kept for a week after a gallery was last opened.
     public static let pageLifetime: TimeInterval = 7 * 24 * 60 * 60
 }
 
 extension LaunchClient: DependencyKey {
     public static let liveValue = LaunchClient(
-        prepareCookies: {
-            @Dependency(\.cookieStore) var cookies
-            await CookieHousekeeping.run(cookies)
-        },
+        prepareCookies: { @Dependency(\.cookieStore) var cookies; await CookieHousekeeping.run(cookies) },
         openDatabase: { try await AppDatabase.open(at: LiveDatabase.defaultURL) },
         dropDatabase: { try await DatabaseFiles.delete(at: LiveDatabase.defaultURL) },
         installDatabase: { LiveDatabase.install($0) },
         expirePages: { try await $0.deleteExpiredPages(notOpenedWithin: pageLifetime) },
         removeRetiredModels: { await ModelStoreLayout.applicationSupport.removeRetiredArtifacts() }
     )
-
     public static let testValue = LaunchClient(
         prepareCookies: unimplemented("LaunchClient.prepareCookies"),
         openDatabase: unimplemented("LaunchClient.openDatabase"),
@@ -46,19 +35,7 @@ extension LaunchClient: DependencyKey {
     )
 }
 
-extension DependencyValues {
-    public var launchClient: LaunchClient {
-        get { self[LaunchClient.self] }
-        set { self[LaunchClient.self] = newValue }
-    }
-}
-
-/// Cookie fixes applied on every launch.
 enum CookieHousekeeping {
-    /// Filling the other host comes before syncing the ExHentai cookies, so credentials copied
-    /// from e-hentai.org reach s.exhentai.org in the same launch instead of the next one. The
-    /// forum's copy of the login comes last, so that the launch's account upkeep can ask
-    /// ExHentai for `igneous` through the forum.
     @concurrent
     static func run(_ cookies: CookieStore) async {
         cookies.removeYay()
@@ -69,9 +46,7 @@ enum CookieHousekeeping {
     }
 }
 
-/// The SQLite files of a database.
 enum DatabaseFiles {
-    /// Deletes the database and its `-wal` and `-shm` files. Files already gone are ignored.
     @concurrent
     static func delete(at url: URL) async throws {
         for suffix in ["", "-wal", "-shm"] {
@@ -81,5 +56,64 @@ enum DatabaseFiles {
                 continue
             }
         }
+    }
+}
+
+public struct ClipboardChangeCountStore: Sendable {
+    public var load: @Sendable () -> Int?
+    public var save: @Sendable (Int) -> Void
+
+    static let key = "clipboardChangeCount"
+
+    public static func inMemory(_ initial: Int? = nil) -> ClipboardChangeCountStore {
+        let value = LockIsolated(initial)
+        return ClipboardChangeCountStore(load: { value.value }, save: { value.setValue($0) })
+    }
+}
+
+extension ClipboardChangeCountStore: DependencyKey {
+    public static let liveValue = ClipboardChangeCountStore(
+        load: { UserDefaults.standard.object(forKey: key) as? Int },
+        save: { UserDefaults.standard.set($0, forKey: key) }
+    )
+    public static var testValue: ClipboardChangeCountStore { .inMemory() }
+}
+
+extension TagTranslationRemote {
+    public static func client(_ client: EhClient) -> TagTranslationRemote {
+        TagTranslationRemote(
+            latestReleaseDate: { language, storedDate in
+                do {
+                    return try await client.tagTranslationReleaseDate(language: language, after: storedDate)
+                } catch AppError.noUpdates {
+                    return storedDate
+                }
+            },
+            downloadDatabase: { language in try await client.tagTranslations(language: language) }
+        )
+    }
+}
+
+extension TagTranslationRemote: DependencyKey {
+    public static let liveValue = TagTranslationRemote(
+        latestReleaseDate: { language, storedDate in
+            @Dependency(\.ehClient) var client
+            return try await TagTranslationRemote.client(client).latestReleaseDate(language, storedDate)
+        },
+        downloadDatabase: { language in
+            @Dependency(\.ehClient) var client
+            return try await TagTranslationRemote.client(client).downloadDatabase(language)
+        }
+    )
+}
+
+extension DependencyValues {
+    public var launchClient: LaunchClient {
+        get { self[LaunchClient.self] }
+        set { self[LaunchClient.self] = newValue }
+    }
+    public var clipboardChangeCountStore: ClipboardChangeCountStore {
+        get { self[ClipboardChangeCountStore.self] }
+        set { self[ClipboardChangeCountStore.self] = newValue }
     }
 }
