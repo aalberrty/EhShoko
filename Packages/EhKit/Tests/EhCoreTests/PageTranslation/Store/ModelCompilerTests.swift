@@ -87,15 +87,17 @@ import Testing
     private static let privateFolder = ProcessInfo.processInfo.environment["PAGE_TRANSLATION_PRIVATE"]
         .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
 
-    /// The real repaint model: the inputs made from its description are the ones it takes,
-    /// and preparing it as the store does, the run on zeros included, ends without an error.
+    /// The real repaint models, lama_large_512px and the default Hayai Nano: the inputs made
+    /// from a description are the ones the model takes, and preparing it as the store does,
+    /// the run on zeros included, ends without an error.
     @Test(
         .enabled(if: privateFolder != nil, "Set PAGE_TRANSLATION_PRIVATE to run the opt-in tests"),
-        .timeLimit(.minutes(10))
+        .timeLimit(.minutes(10)),
+        arguments: ["models/render/coreml/LaMa-fp16.mlpackage", "research/mt38/lama/HayaiNano-fp16.mlpackage"]
     )
-    func theRepaintModelTakesTheInputsOfZerosAndIsPrepared() async throws {
+    func theRepaintModelTakesTheInputsOfZerosAndIsPrepared(package: String) async throws {
         let folder = try #require(Self.privateFolder)
-        let compiled = try await MLModel.compileModel(at: folder.appending(path: "models/render/coreml/LaMa-fp16.mlpackage"))
+        let compiled = try await MLModel.compileModel(at: folder.appending(path: package))
         defer { try? FileManager.default.removeItem(at: compiled) }
         let configuration = MLModelConfiguration()
         configuration.computeUnits = .cpuOnly
