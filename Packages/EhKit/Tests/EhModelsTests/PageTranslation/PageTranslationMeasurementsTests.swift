@@ -145,12 +145,10 @@ import Testing
             if case let .seconds(seconds) = PageTranslationMeasurements.checkPageTime(stage).value { return seconds }
             return nil
         }
-        let reference = PageTranslationMeasurements.checkPageReference(for: set, repaint: .default)
-        if measured.count == stages.count {
-            #expect(reference == measured.reduce(0, +))
-        } else {
-            #expect(reference == nil)
-        }
+        #expect(measured.count == stages.count)
+        #expect(PageTranslationMeasurements.checkPageReference(for: set, repaint: .default) == measured.reduce(0, +))
+        let unmeasured = PageTranslationModelSet(detector: .yolo26s)
+        #expect(PageTranslationMeasurements.checkPageReference(for: unmeasured, repaint: .default) == nil)
     }
 
     /// The A12X iPad's own figures, which the reason for turning its chip down shows.

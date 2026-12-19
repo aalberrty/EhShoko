@@ -38,10 +38,10 @@ import Testing
         #expect(record.modelSetKey == defaultKey)
         #expect(record.repaint == .hayaiNano)
         #expect(record.measurement == .passing)
-        // The iPhone's time for the page with these models: none yet for the default set, whose
-        // detector and repaint model wait for the app's sitting, so its speed is not judged.
-        #expect(record.reference == nil)
-        #expect(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .hayaiNano) == nil)
+        // The iPhone's time for the page with these models: the default set's every stage was
+        // timed on the phone, so the stub's 1.5 s is judged against three times their sum.
+        let reference = try #require(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .hayaiNano))
+        #expect(record.reference == reference)
         #expect(!harness.hasCheckStart)
     }
 
