@@ -152,6 +152,9 @@ import Testing
     /// Other models are checked of their own; the switch for sound effects is not part of it.
     @Test func otherModelsAreCheckedOfTheirOwn() async throws {
         let stub = DeviceCheckStub()
+        // Within three times the phone's time for each set (0.797 and 0.449 s); 1.5 s is not
+        // for ogkalu v4-s with Hayai Nano.
+        stub.runs.set([.measures(.sample(seconds: 0.5)), .measures(.sample(seconds: 0.5))])
         let harness = try stub.harness()
         try harness.copyIn(.v4s)
         let store = harness.store
