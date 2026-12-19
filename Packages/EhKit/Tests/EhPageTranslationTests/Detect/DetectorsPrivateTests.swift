@@ -198,10 +198,11 @@ extension NetworkDetector: RunnableDetector {}
     // The floors are what this code measured (the runs are deterministic on this Mac). The fp32
     // rates equal the research's Swift code on its own inputs; the fp16 rates are above the phone's
     // (YOLO26s 98%, v4-s 98.9% and 95.3%, RTMDet2 91.2%). HighRes's fp16 on the research's
-    // inputs is MT38's 473 of 486.
+    // inputs is MT38's 473 of 486; on pages resized here by Core Graphics 424 of 486 (the 2XL's
+    // were 469 of 579).
 
     @Test func koharuLayoutHighRes() async throws {
-        try await Self.check(Self.highRes, macRate: 1, fp16InputRate: 0.973, pageRate: 0.8)
+        try await Self.check(Self.highRes, macRate: 1, fp16InputRate: 0.973, pageRate: 0.872) // 473/486, 424/486
     }
 
     @Test func koharuYOLO26s() async throws {
