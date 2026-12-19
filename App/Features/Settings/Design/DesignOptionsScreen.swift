@@ -8,7 +8,6 @@ struct DesignOptionsScreen: View {
     let part: DesignPart
 
     @Environment(SettingsStore.self) private var settings
-    @Environment(\.look) private var look
     @State private var choices = 0
 
     var body: some View {
@@ -24,15 +23,6 @@ struct DesignOptionsScreen: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 }
-            } header: {
-                Text(part.localizedCaption)
-                    .font(.subheadline)
-                    .foregroundStyle(look.secondaryLabel)
-                    .textCase(nil)
-                    .padding(.bottom, Tokens.Spacing.xSmall)
-            } footer: {
-                Text(part == .look ? L10n.Localizable.Settings.Design.Look.note : L10n.Localizable.Settings.Design.Option.applies)
-                    .settingsFootnote()
             }
             switch part {
             case .list: DesignListSettings()

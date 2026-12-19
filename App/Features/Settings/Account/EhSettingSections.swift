@@ -42,10 +42,10 @@ struct EhSettingSections: View {
 
     /// How lists and galleries look on the site.
     @ViewBuilder private var listSections: some View {
-        single(\.galleryName, Words.Section.Title.galleryNameDisplay, Words.Description.galleryName) {
+        single(\.galleryName, Words.Section.Title.galleryNameDisplay) {
             OptionPicker(title: Words.Title.galleryName, selection: $0, name: \.localizedName)
         }
-        single(\.archiverBehavior, Words.Section.Title.archiverSettings, Words.Description.archiverBehavior) {
+        single(\.archiverBehavior, Words.Section.Title.archiverSettings) {
             OptionPicker(title: Words.Title.archiverBehavior, selection: $0, name: \.localizedName)
         }
         FrontPageSection(
@@ -53,7 +53,7 @@ struct EhSettingSections: View {
             displayMode: setting.displayMode, showsRangeIndicator: setting.showSearchRangeIndicator
         )
         single(
-            \.enableGalleryThumbnailSelector, Words.Section.Title.optionalUIElements, Words.Description.optionalUIElements
+            \.enableGalleryThumbnailSelector, Words.Section.Title.optionalUIElements
         ) {
             Toggle(Words.Title.enableGalleryThumbnailSelector, isOn: $0)
         }
@@ -69,7 +69,7 @@ struct EhSettingSections: View {
             sizes: setting.capableThumbnailConfigSizes, rows: setting.thumbnailConfigRows,
             rowOptions: setting.capableThumbnailConfigRowCounts
         )
-        single(\.coverScaleFactor, Words.Section.Title.coverScaling, Words.Description.coverScaleFactor) {
+        single(\.coverScaleFactor, Words.Section.Title.coverScaling) {
             ValueSlider(title: Words.Title.scaleFactor, value: $0, range: 75...150, unit: "%")
         }
     }
@@ -85,7 +85,7 @@ struct EhSettingSections: View {
         single(\.tagFilteringThreshold, Words.Section.Title.tagFilteringThreshold, Words.Description.tagFilteringThreshold) {
             ValueSlider(title: Words.Title.tagFilteringThreshold, value: $0, range: -9999...0)
         }
-        single(\.showFilteredRemovalCount, Words.Section.Title.filteredRemovalCount, Words.Description.filteredRemovalCount) {
+        single(\.showFilteredRemovalCount, Words.Section.Title.filteredRemovalCount) {
             Toggle(Words.Title.showFilteredRemovalCount, isOn: $0)
         }
         ExcludedLanguagesSection(editor: editor, values: setting.excludedLanguages)

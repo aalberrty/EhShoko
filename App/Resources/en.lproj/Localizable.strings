@@ -374,7 +374,6 @@
 
 "eh_setting_view.section.title.image_size_settings" = "Image size";
 "eh_setting_view.title.image_resolution" = "Resolution";
-"eh_setting_view.description.image_resolution" = "Images are normally resized to 1280 pixels wide for viewing. You can choose another width here. For now, widths above 1280 are limited to donors, Hath Perk holders and accounts with a user ID below 3,000,000.";
 "eh_setting_view.title.image_size" = "Maximum size";
 "eh_setting_view.description.image_size" = "The site already shrinks images to fit your screen. You can also cap how large an image is shown; the image itself isn't resampled. Use 0 for no limit.";
 "eh_setting_view.title.horizontal" = "Width";
@@ -384,14 +383,12 @@
 
 "eh_setting_view.section.title.gallery_name_display" = "Gallery titles";
 "eh_setting_view.title.gallery_name" = "Title";
-"eh_setting_view.description.gallery_name" = "Many galleries have one title in English or romaji and another in Japanese. Choose which one to show by default.";
 // EhSetting.GalleryName
 "enum.eh_setting.gallery_name.value.default" = "Default title";
 "enum.eh_setting.gallery_name.value.japanese" = "Japanese title, when there is one";
 
 "eh_setting_view.section.title.archiver_settings" = "Archiver";
 "eh_setting_view.title.archiver_behavior" = "Behavior";
-"eh_setting_view.description.archiver_behavior" = "By default, the Archiver asks you to confirm the cost and choose original or resampled, then gives you a link to download. You can change that here.";
 // EhSetting.ArchiverBehavior
 "enum.eh_setting.archiver_behavior.value.manual_select_manual_start" = "Choose and start manually (default)";
 "enum.eh_setting.archiver_behavior.value.manual_select_auto_start" = "Choose manually, start automatically";
@@ -402,7 +399,6 @@
 
 "eh_setting_view.section.title.front_page_settings" = "Frontpage and search";
 "eh_setting_view.title.display_mode" = "Layout";
-"eh_setting_view.description.display_mode" = "The layout the site uses for the frontpage and search results.";
 "eh_setting_view.section.title.show_search_range_indicator" = "Result range";
 "eh_setting_view.title.show_search_range_indicator" = "Show the result range";
 "eh_setting_view.description.gallery_category" = "Choose the categories the frontpage and searches show by default. Dimmed ones are hidden.";
@@ -414,13 +410,10 @@
 "enum.eh_setting.display_mode.value.minimalPlus" = "Minimal+";
 
 "eh_setting_view.section.title.optional_UI_elements" = "Optional elements";
-"eh_setting_view.description.optional_UI_elements" = "Some older parts of the site's interface are off by default. You can turn them on here.";
 "eh_setting_view.title.enable_gallery_thumbnail_selector" = "Show the thumbnail selector on gallery pages";
 
 "eh_setting_view.section.title.favorites" = "Favorites";
-"eh_setting_view.description.favorite_categories" = "Rename your favorites folders here.";
 "eh_setting_view.title.favorites_sort_order" = "Sort order";
-"eh_setting_view.description.favorites_sort_order" = "The default order of galleries in your favorites. Favorites added before March 2016 have no saved date, so they're ordered by posting date whatever you choose.";
 // EhSetting.FavoritesSortOrder
 "enum.eh_setting.favorites_sort_order.value.last_update_time" = "Date updated";
 "enum.eh_setting.favorites_sort_order.value.favorited_time" = "Date favorited";
@@ -439,11 +432,9 @@
 "eh_setting_view.description.tag_watching_threshold" = "A new gallery shows up in Watched when at least one of its watched tags has a positive weight and the weights of its watched tags add up to this number or more. Enter a value from 0 to 9999.";
 
 "eh_setting_view.section.title.filtered_removal_count" = "Filtered count";
-"eh_setting_view.description.filtered_removal_count" = "Show a line saying how many galleries your default filters removed from a page.";
 "eh_setting_view.title.show_filtered_removal_count" = "Show filtered count";
 
 "eh_setting_view.section.title.excluded_languages" = "Hidden languages";
-"eh_setting_view.description.excluded_languages" = "Galleries in the languages you select here are hidden from lists and searches, whatever you search for.";
 // EhSetting.ExcludedLanguagesCategory
 "enum.eh_setting.excluded_languages_category.value.original" = "Original";
 "enum.eh_setting.excluded_languages_category.value.translated" = "Translated";
@@ -455,19 +446,14 @@
 
 "eh_setting_view.section.title.search_result_count" = "Results per page";
 "eh_setting_view.title.result_count" = "Results";
-"eh_setting_view.description.result_count" = "How many results each page shows on the frontpage, in searches and in torrent searches.\n(Needs the Paging Enlargement Hath Perk.)";
 
 "eh_setting_view.section.title.thumbnail_settings" = "Thumbnails";
 "eh_setting_view.title.thumbnail_load_timing" = "Load thumbnails";
-"eh_setting_view.description.thumbnail_load_timing" = "When the site loads the thumbnails that pop up on hover in its list view.";
-"eh_setting_view.description.thumbnail_configuration" = "The thumbnail size and number of rows used for every gallery you open.";
 "eh_setting_view.title.thumbnail_size" = "Size";
 "eh_setting_view.title.thumbnail_row_count" = "Rows";
 // EhSetting.ThumbnailLoadTiming
 "enum.eh_setting.thumbnail_load_timing.value.on_mouse_over" = "On hover";
 "enum.eh_setting.thumbnail_load_timing.value.on_page_load" = "With the page";
-"enum.eh_setting.thumbnail_load_timing.description.on_mouse_over" = "Pages load faster, but a thumbnail can take a moment to appear.";
-"enum.eh_setting.thumbnail_load_timing.description.on_page_load" = "Pages load more slowly, but thumbnails appear right away.";
 // EhSetting.ThumbnailSize
 "enum.eh_setting.thumbnail_size.value.normal" = "Normal";
 "enum.eh_setting.thumbnail_size.value.large" = "Large";
@@ -476,7 +462,6 @@
 
 "eh_setting_view.section.title.cover_scaling" = "Cover size";
 "eh_setting_view.title.scale_factor" = "Scale";
-"eh_setting_view.description.cover_scale_factor" = "In the Thumbnail and Extended layouts, covers can be shown at 75%% to 150%% of their size.";
 
 "eh_setting_view.section.title.viewport_override" = "Page width";
 "eh_setting_view.title.virtual_width" = "Width";
@@ -718,7 +703,6 @@
 "settings.account.signed_in" = "Signed in";
 "settings.account.signed_in.credits" = "Signed in · %@ Credits";
 "settings.account.signed_out" = "Not signed in";
-"settings.account.signed_out.body" = "Favorites, Watched, rating, comments and ExHentai need an account";
 "settings.account.site" = "Site account settings";
 "settings.account.cookies" = "Cookies";
 "settings.design.custom" = "Custom";
@@ -728,7 +712,6 @@
 "settings.design.from" = "%1$@ from %2$@";
 "settings.design.changed" = "%1$d pages changed from %2$@";
 "settings.design.pages" = "Pages";
-"settings.design.footer" = "Every combination works. Colors and type apply to the whole app, so a mix still looks like one app.";
 "settings.design.part.bar" = "Bottom bar";
 "settings.design.part.start" = "First screen";
 "settings.design.part.list" = "Lists";
@@ -762,22 +745,18 @@
 "settings.design.desc.library.shelf" = "Folder chips over the list";
 "settings.design.desc.library.wall" = "Folders as piles of covers";
 "settings.design.desc.library.ledger" = "A folder grid and a plain list";
-"settings.row.reading.desc" = "Direction, preload, two pages, gaps, zoom";
-"settings.row.laboratory.desc" = "Network option for blocked regions";
 "settings.row.about.desc" = "Version %1$@ (%2$@)";
 
 // MARK: Selectable designs: Experience, the wizard, the offer, the tip and the closing page
 "settings.design" = "Experience";
 "settings.design.customise" = "Customize";
 "settings.design.look" = "Look";
-"settings.design.look.footer" = "Colors and type sets the palette and the typefaces. Theme chooses its light or dark version. Accent replaces the look’s own color.";
 "settings.design.accent" = "Accent color";
 "settings.design.accent.own" = "Look’s own";
 "settings.design.accent.custom" = "Custom…";
 "settings.design.lists.header" = "In lists";
 "settings.design.lists.tags_note" = "Ledger’s rows never show tags.";
 "settings.design.gallery.header" = "On this page";
-"settings.row.general.desc" = "Language, tags, links, lock, cache, logs";
 "settings.design.caption.bar" = "How you move between lists and reach search, Continue and Settings.";
 "settings.design.caption.start" = "What you see first, before or above the first list.";
 "settings.design.caption.list" = "Every list of galleries: Frontpage, Watched, Toplists, History, favorites folders and search results.";
@@ -786,10 +765,7 @@
 "settings.design.caption.search" = "Where you type a search: the field, suggestions, quick and recent searches.";
 "settings.design.caption.library" = "How your favorites folders are shown.";
 "settings.design.caption.look" = "The palette, the typefaces and the accent for the whole app, whatever the pages are.";
-"settings.design.option.applies" = "A tap applies at once. The other pages stay as they are.";
-"settings.design.look.note" = "Every preview in Settings is drawn in the colors chosen here.";
 "settings.design.setup" = "Set up step by step";
-"settings.design.setup.desc" = "Nine steps, a preview of every option";
 "settings.design.setup.title" = "Experience setup";
 "settings.design.setup.step" = "%1$d of %2$d";
 "settings.design.setup.summary" = "Summary";
@@ -905,7 +881,6 @@
 "translation.check.figure.slow" = "The test page took %1$@ here and %2$@ on %3$@. The limit is %4$d times that.";
 "translation.check.figure.memory" = "The check added %1$@ of memory. The limit is %2$@.";
 "settings.translation" = "Translation";
-"settings.translation.desc" = "Japanese to Chinese on this device, models, storage";
 "settings.translation.headline" = "Japanese → %1$@, on this %2$@";
 "settings.translation.status.none" = "Not downloaded";
 "settings.translation.status.downloading" = "Downloading · %1$@ of %2$@";

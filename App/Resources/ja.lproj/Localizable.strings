@@ -374,7 +374,6 @@
 
 "eh_setting_view.section.title.image_size_settings" = "画像サイズ";
 "eh_setting_view.title.image_resolution" = "解像度";
-"eh_setting_view.description.image_resolution" = "画像は通常、閲覧用に横 1280 ピクセルに縮小されます。ここで別の幅を選べます。現在、1280 を超える幅は、寄付者、Hath Perk の保有者、ユーザ ID が 3,000,000 未満のアカウントに限られています。";
 "eh_setting_view.title.image_size" = "最大サイズ";
 "eh_setting_view.description.image_size" = "サイトは画像を画面に合わせて自動で縮小します。表示サイズの上限をここで設定することもできます。画像そのものは再サンプリングされません。0 にすると制限なしになります。";
 "eh_setting_view.title.horizontal" = "幅";
@@ -384,14 +383,12 @@
 
 "eh_setting_view.section.title.gallery_name_display" = "ギャラリーのタイトル";
 "eh_setting_view.title.gallery_name" = "タイトル";
-"eh_setting_view.description.gallery_name" = "多くのギャラリーには、英語またはローマ字のタイトルと日本語のタイトルがあります。標準でどちらを表示するか選んでください。";
 // EhSetting.GalleryName
 "enum.eh_setting.gallery_name.value.default" = "標準のタイトル";
 "enum.eh_setting.gallery_name.value.japanese" = "日本語のタイトル（ある場合）";
 
 "eh_setting_view.section.title.archiver_settings" = "アーカイバ";
 "eh_setting_view.title.archiver_behavior" = "動作";
-"eh_setting_view.description.archiver_behavior" = "アーカイバは通常、費用を確認してオリジナルか再サンプリング版かを選んだあと、ダウンロード用のリンクを表示します。この動作はここで変更できます。";
 // EhSetting.ArchiverBehavior
 "enum.eh_setting.archiver_behavior.value.manual_select_manual_start" = "手動で選択・手動で開始（デフォルト）";
 "enum.eh_setting.archiver_behavior.value.manual_select_auto_start" = "手動で選択・自動で開始";
@@ -402,7 +399,6 @@
 
 "eh_setting_view.section.title.front_page_settings" = "新着と検索";
 "eh_setting_view.title.display_mode" = "レイアウト";
-"eh_setting_view.description.display_mode" = "新着と検索結果でサイトが使うレイアウトです。";
 "eh_setting_view.section.title.show_search_range_indicator" = "結果の範囲";
 "eh_setting_view.title.show_search_range_indicator" = "結果の範囲を表示";
 "eh_setting_view.description.gallery_category" = "新着と検索で標準で表示するカテゴリを選んでください。薄く表示されているカテゴリは非表示になります。";
@@ -414,13 +410,10 @@
 "enum.eh_setting.display_mode.value.minimalPlus" = "ミニマル+";
 
 "eh_setting_view.section.title.optional_UI_elements" = "オプションの要素";
-"eh_setting_view.description.optional_UI_elements" = "サイトの古いインターフェイス要素の一部は、標準でオフになっています。ここでオンにできます。";
 "eh_setting_view.title.enable_gallery_thumbnail_selector" = "ギャラリーページにサムネイルの選択欄を表示";
 
 "eh_setting_view.section.title.favorites" = "お気に入り";
-"eh_setting_view.description.favorite_categories" = "お気に入りフォルダの名前をここで変更できます。";
 "eh_setting_view.title.favorites_sort_order" = "並び順";
-"eh_setting_view.description.favorites_sort_order" = "お気に入りのギャラリーの標準の並び順です。2016 年 3 月より前に追加したお気に入りには日時が記録されていないため、設定にかかわらず投稿日順になります。";
 // EhSetting.FavoritesSortOrder
 "enum.eh_setting.favorites_sort_order.value.last_update_time" = "更新日";
 "enum.eh_setting.favorites_sort_order.value.favorited_time" = "お気に入り登録日";
@@ -439,11 +432,9 @@
 "eh_setting_view.description.tag_watching_threshold" = "新しいギャラリーは、フォロー中のタグのうち少なくとも 1 つがプラスの重みを持ち、フォロー中のタグの重みの合計がこの値以上の場合に、フォロー中に表示されます。0〜9999 の値を入力してください。";
 
 "eh_setting_view.section.title.filtered_removal_count" = "除外数の表示";
-"eh_setting_view.description.filtered_removal_count" = "標準のフィルタによってページから除外されたギャラリーの数を表示します。";
 "eh_setting_view.title.show_filtered_removal_count" = "除外数を表示";
 
 "eh_setting_view.section.title.excluded_languages" = "非表示の言語";
-"eh_setting_view.description.excluded_languages" = "ここで選んだ言語のギャラリーは、何を検索してもリストや検索結果に表示されません。";
 // EhSetting.ExcludedLanguagesCategory
 "enum.eh_setting.excluded_languages_category.value.original" = "原文";
 "enum.eh_setting.excluded_languages_category.value.translated" = "翻訳";
@@ -455,19 +446,14 @@
 
 "eh_setting_view.section.title.search_result_count" = "1 ページあたりの件数";
 "eh_setting_view.title.result_count" = "件数";
-"eh_setting_view.description.result_count" = "新着、検索、トレント検索で 1 ページに表示する件数です。\n（Hath Perk の Paging Enlargement が必要です。）";
 
 "eh_setting_view.section.title.thumbnail_settings" = "サムネイル";
 "eh_setting_view.title.thumbnail_load_timing" = "サムネイルの読み込み";
-"eh_setting_view.description.thumbnail_load_timing" = "サイトのリスト表示で、ポインタを合わせると表示されるサムネイルを読み込むタイミングです。";
-"eh_setting_view.description.thumbnail_configuration" = "開くすべてのギャラリーで使う、サムネイルのサイズと行数です。";
 "eh_setting_view.title.thumbnail_size" = "サイズ";
 "eh_setting_view.title.thumbnail_row_count" = "行数";
 // EhSetting.ThumbnailLoadTiming
 "enum.eh_setting.thumbnail_load_timing.value.on_mouse_over" = "ポインタを合わせたとき";
 "enum.eh_setting.thumbnail_load_timing.value.on_page_load" = "ページと同時";
-"enum.eh_setting.thumbnail_load_timing.description.on_mouse_over" = "ページの読み込みは速くなりますが、サムネイルが表示されるまで少しかかることがあります。";
-"enum.eh_setting.thumbnail_load_timing.description.on_page_load" = "ページの読み込みは遅くなりますが、サムネイルはすぐに表示されます。";
 // EhSetting.ThumbnailSize
 "enum.eh_setting.thumbnail_size.value.normal" = "標準";
 "enum.eh_setting.thumbnail_size.value.large" = "大";
@@ -476,7 +462,6 @@
 
 "eh_setting_view.section.title.cover_scaling" = "表紙のサイズ";
 "eh_setting_view.title.scale_factor" = "倍率";
-"eh_setting_view.description.cover_scale_factor" = "サムネイルと拡張レイアウトでは、表紙を 75%%〜150%% の大きさで表示できます。";
 
 "eh_setting_view.section.title.viewport_override" = "ページの幅";
 "eh_setting_view.title.virtual_width" = "幅";
@@ -718,7 +703,6 @@
 "settings.account.signed_in" = "ログイン中";
 "settings.account.signed_in.credits" = "ログイン中 · %@ Credits";
 "settings.account.signed_out" = "未ログイン";
-"settings.account.signed_out.body" = "お気に入り、フォロー中、評価、コメント、ExHentai にはアカウントが必要です";
 "settings.account.site" = "サイトのアカウント設定";
 "settings.account.cookies" = "Cookie";
 "settings.design.custom" = "カスタム";
@@ -728,7 +712,6 @@
 "settings.design.from" = "%1$@ は %2$@";
 "settings.design.changed" = "%2$@ から %1$d ページを変更";
 "settings.design.pages" = "ページ";
-"settings.design.footer" = "どの組み合わせでも使えます。「配色と書体」はアプリ全体に適用されるので、組み合わせても 1 つのアプリとしてまとまって見えます。";
 "settings.design.part.bar" = "下部のバー";
 "settings.design.part.start" = "最初の画面";
 "settings.design.part.list" = "リスト";
@@ -762,22 +745,18 @@
 "settings.design.desc.library.shelf" = "リストの上にフォルダのチップ";
 "settings.design.desc.library.wall" = "表紙の山で表したフォルダ";
 "settings.design.desc.library.ledger" = "フォルダのグリッドとシンプルなリスト";
-"settings.row.reading.desc" = "方向、先読み、見開き、余白、ズーム";
-"settings.row.laboratory.desc" = "ブロックされた地域向けのネットワークオプション";
 "settings.row.about.desc" = "バージョン %1$@（%2$@）";
 
 // MARK: Selectable designs: Experience, the wizard, the offer, the tip and the closing page
 "settings.design" = "エクスペリエンス";
 "settings.design.customise" = "カスタマイズ";
 "settings.design.look" = "見た目";
-"settings.design.look.footer" = "「配色と書体」はパレットと書体を決めます。「テーマ」はそのライトまたはダークを選びます。「アクセントカラー」は配色のアクセントを置き換えます。";
 "settings.design.accent" = "アクセントカラー";
 "settings.design.accent.own" = "配色に合わせる";
 "settings.design.accent.custom" = "カスタム…";
 "settings.design.lists.header" = "リスト内";
 "settings.design.lists.tags_note" = "Ledger の行にはタグが表示されません。";
 "settings.design.gallery.header" = "このページ";
-"settings.row.general.desc" = "言語、タグ、リンク、ロック、キャッシュ、ログ";
 "settings.design.caption.bar" = "リスト間の移動と、検索・続きから読む・設定への入り口。";
 "settings.design.caption.start" = "最初に表示される画面。最初のリストの前、または上に表示されます。";
 "settings.design.caption.list" = "すべてのギャラリーリスト：新着、フォロー中、ランキング、履歴、お気に入りフォルダ、検索結果。";
@@ -786,10 +765,7 @@
 "settings.design.caption.search" = "検索を入力する画面：入力欄、候補、クイック検索、最近の検索。";
 "settings.design.caption.library" = "お気に入りフォルダの表示方法。";
 "settings.design.caption.look" = "アプリ全体の配色、書体、アクセントカラー。各ページの選択に関係なく適用されます。";
-"settings.design.option.applies" = "タップするとすぐに適用されます。ほかのページは変わりません。";
-"settings.design.look.note" = "設定内のプレビューはすべて、ここで選んだ配色で表示されます。";
 "settings.design.setup" = "ステップごとに設定";
-"settings.design.setup.desc" = "9 ステップ、すべての選択肢をプレビュー";
 "settings.design.setup.title" = "エクスペリエンスの設定";
 "settings.design.setup.step" = "%1$d / %2$d";
 "settings.design.setup.summary" = "まとめ";
@@ -905,7 +881,6 @@
 "translation.check.figure.slow" = "テストページは、ここで %1$@、%3$@ では %2$@ でした。上限はその %4$d 倍です。";
 "translation.check.figure.memory" = "確認で増えたメモリは %1$@ でした。上限は %2$@ です。";
 "settings.translation" = "ページ翻訳";
-"settings.translation.desc" = "端末上で日本語から中国語へ、モデル、ストレージ";
 "settings.translation.headline" = "日本語 → %1$@、この %2$@ 上で";
 "settings.translation.status.none" = "未ダウンロード";
 "settings.translation.status.downloading" = "ダウンロード中 · %1$@ / %2$@";

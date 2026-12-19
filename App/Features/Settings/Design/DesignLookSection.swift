@@ -15,8 +15,6 @@ struct DesignLookSection: View {
             DesignAccentRow()
         } header: {
             Text(L10n.Localizable.Settings.Design.look).settingsSectionHeader()
-        } footer: {
-            Text(L10n.Localizable.Settings.Design.Look.footer).settingsFootnote()
         }
         .settingsRow()
     }
@@ -33,8 +31,6 @@ struct DesignPagesSection: View {
             }
         } header: {
             Text(L10n.Localizable.Settings.Design.pages).settingsSectionHeader()
-        } footer: {
-            Text(L10n.Localizable.Settings.Design.footer).settingsFootnote()
         }
         .settingsRow()
     }

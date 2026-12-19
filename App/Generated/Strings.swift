@@ -201,31 +201,18 @@ internal enum L10n {
         internal static let setAsDefault = L10n.tr("Localizable", "eh_setting_view.button.set_as_default", fallback: "Make default")
       }
       internal enum Description {
-        internal static let archiverBehavior = L10n.tr("Localizable", "eh_setting_view.description.archiver_behavior", fallback: "By default, the Archiver asks you to confirm the cost and choose original or resampled, then gives you a link to download. You can change that here.")
-        internal static let coverScaleFactor = L10n.tr("Localizable", "eh_setting_view.description.cover_scale_factor", fallback: "In the Thumbnail and Extended layouts, covers can be shown at 75%% to 150%% of their size.")
-        internal static let displayMode = L10n.tr("Localizable", "eh_setting_view.description.display_mode", fallback: "The layout the site uses for the frontpage and search results.")
-        internal static let excludedLanguages = L10n.tr("Localizable", "eh_setting_view.description.excluded_languages", fallback: "Galleries in the languages you select here are hidden from lists and searches, whatever you search for.")
         internal static let excludedUploaders = L10n.tr("Localizable", "eh_setting_view.description.excluded_uploaders", fallback: "Galleries from the uploaders listed here are hidden from lists and searches, whatever you search for. Enter one username per line.")
         internal static func excludedUploadersCount(_ p1: Any, _ p2: Any) -> String {
           return L10n.tr("Localizable", "eh_setting_view.description.excluded_uploaders_count", String(describing: p1), String(describing: p2), fallback: "**%@ of %@** slots used.")
         }
-        internal static let favoriteCategories = L10n.tr("Localizable", "eh_setting_view.description.favorite_categories", fallback: "Rename your favorites folders here.")
-        internal static let favoritesSortOrder = L10n.tr("Localizable", "eh_setting_view.description.favorites_sort_order", fallback: "The default order of galleries in your favorites. Favorites added before March 2016 have no saved date, so they're ordered by posting date whatever you choose.")
-        internal static let filteredRemovalCount = L10n.tr("Localizable", "eh_setting_view.description.filtered_removal_count", fallback: "Show a line saying how many galleries your default filters removed from a page.")
         internal static let galleryCategory = L10n.tr("Localizable", "eh_setting_view.description.gallery_category", fallback: "Choose the categories the frontpage and searches show by default. Dimmed ones are hidden.")
-        internal static let galleryName = L10n.tr("Localizable", "eh_setting_view.description.gallery_name", fallback: "Many galleries have one title in English or romaji and another in Japanese. Choose which one to show by default.")
         internal static func hahRegion(_ p1: Any, _ p2: Any) -> String {
           return L10n.tr("Localizable", "eh_setting_view.description.hah_region", String(describing: p1), String(describing: p2), fallback: "The site thinks you're in **%1$@** (or using a VPN there), so it loads images from the **%2$@** H@H region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose one below.")
         }
-        internal static let imageResolution = L10n.tr("Localizable", "eh_setting_view.description.image_resolution", fallback: "Images are normally resized to 1280 pixels wide for viewing. You can choose another width here. For now, widths above 1280 are limited to donors, Hath Perk holders and accounts with a user ID below 3,000,000.")
         internal static let imageSize = L10n.tr("Localizable", "eh_setting_view.description.image_size", fallback: "The site already shrinks images to fit your screen. You can also cap how large an image is shown; the image itself isn't resampled. Use 0 for no limit.")
-        internal static let optionalUIElements = L10n.tr("Localizable", "eh_setting_view.description.optional_UI_elements", fallback: "Some older parts of the site's interface are off by default. You can turn them on here.")
         internal static let ratingsColor = L10n.tr("Localizable", "eh_setting_view.description.ratings_color", fallback: "Stars on galleries you've rated are colored: by default red for 2 stars or fewer, green for 2.5 to 4 and blue for 4.5 or 5. To change this, enter five letters, one per star: R (red), G (green), B (blue) or Y (yellow). The default, RRGGB, makes stars 1 and 2 red, 3 and 4 green and 5 blue.")
-        internal static let resultCount = L10n.tr("Localizable", "eh_setting_view.description.result_count", fallback: "How many results each page shows on the frontpage, in searches and in torrent searches.\n(Needs the Paging Enlargement Hath Perk.)")
         internal static let tagFilteringThreshold = L10n.tr("Localizable", "eh_setting_view.description.tag_filtering_threshold", fallback: "Tags you add to My Tags with a negative weight count against a gallery. When a gallery's total falls below this number, it's hidden. Enter a value from 0 to -9999.")
         internal static let tagWatchingThreshold = L10n.tr("Localizable", "eh_setting_view.description.tag_watching_threshold", fallback: "A new gallery shows up in Watched when at least one of its watched tags has a positive weight and the weights of its watched tags add up to this number or more. Enter a value from 0 to 9999.")
-        internal static let thumbnailConfiguration = L10n.tr("Localizable", "eh_setting_view.description.thumbnail_configuration", fallback: "The thumbnail size and number of rows used for every gallery you open.")
-        internal static let thumbnailLoadTiming = L10n.tr("Localizable", "eh_setting_view.description.thumbnail_load_timing", fallback: "When the site loads the thumbnails that pop up on hover in its list view.")
         internal static let virtualWidth = L10n.tr("Localizable", "eh_setting_view.description.virtual_width", fallback: "Sets the width the site lays out its pages for on phones and tablets, which your device normally picks from its screen density. At a thumbnail scale of 100%%, 640 to 1400 works well.")
       }
       internal enum Promt {
@@ -430,10 +417,6 @@ internal enum L10n {
           }
         }
         internal enum ThumbnailLoadTiming {
-          internal enum Description {
-            internal static let onMouseOver = L10n.tr("Localizable", "enum.eh_setting.thumbnail_load_timing.description.on_mouse_over", fallback: "Pages load faster, but a thumbnail can take a moment to appear.")
-            internal static let onPageLoad = L10n.tr("Localizable", "enum.eh_setting.thumbnail_load_timing.description.on_page_load", fallback: "Pages load more slowly, but thumbnails appear right away.")
-          }
           internal enum Value {
             internal static let onMouseOver = L10n.tr("Localizable", "enum.eh_setting.thumbnail_load_timing.value.on_mouse_over", fallback: "On hover")
             internal static let onPageLoad = L10n.tr("Localizable", "enum.eh_setting.thumbnail_load_timing.value.on_page_load", fallback: "With the page")
@@ -1225,9 +1208,6 @@ internal enum L10n {
             return L10n.tr("Localizable", "settings.account.signed_in.credits", String(describing: p1), fallback: "Signed in · %@ Credits")
           }
         }
-        internal enum SignedOut {
-          internal static let body = L10n.tr("Localizable", "settings.account.signed_out.body", fallback: "Favorites, Watched, rating, comments and ExHentai need an account")
-        }
       }
       internal enum Design {
         internal static let accent = L10n.tr("Localizable", "settings.design.accent", fallback: "Accent color")
@@ -1239,7 +1219,6 @@ internal enum L10n {
         internal static func everyPage(_ p1: Any) -> String {
           return L10n.tr("Localizable", "settings.design.every_page", String(describing: p1), fallback: "%@ on every page")
         }
-        internal static let footer = L10n.tr("Localizable", "settings.design.footer", fallback: "Every combination works. Colors and type apply to the whole app, so a mix still looks like one app.")
         internal static func from(_ p1: Any, _ p2: Any) -> String {
           return L10n.tr("Localizable", "settings.design.from", String(describing: p1), String(describing: p2), fallback: "%1$@ from %2$@")
         }
@@ -1314,13 +1293,6 @@ internal enum L10n {
           internal static let header = L10n.tr("Localizable", "settings.design.lists.header", fallback: "In lists")
           internal static let tagsNote = L10n.tr("Localizable", "settings.design.lists.tags_note", fallback: "Ledger’s rows never show tags.")
         }
-        internal enum Look {
-          internal static let footer = L10n.tr("Localizable", "settings.design.look.footer", fallback: "Colors and type sets the palette and the typefaces. Theme chooses its light or dark version. Accent replaces the look’s own color.")
-          internal static let note = L10n.tr("Localizable", "settings.design.look.note", fallback: "Every preview in Settings is drawn in the colors chosen here.")
-        }
-        internal enum Option {
-          internal static let applies = L10n.tr("Localizable", "settings.design.option.applies", fallback: "A tap applies at once. The other pages stay as they are.")
-        }
         internal enum Part {
           internal static let bar = L10n.tr("Localizable", "settings.design.part.bar", fallback: "Bottom bar")
           internal static let gallery = L10n.tr("Localizable", "settings.design.part.gallery", fallback: "Gallery page")
@@ -1338,7 +1310,6 @@ internal enum L10n {
           internal static func customChanged(_ p1: Int, _ p2: Any) -> String {
             return L10n.tr("Localizable", "settings.design.setup.custom_changed", p1, String(describing: p2), fallback: "Custom · %1$d pages changed from %2$@")
           }
-          internal static let desc = L10n.tr("Localizable", "settings.design.setup.desc", fallback: "Nine steps, a preview of every option")
           internal static let next = L10n.tr("Localizable", "settings.design.setup.next", fallback: "Next")
           internal static let noChanges = L10n.tr("Localizable", "settings.design.setup.no_changes", fallback: "This is what you already have.")
           internal static let nothingYet = L10n.tr("Localizable", "settings.design.setup.nothing_yet", fallback: "Nothing has changed yet. Tap a line to go back to that step.")
@@ -1416,19 +1387,9 @@ internal enum L10n {
             return L10n.tr("Localizable", "settings.row.about.desc", String(describing: p1), String(describing: p2), fallback: "Version %1$@ (%2$@)")
           }
         }
-        internal enum General {
-          internal static let desc = L10n.tr("Localizable", "settings.row.general.desc", fallback: "Language, tags, links, lock, cache, logs")
-        }
-        internal enum Laboratory {
-          internal static let desc = L10n.tr("Localizable", "settings.row.laboratory.desc", fallback: "Network option for blocked regions")
-        }
-        internal enum Reading {
-          internal static let desc = L10n.tr("Localizable", "settings.row.reading.desc", fallback: "Direction, preload, two pages, gaps, zoom")
-        }
       }
       internal enum Translation {
         internal static let `default` = L10n.tr("Localizable", "settings.translation.default", fallback: "Default")
-        internal static let desc = L10n.tr("Localizable", "settings.translation.desc", fallback: "Japanese to Chinese on this device, models, storage")
         internal static let detector = L10n.tr("Localizable", "settings.translation.detector", fallback: "Find text")
         internal static func footer(_ p1: Any) -> String {
           return L10n.tr("Localizable", "settings.translation.footer", String(describing: p1), fallback: "Pages are translated on this %@. Nothing is uploaded.")

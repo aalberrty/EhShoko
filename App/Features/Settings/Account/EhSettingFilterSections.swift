@@ -37,8 +37,7 @@ struct ExcludedLanguagesSection: View, Equatable {
     var body: some View {
         let flags = editor.binding(\.excludedLanguages, values)
         EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.excludedLanguages,
-            description: L10n.Localizable.EhSettingView.Description.excludedLanguages
+            title: L10n.Localizable.EhSettingView.Section.Title.excludedLanguages
         ) {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)

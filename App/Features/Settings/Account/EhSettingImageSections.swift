@@ -50,8 +50,7 @@ struct ImageSizeSection: View, Equatable {
 
     var body: some View {
         EhSettingSection(
-            title: L10n.Localizable.EhSettingView.Section.Title.imageSizeSettings,
-            description: L10n.Localizable.EhSettingView.Description.imageResolution
+            title: L10n.Localizable.EhSettingView.Section.Title.imageSizeSettings
         ) {
             OptionPicker(
                 title: L10n.Localizable.EhSettingView.Title.imageResolution,

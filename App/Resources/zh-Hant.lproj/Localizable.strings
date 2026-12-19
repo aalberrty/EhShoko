@@ -374,7 +374,6 @@
 
 "eh_setting_view.section.title.image_size_settings" = "影像大小";
 "eh_setting_view.title.image_resolution" = "解析度";
-"eh_setting_view.description.image_resolution" = "影像通常會縮放為 1280 像素寬以供瀏覽。你可以在這裡選擇其他寬度。目前，超過 1280 的寬度僅限捐助者、擁有 Hath Perk 的使用者，以及使用者 ID 小於 3,000,000 的帳號使用。";
 "eh_setting_view.title.image_size" = "最大尺寸";
 "eh_setting_view.description.image_size" = "網站會自動縮小影像以符合螢幕。你也可以在這裡限制影像的最大顯示尺寸，影像本身不會重新取樣。設為 0 表示不限制。";
 "eh_setting_view.title.horizontal" = "寬度";
@@ -384,14 +383,12 @@
 
 "eh_setting_view.section.title.gallery_name_display" = "畫廊標題";
 "eh_setting_view.title.gallery_name" = "標題";
-"eh_setting_view.description.gallery_name" = "許多畫廊同時有英文或羅馬拼音標題與日文標題。請選擇預設顯示哪一個。";
 // EhSetting.GalleryName
 "enum.eh_setting.gallery_name.value.default" = "預設標題";
 "enum.eh_setting.gallery_name.value.japanese" = "日文標題（如有）";
 
 "eh_setting_view.section.title.archiver_settings" = "存檔工具";
 "eh_setting_view.title.archiver_behavior" = "行為";
-"eh_setting_view.description.archiver_behavior" = "預設情況下，存檔工具會先請你確認費用並選擇原圖或重新取樣版本，然後提供下載連結。你可以在這裡變更此行為。";
 // EhSetting.ArchiverBehavior
 "enum.eh_setting.archiver_behavior.value.manual_select_manual_start" = "手動選擇、手動開始（預設）";
 "enum.eh_setting.archiver_behavior.value.manual_select_auto_start" = "手動選擇、自動開始";
@@ -402,7 +399,6 @@
 
 "eh_setting_view.section.title.front_page_settings" = "最新與搜尋";
 "eh_setting_view.title.display_mode" = "版面配置";
-"eh_setting_view.description.display_mode" = "網站在最新頁面與搜尋結果中使用的版面配置。";
 "eh_setting_view.section.title.show_search_range_indicator" = "結果範圍";
 "eh_setting_view.title.show_search_range_indicator" = "顯示結果範圍";
 "eh_setting_view.description.gallery_category" = "選擇最新頁面與搜尋預設顯示的類別。變暗的類別會被隱藏。";
@@ -414,13 +410,10 @@
 "enum.eh_setting.display_mode.value.minimalPlus" = "簡潔+";
 
 "eh_setting_view.section.title.optional_UI_elements" = "選用元素";
-"eh_setting_view.description.optional_UI_elements" = "網站介面中部分較舊的元素預設為關閉，可在此開啟。";
 "eh_setting_view.title.enable_gallery_thumbnail_selector" = "在畫廊頁面顯示縮圖選擇器";
 
 "eh_setting_view.section.title.favorites" = "收藏";
-"eh_setting_view.description.favorite_categories" = "可在此重新命名收藏夾。";
 "eh_setting_view.title.favorites_sort_order" = "排序方式";
-"eh_setting_view.description.favorites_sort_order" = "收藏中畫廊的預設排序。2016 年 3 月之前加入的收藏沒有記錄時間，因此無論如何設定，都會依發布時間排序。";
 // EhSetting.FavoritesSortOrder
 "enum.eh_setting.favorites_sort_order.value.last_update_time" = "更新時間";
 "enum.eh_setting.favorites_sort_order.value.favorited_time" = "收藏時間";
@@ -439,11 +432,9 @@
 "eh_setting_view.description.tag_watching_threshold" = "當新畫廊至少有一個正權重的訂閱標籤，且其訂閱標籤的權重總和達到此值或更高時，就會出現在「訂閱」中。可輸入 0 到 9999 之間的值。";
 
 "eh_setting_view.section.title.filtered_removal_count" = "過濾數量";
-"eh_setting_view.description.filtered_removal_count" = "顯示一行文字，說明你的預設過濾從頁面中移除了多少個畫廊。";
 "eh_setting_view.title.show_filtered_removal_count" = "顯示過濾數量";
 
 "eh_setting_view.section.title.excluded_languages" = "隱藏的語言";
-"eh_setting_view.description.excluded_languages" = "在此選擇的語言的畫廊不會出現在列表與搜尋結果中，無論你搜尋什麼。";
 // EhSetting.ExcludedLanguagesCategory
 "enum.eh_setting.excluded_languages_category.value.original" = "原文";
 "enum.eh_setting.excluded_languages_category.value.translated" = "翻譯";
@@ -455,19 +446,14 @@
 
 "eh_setting_view.section.title.search_result_count" = "每頁結果數";
 "eh_setting_view.title.result_count" = "結果數";
-"eh_setting_view.description.result_count" = "最新頁面、搜尋與種子搜尋中每頁顯示的結果數。\n（需要 Hath Perk：Paging Enlargement。）";
 
 "eh_setting_view.section.title.thumbnail_settings" = "縮圖";
 "eh_setting_view.title.thumbnail_load_timing" = "縮圖載入";
-"eh_setting_view.description.thumbnail_load_timing" = "網站列表檢視中，游標停留時跳出的縮圖在何時載入。";
-"eh_setting_view.description.thumbnail_configuration" = "開啟任何畫廊時使用的縮圖大小與列數。";
 "eh_setting_view.title.thumbnail_size" = "大小";
 "eh_setting_view.title.thumbnail_row_count" = "列數";
 // EhSetting.ThumbnailLoadTiming
 "enum.eh_setting.thumbnail_load_timing.value.on_mouse_over" = "游標停留時";
 "enum.eh_setting.thumbnail_load_timing.value.on_page_load" = "隨頁面載入";
-"enum.eh_setting.thumbnail_load_timing.description.on_mouse_over" = "頁面載入較快，但縮圖可能要稍候片刻才會出現。";
-"enum.eh_setting.thumbnail_load_timing.description.on_page_load" = "頁面載入較慢，但縮圖會立即出現。";
 // EhSetting.ThumbnailSize
 "enum.eh_setting.thumbnail_size.value.normal" = "標準";
 "enum.eh_setting.thumbnail_size.value.large" = "大";
@@ -476,7 +462,6 @@
 
 "eh_setting_view.section.title.cover_scaling" = "封面大小";
 "eh_setting_view.title.scale_factor" = "縮放比例";
-"eh_setting_view.description.cover_scale_factor" = "在縮圖與延伸版面中，封面可以 75%% 至 150%% 的大小顯示。";
 
 "eh_setting_view.section.title.viewport_override" = "頁面寬度";
 "eh_setting_view.title.virtual_width" = "寬度";
@@ -718,7 +703,6 @@
 "settings.account.signed_in" = "已登入";
 "settings.account.signed_in.credits" = "已登入 · %@ Credits";
 "settings.account.signed_out" = "未登入";
-"settings.account.signed_out.body" = "收藏、訂閱、評分、留言和 ExHentai 需要帳號";
 "settings.account.site" = "網站帳號設定";
 "settings.account.cookies" = "Cookie";
 "settings.design.custom" = "自訂";
@@ -728,7 +712,6 @@
 "settings.design.from" = "%1$@ 用 %2$@";
 "settings.design.changed" = "有 %1$d 個頁面與 %2$@ 不同";
 "settings.design.pages" = "頁面";
-"settings.design.footer" = "任何組合都可以使用。「配色與字體」作用於整個 App，因此混搭後看起來仍是一個整體。";
 "settings.design.part.bar" = "底部列";
 "settings.design.part.start" = "起始畫面";
 "settings.design.part.list" = "列表";
@@ -762,22 +745,18 @@
 "settings.design.desc.library.shelf" = "列表上方的收藏夾按鈕";
 "settings.design.desc.library.wall" = "以封面堆疊表示收藏夾";
 "settings.design.desc.library.ledger" = "收藏夾格狀排列和簡潔列表";
-"settings.row.reading.desc" = "方向、預載、雙頁、間距、縮放";
-"settings.row.laboratory.desc" = "適用於受限地區的網路選項";
 "settings.row.about.desc" = "版本 %1$@（%2$@）";
 
 // MARK: Selectable designs: Experience, the wizard, the offer, the tip and the closing page
 "settings.design" = "體驗";
 "settings.design.customise" = "自訂";
 "settings.design.look" = "外觀";
-"settings.design.look.footer" = "「配色與字體」決定調色盤和字體；「主題」選擇其淺色或深色版本；「強調色」取代該配色自帶的顏色。";
 "settings.design.accent" = "強調色";
 "settings.design.accent.own" = "跟隨配色";
 "settings.design.accent.custom" = "自訂…";
 "settings.design.lists.header" = "列表中";
 "settings.design.lists.tags_note" = "Ledger 的列表列不顯示標籤。";
 "settings.design.gallery.header" = "此頁面";
-"settings.row.general.desc" = "語言、標籤、連結、鎖定、快取、記錄";
 "settings.design.caption.bar" = "在各列表間切換，以及進入搜尋、繼續閱讀和設定的方式。";
 "settings.design.caption.start" = "最先看到的內容，位於第一個列表之前或上方。";
 "settings.design.caption.list" = "所有畫廊列表：最新、訂閱、排行榜、瀏覽紀錄、收藏夾和搜尋結果。";
@@ -786,10 +765,7 @@
 "settings.design.caption.search" = "輸入搜尋的地方：輸入框、建議、快速搜尋和最近搜尋。";
 "settings.design.caption.library" = "收藏夾的顯示方式。";
 "settings.design.caption.look" = "整個 App 的配色、字體和強調色，與各頁面的選擇無關。";
-"settings.design.option.applies" = "點一下後立即生效，其他頁面保持不變。";
-"settings.design.look.note" = "設定中的所有預覽都使用此處選擇的配色。";
 "settings.design.setup" = "逐步設定";
-"settings.design.setup.desc" = "九個步驟，每個選項都有預覽";
 "settings.design.setup.title" = "體驗設定";
 "settings.design.setup.step" = "%1$d / %2$d";
 "settings.design.setup.summary" = "摘要";
@@ -905,7 +881,6 @@
 "translation.check.figure.slow" = "測試頁在此裝置上耗時 %1$@，在 %3$@ 上為 %2$@。上限為後者的 %4$d 倍。";
 "translation.check.figure.memory" = "檢查額外佔用了 %1$@ 記憶體，上限為 %2$@。";
 "settings.translation" = "頁面翻譯";
-"settings.translation.desc" = "在本機將日文譯為中文、模型、儲存空間";
 "settings.translation.headline" = "日文 → %1$@，在此 %2$@ 上";
 "settings.translation.status.none" = "未下載";
 "settings.translation.status.downloading" = "正在下載 · %1$@ / %2$@";

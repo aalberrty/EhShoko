@@ -22,16 +22,16 @@ struct SettingsScreen: View {
 private struct SettingsScreensSection: View {
     var body: some View {
         Section {
-            row(.general, symbol: "gearshape", description: L10n.Localizable.Settings.Row.General.desc)
-            row(.reading, symbol: "book", description: L10n.Localizable.Settings.Row.Reading.desc)
-            row(.pageTranslation, symbol: "translate", description: L10n.Localizable.Settings.Translation.desc)
-            row(.laboratory, symbol: "flask", description: L10n.Localizable.Settings.Row.Laboratory.desc)
+            row(.general, symbol: "gearshape")
+            row(.reading, symbol: "book")
+            row(.pageTranslation, symbol: "translate")
+            row(.laboratory, symbol: "flask")
             row(.about, symbol: "info.circle", description: Self.version)
         }
         .settingsRow()
     }
 
-    private func row(_ route: SettingsRoute, symbol: String, description: String) -> some View {
+    private func row(_ route: SettingsRoute, symbol: String, description: String? = nil) -> some View {
         NavigationLink(value: Route.settings(route)) {
             SettingsRowLabel(symbol: symbol, title: route.rootTitle, description: description)
         }
