@@ -10,7 +10,7 @@ import Testing
     // The rows each kind of choice shows, in order. Adding a kind of figure to one choice means
     // adding it here, and then to every other choice of that kind, as `.notMeasured` if need be.
     private static let detectorRows: [Kind] = [.balloonTextFound, .notesFound, .timePerPage, .memory, .firstLoad]
-    private static let readerRows: [Kind] = [.linesReadExactly, .timePerBlock, .memory, .firstLoad]
+    private static let readerRows: [Kind] = [.linesReadExactly, .timePerBlock, .memory, .graphicsMemory, .firstLoad]
     private static let translatorRows: [Kind] = [
         .linesFullyRight, .linesWithSeriousError, .timePerPage, .memory, .graphicsMemory, .firstLoad, .heat,
     ]
@@ -140,12 +140,12 @@ import Testing
             #expect(PageTranslationMeasurements.checkPageTime(stage).basis == .phone, "\(stage)")
         }
         let set = PageTranslationModelSet.default
-        let stages = CheckPageStage.stages(of: set, repaint: .lamaManga)
+        let stages = CheckPageStage.stages(of: set, repaint: .default)
         let measured = stages.compactMap { stage -> Double? in
             if case let .seconds(seconds) = PageTranslationMeasurements.checkPageTime(stage).value { return seconds }
             return nil
         }
-        let reference = PageTranslationMeasurements.checkPageReference(for: set, repaint: .lamaManga)
+        let reference = PageTranslationMeasurements.checkPageReference(for: set, repaint: .default)
         if measured.count == stages.count {
             #expect(reference == measured.reduce(0, +))
         } else {
@@ -165,8 +165,8 @@ import Testing
         let set = PageTranslationModelSet.default
         let off = PageTranslationMeasurements.linesReadExactly(detector: set.detector, reader: set.reader)
         let on = PageTranslationMeasurements.linesReadExactly(detector: set.detector, reader: set.reader, withSoundEffects: true)
-        #expect(off == MeasuredFigure(kind: .linesReadExactly, value: .tally(83, of: 130), basis: .pagesMac))
-        #expect(on == MeasuredFigure(kind: .linesReadExactlyWithSoundEffects, value: .tally(97, of: 130), basis: .pagesMac))
+        #expect(off == MeasuredFigure(kind: .linesReadExactly, value: .tally(88, of: 130), basis: .pagesMac))
+        #expect(on == MeasuredFigure(kind: .linesReadExactlyWithSoundEffects, value: .tally(103, of: 130), basis: .pagesMac))
         #expect(PageTranslationMeasurements.testPageCount == 17)
     }
 

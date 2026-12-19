@@ -25,11 +25,13 @@ extension TextReader {
 }
 
 /// Where each reader runs best, from the research on the phone. Never `.all` for CPT v2: it
-/// stops after about one character.
+/// stops after about one character. Hayai OCR on the graphics chip: on the Neural Engine it
+/// reads a sixth of the crops otherwise than the Mac does.
 public enum TextReaders {
     public static func preferredComputeUnits(for choice: TextReaderChoice) -> MLComputeUnits {
         switch choice {
         case .cpt2, .narSmall: .cpuAndNeuralEngine
+        case .hayai: .cpuAndGPU
         }
     }
 }
@@ -37,4 +39,6 @@ public enum TextReaders {
 public enum TextReaderError: Error, Equatable {
     /// The vocabulary file could not be read or has the wrong size for the model.
     case vocabulary
+    /// Hayai OCR's position embeddings could not be read or have the wrong size.
+    case positions
 }

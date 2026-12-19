@@ -80,12 +80,9 @@ final class CPTDecoderState {
         mask = try array([1, shape.length], shape.maskType)
         keys = try array(cache, shape.cacheType)
         values = try array(cache, shape.cacheType)
-        // A new array's memory is not cleared, and a closed position still enters attention with
-        // a weight of zero: zero times a stale NaN or infinity (likely in half precision) is NaN.
-        for array in [keys, values] {
-            array.withUnsafeMutableBytes { raw, _ in _ = raw.initializeMemory(as: UInt8.self, repeating: 0) }
-        }
-        Self.fill(mask, with: Self.closed)
+        DecoderArrays.zero(keys)
+        DecoderArrays.zero(values)
+        DecoderArrays.fill(mask, with: Self.closed)
         inputs = try MLDictionaryFeatureProvider(dictionary: [
             "token": token, "pos": position, "mask": mask, "kcache": keys, "vcache": values,
             "cross_k": crossKeys, "cross_v": crossValues
@@ -95,80 +92,15 @@ final class CPTDecoderState {
     /// Sets the inputs for the step at `position`, which feeds `token`: the positions before it
     /// are open.
     func prepare(token value: Int, position step: Int) throws {
-        Self.setInteger(token, value)
-        Self.setInteger(position, step)
-        if step > 0 { Self.set(mask, at: step - 1, to: 0) }
+        DecoderArrays.setInteger(token, value)
+        DecoderArrays.setInteger(position, step)
+        if step > 0 { DecoderArrays.set(mask, at: step - 1, to: 0) }
     }
 
     /// Copies one step's keys and values, (layers, heads, 1, width) with any strides, into
     /// position `step` of the cache.
     func store(keys newKeys: MLMultiArray, values newValues: MLMultiArray, at step: Int) throws {
-        try Self.copy(newKeys, into: keys, at: step)
-        try Self.copy(newValues, into: values, at: step)
-    }
-
-    // MARK: Array access
-
-    static func copy(_ source: MLMultiArray, into cache: MLMultiArray, at step: Int) throws {
-        let sourceShape = source.shape.map(\.intValue), cacheShape = cache.shape.map(\.intValue)
-        guard sourceShape.count == 4, cacheShape.count == 4, sourceShape[0] == cacheShape[0], sourceShape[1] == cacheShape[1],
-              sourceShape[2] >= 1, sourceShape[3] == cacheShape[3], step >= 0, step < cacheShape[2]
-        else { throw ModelSignatureError.unexpectedShape("k_new", sourceShape) }
-        let layers = sourceShape[0], heads = sourceShape[1], width = sourceShape[3]
-        let sourceStrides = source.strides.map(\.intValue)
-        let sourceIsHalf = source.dataType == .float16, cacheIsHalf = cache.dataType == .float16
-        guard sourceIsHalf || source.dataType == .float32 else { throw ModelSignatureError.unexpectedType("k_new") }
-        source.withUnsafeBytes { from in
-            cache.withUnsafeMutableBytes { to, cacheStrides in
-                guard let from = from.baseAddress, let to = to.baseAddress else { return }
-                for layer in 0..<layers {
-                    for head in 0..<heads {
-                        let sourceBase = layer * sourceStrides[0] + head * sourceStrides[1]
-                        let cacheBase = layer * cacheStrides[0] + head * cacheStrides[1] + step * cacheStrides[2]
-                        if sourceIsHalf == cacheIsHalf, sourceStrides[3] == 1, cacheStrides[3] == 1 {
-                            let size = sourceIsHalf ? 2 : 4
-                            (to + cacheBase * size).copyMemory(from: from + sourceBase * size, byteCount: width * size)
-                            continue
-                        }
-                        for k in 0..<width {
-                            let s = sourceBase + k * sourceStrides[3], c = cacheBase + k * cacheStrides[3]
-                            let value = sourceIsHalf
-                                ? Half.toFloat(from.load(fromByteOffset: s * 2, as: UInt16.self))
-                                : from.load(fromByteOffset: s * 4, as: Float.self)
-                            if cacheIsHalf {
-                                to.storeBytes(of: Half.fromFloat(value), toByteOffset: c * 2, as: UInt16.self)
-                            } else {
-                                to.storeBytes(of: value, toByteOffset: c * 4, as: Float.self)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    static func fill(_ array: MLMultiArray, with value: Float) {
-        for index in 0..<array.count { set(array, at: index, to: value) }
-    }
-
-    /// Element `index` of a one-row floating-point array (the mask).
-    static func set(_ array: MLMultiArray, at index: Int, to value: Float) {
-        array.withUnsafeMutableBytes { raw, strides in
-            let offset = index * (strides.last ?? 1)
-            if array.dataType == .float16 {
-                raw.storeBytes(of: Half.fromFloat(value), toByteOffset: offset * 2, as: UInt16.self)
-            } else {
-                raw.storeBytes(of: value, toByteOffset: offset * 4, as: Float.self)
-            }
-        }
-    }
-
-    /// The single element of a token or position array.
-    static func setInteger(_ array: MLMultiArray, _ value: Int) {
-        if array.dataType == .int32 {
-            array.withUnsafeMutableBytes { raw, _ in raw.storeBytes(of: Int32(value), as: Int32.self) }
-        } else {
-            array[0] = NSNumber(value: value)
-        }
+        try DecoderArrays.copy(newKeys, position: 0, into: keys, at: step, axis: 2, name: "k_new")
+        try DecoderArrays.copy(newValues, position: 0, into: values, at: step, axis: 2, name: "v_new")
     }
 }

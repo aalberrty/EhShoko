@@ -30,7 +30,7 @@ extension PageTranslationChoice {
         switch self {
         case .detector(let detector):
             switch detector {
-            case .k2xl: "KoharuLayout 2XL"
+            case .highRes: "Koharu Layout HighRes"
             case .yolo26s: "Koharu YOLO26s"
             case .v4s: "ogkalu v4-s"
             case .rtmdet2: "RTMDet2"
@@ -39,6 +39,7 @@ extension PageTranslationChoice {
             switch reader {
             case .cpt2: "manga-ocr-base CPT v2"
             case .narSmall: "manga-ocr-nar-small"
+            case .hayai: "Hayai OCR v2.7"
             }
         case .translator(let translator):
             switch translator {
@@ -47,6 +48,7 @@ extension PageTranslationChoice {
         case .repaint(let repaint):
             switch repaint {
             case .off: L10n.Localizable.Enum.AutoPlayPolicy.Value.off
+            case .hayaiNano: "Hayai Inpaint Nano"
             case .lamaManga: "lama_large_512px"
             case .bigLama: "big-lama"
             }
@@ -59,7 +61,8 @@ extension PageTranslationChoice {
         guard case .repaint(let repaint) = self else { return nil }
         return switch repaint {
         case .off: Strings.Desc.Repaint.off
-        case .lamaManga: Strings.Desc.Repaint.lamaManga
+        // The same words as lama_large_512px's until the owner approves its own.
+        case .hayaiNano, .lamaManga: Strings.Desc.Repaint.lamaManga
         case .bigLama: Strings.Desc.Repaint.bigLama
         }
     }
@@ -222,17 +225,6 @@ extension PageTranslationSettingsModel.TopAction {
         case .resume: Download.resume
         case .retry: L10n.Localizable.ErrorView.Button.retry
         }
-    }
-}
-
-extension BuiltModelOffer {
-    /// What is said before the author's file is downloaded. The author's sentence follows
-    /// as it was written: it is quoted, not translated.
-    ///
-    /// The size comes first: the Chinese texts say "this device" without its name, and an
-    /// argument a translation does not use must be a last one (see `check_strings.py`).
-    var message: String {
-        Strings.Built.confirm(bytes.byteText, PageTranslationDevice.name) + "\n\n“\(authorsTerms)”"
     }
 }
 

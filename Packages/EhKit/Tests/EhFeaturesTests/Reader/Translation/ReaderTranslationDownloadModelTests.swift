@@ -23,7 +23,7 @@ import Testing
 
     @Test func theDownloadButtonStartsTheDownloadAndPauseStopsIt() async {
         let harness = TranslationStoreHarness()
-        harness.hold(.k2xl)
+        harness.hold(.highRes)
         let model = ReaderTranslationDownloadModel(store: harness.store)
         await model.load()
         guard case .download = model.content.primary else {
@@ -32,7 +32,7 @@ import Testing
         }
 
         model.perform(model.content.primary)
-        await eventually("the detector is being fetched") { harness.isWaiting(.k2xl) }
+        await eventually("the detector is being fetched") { harness.isWaiting(.highRes) }
         #expect(model.content.secondary == .pause)
 
         model.perform(.pause)
@@ -40,7 +40,7 @@ import Testing
             if case .paused = harness.store.requiredModelsState { true } else { false }
         }
         #expect(model.content.primary == .resume)
-        harness.release(.k2xl)
+        harness.release(.highRes)
     }
 
     @Test func theSheetsOwnActionsLeaveTheStoreAlone() async {

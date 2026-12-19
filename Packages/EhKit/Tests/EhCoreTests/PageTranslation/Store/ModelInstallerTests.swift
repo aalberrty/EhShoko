@@ -15,8 +15,7 @@ import Testing
             transport: StubModelTransport(), layout: layout, chunkSize: StoreSamples.chunkSize, slots: ModelWorkSlots(4)
         )
         return ModelInstaller(
-            layout: layout, catalog: StoreSamples.catalog, compiler: compiler.compiler,
-            builder: StubBuilder().builder, downloader: downloader
+            layout: layout, catalog: StoreSamples.catalog, compiler: compiler.compiler, downloader: downloader
         )
     }
 
@@ -37,25 +36,30 @@ import Testing
     // MARK: Installing
 
     /// What a device downloaded of the language models the app no longer offers goes, a
-    /// part file and all; what the catalog lists stays, and a second run finds nothing.
-    @Test func theRetiredLanguageModelsAreDeleted() async throws {
+    /// part file and all, and so does the 2XL detector, downloaded or built, with what an
+    /// unfinished build left; what the catalog lists stays, and a second run finds nothing.
+    @Test func theRetiredModelsAreDeleted() async throws {
         try copyIn(.cpt2)
         for artifact in ModelStoreLayout.retiredArtifacts {
-            for path in ["model.gguf", "model.gguf.part", "installed.json"] {
+            for path in ["model.gguf", "model.gguf.part", "installed.json", "recipe/NOTICE.md", "source/model.safetensors.part"] {
                 let url = layout.url(ofPath: path, in: artifact)
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try Data("weights".utf8).write(to: url)
             }
         }
+        let leftByABuild = layout.retiredBuildFolder.appending(path: "K2XL-r768-fp16.mlpackage/Manifest.json")
+        try FileManager.default.createDirectory(at: leftByABuild.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: leftByABuild)
 
         await layout.removeRetiredArtifacts()
         await layout.removeRetiredArtifacts()
 
         #expect(ModelStoreLayout.retiredArtifacts.map(\.rawValue)
-            == ["mt-sakura-1.5b", "mt-hy-mt2-1.8b", "mt-galtransl-v4-4b", "mt-qwen3.5-4b"])
+            == ["mt-sakura-1.5b", "mt-hy-mt2-1.8b", "mt-galtransl-v4-4b", "mt-qwen3.5-4b", "det-k2xl-768"])
         for artifact in ModelStoreLayout.retiredArtifacts {
             #expect(!ModelFiles.exists(layout.folder(of: artifact)), "\(artifact)")
         }
+        #expect(!ModelFiles.exists(layout.retiredBuildFolder))
         #expect(exists("vocab.txt", in: .cpt2))
     }
 
@@ -282,8 +286,8 @@ import Testing
         let installer = installer
         #expect(await installer.intent() == ModelDownloadIntent())
 
-        await installer.write(ModelDownloadIntent(artifacts: [.k2xl, .cpt2], isPaused: true))
-        #expect(await installer.intent() == ModelDownloadIntent(artifacts: [.k2xl, .cpt2], isPaused: true))
+        await installer.write(ModelDownloadIntent(artifacts: [.highRes, .cpt2], isPaused: true))
+        #expect(await installer.intent() == ModelDownloadIntent(artifacts: [.highRes, .cpt2], isPaused: true))
 
         await installer.write(ModelDownloadIntent())
         #expect(!FileManager.default.fileExists(atPath: layout.root.appending(path: "downloads.json").path(percentEncoded: false)))

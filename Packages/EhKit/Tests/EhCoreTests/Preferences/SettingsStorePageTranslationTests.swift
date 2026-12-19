@@ -8,7 +8,7 @@ import Testing
         let storage = PreferenceStorage.ephemeral()
         let store = SettingsStore(storage: storage)
         #expect(store.pageTranslationModelSet == .default)
-        #expect(store.pageTranslationRepaint == .lamaManga)
+        #expect(store.pageTranslationRepaint == .hayaiNano)
         #expect(!store.pageTranslationTranslatesSoundEffects)
         #expect(store.pageTranslationSourceAddress.isEmpty)
         #expect(storage.storedSettingKeys.isEmpty)
@@ -22,7 +22,7 @@ import Testing
         #expect(store.pageTranslationModelSet == PageTranslationModelSet(translatesSoundEffects: true))
         let reloaded = SettingsStore(storage: storage)
         #expect(reloaded.pageTranslationTranslatesSoundEffects)
-        #expect(reloaded.pageTranslationModelSet.key == "k2xl768.cpt2.jmt1.t1.sfx")
+        #expect(reloaded.pageTranslationModelSet.key == "highres768.cpt2.jmt1.t1.sfx")
     }
 
     @Test func storedRepresentations() {
@@ -51,7 +51,7 @@ import Testing
         storage.defaults.set(42, forKey: "settings.pageTranslationSourceAddress")
         let store = SettingsStore(storage: storage)
         #expect(store.pageTranslationModelSet == .default)
-        #expect(store.pageTranslationRepaint == .lamaManga)
+        #expect(store.pageTranslationRepaint == .hayaiNano)
         #expect(store.pageTranslationSourceAddress.isEmpty)
     }
 
@@ -66,6 +66,21 @@ import Testing
         #expect(store.pageTranslationTranslator == .jmtFast1)
         #expect(store.pageTranslationModelSet == .default)
         #expect(store.pageTranslationPendingTranslator == nil)
+    }
+
+    /// KoharuLayout 2XL, the default detector before Koharu Layout HighRes: a detector or a
+    /// pending one an earlier version stored reads as HighRes, and the pending one as none. A
+    /// repaint model someone chose stays theirs.
+    @Test func theRemovedDetectorReadsAsTheDefault() {
+        let storage = PreferenceStorage.ephemeral()
+        storage.defaults.set("k2xl", forKey: "settings.pageTranslationDetector")
+        storage.defaults.set("k2xl", forKey: "settings.pageTranslationPendingDetector")
+        storage.defaults.set("lamaManga", forKey: "settings.pageTranslationRepaint")
+        let store = SettingsStore(storage: storage)
+        #expect(store.pageTranslationDetector == .highRes)
+        #expect(store.pageTranslationModelSet == .default)
+        #expect(store.pageTranslationPendingDetector == nil)
+        #expect(store.pageTranslationRepaint == .lamaManga)
     }
 
     @Test func pendingChoicesAreStoredAndRemoved() {

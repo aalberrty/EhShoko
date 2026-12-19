@@ -26,7 +26,7 @@ import Testing
 
         try await service.translate(session, page: 1)
 
-        let overlay = PageTranslationOverlay(patchFile: world.patchFile(of: 1), variant: "k2xl768.cpt2.jmt1.t1.fill.r1")
+        let overlay = PageTranslationOverlay(patchFile: world.patchFile(of: 1), variant: "highres768.cpt2.jmt1.t1.fill.r1")
         #expect(session.events.statuses(of: 1) == [.loadingModels, .translating, .translated(overlay)])
         #expect(world.log == ["text 1", "draw 1"])
         #expect(world.pipelineLoads.count == 1 && world.fetches(of: 1) == 1)

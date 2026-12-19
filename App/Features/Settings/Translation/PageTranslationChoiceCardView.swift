@@ -56,11 +56,6 @@ struct PageTranslationChoiceCardView: View {
                         .font(.subheadline)
                         .foregroundStyle(look.secondaryLabel)
                 }
-                if card.isBuiltOnDevice {
-                    Text(L10n.Localizable.Settings.Translation.built(PageTranslationDevice.name))
-                        .font(.footnote)
-                        .foregroundStyle(look.secondaryLabel)
-                }
                 // Only where the licence is the reason.
                 if card.availability == .notOffered, card.isPrivateOnly {
                     Text(L10n.Localizable.Settings.Translation.NotPublic.why)

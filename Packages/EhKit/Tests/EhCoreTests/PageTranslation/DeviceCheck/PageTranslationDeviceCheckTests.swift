@@ -68,25 +68,26 @@ import Testing
         #expect(PageTranslationDeviceCheckRecord.failures(of: .sample(seconds: 600), reference: nil).isEmpty)
     }
 
-    /// The sittings against the reference the measured rows make: the phone's timed runs
-    /// pass (the app's own check of the default set; the harness's rounds of the public default
-    /// set, with the repaint model and without), and the A12X iPad's run of the public default
-    /// set does not.
+    /// The sittings against the reference the measured rows make: the phone's timed runs of
+    /// ogkalu v4-s with the default reader and translator, with lama_large_512px and without a
+    /// repaint model, pass, and the A12X iPad's run of the same set does not. The default set's
+    /// detector and repaint model were not timed on the check page yet, so it is not judged.
     @Test func theSittingsTimedRunsAgainstTheReference() throws {
         func failures(_ seconds: Double, _ modelSet: PageTranslationModelSet, _ repaint: RepaintChoice) -> [PageTranslationCheckFailure] {
             let reference = PageTranslationMeasurements.checkPageReference(for: modelSet, repaint: repaint)
             return PageTranslationDeviceCheckRecord.failures(of: .sample(seconds: seconds), reference: reference)
         }
-        let publicSet = PageTranslationModelSet(detector: .v4s)
-        let reference = try #require(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .lamaManga))
-        #expect(abs(reference - 1.263) < 0.000_001)
-        #expect(try #require(PageTranslationMeasurements.checkPageReference(for: publicSet, repaint: .lamaManga)) < 0.906)
-        for seconds in [1.26, 1.22] { #expect(failures(seconds, .default, .lamaManga).isEmpty) }
-        for seconds in [0.917, 0.909, 0.909] { #expect(failures(seconds, publicSet, .lamaManga).isEmpty) }
-        for seconds in [0.386, 0.393, 0.399] { #expect(failures(seconds, publicSet, .off).isEmpty) }
-        #expect(failures(14.42, publicSet, .lamaManga).contains { if case .tooSlow = $0 { true } else { false } })
+        let measuredSet = PageTranslationModelSet(detector: .v4s)
+        let reference = try #require(PageTranslationMeasurements.checkPageReference(for: measuredSet, repaint: .lamaManga))
+        #expect(abs(reference - 0.905) < 0.000_001)
+        for seconds in [0.917, 0.909, 0.909] { #expect(failures(seconds, measuredSet, .lamaManga).isEmpty) }
+        for seconds in [0.386, 0.393, 0.399] { #expect(failures(seconds, measuredSet, .off).isEmpty) }
+        #expect(failures(14.42, measuredSet, .lamaManga).contains { if case .tooSlow = $0 { true } else { false } })
         // A stage that was not measured leaves its sets unjudged.
-        #expect(PageTranslationMeasurements.checkPageReference(for: PageTranslationModelSet(detector: .yolo26s), repaint: .lamaManga) == nil)
+        #expect(PageTranslationMeasurements.checkPageReference(for: .default, repaint: .default) == nil)
+        #expect(PageTranslationMeasurements.checkPageReference(for: measuredSet, repaint: .default) == nil)
+        #expect(PageTranslationMeasurements.checkPageReference(for: PageTranslationModelSet(detector: .yolo26s), repaint: .off) == nil)
+        #expect(failures(600, .default, .default).isEmpty)
     }
 
     // MARK: Fits
@@ -161,15 +162,15 @@ import Testing
     @Test func aRecordHoldsForItsInstallModelsAndRepaintOnly() throws {
         let install = PageTranslationInstall(app: "1.0 (1)", folder: "F", system: "S")
         let record = PageTranslationDeviceCheckRecord(
-            install: install, modelSetKey: "k", repaint: .lamaManga, date: .now, measurement: .passing,
+            install: install, modelSetKey: "k", repaint: .hayaiNano, date: .now, measurement: .passing,
             reference: nil, failures: []
         )
-        #expect(record.holds(for: install, modelSetKey: "k", repaint: .lamaManga))
-        #expect(!record.holds(for: install, modelSetKey: "other", repaint: .lamaManga))
+        #expect(record.holds(for: install, modelSetKey: "k", repaint: .hayaiNano))
+        #expect(!record.holds(for: install, modelSetKey: "other", repaint: .hayaiNano))
         #expect(!record.holds(for: install, modelSetKey: "k", repaint: .off))
         var other = install
         other.system = "S2"
-        #expect(!record.holds(for: other, modelSetKey: "k", repaint: .lamaManga))
+        #expect(!record.holds(for: other, modelSetKey: "k", repaint: .hayaiNano))
         let decoded = try JSONDecoder().decode(
             PageTranslationDeviceCheckRecord.self, from: JSONEncoder().encode(record)
         )

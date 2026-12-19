@@ -5,7 +5,7 @@ import CoreGraphics
 ///
 /// - Text and sound-effect boxes lose their duplicates first, whatever their class: an overlap
 ///   of 0.6 or more, the higher score kept.
-/// - Block detectors (the 2XL, YOLO26s, ogkalu v4-s): each box is a block.
+/// - Block detectors (Koharu Layout HighRes, YOLO26s, ogkalu v4-s): each box is a block.
 /// - The line detector (RTMDet): text lines that overlap by more than half of the smaller are
 ///   one line; a line belongs to the first balloon, best first, whose mask holds its centre;
 ///   the lines of each balloon, and the lines in none, are clustered into blocks (close lines

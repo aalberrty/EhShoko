@@ -13,9 +13,6 @@ import Foundation
 ///   <artifact>/<path>.part              …while it is being put together
 ///   <artifact>/<path>.chunk-<n>         …a range that arrived before its turn
 ///   <artifact>/<Name>.mlmodelc          A compiled package; the package itself is deleted
-///   <artifact>/source/<file>            Its author's file, until the package is built from it
-///   <artifact>/recipe/<file>            The recipe of that build; its notices stay
-///   builds/                             A package while it is being built
 /// ```
 ///
 /// Not in Caches: the system empties that folder when space is short, and losing gigabytes
@@ -68,12 +65,6 @@ public struct ModelStoreLayout: Sendable, Hashable {
         folder(of: artifact).appending(path: "installed.json", directoryHint: .notDirectory)
     }
 
-    /// Where a package is built before it is moved into its artifact's folder: on the same
-    /// volume, so the move is a rename, and in one place, so what a kill leaves is found.
-    var buildFolder: URL {
-        root.appending(path: "builds", directoryHint: .isDirectory)
-    }
-
     var intentURL: URL {
         root.appending(path: "downloads.json", directoryHint: .notDirectory)
     }
@@ -116,11 +107,6 @@ public struct InstalledArtifact: Sendable, Hashable, Codable {
     /// Its Core ML models have been loaded once since the install, so the system has built
     /// their programs. Always true for an artifact that needs no such step.
     public var isPrepared: Bool
-    /// Its package was built on this device from its author's file. Absent in the record of
-    /// a downloaded one, and in every record written before packages could be built.
-    public var builtOnDevice: Bool?
-
-    public var isBuilt: Bool { builtOnDevice == true }
 }
 
 /// What `downloads.json` records: the artifacts that were asked for and are not installed
@@ -131,16 +117,26 @@ struct ModelDownloadIntent: Sendable, Hashable, Codable {
 }
 
 extension ModelStoreLayout {
-    /// The language models the app offered as translators before it kept one. The catalog no
-    /// longer lists them, so nothing else ever looks at their folders again.
-    static let retiredArtifacts = ["mt-sakura-1.5b", "mt-hy-mt2-1.8b", "mt-galtransl-v4-4b", "mt-qwen3.5-4b"]
-        .map { ModelArtifactID($0) }
+    /// What the catalog no longer lists, so nothing else ever looks at their folders again:
+    /// the language models the app offered as translators before it kept one, and
+    /// KoharuLayout 2XL, the default detector before Koharu Layout HighRes, which a device
+    /// downloaded or built itself.
+    static let retiredArtifacts = [
+        "mt-sakura-1.5b", "mt-hy-mt2-1.8b", "mt-galtransl-v4-4b", "mt-qwen3.5-4b", "det-k2xl-768"
+    ].map { ModelArtifactID($0) }
 
-    /// Deletes what a device downloaded of them, gigabytes each. Called at every launch, so
-    /// a background download that ends after this still goes; a folder that is not there
-    /// costs one look.
+    /// Where the app built a package on the device, which it no longer does: what is there is
+    /// what a build left when the app was killed.
+    var retiredBuildFolder: URL {
+        root.appending(path: "builds", directoryHint: .isDirectory)
+    }
+
+    /// Deletes what a device downloaded of them, from 70 MB to gigabytes each, and what a build
+    /// left. Called at every launch, so a background download that ends after this still goes;
+    /// a folder that is not there costs one look.
     @concurrent
     public func removeRetiredArtifacts() async {
         for artifact in Self.retiredArtifacts { ModelFiles.remove(folder(of: artifact)) }
+        ModelFiles.remove(retiredBuildFolder)
     }
 }

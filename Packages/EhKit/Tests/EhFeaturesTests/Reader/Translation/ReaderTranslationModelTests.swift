@@ -131,19 +131,19 @@ import Testing
     @Test func anInstallThatEndsAfterTheReaderClosedStartsNothing() async throws {
         let harness = try ReaderTranslationHarness()
         try await harness.storeImageURLs()
-        harness.models.hold(.k2xl)
+        harness.models.hold(.highRes)
         let model = await harness.openedModel()
         model.toggleTranslation()
         await eventually { model.destination == .translationDownload }
         harness.models.store.downloadRequiredModels()
-        await eventually("the detector is being fetched") { harness.models.isWaiting(.k2xl) }
+        await eventually("the detector is being fetched") { harness.models.isWaiting(.highRes) }
         guard case .installing = model.translationAvailability else {
             Issue.record("A download under way is `.installing`, not \(model.translationAvailability)")
             return
         }
 
         model.close()
-        harness.models.release(.k2xl)
+        harness.models.release(.highRes)
         await eventually("the models are installed") { harness.models.store.requiredModelsState == .ready }
         await readerSettle()
 

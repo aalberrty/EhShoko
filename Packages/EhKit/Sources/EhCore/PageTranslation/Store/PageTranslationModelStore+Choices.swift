@@ -12,26 +12,10 @@ extension PageTranslationModelStore {
         return records[id] != nil || sources.offers(artifact)
     }
 
-    /// Whether this user comes by an artifact's package by building it on the device from
-    /// its author's file: the catalog has a plan for it, and no store of this user's has it
-    /// (there is no private store, or the private store was asked and does not have it).
-    ///
-    /// Such an artifact is not `isAvailable` until it is installed, so it is never what a
-    /// choice falls back to and never part of a download nobody chose: it is downloaded when
-    /// the user chooses it, knowing what that means.
-    public func isBuiltOnDevice(_ id: ModelArtifactID) -> Bool {
-        guard let artifact = catalog.artifact(id), sources.canBuild(artifact) else { return false }
-        return storesWithout.contains(id) || !sources.offers(artifact)
-    }
-
-    /// Whether the installed copy of an artifact was built on this device.
-    public func isInstalledBuilt(_ id: ModelArtifactID) -> Bool {
-        records[id]?.isBuilt == true
-    }
-
     /// The chosen detector, or the best one that can be had when the chosen one cannot:
-    /// the first in the catalog's order. So "default" means KoharuLayout 2XL with a
-    /// private store and ogkalu v4-s without one. `nil` when no detector can be had.
+    /// the first in the catalog's order. Every default is in the public store, so "default"
+    /// means the same models with a private store and without one. `nil` when no detector
+    /// can be had.
     public var resolvedDetector: TextDetectorChoice? {
         resolve(choices.modelSet().detector, among: TextDetectorChoice.allCases) { $0.artifact }
     }

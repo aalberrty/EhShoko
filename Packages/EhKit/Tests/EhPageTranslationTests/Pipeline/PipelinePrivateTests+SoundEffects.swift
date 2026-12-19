@@ -11,45 +11,60 @@ import Testing
 extension PipelinePrivateTests {
     // MARK: Every pair, with the switch off and on
 
-    /// Every detector and reader pair as the app reads them: the boxes `PipelineRules` of the
-    /// model set reads, with the switch for sound effects off and on. These are the figures of
-    /// the selection screens (`PageTranslationMeasurements`), which must be what this scores.
+    /// Every detector with CPT v2 and nar-small as the app reads them: the boxes
+    /// `PipelineRules` of the model set reads, with the switch for sound effects off and on.
+    /// These are the figures of the selection screens (`PageTranslationMeasurements`), which
+    /// must be what this scores.
     ///
     /// ogkalu v4-s has no sound-effect class, so the switch changes nothing with it. It runs on
     /// this Mac's GPU, whose half-precision results can differ a little from one loading to the
     /// next, so its figures may be off by up to three lines; the other three detectors run
     /// on the CPU and must give their figures exactly.
     @Test func everyPairWithTheSwitchOffAndOn() async throws {
-        for detector in [TextDetectorChoice.k2xl, .yolo26s, .rtmdet2, .v4s] {
-            let readings = detector == .k2xl
+        for detector in Self.everyDetector {
+            let readings = detector == .highRes
                 ? try await DefaultReadings.shared.readings()
-                : try await Self.readings(detector, readers: TextReaderChoice.allCases)
-            Self.report(
-                "\(detector.rawValue) on \(readings.bitmaps.count) pages: \(readings.detectedBlocks) blocks, "
-                    + "\(readings.soundEffects) labelled sound effects, \(readings.soundEffectsInBalloons) in a balloon"
-            )
-            if !detector.labelsSoundEffects { #expect(readings.soundEffects == 0) }
-            for reader in TextReaderChoice.allCases {
-                for isOn in [false, true] {
-                    let set = PageTranslationModelSet(detector: detector, reader: reader, translatesSoundEffects: isOn)
-                    let score = try Self.score(readings, reader: reader, rules: PipelineRules(set))
-                    let figure = PageTranslationMeasurements.linesReadExactly(
-                        detector: detector, reader: reader, withSoundEffects: isOn
-                    )
-                    Self.report(
-                        "\(detector.rawValue)+\(reader.rawValue), sound effects \(isOn ? "on" : "off"): "
-                            + "\(score.exact.count)/\(score.lines.count) lines exact, \(score.found.count) found; "
-                            + "the table says \(figure.value)"
-                    )
-                    #expect(score.lines.count == 130, "the 149 lines without the missing page's 19")
-                    guard case let .tally(count, of: total) = figure.value else {
-                        Issue.record("\(detector.rawValue)+\(reader.rawValue) has no figure")
-                        continue
-                    }
-                    #expect(total == score.lines.count)
-                    let room = detector == .v4s ? 3 : 0
-                    #expect(abs(count - score.exact.count) <= room, "\(detector.rawValue)+\(reader.rawValue), on: \(isOn)")
+                : try await Self.readings(detector, readers: DefaultReadings.readers)
+            try Self.checkPairs(detector, readers: DefaultReadings.readers, readings)
+        }
+    }
+
+    /// Every detector with Hayai OCR, the same way. Apart from the other readers because it
+    /// takes longest: about two seconds a crop on this Mac's CPU.
+    @Test func everyPairWithHayaiOCR() async throws {
+        for detector in Self.everyDetector {
+            try Self.checkPairs(detector, readers: [.hayai], try await Self.readings(detector, readers: [.hayai]))
+        }
+    }
+
+    static let everyDetector: [TextDetectorChoice] = [.highRes, .yolo26s, .rtmdet2, .v4s]
+
+    static func checkPairs(_ detector: TextDetectorChoice, readers: [TextReaderChoice], _ readings: Readings) throws {
+        Self.report(
+            "\(detector.rawValue) on \(readings.bitmaps.count) pages: \(readings.detectedBlocks) blocks, "
+                + "\(readings.soundEffects) labelled sound effects, \(readings.soundEffectsInBalloons) in a balloon"
+        )
+        if !detector.labelsSoundEffects { #expect(readings.soundEffects == 0) }
+        for reader in readers {
+            for isOn in [false, true] {
+                let set = PageTranslationModelSet(detector: detector, reader: reader, translatesSoundEffects: isOn)
+                let score = try Self.score(readings, reader: reader, rules: PipelineRules(set))
+                let figure = PageTranslationMeasurements.linesReadExactly(
+                    detector: detector, reader: reader, withSoundEffects: isOn
+                )
+                Self.report(
+                    "\(detector.rawValue)+\(reader.rawValue), sound effects \(isOn ? "on" : "off"): "
+                        + "\(score.exact.count)/\(score.lines.count) lines exact, \(score.found.count) found; "
+                        + "the table says \(figure.value)"
+                )
+                #expect(score.lines.count == 130, "the 149 lines without the missing page's 19")
+                guard case let .tally(count, of: total) = figure.value else {
+                    Issue.record("\(detector.rawValue)+\(reader.rawValue) has no figure")
+                    continue
                 }
+                #expect(total == score.lines.count)
+                let room = detector == .v4s ? 3 : 0
+                #expect(abs(count - score.exact.count) <= room, "\(detector.rawValue)+\(reader.rawValue), on: \(isOn)")
             }
         }
     }
@@ -69,7 +84,7 @@ extension PipelinePrivateTests {
         // The setting reaches the pipeline with the model set.
         #expect(pipeline.rules == PipelineRules(on) && pipeline.rules.kindsRead.contains(.soundEffect))
         let inpainter = try await LamaInpainter(
-            compiledModel: try await RenderPrivateTests.compiledRepaintModel(folder), computeUnits: .cpuAndGPU
+            compiledModel: try await RenderPrivateTests.compiledDefaultRepaintModel(folder), computeUnits: .cpuAndGPU
         )
         let look = ProcessInfo.processInfo.environment["PAGE_TRANSLATION_LOOK"].map { URL(filePath: $0, directoryHint: .isDirectory) }
         var tally = SoundEffectTally()

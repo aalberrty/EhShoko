@@ -11,7 +11,7 @@ struct KoharuLayoutDecoderTests {
     static let queries: [(label: Int, probability: Float, box: [Float])] = [
         (2, 0.9, [0.5, 0.5, 0.5, 0.5]),
         (0, 0.3, [0.5, 0.5, 0.2, 0.3]),
-        (1, 0.22, [0.1, 0.1, 0.1, 0.1]),
+        (1, 0.35, [0.1, 0.1, 0.1, 0.1]),
         (0, 0.24, [0.3, 0.8, 0.1, 0.1]),
         (0, 0.5, [0.85, 0.1, 0.1, 0.1])
     ]
@@ -34,8 +34,8 @@ struct KoharuLayoutDecoderTests {
     @Test func pairsAreScoredWithTheSigmoidAndRankedBestFirst() throws {
         let detections = try KoharuLayoutDecoder().detections(in: Self.outputs(), letterbox: Self.letterbox)
         #expect(detections.count == 25)
-        #expect(detections.prefix(5).map(\.label) == [2, 0, 0, 0, 1])
-        #expect(detections.prefix(5).map(\.anchor) == [0, 4, 1, 3, 2])
+        #expect(detections.prefix(5).map(\.label) == [2, 0, 1, 0, 0])
+        #expect(detections.prefix(5).map(\.anchor) == [0, 4, 2, 1, 3])
         #expect(abs(detections[0].score - 0.9) < 1e-5)
         #expect(zip(detections, detections.dropFirst()).allSatisfy { $0.score >= $1.score })
         // Centre and size in 0…1 of the input, back in page pixels.
@@ -62,9 +62,9 @@ struct KoharuLayoutDecoderTests {
 
     @Test func theClassThresholdsAreTheModelsOwn() {
         #expect(KoharuLayoutDecoder.threshold(for: 0) == 0.25)
-        #expect(KoharuLayoutDecoder.threshold(for: 1) == 0.20)
+        #expect(KoharuLayoutDecoder.threshold(for: 1) == 0.30)
         #expect(KoharuLayoutDecoder.threshold(for: 2) == 0.50)
-        #expect(KoharuLayoutDecoder.threshold(for: 3) == 0.50)
+        #expect(KoharuLayoutDecoder.threshold(for: 3) == 0.40)
         #expect(KoharuLayoutDecoder.role(of: 3) == .ignored && KoharuLayoutDecoder.role(of: 4) == .ignored)
     }
 

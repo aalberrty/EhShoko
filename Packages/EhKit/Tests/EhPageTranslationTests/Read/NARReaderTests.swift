@@ -109,10 +109,13 @@ struct TextReaderTests {
         #expect(reader.sizes.withLock { $0 } == [[28, 38], [14, 27]])
     }
 
-    @Test func theReadersRunOnTheNeuralEngineAndTheDetectorsWhereTheResearchFoundThemBest() {
+    @Test func theReadersAndTheDetectorsRunWhereTheResearchFoundThemBest() {
         #expect(TextReaders.preferredComputeUnits(for: .cpt2) == .cpuAndNeuralEngine)
         #expect(TextReaders.preferredComputeUnits(for: .narSmall) == .cpuAndNeuralEngine)
-        #expect(TextDetectors.preferredComputeUnits(for: .k2xl) == .cpuAndNeuralEngine)
+        // On the phone's Neural Engine Hayai OCR read 268 of the 316 crops as the Mac does, on
+        // its graphics chip all of them (MT38).
+        #expect(TextReaders.preferredComputeUnits(for: .hayai) == .cpuAndGPU)
+        #expect(TextDetectors.preferredComputeUnits(for: .highRes) == .cpuAndNeuralEngine)
         #expect(TextDetectors.preferredComputeUnits(for: .v4s) == .cpuOnly)
     }
 }

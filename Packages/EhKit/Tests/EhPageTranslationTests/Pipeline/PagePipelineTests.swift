@@ -271,7 +271,7 @@ import Testing
     @Test func thePagesTextIsStoredAsFractionsOfThePage() async throws {
         let text = try await Self.pipeline().text(of: PageBitmap.blank(width: 400, height: 300))
         let date = Date(timeIntervalSince1970: 1_000)
-        let stored = text.translation(gid: "42", pageIndex: 7, modelSetKey: "k2xl768.cpt2.jmt1.t1", createdAt: date)
+        let stored = text.translation(gid: "42", pageIndex: 7, modelSetKey: "highres768.cpt2.jmt1.t1", createdAt: date)
 
         #expect(stored.gid == "42" && stored.pageIndex == 7 && stored.createdAt == date)
         #expect(stored.imageWidth == 400 && stored.imageHeight == 300)

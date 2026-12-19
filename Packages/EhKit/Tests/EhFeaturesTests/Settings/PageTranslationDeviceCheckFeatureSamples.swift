@@ -7,14 +7,14 @@ import Testing
 /// check runs with them. The settings' samples are plain files that make no pipeline.
 nonisolated enum DeviceCheckFeatureSamples {
     static let contents: [ModelArtifactID: [(path: String, data: Data)]] = [
-        .k2xl: package("K2XL.mlpackage", seed: 1),
+        .highRes: package("HighRes.mlpackage", seed: 1),
         .cpt2: package("Encoder.mlpackage", seed: 2) + package("Decoder.mlpackage", seed: 3)
             + [("vocab.txt", TranslationSamples.bytes(70, seed: 4))],
         .jmtFast1: package("coreml/decoder.mlpackage", seed: 5) + [
             ("coreml/host/table.npy", TranslationSamples.bytes(50, seed: 6)),
             ("tokenizer/tokenizer.json", TranslationSamples.bytes(30, seed: 7)),
         ],
-        .lamaManga: package("LaMa.mlpackage", seed: 8),
+        .hayaiNano: package("Nano.mlpackage", seed: 8),
     ]
 
     private static func package(_ name: String, seed: UInt8) -> [(path: String, data: Data)] {
@@ -39,10 +39,10 @@ nonisolated enum DeviceCheckFeatureSamples {
     }
 
     static let catalog = ModelCatalog(version: 3, artifacts: [
-        artifact(.k2xl, .detector, .privateOnly, .cpuAndNeuralEngine),
+        artifact(.highRes, .detector, .privateOnly, .cpuAndNeuralEngine),
         artifact(.cpt2, .reader, .publicStore, .cpuAndNeuralEngine),
         artifact(.jmtFast1, .translator, .fromPublisher, .cpuAndNeuralEngine),
-        artifact(.lamaManga, .repaint, .publicStore, .cpuAndGPU),
+        artifact(.hayaiNano, .repaint, .publicStore, .cpuAndGPU),
     ])
 
     /// Makes a folder of the package's name, as Core ML's compiler would.

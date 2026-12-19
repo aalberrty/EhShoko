@@ -6,8 +6,8 @@ import Foundation
 
 /// The model that finds text and balloons on a page.
 public enum TextDetectorChoice: String, Codable, Sendable, Hashable, CaseIterable {
-    /// KoharuLayout RF-DETR-Seg-2XL at 768 × 768.
-    case k2xl
+    /// Koharu Layout HighRes, an RF-DETR Seg 2XL for manga layout, at 768 × 768.
+    case highRes
     /// Koharu YOLO26s.
     case yolo26s
     /// ogkalu comic-text-and-bubble-detector v4-s.
@@ -15,11 +15,11 @@ public enum TextDetectorChoice: String, Codable, Sendable, Hashable, CaseIterabl
     /// RTMDet, which finds lines rather than blocks.
     case rtmdet2
 
-    public static let `default`: Self = .k2xl
+    public static let `default`: Self = .highRes
 
     public var artifact: ModelArtifactID {
         switch self {
-        case .k2xl: .k2xl
+        case .highRes: .highRes
         case .yolo26s: .yolo26s
         case .v4s: .v4s
         case .rtmdet2: .rtmdet2
@@ -28,7 +28,7 @@ public enum TextDetectorChoice: String, Codable, Sendable, Hashable, CaseIterabl
 
     public var key: String {
         switch self {
-        case .k2xl: "k2xl768"
+        case .highRes: "highres768"
         case .yolo26s: "yolo26s"
         case .v4s: "v4s"
         case .rtmdet2: "rtmdet2"
@@ -48,6 +48,8 @@ public enum TextReaderChoice: String, Codable, Sendable, Hashable, CaseIterable 
     case cpt2
     /// manga-ocr-nar-small.
     case narSmall
+    /// Hayai OCR v2.7 Supernova, on the graphics chip.
+    case hayai
 
     public static let `default`: Self = .cpt2
 
@@ -55,6 +57,7 @@ public enum TextReaderChoice: String, Codable, Sendable, Hashable, CaseIterable 
         switch self {
         case .cpt2: .cpt2
         case .narSmall: .narSmall
+        case .hayai: .hayai
         }
     }
 
@@ -62,6 +65,7 @@ public enum TextReaderChoice: String, Codable, Sendable, Hashable, CaseIterable 
         switch self {
         case .cpt2: "cpt2"
         case .narSmall: "narsmall"
+        case .hayai: "hayai27"
         }
     }
 }
@@ -93,18 +97,21 @@ public enum TranslatorChoice: String, Codable, Sendable, Hashable, CaseIterable 
 public enum RepaintChoice: String, Codable, Sendable, Hashable, CaseIterable {
     /// No model: the same smooth fill as in balloons.
     case off
+    /// Hayai Inpaint Nano, a small model trained for manga.
+    case hayaiNano
     /// lama_large_512px, trained for manga.
     case lamaManga
     /// big-lama, a general model.
     case bigLama
 
     /// The repaint model is part of the default download.
-    public static let `default`: Self = .lamaManga
+    public static let `default`: Self = .hayaiNano
 
     /// The model to download, or `nil` when nothing is needed.
     public var artifact: ModelArtifactID? {
         switch self {
         case .off: nil
+        case .hayaiNano: .hayaiNano
         case .lamaManga: .lamaManga
         case .bigLama: .bigLama
         }
@@ -115,6 +122,7 @@ public enum RepaintChoice: String, Codable, Sendable, Hashable, CaseIterable {
     public var key: String {
         switch self {
         case .off: "fill"
+        case .hayaiNano: "hayainano"
         case .lamaManga: "lamamanga"
         case .bigLama: "biglama"
         }
@@ -158,7 +166,7 @@ public struct PageTranslationModelSet: Sendable, Hashable {
     }
 
     /// Names a page's stored text: detector, reader, translator and grouping rules, such as
-    /// `k2xl768.cpt2.jmt1.t1`, and `.sfx` after them when sound effects are read. Only letters,
+    /// `highres768.cpt2.jmt1.t1`, and `.sfx` after them when sound effects are read. Only letters,
     /// digits and dots, so it is also a file name. A page stored under one rule is never found
     /// under the other, and the key without sound effects is the one kept from before the
     /// switch existed, so nothing stored then is lost.

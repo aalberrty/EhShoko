@@ -186,6 +186,9 @@ extension PageTranslationSetup {
     static let cptVocabulary = "vocab.txt"
     static let narPackage = "coreml/mangaocr_nar_small_fp16.mlpackage"
     static let narVocabulary = "nar_vocabulary_6817.json"
+    static let hayaiPackage = "HayaiOCR-fp16.mlpackage"
+    static let hayaiPositions = "hayai-pos.f32"
+    static let hayaiVocabulary = "hayai-vocab.txt"
 
     static func readerFiles(_ choice: TextReaderChoice, in installed: InstalledModelFiles) -> PipelineConfiguration.ReaderFiles {
         switch choice {
@@ -196,6 +199,11 @@ extension PageTranslationSetup {
             )
         case .narSmall:
             .narSmall(model: installed.compiledModel(ofPackage: narPackage), vocabulary: installed.file(narVocabulary))
+        case .hayai:
+            .hayai(
+                model: installed.compiledModel(ofPackage: hayaiPackage), positions: installed.file(hayaiPositions),
+                vocabulary: installed.file(hayaiVocabulary)
+            )
         }
     }
 }

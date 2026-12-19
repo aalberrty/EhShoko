@@ -16,13 +16,13 @@ import Testing
         let model = harness.makeModel()
         await model.load()
 
-        #expect(model.installedModels.map(\.id) == [.k2xl, .v4s, .cpt2, .jmtFast1, .lamaManga])
-        #expect(model.installedModels.first?.choice == .detector(.k2xl))
+        #expect(model.installedModels.map(\.id) == [.highRes, .v4s, .cpt2, .jmtFast1, .hayaiNano])
+        #expect(model.installedModels.first?.choice == .detector(.highRes))
         #expect(model.installedModels.allSatisfy { $0.bytes > 0 })
         #expect(model.installedBytes == model.installedModels.reduce(0) { $0 + $1.bytes })
 
         await model.delete(.v4s)
-        #expect(model.installedModels.map(\.id) == [.k2xl, .cpt2, .jmtFast1, .lamaManga])
+        #expect(model.installedModels.map(\.id) == [.highRes, .cpt2, .jmtFast1, .hayaiNano])
         #expect(!harness.folderExists(of: .v4s))
 
         await model.deleteAll()
@@ -90,7 +90,7 @@ import Testing
         #expect(harness.settings.pageTranslationSourceAddress == "https://models.example/store")
         #expect(harness.store.privateStoreAddress?.absoluteString == "https://models.example/store")
         // The private-only detector can be chosen now.
-        #expect(model.canChoose(.detector(.k2xl)))
+        #expect(model.canChoose(.detector(.highRes)))
     }
 
     @Test func theTokenIsKeptAndRemovedAndNeverReadBack() async {
@@ -140,7 +140,7 @@ import Testing
         #expect(model.licence == LicenceText(id: .v4s, name: "Detector C", text: "Apache License 2.0"))
         // A model that is not installed has no file to show.
         model.licence = nil
-        await model.showLicence(of: .k2xl)
+        await model.showLicence(of: .highRes)
         #expect(model.licence == nil)
     }
 

@@ -52,7 +52,7 @@ enum MeasurementsDocument {
             }
         }
 
-        /// A stage of the check page as the document names it: `detector:k2xl`, `drawing:off`.
+        /// A stage of the check page as the document names it: `detector:highRes`, `drawing:off`.
         static func stageName(_ stage: CheckPageStage) -> String {
             switch stage {
             case let .detector(choice): "detector:\(choice.rawValue)"

@@ -49,19 +49,8 @@ public struct CPTReader: TextReader {
             try state.prepare(token: token, position: position)
             let output = try await decoder.prediction(from: state.inputs)
             try state.store(keys: output.multiArray("k_new"), values: output.multiArray("v_new"), at: position)
-            return try Self.nextToken(output.multiArray("next"))
+            return try DecoderArrays.token(output.multiArray("next"))
         }
         return (tokens, text.text(tokens))
-    }
-
-    /// The decoder's choice: its argmax, as an integer of any type.
-    static func nextToken(_ array: MLMultiArray) throws -> Int {
-        guard array.count > 0 else { throw ModelSignatureError.unexpectedShape("next", array.shape.map(\.intValue)) }
-        switch array.dataType {
-        case .int32:
-            return array.withUnsafeBytes { Int($0.load(as: Int32.self)) }
-        default:
-            return array[0].intValue
-        }
     }
 }

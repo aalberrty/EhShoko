@@ -32,9 +32,9 @@ import Testing
         #expect(store.requiredModelsState == .ready)
         #expect(store.state(of: .v4s) == .missing)
         // The repaint model is part of the default download.
-        #expect(store.installedFiles(of: .lamaManga) != nil)
+        #expect(store.installedFiles(of: .hayaiNano) != nil)
         #expect(harness.compiler.compiled.sorted() == [
-            "Decoder.mlpackage", "Encoder.mlpackage", "K2XL.mlpackage", "LaMa.mlpackage", "decoder.mlpackage"
+            "Decoder.mlpackage", "Encoder.mlpackage", "HighRes.mlpackage", "Nano.mlpackage", "decoder.mlpackage"
         ])
         #expect(harness.compiler.prepared.count == 5)
         #expect(harness.files(in: .cpt2) == [
@@ -44,7 +44,7 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: harness.root.appending(path: "downloads.json").path(percentEncoded: false)))
         #expect(store.bytesToDownload(for: defaultSet) == 0)
         #expect(store.installedBytes == defaultSet.reduce(0) { $0 + store.installedBytes(of: $1) })
-        #expect(store.installedBytes(of: .k2xl) == 5300 + 400 + 120)
+        #expect(store.installedBytes(of: .highRes) == 5300 + 400 + 120)
     }
 
     /// The token goes to the private store's host and to no other.
@@ -187,9 +187,9 @@ import Testing
         let harness = StoreHarness(privateStore: false)
         let store = await harness.loadedStore()
 
-        await store.downloadToEnd([.k2xl])
+        await store.downloadToEnd([.highRes])
 
-        #expect(store.state(of: .k2xl) == .failed(.noSource))
+        #expect(store.state(of: .highRes) == .failed(.noSource))
         #expect(harness.transport.requests.isEmpty)
     }
 

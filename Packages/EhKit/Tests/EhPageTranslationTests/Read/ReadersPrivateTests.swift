@@ -5,12 +5,22 @@ import Foundation
 import ImageIO
 import Testing
 
-/// The opt-in tier for `Read/`: both readers on the research's 316 truth crops (each truth box
+/// The opt-in tier for `Read/`: the readers on the research's 316 truth crops (each truth box
 /// of the 18 pages with 4 pixels around it), on this Mac's CPU.
 @Suite(.privateFolder, .serialized) struct ReadersPrivateTests {
     static let cpt = "models/det-phone/cpt"
     static let crops = "research/mt-det/ocr/crops"
     static let nar = "models/jmt/dl-ocr"
+    /// Hayai OCR as MT38 converted it: the files the stores hold.
+    static let hayai = "research/mt38/ocr"
+
+    static func hayaiReader(_ units: MLComputeUnits) async throws -> HayaiReader {
+        try await HayaiReader.load(
+            compiledModel: ReferenceSupport.compiledModel("\(hayai)/HayaiOCR-fp16.mlpackage"),
+            positions: PrivateFolder.required().url("\(hayai)/hayai-pos.f32"),
+            vocabulary: PrivateFolder.required().url("\(hayai)/hayai-vocab.txt"), computeUnits: units
+        )
+    }
 
     struct Item: Decodable {
         let id: String
@@ -133,6 +143,36 @@ import Testing
         #expect(research.count == 316)
         // Measured (the research's ONNX run read 126 of the 149 lines exactly).
         #expect(same >= 304 && exact >= 127)
+    }
+
+    /// Hayai OCR on the crops MT37 read with the publisher's ONNX, its seven corrected boxes
+    /// included: MT38's Core ML package read all 316 as the ONNX does, through Python and
+    /// through its Swift reader, on this Mac's CPU. This reader must too.
+    @Test func hayaiOnTheCrops() async throws {
+        let folder = try PrivateFolder.required()
+        let reader = try await Self.hayaiReader(.cpuOnly)
+        struct Predictions: Decodable { let preds: [String: String] }
+        let research = try JSONDecoder().decode(
+            Predictions.self, from: Data(contentsOf: folder.url("research/mt37/runs/ocr/pred_hayai.json"))
+        ).preds
+        let lines = try Self.scoredLines()
+        var same = 0, exact = 0, seconds: [Double] = []
+        let clock = ContinuousClock()
+        for (id, expected) in research {
+            let name = id.replacingOccurrences(of: "#", with: "_")
+            let url = try (try? folder.url("research/mt-det/ocr/crops_fix_final/\(name).png")) ?? folder.url("\(Self.crops)/\(name).png")
+            let start = clock.now
+            let text = try await reader.read(Self.image(url))
+            seconds.append(ReferenceSupport.ms(clock.now - start))
+            if text == expected { same += 1 }
+            if let truth = lines[name], TextNormalisation.normalise(text) == TextNormalisation.normalise(truth) { exact += 1 }
+        }
+        ReferenceSupport.report(
+            "hayai fp16: \(same)/\(research.count) equal the ONNX's reading; \(exact)/\(lines.count) dialogue lines exact; "
+                + String(format: "%.0f ms a crop (median, CPU)", DetectorsPrivateTests.median(seconds))
+        )
+        #expect(research.count == 316)
+        #expect(same == 316)
     }
 }
 

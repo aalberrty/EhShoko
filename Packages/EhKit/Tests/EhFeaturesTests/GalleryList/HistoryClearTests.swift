@@ -22,7 +22,7 @@ import Testing
         let directory = try TestDatabase.makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let patches = PageTranslationPatchStore(directory: directory.appending(path: "PageTranslation"))
-        let variant = PageTranslationPatchVariant(modelSet: .default, repaint: .lamaManga, renderVersion: 1)
+        let variant = PageTranslationPatchVariant(modelSet: .default, repaint: .hayaiNano, renderVersion: 1)
         let file = try await patches.prepareToWrite(gid: "1", pageIndex: 1, variant: variant)
         try Data(repeating: 1, count: 4_096).write(to: file)
         await patches.didWrite(file)

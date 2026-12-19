@@ -15,10 +15,10 @@ import Testing
         let store = await harness.loadedStore()
 
         #expect(store.privateStoreAddress == StoreSamples.privateStore)
-        #expect(store.resolvedDetector == .k2xl)
+        #expect(store.resolvedDetector == .highRes)
         #expect(store.resolvedModelSet == .default)
-        #expect(store.resolvedRepaint == .lamaManga)
-        #expect(store.requiredArtifacts == [.k2xl, .cpt2, .jmtFast1, .lamaManga])
+        #expect(store.resolvedRepaint == .hayaiNano)
+        #expect(store.requiredArtifacts == [.highRes, .cpt2, .jmtFast1, .hayaiNano])
         #expect(StoreSamples.catalog.artifacts.allSatisfy { store.isAvailable($0.id) })
         #expect(store.requiredModelsIncludeNonCommercial)
     }
@@ -31,19 +31,19 @@ import Testing
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
         let store = await harness.loadedStore()
 
-        #expect(harness.settings.modelSet.detector == .k2xl)
+        #expect(harness.settings.modelSet.detector == .highRes)
         #expect(store.resolvedDetector == .v4s)
         #expect(store.resolvedModelSet == PageTranslationModelSet(detector: .v4s, reader: .cpt2, translator: .jmtFast1))
-        #expect(store.requiredArtifacts == [.v4s, .cpt2, .jmtFast1, .lamaManga])
-        #expect(!store.isAvailable(.k2xl))
+        #expect(store.requiredArtifacts == [.v4s, .cpt2, .jmtFast1, .hayaiNano])
+        #expect(!store.isAvailable(.highRes))
         #expect(store.isAvailable(.v4s))
-        #expect(store.requiredModelsState == .missing(bytes: [ModelArtifactID.v4s, .cpt2, .jmtFast1, .lamaManga]
+        #expect(store.requiredModelsState == .missing(bytes: [ModelArtifactID.v4s, .cpt2, .jmtFast1, .hayaiNano]
             .reduce(0) { $0 + StoreSamples.artifact($1).downloadSize }))
     }
 
     @Test func thePublicSetDownloadsWithNoTokenAndNothingToSetUp() async {
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
-        for id in [ModelArtifactID.v4s, .cpt2, .lamaManga] { harness.publish(id, at: StoreSamples.publicStore) }
+        for id in [ModelArtifactID.v4s, .cpt2, .hayaiNano] { harness.publish(id, at: StoreSamples.publicStore) }
         harness.publish(.jmtFast1, atPublisher: StoreSamples.publisher)
         let store = await harness.loadedStore()
 
@@ -75,16 +75,16 @@ import Testing
     /// The better detector is theirs from the moment their own copy is on the device.
     @Test func aModelThatIsInstalledCanBeChosenWhateverTheSourcesOffer() async throws {
         let harness = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
-        try harness.copyIn(.k2xl)
+        try harness.copyIn(.highRes)
         let store = harness.store
         #expect(store.resolvedDetector == .v4s)
 
         await store.refresh()
         await store.waitUntilIdle()
 
-        #expect(store.isAvailable(.k2xl))
-        #expect(store.resolvedDetector == .k2xl)
-        #expect(store.requiredArtifacts.first == .k2xl)
+        #expect(store.isAvailable(.highRes))
+        #expect(store.resolvedDetector == .highRes)
+        #expect(store.requiredArtifacts.first == .highRes)
     }
 
     // MARK: Choices
@@ -108,8 +108,8 @@ import Testing
         harness.settings.modelSet = PageTranslationModelSet(translatesSoundEffects: true)
         let store = await harness.loadedStore()
         #expect(store.resolvedModelSet == PageTranslationModelSet(translatesSoundEffects: true))
-        #expect(store.resolvedModelSet?.key == "k2xl768.cpt2.jmt1.t1.sfx")
-        #expect(store.requiredArtifacts == [.k2xl, .cpt2, .jmtFast1, .lamaManga])
+        #expect(store.resolvedModelSet?.key == "highres768.cpt2.jmt1.t1.sfx")
+        #expect(store.requiredArtifacts == [.highRes, .cpt2, .jmtFast1, .hayaiNano])
 
         let everyone = StoreHarness(privateStore: false, publicStore: StoreSamples.publicStore)
         everyone.settings.modelSet = PageTranslationModelSet(translatesSoundEffects: true)
@@ -128,9 +128,9 @@ import Testing
         let store = await harness.loadedStore()
 
         #expect(!store.isAvailable(.rtmdet2))
-        #expect(store.resolvedDetector == .k2xl)
+        #expect(store.resolvedDetector == .highRes)
         #expect(store.resolvedReader == .cpt2)
-        #expect(store.resolvedRepaint == .lamaManga)
+        #expect(store.resolvedRepaint == .hayaiNano)
     }
 
     @Test func aPrivateStoreAddressThatIsNotOneCountsAsNone() async {
@@ -143,7 +143,7 @@ import Testing
 
         harness.settings.sourceAddress = "  https://huggingface.co/someone/models/resolve/main/ "
         #expect(store.privateStoreAddress?.absoluteString == "https://huggingface.co/someone/models/resolve/main")
-        #expect(store.resolvedDetector == .k2xl)
+        #expect(store.resolvedDetector == .highRes)
     }
 
     // MARK: Where the set stands
@@ -151,15 +151,15 @@ import Testing
     @Test func theSetShowsItsDownloadAsOneProgress() async {
         let harness = StoreHarness()
         harness.publishDefaultSet()
-        harness.transport.hang(harness.address(of: "LaMa.mlpackage/Data/com.apple.CoreML/weights/weight.bin", in: .lamaManga))
+        harness.transport.hang(harness.address(of: "Nano.mlpackage/Data/com.apple.CoreML/weights/weight.bin", in: .hayaiNano))
         let store = await harness.loadedStore()
-        let total = [ModelArtifactID.k2xl, .cpt2, .jmtFast1, .lamaManga].reduce(Int64(0)) {
+        let total = [ModelArtifactID.highRes, .cpt2, .jmtFast1, .hayaiNano].reduce(Int64(0)) {
             $0 + StoreSamples.artifact($1).downloadSize
         }
 
         store.downloadRequiredModels()
         await waitUntil("three of the four models are installed") {
-            [ModelArtifactID.k2xl, .cpt2, .jmtFast1].allSatisfy { store.state(of: $0) == .installed }
+            [ModelArtifactID.highRes, .cpt2, .jmtFast1].allSatisfy { store.state(of: $0) == .installed }
         }
         await waitUntil("everything but the held file has arrived") {
             store.requiredModelsState == .downloading(ModelTransferProgress(completedBytes: total - 2048, totalBytes: total))

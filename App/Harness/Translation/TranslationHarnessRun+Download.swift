@@ -101,7 +101,6 @@ extension TranslationHarnessRun {
                 result.download?.downloadedAfterS = now
             }
             result.download?.transfers = TranslationHarnessStore.transfers.all(since: start)
-            result.download?.builds = TranslationHarnessStore.builds.all(since: start)
 
             let percent = total > 0 ? Int(Double(look.bytesHere) / total * 100) : 100
             if let failure = look.failure { throw TranslationHarnessError(failure) }
@@ -163,7 +162,6 @@ extension TranslationHarnessRun {
         await store.refresh()
         let ids = asked.isEmpty ? store.requiredArtifacts : asked.map(ModelArtifactID.init(rawValue:))
         let known = ids.filter { store.catalog.artifact($0) != nil }
-        // What this user downloads: for a package built on the device, what it is built from.
         let artifacts = known.compactMap(store.catalog.artifact).map { artifact in
             let size = store.downloadSize(of: artifact.id)
             return TranslationHarnessResult.Download.Artifact(

@@ -71,14 +71,15 @@ import Testing
         #expect(!ModelCompiler.runsOnceWhenPrepared(.all))
     }
 
-    /// Every artifact the catalog runs on the GPU is a repaint model or a detector; the
-    /// repaint models are the ones with array inputs, which the run on zeros is made for.
+    /// The artifacts the catalog runs on the GPU are the repaint models and Hayai OCR, whose
+    /// inputs are all arrays: the run on zeros is made for them.
     @Test func theCatalogsRepaintModelsAreTheOnesRunOnce() {
         let onGPU = ModelCatalog.generated.artifacts.filter { artifact in
             if case .coreML(let units) = artifact.loading { return ModelCompiler.runsOnceWhenPrepared(units) }
             return false
         }
-        #expect(Set(onGPU.filter { $0.role == .repaint }.map(\.id)) == [.lamaManga, .bigLama])
+        #expect(Set(onGPU.filter { $0.role == .repaint }.map(\.id)) == [.hayaiNano, .lamaManga, .bigLama])
+        #expect(Set(onGPU.map(\.id)) == [.hayaiNano, .lamaManga, .bigLama, .hayai])
     }
 
     /// The folder with the model files that only the development Mac has (the opt-in tier of
