@@ -80,14 +80,6 @@ public final class PageTranslationSettingsModel {
     /// Whether there is a network; a download waits for one by itself.
     public var isConnected: Bool { store.isConnected }
 
-    /// What was measured for the current detector and reader together, as the switch for
-    /// sound effects has them read.
-    public var pair: MeasuredFigure {
-        PageTranslationMeasurements.linesReadExactly(
-            detector: detector, reader: reader, withSoundEffects: translatesSoundEffects && soundEffectsCanBeTranslated
-        )
-    }
-
     public var topAction: TopAction? {
         switch setState {
         case .missing(let bytes): .download(bytes: bytes)
@@ -153,11 +145,16 @@ public final class PageTranslationSettingsModel {
     }
 
     /// The cards of a selection screen: every choice of the kind that the catalog lists, and
-    /// repaint off, which needs nothing.
+    /// repaint off, which needs nothing. Every listed choice is compared, one this user
+    /// cannot have too: the figures do not depend on who looks at them.
     public func cards(for role: ModelRole) -> [PageTranslationChoiceCard] {
         let current = current(role)
         let defaultChoice = resolvedDefault(role)
-        return PageTranslationChoice.all(for: role).filter(isListed).map { choice in
+        let listed = PageTranslationChoice.all(for: role).filter(isListed)
+        let figures = PageTranslationComparison.figures(of: listed, role: role)
+        let onGraphicsChip = listed.filter(runsOnGraphicsChip)
+        let marksGraphicsChip = onGraphicsChip.count < listed.count { $0.artifact != nil }
+        return listed.map { choice in
             PageTranslationChoiceCard(
                 choice: choice,
                 isSelected: choice == current,
@@ -165,9 +162,14 @@ public final class PageTranslationSettingsModel {
                 isPending: pending[role] == choice,
                 availability: availability(of: choice),
                 isPrivateOnly: choice.artifact.flatMap { store.catalog.artifact($0)?.sharing } == .privateOnly,
-                figureGroups: MeasuredFigureGroup.grouping(choice.figures)
+                runsOnGraphicsChip: marksGraphicsChip && onGraphicsChip.contains(choice),
+                figures: figures[choice] ?? []
             )
         }
+    }
+
+    private func runsOnGraphicsChip(_ choice: PageTranslationChoice) -> Bool {
+        choice.artifact.flatMap { store.catalog.artifact($0)?.loading } == .coreML(.cpuAndGPU)
     }
 
     /// Whether this user can choose it: it needs no model, or its model is installed or

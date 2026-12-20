@@ -65,8 +65,8 @@ nonisolated public enum PageTranslationChoice: Hashable, Sendable {
     }
 }
 
-/// One card of a selection screen: a choice, where it stands on this device, and what was
-/// measured for it. A value, so a card reads no store.
+/// One card of a selection screen: a choice, where it stands on this device, and how its
+/// figures compare with those of the job's other choices. A value, so a card reads no store.
 nonisolated public struct PageTranslationChoiceCard: Equatable, Sendable, Identifiable {
     /// Where a choice's model stands for this user.
     public enum Availability: Hashable, Sendable {
@@ -97,32 +97,16 @@ nonisolated public struct PageTranslationChoiceCard: Equatable, Sendable, Identi
     /// Its licence does not let the project pass it on: only a private store can have it.
     /// Says why a choice that is `notOffered` is, where the reason is its licence.
     public var isPrivateOnly: Bool
-    /// Its figures grouped by what they were measured on, in the table's order.
-    public var figureGroups: [MeasuredFigureGroup]
+    /// It runs on the graphics chip and another choice of its job does not. Not set where
+    /// every choice of the job runs there: the mark is for a difference.
+    public var runsOnGraphicsChip: Bool
+    /// The job's figures in the order every card of the job shows them
+    /// (`PageTranslationComparison`), each with where it stands among the other choices.
+    public var figures: [PageTranslationCardFigure]
 
     public var id: PageTranslationChoice { choice }
 
     public var canBeChosen: Bool { availability != .notOffered }
-}
-
-/// Figures measured on the same thing, under one heading.
-nonisolated public struct MeasuredFigureGroup: Equatable, Sendable {
-    public var basis: MeasuredFigure.Basis
-    public var figures: [MeasuredFigure]
-
-    /// Consecutive figures with the same basis, keeping their order. A basis that comes back
-    /// after another starts a group of its own, so the table's order is never changed.
-    public static func grouping(_ figures: [MeasuredFigure]) -> [MeasuredFigureGroup] {
-        var groups: [MeasuredFigureGroup] = []
-        for figure in figures {
-            if groups.last?.basis == figure.basis {
-                groups[groups.count - 1].figures.append(figure)
-            } else {
-                groups.append(MeasuredFigureGroup(basis: figure.basis, figures: [figure]))
-            }
-        }
-        return groups
-    }
 }
 
 /// A screen pushed from Settings › Translation. It needs the Translation screen's model,

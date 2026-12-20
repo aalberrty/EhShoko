@@ -27,8 +27,6 @@ struct PageTranslationSoundEffectsSection: View {
                 }
             }
             .disabled(!isAvailable)
-        } footer: {
-            Text(Strings.SoundEffects.footer).settingsFootnote()
         }
         .settingsRow()
     }

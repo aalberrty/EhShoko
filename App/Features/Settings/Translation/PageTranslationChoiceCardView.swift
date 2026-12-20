@@ -2,9 +2,11 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
+/// One model of a job: its name, where it stands on this device, and the job's three figures,
+/// each drawn against the other choices (`PageTranslationCardFigureView`).
+///
 /// Content, not a control layer: the look's raised colour, no glass, no shadow. It takes a value
-/// and reads no store. To VoiceOver the head is the button, with the selected trait, and each
-/// figure is an element of its own that names what it was measured on.
+/// and reads no store. To VoiceOver the card is one button that says its figures and their ranks.
 struct PageTranslationChoiceCardView: View {
     let card: PageTranslationChoiceCard
     let choose: () -> Void
@@ -13,16 +15,17 @@ struct PageTranslationChoiceCardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let cornerRadius: CGFloat = 20
-    /// Figures line up under the name.
-    private static let markInset: CGFloat = 24 + Tokens.Spacing.medium
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
             head
-            ForEach(Array(card.figureGroups.enumerated()), id: \.offset) { _, group in
-                FigureGroupView(group: group)
+            if !card.figures.isEmpty {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
+                    ForEach(card.figures) { figure in
+                        PageTranslationCardFigureView(figure: figure)
+                    }
+                }
             }
-            .padding(.leading, Self.markInset)
         }
         .padding(Tokens.Spacing.large)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -33,7 +36,13 @@ struct PageTranslationChoiceCardView: View {
             if card.canBeChosen { choose() }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: card.isSelected)
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: spokenName))
+        .accessibilityValue(Text(verbatim: card.spokenValue))
+        .accessibilityAddTraits(traits)
+        .accessibilityAction {
+            if card.canBeChosen { choose() }
+        }
     }
 
     private var head: some View {
@@ -41,23 +50,17 @@ struct PageTranslationChoiceCardView: View {
             ChoiceMark(isSelected: card.isSelected)
                 .opacity(card.canBeChosen ? 1 : 0.4)
             VStack(alignment: .leading, spacing: Tokens.Spacing.xxSmall) {
-                Text(verbatim: card.choice.displayName)
-                    .font(.headline)
-                    .foregroundStyle(card.canBeChosen ? look.label : look.secondaryLabel)
-                Text(card.statusText)
-                    .font(.subheadline)
-                    .foregroundStyle(look.secondaryLabel)
+                name
+                if !card.statusText.isEmpty {
+                    Text(card.statusText)
+                        .font(.subheadline)
+                        .foregroundStyle(look.secondaryLabel)
+                }
                 if let progress = card.progress {
                     ProgressView(value: progress.fraction)
                         .padding(.vertical, Tokens.Spacing.xxSmall)
                 }
-                if let summary = card.choice.summary {
-                    Text(summary)
-                        .font(.subheadline)
-                        .foregroundStyle(look.secondaryLabel)
-                }
-                // Only where the licence is the reason.
-                if card.availability == .notOffered, card.isPrivateOnly {
+                if card.showsWhyNotPublic {
                     Text(L10n.Localizable.Settings.Translation.NotPublic.why)
                         .font(.footnote)
                         .foregroundStyle(look.secondaryLabel)
@@ -66,14 +69,38 @@ struct PageTranslationChoiceCardView: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(headTraits)
-        .accessibilityAction {
-            if card.canBeChosen { choose() }
+    }
+
+    /// The mark of the graphics chip stands after the name, or under it where the two do not
+    /// fit on a line.
+    @ViewBuilder
+    private var name: some View {
+        let title = Text(verbatim: card.choice.displayName)
+            .font(.headline)
+            .foregroundStyle(card.canBeChosen ? look.label : look.secondaryLabel)
+        if card.runsOnGraphicsChip {
+            let mark = PageTranslationCardMark(text: PageTranslationChoiceCard.graphicsChipMark)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.small) {
+                    title
+                    mark
+                }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.xxSmall) {
+                    title
+                    mark
+                }
+            }
+        } else {
+            title
         }
     }
 
-    private var headTraits: AccessibilityTraits {
+    private var spokenName: String {
+        guard card.runsOnGraphicsChip else { return card.choice.displayName }
+        return "\(card.choice.displayName), \(PageTranslationChoiceCard.graphicsChipMark)"
+    }
+
+    private var traits: AccessibilityTraits {
         var traits: AccessibilityTraits = card.canBeChosen ? .isButton : []
         if card.isSelected { traits.formUnion(.isSelected) }
         return traits
@@ -91,9 +118,7 @@ struct PageTranslationChoiceCardView: View {
 }
 
 /// Unlike the Experience cards' `RadioMark`, which keeps its check at zero opacity, the check
-/// exists only on the selected card: VoiceOver calls a check symbol "Selected", and on a card
-/// that is not selected it said what the screen does not show. The head of the card carries
-/// the selected trait itself.
+/// exists only on the selected card.
 private struct ChoiceMark: View {
     let isSelected: Bool
 
@@ -115,61 +140,5 @@ private struct ChoiceMark: View {
             }
         }
         .frame(width: 24, height: 24)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct FigureGroupView: View {
-    let group: MeasuredFigureGroup
-
-    @Environment(\.look) private var look
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
-            Text(group.basis.heading)
-                .font(.caption.weight(.semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(look.secondaryLabel)
-                // A list row may otherwise give a line of a card one line's height and cut it
-                // ("ON IPHONE 14…") at the large text sizes.
-                .fixedSize(horizontal: false, vertical: true)
-                // Each figure says what it was measured on.
-                .accessibilityHidden(true)
-            ForEach(Array(group.figures.enumerated()), id: \.offset) { _, figure in
-                FigureRow(figure: figure)
-            }
-        }
-    }
-}
-
-/// At accessibility sizes the value goes under the label, so nothing is cut.
-private struct FigureRow: View {
-    let figure: MeasuredFigure
-
-    @Environment(\.look) private var look
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let stacked = typeSize.isAccessibilitySize
-        let layout = stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.xxSmall))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.medium))
-        layout {
-            Text(figure.kind.label)
-                .foregroundStyle(look.label)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: stacked ? nil : .infinity, alignment: .leading)
-            Text(figure.value.text)
-                .monospacedDigit()
-                // "Not measured" is quieter than a figure, but still readable: the tertiary
-                // colour fails the contrast audit on the card.
-                .foregroundStyle(figure.value == .notMeasured ? look.secondaryLabel : look.label)
-                .multilineTextAlignment(stacked ? .leading : .trailing)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.subheadline)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(figure.kind.label), \(figure.basis.heading)"))
-        .accessibilityValue(Text(verbatim: figure.value.text))
     }
 }

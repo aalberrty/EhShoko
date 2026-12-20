@@ -54,84 +54,65 @@ extension PageTranslationChoice {
             }
         }
     }
-
-    /// Only where the choices of a kind differ in what they do rather than in their figures:
-    /// the repaint choices.
-    var summary: String? {
-        guard case .repaint(let repaint) = self else { return nil }
-        return switch repaint {
-        case .off: Strings.Desc.Repaint.off
-        // The same words as lama_large_512px's until the owner approves its own.
-        case .hayaiNano, .lamaManga: Strings.Desc.Repaint.lamaManga
-        case .bigLama: Strings.Desc.Repaint.bigLama
-        }
-    }
 }
 
-extension MeasuredFigure.Kind {
+extension PageTranslationCardFigure.Kind {
     var label: String {
         typealias Figure = Strings.Figure
         return switch self {
         case .balloonTextFound: Figure.foundBalloon
-        case .notesFound: Figure.foundNotes
-        case .linesReadExactly, .linesReadExactlyWithSoundEffects: Figure.readExact
+        case .linesReadExactly: Figure.readExact
         case .linesFullyRight: Figure.right
-        case .linesWithSeriousError: Figure.serious
+        case .pictureMatches: Figure.picture
         case .timePerPage: Figure.timePage
         case .timePerBlock: Figure.timeBlock
         case .timePerTile: Figure.timeTile
         case .memory: Figure.memory
-        case .graphicsMemory: Figure.memoryGpu
-        case .firstLoad: Figure.firstLoad
-        case .heat: Figure.heat
-        case .pictureMatches: Figure.picture
         }
     }
 }
 
-extension MeasuredFigure.Value {
+extension PageTranslationCardFigure.Value {
+    var text: String {
+        switch self {
+        case .tally(let count, let total): Strings.Value.tally(count, total)
+        case .seconds(let seconds): MeasuredText.seconds(seconds)
+        case .megabytes(let megabytes): MeasuredText.megabytes(megabytes)
+        case .notMeasured: Strings.Value.notMeasured
+        }
+    }
+}
+
+/// Numbers as they were measured, for the cards and the device check's reasons.
+enum MeasuredText {
     /// A time below one second is in whole milliseconds (0.0179 s is 18 ms), above it in
     /// seconds with up to two decimals as measured (1.65 s, 27.8 s).
-    var text: String {
-        typealias Value = Strings.Value
-        switch self {
-        case .tally(let count, let total):
-            return Value.tally(count, total)
-        case .seconds(let seconds) where seconds < 1:
-            // Through microseconds, so 0.0105 s rounds to 11 ms and not to 10.
-            let microseconds = Int((seconds * 1_000_000).rounded())
-            return Value.milliseconds(((microseconds + 500) / 1000).formatted())
-        case .seconds(let seconds):
-            return Value.seconds(seconds.formatted(.number.precision(.fractionLength(0...2))))
-        case .megabytes(let megabytes):
-            return Measurement(value: Double(megabytes), unit: UnitInformationStorage.megabytes)
-                .formatted(.measurement(width: .abbreviated, usage: .asProvided))
-        case .coolFor(let pages):
-            return Value.heatCool(pages)
-        case .notMeasured:
-            return Value.notMeasured
+    static func seconds(_ seconds: Double) -> String {
+        guard seconds < 1 else {
+            return Strings.Value.seconds(seconds.formatted(.number.precision(.fractionLength(0...2))))
         }
+        // Through microseconds, so 0.0105 s rounds to 11 ms and not to 10.
+        let microseconds = Int((seconds * 1_000_000).rounded())
+        return Strings.Value.milliseconds(((microseconds + 500) / 1000).formatted())
+    }
+
+    static func megabytes(_ megabytes: Int) -> String {
+        Measurement(value: Double(megabytes), unit: UnitInformationStorage.megabytes)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided))
     }
 }
 
-extension MeasuredFigure.Basis {
-    /// In sentence case; a card capitalises it.
-    var heading: String {
-        typealias Basis = Strings.Basis
-        return switch self {
-        case .pagesPhone: Basis.pages(PageTranslationMeasurements.testPageCount)
-        case .pagesMac: Basis.pagesMac(PageTranslationMeasurements.testPageCount)
-        case .phone: Basis.phone(PageTranslationMeasurements.phoneName)
-        case .ipadA12X: Basis.phone(PageTranslationMeasurements.a12xIPadName)
-        case .mac: Basis.mac
-        }
-    }
-}
+extension PageTranslationCardFigure {
+    /// The mark of a figure that was run on a Mac. A product's name: not translated.
+    static let macMark = "Mac"
 
-extension MeasuredFigure {
-    var pairText: String {
-        guard case .tally(let count, let total) = value else { return Strings.Pair.notMeasured }
-        return Strings.pair(count, total, PageTranslationMeasurements.testPageCount)
+    /// "Balloon text found, 74 of 77, Rank 1 of 3", and "On a Mac" after a figure that was
+    /// run on one. A figure that is not compared, or that every choice has alike, says no rank.
+    var spokenText: String {
+        var parts = [kind.label, value.text]
+        if isFromMac { parts.append(Strings.Basis.mac) }
+        if let standing, !standing.isLevel { parts.append(Strings.Compare.rank(standing.rank, standing.count)) }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -251,5 +232,23 @@ extension PageTranslationChoiceCard {
         case .downloading(let progress), .paused(let progress): progress
         default: nil
         }
+    }
+
+    /// The mark of a model that runs on the graphics chip: an abbreviation every language of
+    /// the app writes the same way.
+    static let graphicsChipMark = "GPU"
+
+    /// What VoiceOver says after the name: where the model stands, then each figure with
+    /// its rank among the choices, and why it cannot be chosen where its licence is why.
+    var spokenValue: String {
+        var parts = [statusText].filter { !$0.isEmpty }
+        parts += figures.map(\.spokenText)
+        if showsWhyNotPublic { parts.append(Strings.NotPublic.why) }
+        return parts.joined(separator: ". ")
+    }
+
+    /// Only where the licence is the reason.
+    var showsWhyNotPublic: Bool {
+        availability == .notOffered && isPrivateOnly
     }
 }
