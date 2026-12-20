@@ -180,6 +180,21 @@ struct EditLink: View {
     }
 }
 
+/// Subtle tactile press feedback for tappable cards and tiles; skips scale motion under Reduce Motion.
+struct CardPressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        configuration.label
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == CardPressButtonStyle {
+    static var cardPress: CardPressButtonStyle { CardPressButtonStyle() }
+}
+
 struct ActivityView: UIViewControllerRepresentable {
     let items: [Any]
 

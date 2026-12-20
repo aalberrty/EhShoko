@@ -19,9 +19,7 @@ struct LedgerGalleryView: View {
     @Environment(\.look) private var look
     @Dependency(\.clipboardClient) private var clipboard
 
-    @State private var hud: HUDConfiguration?
-    @State private var copyCount = 0
-    @State private var searchCount = 0
+    @State private var feedback = DetailFeedbackHost()
 
     fileprivate static let factsID = "facts"
 
@@ -31,7 +29,7 @@ struct LedgerGalleryView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     LedgerGalleryHeader(model: model, search: search, copy: copy)
                         .padding(.top, 6)
-                    LedgerGallerySections(model: model, searchUploader: searchUploader)
+                    LedgerGallerySections(model: model, signIn: signIn, searchUploader: searchUploader)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 28)
@@ -40,11 +38,8 @@ struct LedgerGalleryView: View {
             .galleryDock(.ledger(rate: { rate(proxy) }), model: model, signIn: signIn)
         }
         .background { look.background.ignoresSafeArea() }
-        .navigationBarTitleDisplayMode(.inline)
-        .hud($hud)
-        .galleryFavoriteHUD(model, hud: $hud)
-        .sensoryFeedback(.success, trigger: copyCount)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: searchCount)
+        .galleryHiddenBarTitle(model)
+        .galleryFeedbackOverlay(feedback, model: model)
     }
 
     @ToolbarContentBuilder
@@ -66,12 +61,17 @@ struct LedgerGalleryView: View {
 
     private func rate(_ proxy: ScrollViewProxy) {
         guard model.detail != nil, !model.showsRatingControl else { return }
-        proxy.scrollTo(Self.factsID, anchor: .top)
-        model.toggleRatingControl()
+        withAnimation(.snappy(duration: 0.25)) {
+            proxy.scrollTo(Self.factsID, anchor: .top)
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(280))
+            if !model.showsRatingControl { model.toggleRatingControl() }
+        }
     }
 
     private func search(_ keyword: String) {
-        searchCount += 1
+        feedback.searched()
         stack?.push(.search(keyword: keyword))
     }
 
@@ -81,8 +81,7 @@ struct LedgerGalleryView: View {
 
     private func copy(_ text: String) {
         clipboard.copyText(text)
-        copyCount += 1
-        hud = .copiedToClipboard
+        feedback.copied()
     }
 
     private func signIn() {
@@ -99,9 +98,9 @@ private struct LedgerGalleryMoreMenu: View {
         let hasPage = model.detail != nil
         Button(Action.rate, systemImage: "star", action: rate)
             .disabled(!model.isLoggedIn || !hasPage)
-        Button(Action.archive, systemImage: "doc.zipper") { model.showArchives() }
+        Button(Action.archive, systemImage: "arrow.down.circle") { model.showArchives() }
             .disabled(!model.canOpenArchives)
-        Button(model.torrentsTitle, systemImage: "leaf") { model.showTorrents() }
+        Button(model.torrentsTitle, systemImage: "square.and.arrow.down") { model.showTorrents() }
             .disabled(model.torrentCount == 0)
         Button(L10n.Localizable.GalleryInfosView.Title.galleryInfos, systemImage: "info.circle") {
             model.destination = .galleryInfos
@@ -116,24 +115,24 @@ private struct LedgerGalleryMoreMenu: View {
 
 private struct LedgerGallerySections: View {
     let model: GalleryDetailModel
+    let signIn: () -> Void
     let searchUploader: (String) -> Void
 
     var body: some View {
-        if model.detail == nil, let error = model.loadingState.failed {
-            ErrorStateView(error: error, retry: error.isRetryable ? { model.refetch() } : nil)
+        if let error = model.loadingState.failed, model.detail == nil || !error.isRetryable {
+            failureView(error)
                 .statusActionForm(.filled)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 48)
         } else {
-            if model.detail != nil, let error = model.loadingState.failed {
-                LedgerGalleryBanner(error: error) { model.refetch() }
-                    .padding(.top, 16)
+            if model.detail != nil {
+                GalleryCachedBanner(model: model, cornerRadius: 10, topPadding: 16)
             }
             LedgerGalleryFacts(
                 values: LedgerGalleryFacts.Values(
-                    detail: model.detail, tags: model.tagRows.map(\.tag)
+                    detail: model.detail, isTranslated: model.isTranslated, parodies: model.parodies
                 ),
-                model: model, searchUploader: searchUploader
+                model: model, signIn: signIn, searchUploader: searchUploader
             )
             .equatable()
             .id(LedgerGalleryView.factsID)
@@ -142,7 +141,55 @@ private struct LedgerGallerySections: View {
                 .padding(.top, 22)
             LedgerGalleryPreviews(model: model)
                 .padding(.top, 22)
+            if model.detail != nil {
+                LedgerGalleryCommentsLink(model: model)
+                    .padding(.top, 22)
+            }
         }
+    }
+
+    @ViewBuilder
+    private func failureView(_ error: AppError) -> some View {
+        if error.needsSignIn {
+            ErrorStateView(
+                error: error,
+                actionTitle: L10n.Localizable.NotLoginView.Button.login,
+                secondaryAction: error.isRetryable
+                    ? .init(title: L10n.Localizable.ErrorView.Button.retry, perform: model.refetch)
+                    : nil,
+                retry: signIn
+            )
+        } else {
+            ErrorStateView(error: error, retry: error.isRetryable ? { model.refetch() } : nil)
+        }
+    }
+}
+
+private struct LedgerGalleryCommentsLink: View {
+    let model: GalleryDetailModel
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Button {
+            model.destination = .comments(scrollTo: nil)
+        } label: {
+            VStack(spacing: 0) {
+                LedgerRule()
+                HStack(alignment: .firstTextBaseline) {
+                    Text(L10n.Localizable.Reader.Closing.comments(model.comments.count))
+                        .lookSectionHeader()
+                    Spacer(minLength: 12)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(look.tertiaryLabel)
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, 12)
+                LedgerRule()
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.cardPress)
     }
 }
 
@@ -178,8 +225,14 @@ struct LedgerGalleryHeader: View {
     }
 
     private func cover(url: URL?) -> some View {
-        CoverImage(url: url, size: Self.coverSize, cornerRadius: 7)
-            .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        return CoverImage(url: url, size: Self.coverSize, cornerRadius: 7)
+            .background {
+                shape
+                    .fill(look.background)
+                    .frame(width: Self.coverSize.width, height: Self.coverSize.height)
+                    .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
+            }
     }
 
     private func text(shown: ShownGalleryTitle, category: EhModels.Category) -> some View {
@@ -221,43 +274,6 @@ struct LedgerGalleryHeader: View {
     }
 }
 
-private struct LedgerGalleryBanner: View {
-    let error: AppError
-    let retry: () -> Void
-
-    @Environment(\.look) private var look
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 10))
-        layout {
-            Image(systemName: error == .networkingFailed ? "wifi.exclamationmark" : "exclamationmark.triangle")
-                .foregroundStyle(look.secondaryLabel)
-                .accessibilityHidden(true)
-            Text(error == .networkingFailed ? L10n.Localizable.Gallery.offline : error.alertText)
-                .font(.footnote)
-                .foregroundStyle(look.secondaryLabel)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if error.isRetryable {
-                Button(action: retry) {
-                    Text(L10n.Localizable.ErrorView.Button.retry).hitAreaOutset()
-                }
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.plain)
-                .foregroundStyle(.tint)
-                .hitAreaOutsetReturned()
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(look.surface, in: .rect(cornerRadius: 10, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-}
-
 // MARK: - LedgerGalleryFacts & Previews Strip
 
 struct LedgerGalleryFacts: View, Equatable {
@@ -266,17 +282,17 @@ struct LedgerGalleryFacts: View, Equatable {
         let isTranslated: Bool
         let parodies: [String]
 
-        @MainActor
-        init?(detail: GalleryDetail?, tags: [GalleryTag]) {
+        init?(detail: GalleryDetail?, isTranslated: Bool, parodies: [String]) {
             guard let detail else { return nil }
             self.detail = detail
-            isTranslated = tags.sayTranslated
-            parodies = tags.first { $0.namespace == .parody }?.contents.map(\.firstLetterCapitalizedText) ?? []
+            self.isTranslated = isTranslated
+            self.parodies = parodies
         }
     }
 
     let values: Values?
     let model: GalleryDetailModel
+    let signIn: () -> Void
     let searchUploader: (String) -> Void
 
     @Environment(\.look) private var look
@@ -291,7 +307,12 @@ struct LedgerGalleryFacts: View, Equatable {
     }
 
     var body: some View {
-        LedgerRuledTable(items: Fact.allCases, columns: typeSize.isAccessibilitySize ? 1 : 2) { cell($0) }
+        let table = LedgerRuledTable(items: Fact.allCases, columns: typeSize.isAccessibilitySize ? 1 : 2) { cell($0) }
+        if values == nil {
+            table.shimmering()
+        } else {
+            table
+        }
     }
 
     private enum Fact: Int, CaseIterable, Identifiable {
@@ -303,13 +324,25 @@ struct LedgerGalleryFacts: View, Equatable {
         if let values {
             switch fact {
             case .rating:
-                LedgerRatingFactCell(detail: values.detail, model: model)
+                LedgerRatingFactCell(detail: values.detail, model: model, signIn: signIn)
             case .uploader:
                 let uploader = values.detail.uploader
                 Button { searchUploader(uploader) } label: {
-                    LedgerLabelledCell(label: Figure.uploader) { value(uploader) }.contentShape(.rect)
+                    LedgerLabelledCell(label: Figure.uploader) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(uploader)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.tint)
+                                .lineLimit(2)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(look.tertiaryLabel)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cardPress)
             default:
                 LedgerLabelledCell(label: label(fact, values)) { content(fact, values) }
             }
@@ -344,7 +377,7 @@ struct LedgerGalleryFacts: View, Equatable {
         let detail = values.detail
         switch fact {
         case .favorited:
-            value(detail.favoritedCount.formatted(), detail: detail.favoritedCount == 1 ? Figure.person : Figure.people)
+            value(detail.favoritedCount.formatted())
         case .pages:
             LedgerPagesFactValue(pageCount: detail.pageCount, model: model)
         case .size:
@@ -397,28 +430,41 @@ private struct LedgerPagesFactValue: View {
 private struct LedgerRatingFactCell: View {
     let detail: GalleryDetail
     let model: GalleryDetailModel
+    let signIn: () -> Void
     @Environment(\.look) private var look
 
     var body: some View {
-        let item = LedgerLabelledCell(label: Figure.rating) { ratingValue }
-        if model.isLoggedIn {
-            Button {
+        Button {
+            if model.isLoggedIn {
                 if !model.showsRatingControl { model.toggleRatingControl() }
-            } label: {
-                item.contentShape(.rect)
+            } else {
+                signIn()
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(Action.rate)
-            .popover(
-                isPresented: Binding(
-                    get: { model.showsRatingControl },
-                    set: { if !$0, model.showsRatingControl { model.toggleRatingControl() } }
-                )
-            ) {
-                LedgerRatingPopover(model: model)
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 4) {
+                    Text(Figure.rating).ledgerSmallCaps().lineLimit(1)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(model.isLoggedIn ? AnyShapeStyle(.tint) : AnyShapeStyle(look.tertiaryLabel))
+                        .accessibilityHidden(true)
+                }
+                ratingValue
             }
-        } else {
-            item
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.cardPress)
+        .accessibilityHint(model.isLoggedIn ? Action.rate : L10n.Localizable.NotLoginView.Button.login)
+        .popover(
+            isPresented: Binding(
+                get: { model.showsRatingControl },
+                set: { if !$0, model.showsRatingControl { model.toggleRatingControl() } }
+            )
+        ) {
+            GalleryRatingPopover(model: model, usesSmallCapsHeader: true)
         }
     }
 
@@ -435,23 +481,5 @@ private struct LedgerRatingFactCell: View {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .accessibilityLabel(average + votesText)
-    }
-}
-
-private struct LedgerRatingPopover: View {
-    @Bindable var model: GalleryDetailModel
-    @Environment(\.look) private var look
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Text(Action.rate).ledgerSmallCaps()
-            RatingControl(rating: $model.userRating) { model.rate($0) }
-                .font(.title)
-                .foregroundStyle(look.rating)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: model.ratingCommitCount)
-        .presentationCompactAdaptation(.popover)
     }
 }

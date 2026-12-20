@@ -10,6 +10,7 @@ struct WallLibraryView: View {
     let model: FavoritesModel
 
     @State private var covers = WallLibraryCoverStore()
+    @State private var sortChanges = 0
     @Environment(AccountSession.self) private var accountSession
     @Environment(StackRouter.self) private var stack
     @Environment(\.chrome) private var chrome
@@ -24,9 +25,8 @@ struct WallLibraryView: View {
         Group {
             if isSignedIn {
                 // Capture only weak refs so UIKit's retained refresh control cannot leak `model` or `list`.
-                WallLibraryPage(
-                    list: list, folderCovers: covers.folderCovers, showsSummary: hasTitle, open: open
-                ) { [weak model = model, weak list = list, weak covers = covers] in
+                WallLibraryPage(list: list, folderCovers: covers.folderCovers, open: open) {
+                    [weak model = model, weak list = list, weak covers = covers] in
                     if let model { covers?.reset(from: model) }
                     await list?.refresh()
                 }
@@ -36,14 +36,23 @@ struct WallLibraryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { look.background.ignoresSafeArea() }
+        .background { WallLibraryStackObserver(stack: stack, onPathCountChange: syncOpenedFolderCovers) }
         .modifier(WallLibraryTitle(isShown: hasTitle))
-        .barControl(isSignedIn && chrome.barHoldsPrimaryControl ? sortControl : nil) { sort($0) }
-        .onAppear { syncOpenedFolderCovers() }
-        // Observe `stack.path.count` rather than only `isAtRoot` so popping back to a pushed
-        // Library view (depth > 0) also refreshes opened folder covers.
-        .onChange(of: stack.path.count) { _, _ in
-            syncOpenedFolderCovers()
+        .toolbar {
+            if isSignedIn, !chrome.barHoldsPrimaryControl {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        ListPickerToggles(picker: sortPicker) { selectSort($0) }
+                    } label: {
+                        Label(sortPicker.title, systemImage: sortPicker.systemImage)
+                    }
+                    .menuOrder(.priority)
+                }
+            }
         }
+        .barControl(isSignedIn && chrome.barHoldsPrimaryControl ? sortControl : nil) { sort($0) }
+        .sensoryFeedback(.selection, trigger: sortChanges)
+        .onAppear { syncOpenedFolderCovers() }
         .onChange(of: isSignedIn) { _, signedIn in
             if !signedIn { covers.reset(from: model) }
         }
@@ -81,20 +90,41 @@ struct WallLibraryView: View {
         covers.sync(from: model)
     }
 
-    private var sortControl: BarControl {
+    private var sortPicker: ListMenuPicker {
         let orders = Self.orders
-        let picker = ListMenuPicker(
+        return ListMenuPicker(
             title: L10n.Localizable.List.sort, systemImage: "arrow.up.arrow.down",
             options: orders.enumerated().map { ListMenuPicker.Option(id: $0.offset, title: $0.element.localizedName) },
             selection: model.sortOrder.flatMap(orders.firstIndex(of:))
         )
+    }
+
+    private var sortControl: BarControl {
+        let picker = sortPicker
         return .menu(systemImage: picker.systemImage, title: picker.title, controls: ListMenuControls(sort: picker))
     }
 
     private func sort(_ action: BarAction) {
-        guard case .menu(.sort(let index)) = action, Self.orders.indices.contains(index) else { return }
+        guard case .menu(.sort(let index)) = action else { return }
+        selectSort(index)
+    }
+
+    private func selectSort(_ index: Int) {
+        guard Self.orders.indices.contains(index), Self.orders[index] != model.sortOrder else { return }
+        sortChanges += 1
         covers.reset(from: model)
         model.setSortOrder(Self.orders[index])
+    }
+}
+
+/// Isolated background observer so pushing/popping detail never rebuilds hidden `WallLibraryView.body`.
+private struct WallLibraryStackObserver: View {
+    let stack: StackRouter
+    let onPathCountChange: () -> Void
+
+    var body: some View {
+        Color.clear
+            .onChange(of: stack.path.count) { _, _ in onPathCountChange() }
     }
 }
 
@@ -161,13 +191,14 @@ private struct WallLibraryTitle: ViewModifier {
 private struct WallLibraryPage: View {
     let list: GalleryListModel?
     let folderCovers: [Int: [URL]]
-    let showsSummary: Bool
     let open: (Int) -> Void
     let refresh: () async -> Void
 
     @Environment(UserStore.self) private var userStore
+    @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var width: CGFloat = 0
+    @State private var openTaps = 0
 
     private static let margin: CGFloat = 12
     private static let columnSpacing: CGFloat = 4
@@ -194,11 +225,6 @@ private struct WallLibraryPage: View {
         )
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if showsSummary {
-                    WallLibrarySummary()
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 4)
-                }
                 if isOffline {
                     ListOfflineBanner(form: .card) { list?.retry() }
                         .padding(.horizontal, Self.margin)
@@ -206,10 +232,13 @@ private struct WallLibraryPage: View {
                 }
                 LazyVGrid(columns: gridColumns, spacing: 16) {
                     ForEach(pileValues(covers, isLoaded: isLoaded)) { pile in
-                        Button { open(pile.folder) } label: {
-                            WallPileView(pile: pile, metrics: metrics).equatable()
+                        Button {
+                            openTaps += 1
+                            open(pile.folder)
+                        } label: {
+                            WallPileView(pile: pile, metrics: metrics, look: look).equatable()
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cardPress)
                     }
                 }
                 .padding(.horizontal, Self.margin)
@@ -217,6 +246,7 @@ private struct WallLibraryPage: View {
             }
             .padding(.bottom, 24)
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: openTaps)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // Capture only `refresh` so UIKit's retained refresh control cannot retain `open` or `self`.
         .refreshable { [refresh] in await refresh() }
@@ -246,24 +276,6 @@ private struct WallLibraryPage: View {
         guard width > 0 else { return 0 }
         let gaps = Self.columnSpacing * CGFloat(columns - 1)
         return (width - 2 * Self.margin - gaps) / CGFloat(columns)
-    }
-}
-
-private struct WallLibrarySummary: View {
-    @Environment(UserStore.self) private var userStore
-    @Environment(\.look) private var look
-
-    var body: some View {
-        let counts = userStore.favoriteFolderCounts
-        let summary = userStore.favoriteTotalCount.map {
-            L10n.Localizable.Library.summary($0.formatted(), counts.count)
-        }
-        Text(summary ?? " ")
-            .font(.subheadline)
-            .monospacedDigit()
-            .foregroundStyle(look.secondaryLabel)
-            .lineLimit(2)
-            .accessibilityHidden(summary == nil)
     }
 }
 
@@ -346,11 +358,10 @@ private nonisolated struct WallPileMetrics: Equatable, Sendable {
 private struct WallPileView: View, Equatable {
     let pile: WallPile
     let metrics: WallPileMetrics
-
-    @Environment(\.look) private var look
+    let look: Look
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.pile == rhs.pile && lhs.metrics == rhs.metrics
+        lhs.pile == rhs.pile && lhs.metrics == rhs.metrics && lhs.look == rhs.look
     }
 
     var body: some View {
@@ -384,26 +395,26 @@ private struct WallPileView: View, Equatable {
     private var fan: some View {
         let offset = metrics.offset
         return ZStack {
-            WallPileCard(card: pile.cards[1], place: 1, folder: pile.folder, metrics: metrics)
+            WallPileCard(card: pile.cards[1], place: 1, folder: pile.folder, metrics: metrics, look: look).equatable()
                 .rotationEffect(.degrees(WallPileMetrics.leftTurn))
                 .offset(x: -offset.width, y: offset.height)
-            WallPileCard(card: pile.cards[2], place: 2, folder: pile.folder, metrics: metrics)
+            WallPileCard(card: pile.cards[2], place: 2, folder: pile.folder, metrics: metrics, look: look).equatable()
                 .rotationEffect(.degrees(WallPileMetrics.rightTurn))
                 .offset(x: offset.width, y: offset.height)
-            WallPileCard(card: pile.cards[0], place: 0, folder: pile.folder, metrics: metrics)
+            WallPileCard(card: pile.cards[0], place: 0, folder: pile.folder, metrics: metrics, look: look).equatable()
         }
         .padding(.top, metrics.top)
         .frame(height: metrics.stackHeight, alignment: .top)
     }
 }
 
-private struct WallPileCard: View {
+private struct WallPileCard: View, Equatable {
     let card: WallPile.Card
     let place: Int
     let folder: Int
     let metrics: WallPileMetrics
+    let look: Look
 
-    @Environment(\.look) private var look
     private static let tileOpacity: [Double] = [1, 0.7, 0.45]
 
     var body: some View {
@@ -413,14 +424,18 @@ private struct WallPileCard: View {
         Group {
             switch card {
             case .cover(let url):
-                CoverImage(url: url, size: size, cornerRadius: metrics.cornerRadius)
+                ListCoverImage(url: url, size: size, cornerRadius: metrics.cornerRadius, look: look)
             case .pending:
-                shape.fill(look.fill2).frame(width: size.width, height: size.height)
+                shape.fill(look.fill2)
+                    .shimmering()
+                    .frame(width: size.width, height: size.height)
+                    .background(look.background, in: shape)
             case .tile:
-                shape.fill(tileColor.opacity(Self.tileOpacity[place])).frame(width: size.width, height: size.height)
+                shape.fill(tileColor.opacity(Self.tileOpacity[place]))
+                    .frame(width: size.width, height: size.height)
+                    .background(look.background, in: shape)
             }
         }
-        .background(look.background, in: shape)
         .overlay { shape.strokeBorder(look.separator, lineWidth: 0.5) }
     }
 }

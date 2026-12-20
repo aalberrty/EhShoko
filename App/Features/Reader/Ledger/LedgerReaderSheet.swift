@@ -17,6 +17,8 @@ struct LedgerReaderSheet: View {
     @Environment(\.look) private var look
     @State private var stage: LedgerSheetStage
     @State private var hasOpenRows = false
+    @State private var containerHeight: CGFloat = 0
+    @State private var measuredContentHeight: CGFloat = 0
 
     init(model: ReaderModel, sheet: LedgerSheetState) {
         self.model = model
@@ -29,9 +31,8 @@ struct LedgerReaderSheet: View {
         ScrollView {
             LedgerSheetRows(model: model, sheet: sheet, stage: stage, hasOpenRows: hasOpenRows)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                    if stage == .open {
-                        sheet.openRowsDidLayOut(height: height)
-                    }
+                    measuredContentHeight = height
+                    applyOpenHeightIfSettled(heights)
                 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -43,8 +44,16 @@ struct LedgerReaderSheet: View {
                 hasOpenRows = true
             }
         }
-        .onGeometryChange(for: LedgerSheetStage.self) { heights.stage(at: $0.size.height) } action: { stage in
-            withAnimation(LedgerReaderMetrics.rowsAnimation) { self.stage = stage }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            containerHeight = height
+            let nextStage = heights.stage(at: height)
+            if nextStage != stage {
+                withAnimation(LedgerReaderMetrics.rowsAnimation) { stage = nextStage }
+            }
+            applyOpenHeightIfSettled(heights)
+        }
+        .onChange(of: sheet.isOpen) { _, isOpen in
+            if isOpen { applyOpenHeightIfSettled(heights) }
         }
         .lookEnvironment(look, accent: settings.accentColor)
         .presentationDetents([heights.restDetent, heights.openDetent], selection: detent(heights))
@@ -53,6 +62,14 @@ struct LedgerReaderSheet: View {
         .interactiveDismissDisabled()
         .presentationCompactAdaptation(.none)
         .readerDestinationSheets(model)
+    }
+
+    private func applyOpenHeightIfSettled(_ heights: LedgerSheetHeights) {
+        // Never mutate presentationDetents while the user is mid-drag or animating between detents.
+        guard sheet.isOpen, stage == .open, measuredContentHeight > 0,
+              abs(containerHeight - heights.open) <= 2
+        else { return }
+        sheet.openRowsDidLayOut(height: measuredContentHeight)
     }
 
     private func detent(_ heights: LedgerSheetHeights) -> Binding<PresentationDetent> {
@@ -125,23 +142,45 @@ private struct LedgerSheetHeader: View {
     let model: ReaderModel
     let spreads: ReaderSpreads
     @Environment(\.look) private var look
+    @State private var settingsTaps = 0
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.medium) {
-            Text(spreads.text(for: ReaderPagePosition(model: model)))
-                .font(.title2.bold())
-                .fontDesign(look.titleDesign)
-                .monospacedDigit()
-                .foregroundStyle(look.label)
-                .minimumScaleFactor(0.7)
-                .layoutPriority(1)
-            Spacer(minLength: 0)
-            LedgerSheetTitle(model: model)
+        HStack(alignment: .center, spacing: Tokens.Spacing.medium) {
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.medium) {
+                Text(spreads.text(for: ReaderPagePosition(model: model)))
+                    .font(.title2.bold())
+                    .fontDesign(look.titleDesign)
+                    .monospacedDigit()
+                    .foregroundStyle(look.label)
+                    .minimumScaleFactor(0.7)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                LedgerSheetTitle(model: model)
+            }
+            .lineLimit(1)
+            .accessibilityElement(children: .combine)
+
+            Button {
+                settingsTaps += 1
+                model.showSettings()
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(look.label)
+                    .frame(width: 36, height: 36)
+                    .background(look.fill3, in: .circle)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.cardPress)
+            .ledgerControlName(
+                L10n.Localizable.ReadingView.ToolbarItem.Button.readingSetting, symbol: "slider.horizontal.3"
+            )
+            .sensoryFeedback(.impact(weight: .light), trigger: settingsTaps)
         }
-        .lineLimit(1)
-        .padding(.horizontal, LedgerReaderMetrics.textInset)
+        .padding(.leading, LedgerReaderMetrics.textInset)
+        .padding(.trailing, LedgerReaderMetrics.sideInset - 4)
         .frame(minHeight: LedgerReaderMetrics.headerHeight)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -163,20 +202,22 @@ private struct LedgerSheetTitle: View {
 struct LedgerRestRow: View {
     let model: ReaderModel
     let sheet: LedgerSheetState
+    @State private var settingsTaps = 0
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.small) {
             LedgerPageNumber(model: model)
             Spacer(minLength: Tokens.Spacing.small)
-            LedgerTranslateSlot(model: model)
+            LedgerTranslateSlot(model: model, sheet: sheet)
             LedgerRetryFailedButton(model: model)
             ReaderAutoPlayMenu(model: model) {
                 sheet.setAutoPlay($0, of: model)
-            } label: { isOn in
-                LedgerRoundLabel(symbol: "timer", isOn: isOn)
+            } label: { policy in
+                LedgerRoundLabel(symbol: "timer", isOn: policy != .off)
             }
             .ledgerControlName(L10n.Localizable.Reader.autoplay, symbol: "timer")
             Button {
+                settingsTaps += 1
                 model.showSettings()
             } label: {
                 LedgerRoundLabel(symbol: "slider.horizontal.3")
@@ -184,8 +225,9 @@ struct LedgerRestRow: View {
             .ledgerControlName(
                 L10n.Localizable.ReadingView.ToolbarItem.Button.readingSetting, symbol: "slider.horizontal.3"
             )
+            .sensoryFeedback(.impact(weight: .light), trigger: settingsTaps)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
         .padding(.horizontal, 14)
     }
 }
@@ -218,10 +260,12 @@ private struct LedgerPageNumber: View {
 
 private struct LedgerRetryFailedButton: View {
     let model: ReaderModel
+    @State private var taps = 0
 
     var body: some View {
         if model.failedPageCount > 0 {
             Button {
+                taps += 1
                 model.retryAllFailedImages()
             } label: {
                 LedgerRoundLabel(symbol: "exclamationmark.arrow.triangle.2.circlepath")
@@ -230,6 +274,7 @@ private struct LedgerRetryFailedButton: View {
                 L10n.Localizable.ReadingView.ToolbarItem.Button.retryAllFailedImages,
                 symbol: "exclamationmark.arrow.triangle.2.circlepath"
             )
+            .sensoryFeedback(.impact(weight: .light), trigger: taps)
             .transition(.opacity)
         }
     }

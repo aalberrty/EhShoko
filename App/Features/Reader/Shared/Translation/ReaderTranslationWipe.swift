@@ -1,6 +1,7 @@
 import EhCore
 import EhFeatures
 import SwiftUI
+import UIKit
 
 private typealias Strings = L10n.Localizable.Reader.Translate
 
@@ -33,7 +34,14 @@ private struct ReaderTranslationWipeLayer: View {
     @State private var fraction: CGFloat?
     @State private var grip: CGFloat?
     @GestureState private var isTaken = false
+    @State private var isDividerTaken = false
+    @State private var labelsVisible = true
+    @State private var fadeTask: Task<Void, Never>?
+    @State private var safeVertical: ClosedRange<CGFloat> = 0...0
+    @State private var columnVertical: ClosedRange<CGFloat> = 0...0
     @State private var dragInterval: PerformanceInterval?
+    @State private var midpointFeedback = UISelectionFeedbackGenerator()
+    @State private var dividerState = ReaderWipeDividerState()
     @State private var track = ReaderCompareTrack(
         reach: ReaderTranslationWipeMetrics.handleSize / 2 + Tokens.Spacing.small
     )
@@ -48,42 +56,68 @@ private struct ReaderTranslationWipeLayer: View {
     @ViewBuilder private var wipe: some View {
         let current = fraction ?? CGFloat(translation.compareFraction)
         let lineX = current * track.width
-        GlassGroup {
-            ZStack {
-                ReaderTranslationWipeLabels(
-                    lineX: lineX, leading: track.leadingInset, trailing: track.width - track.trailingInset
-                )
-                ZStack(alignment: .leading) {
-                    Color.clear.allowsHitTesting(false)
-                    probed(ReaderTranslationWipeColumn(handle: handle(current)))
-                        .offset(x: lineX - ReaderTranslationWipeMetrics.handleSize / 2)
-                }
-                .onGeometryChange(for: ClosedRange<CGFloat>.self) { Self.sides(of: $0) } action: { sides in
-                    track.engine = sides
-                    keepHandleInside()
-                }
-                .padding(.bottom, viewport.coveredBottom)
-                .padding(.bottom, viewport.bottomInset)
-                .ignoresSafeArea()
+        let isDragging = isTaken || isDividerTaken
+        let showsOriginal = lineX > track.leadingInset + ReaderTranslationWipeMetrics.labelRoom
+        let showsTranslated = lineX < (track.width - track.trailingInset) - ReaderTranslationWipeMetrics.labelRoom
+        ZStack {
+            ReaderTranslationWipeLabels(
+                showsOriginal: showsOriginal,
+                showsTranslated: showsTranslated,
+                isVisible: labelsVisible
+            )
+            .equatable()
+
+            ZStack(alignment: .leading) {
+                Color.clear.allowsHitTesting(false)
+                probed(ReaderTranslationWipeColumn(handle: handle(current, isDragging: isDragging)))
+                    .offset(x: lineX - ReaderTranslationWipeMetrics.handleSize / 2)
             }
-            .onGeometryChange(for: ClosedRange<CGFloat>.self) { Self.sides(of: $0) } action: { sides in
-                track.safeArea = sides
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                track.engine = frame.minX...max(frame.minX, frame.maxX)
+                columnVertical = frame.minY...max(frame.minY, frame.maxY)
                 keepHandleInside()
+                syncDividerHitZone()
+            }
+            .padding(.bottom, viewport.coveredBottom)
+            .padding(.bottom, viewport.bottomInset)
+            .ignoresSafeArea()
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            track.safeArea = frame.minX...max(frame.minX, frame.maxX)
+            safeVertical = frame.minY...max(frame.minY, frame.maxY)
+            keepHandleInside()
+            syncDividerHitZone()
+        }
+        .onAppear {
+            attachDividerState()
+            showLabelsTemporarily()
+        }
+        .onDisappear {
+            fadeTask?.cancel()
+            fadeTask = nil
+            if viewport.wipeDivider === dividerState { viewport.wipeDivider = nil }
+        }
+        .onChange(of: isTaken) { _, taken in
+            if !taken, !isDividerTaken { release() }
+        }
+        .onChange(of: isDragging) { _, dragging in
+            if dragging {
+                fadeTask?.cancel()
+                fadeTask = nil
+                withAnimation(.easeOut(duration: 0.15)) { labelsVisible = true }
+            } else {
+                scheduleLabelFade()
             }
         }
-        .onChange(of: isTaken) { _, isTaken in
-            if !isTaken { release() }
-        }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: isDragging)
     }
 
-    nonisolated private static func sides(of geometry: GeometryProxy) -> ClosedRange<CGFloat> {
-        let frame = geometry.frame(in: .global)
-        return frame.minX...max(frame.minX, frame.maxX)
-    }
-
-    private func handle(_ current: CGFloat) -> some View {
-        ReaderTranslationWipeHandle(fraction: current) { newFraction in
-            move(to: track.clamped(newFraction))
+    private func handle(_ current: CGFloat, isDragging: Bool) -> some View {
+        GlassGroup {
+            ReaderTranslationWipeHandle(fraction: current, isTaken: isDragging) { newFraction in
+                move(to: track.clamped(newFraction), checkMidpoint: false)
+                showLabelsTemporarily()
+            }
         }
         .contentShape(Rectangle().inset(by: -ReaderTranslationWipeMetrics.touchMargin))
         .gesture(drag)
@@ -94,17 +128,51 @@ private struct ReaderTranslationWipeLayer: View {
             .updating($isTaken) { _, isTaken, _ in isTaken = true }
             .onChanged { value in
                 let grip = grip ?? take(at: value.startLocation.x)
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                let asked = track.fraction(atX: value.location.x - grip)
-                tellProbe(asked: asked)
-                withTransaction(transaction) { move(to: asked) }
+                applyDrag(toX: value.location.x - grip)
             }
+    }
+
+    private func applyDrag(toX targetX: CGFloat) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        let asked = track.fraction(atX: targetX)
+        tellProbe(asked: asked)
+        withTransaction(transaction) { move(to: asked, checkMidpoint: true) }
+    }
+
+    private func attachDividerState() {
+        dividerState.onBegan = { startX in
+            isDividerTaken = true
+            _ = take(at: startX)
+        }
+        dividerState.onChanged = { currentX in
+            let currentGrip = grip ?? take(at: currentX)
+            applyDrag(toX: currentX - currentGrip)
+        }
+        dividerState.onEnded = {
+            isDividerTaken = false
+            release()
+        }
+        viewport.wipeDivider = dividerState
+        syncDividerHitZone()
+    }
+
+    private func syncDividerHitZone() {
+        let current = fraction ?? CGFloat(translation.compareFraction)
+        dividerState.lineX = track.position(of: current)
+        let handleMidY = (columnVertical.lowerBound + columnVertical.upperBound) / 2
+        let handleHalf = ReaderTranslationWipeMetrics.handleSize / 2 + ReaderTranslationWipeMetrics.touchMargin
+        dividerState.handleYRange = (handleMidY - handleHalf)...(handleMidY + handleHalf)
+        let topChrome = safeVertical.lowerBound + ReaderMetrics.topInset
+            + ReaderMetrics.closeSize + Tokens.Spacing.small
+        let bottomChrome = min(columnVertical.upperBound - Tokens.Spacing.large, safeVertical.upperBound - 68)
+        dividerState.verticalRange = topChrome < bottomChrome ? topChrome...bottomChrome : 0...0
     }
 
     private func take(at x: CGFloat) -> CGFloat {
         let grip = x - track.position(of: fraction ?? CGFloat(translation.compareFraction))
         self.grip = grip
+        midpointFeedback.prepare()
         dragInterval = PerformanceSignposts.begin(.compareDrag)
         return grip
     }
@@ -116,10 +184,30 @@ private struct ReaderTranslationWipeLayer: View {
         tellProbeOfLift()
     }
 
-    private func move(to newFraction: CGFloat?) {
+    private func move(to newFraction: CGFloat?, checkMidpoint: Bool) {
         guard let newFraction, newFraction != fraction else { return }
+        if checkMidpoint, let previous = fraction,
+           (previous < 0.5 && newFraction >= 0.5) || (previous > 0.5 && newFraction <= 0.5) {
+            midpointFeedback.selectionChanged()
+            midpointFeedback.prepare()
+        }
         fraction = newFraction
         translation.setCompareFraction(Double(newFraction))
+        dividerState.lineX = track.position(of: newFraction)
+    }
+
+    private func showLabelsTemporarily() {
+        labelsVisible = true
+        scheduleLabelFade()
+    }
+
+    private func scheduleLabelFade() {
+        fadeTask?.cancel()
+        fadeTask = Task { @MainActor in
+            try? await Task.sleep(for: ReaderTranslationWipeMetrics.labelFadeDelay)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.3)) { labelsVisible = false }
+        }
     }
 
     @ViewBuilder
@@ -153,7 +241,7 @@ private struct ReaderTranslationWipeLayer: View {
     }
 
     private func keepHandleInside() {
-        move(to: track.clamped(fraction ?? CGFloat(translation.compareFraction)))
+        move(to: track.clamped(fraction ?? CGFloat(translation.compareFraction)), checkMidpoint: false)
     }
 }
 
@@ -161,7 +249,67 @@ nonisolated enum ReaderTranslationWipeMetrics {
     static let handleSize: CGFloat = 44
     static let lineWidth: CGFloat = 3
     static let labelHeight: CGFloat = 26
+    static let labelRoom: CGFloat = 76
     static let touchMargin: CGFloat = 8
+    static let dividerHitWidth: CGFloat = 36
+    static let takenScale: CGFloat = 1.08
+    static let labelFadeDelay: Duration = .milliseconds(1500)
+}
+
+/// Horizontal-only pan recognizer attached to the reader engine frame so dragging anywhere along the
+/// 36 pt vertical divider column moves the compare wipe without blocking taps, double-taps, or scrolls.
+struct ReaderWipeDividerGesture: UIGestureRecognizerRepresentable {
+    let viewport: ReaderViewport
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator(viewport: viewport)
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.viewport = viewport
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        guard let divider = viewport.wipeDivider else { return }
+        let x = pan.location(in: nil).x
+        switch pan.state {
+        case .began: divider.onBegan?(x)
+        case .changed: divider.onChanged?(x)
+        case .ended, .cancelled, .failed: divider.onEnded?()
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var viewport: ReaderViewport
+
+        init(viewport: ReaderViewport) { self.viewport = viewport }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let divider = viewport.wipeDivider, !(touch.view is UIControl) else { return false }
+            let point = touch.location(in: nil)
+            return divider.contains(point: point, halfWidth: ReaderTranslationWipeMetrics.dividerHitWidth / 2)
+        }
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
+            other is UIPanGestureRecognizer && other.view is UIScrollView
+        }
+    }
 }
 
 private struct ReaderTranslationWipeColumn<Handle: View>: View {
@@ -189,8 +337,10 @@ private struct ReaderTranslationWipeColumn<Handle: View>: View {
 
 private struct ReaderTranslationWipeHandle: View {
     let fraction: CGFloat
+    let isTaken: Bool
     let move: (CGFloat) -> Void
     @Environment(\.look) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Image(systemName: "arrow.left.and.right")
@@ -199,6 +349,8 @@ private struct ReaderTranslationWipeHandle: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: ReaderTranslationWipeMetrics.handleSize, height: ReaderTranslationWipeMetrics.handleSize)
             .glassSurface(in: .circle, isInteractive: true)
+            .scaleEffect(isTaken && !reduceMotion ? ReaderTranslationWipeMetrics.takenScale : 1)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: isTaken)
             .accessibilityElement()
             .accessibilityLabel(Strings.A11y.wipe)
             .accessibilityValue(Double(fraction).formatted(.percent.precision(.fractionLength(0))))
@@ -212,29 +364,30 @@ private struct ReaderTranslationWipeHandle: View {
     }
 }
 
-private struct ReaderTranslationWipeLabels: View {
-    let lineX: CGFloat
-    let leading: CGFloat
-    let trailing: CGFloat
-
-    private static let room: CGFloat = 76
-    private var showsOriginal: Bool { lineX > leading + Self.room }
-    private var showsTranslated: Bool { lineX < trailing - Self.room }
+/// Equatable side-label header separated from the moving handle's `GlassGroup` so 120Hz drags
+/// never rebuild or re-merge the static labels.
+private struct ReaderTranslationWipeLabels: View, Equatable {
+    let showsOriginal: Bool
+    let showsTranslated: Bool
+    let isVisible: Bool
 
     var body: some View {
-        HStack {
-            if showsOriginal {
-                ReaderTranslationWipeLabel(text: Strings.Wipe.original)
-                    .walkIdentifier("reader.wipe.original")
-                    .transition(.opacity)
-            }
-            Spacer(minLength: 0)
-            if showsTranslated {
-                ReaderTranslationWipeLabel(text: Strings.Wipe.translated)
-                    .walkIdentifier("reader.wipe.translated")
-                    .transition(.opacity)
+        GlassGroup {
+            HStack {
+                if showsOriginal {
+                    ReaderTranslationWipeLabel(text: Strings.Wipe.original)
+                        .walkIdentifier("reader.wipe.original")
+                        .transition(.opacity)
+                }
+                Spacer(minLength: 0)
+                if showsTranslated {
+                    ReaderTranslationWipeLabel(text: Strings.Wipe.translated)
+                        .walkIdentifier("reader.wipe.translated")
+                        .transition(.opacity)
+                }
             }
         }
+        .opacity(isVisible ? 1 : 0)
         .animation(.easeOut(duration: 0.15), value: showsOriginal)
         .animation(.easeOut(duration: 0.15), value: showsTranslated)
         .transaction { $0.disablesAnimations = false }

@@ -26,8 +26,10 @@ struct ActionDock: View {
     private var trailing: some View {
         switch content.trailing {
         case .buttons(let items):
-            ForEach(Array(items.enumerated()), id: \.element.action) { index, item in
-                let slot: ChromeSlot = index == items.count - 1 ? .trailing : .extra(index)
+            ForEach(items, id: \.action) { item in
+                let slot: ChromeSlot = item.action == items.last?.action
+                    ? .trailing
+                    : .extra(items.firstIndex(where: { $0.action == item.action }) ?? 0)
                 DockRoundButton(item: item, slot: slot, perform: perform)
             }
         case .menu(let title, let systemImage, let menu):
@@ -38,7 +40,7 @@ struct ActionDock: View {
             }
             .menuStyle(.button)
             .menuOrder(.fixed)
-            .buttonStyle(.plain)
+            .buttonStyle(.glassPress)
             .chromeShape(.trailing, in: .circle)
             .accessibilityLabel(title)
             .walkIdentifier("dock.menu")
@@ -102,7 +104,7 @@ private struct DockRoundButton: View {
 
     var body: some View {
         control
-            .buttonStyle(.plain)
+            .buttonStyle(.glassPress)
             .disabled(!item.isEnabled)
             .chromeShape(slot, in: .circle, isInteractive: item.isEnabled)
             .accessibilityLabel(item.title)
@@ -133,10 +135,16 @@ private struct DockSymbol: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.title3)
-            .foregroundStyle(isDimmed || !isEnabled ? look.tertiaryLabel : look.label)
+            .foregroundStyle(symbolStyle)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: ActionDock.height, height: ActionDock.height)
             .contentShape(.circle)
+    }
+
+    private var symbolStyle: Color {
+        if !isEnabled { look.tertiaryLabel }
+        else if isDimmed { look.secondaryLabel }
+        else { look.label }
     }
 }
 
@@ -197,7 +205,8 @@ private struct DockMenuContent: View {
     let perform: (DockAction) -> Void
 
     var body: some View {
-        ForEach(Array(menu.sections.enumerated()), id: \.offset) { _, section in
+        ForEach(menu.sections.indices, id: \.self) { index in
+            let section = menu.sections[index]
             if let title = section.title {
                 Section(title) { entries(section.entries) }
             } else {

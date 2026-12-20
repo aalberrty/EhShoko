@@ -43,6 +43,9 @@ struct GalleryTagActions {
 struct GalleryTagButton: View {
     let tag: GalleryTagChip
     let fill: Color
+    let look: Look
+    let displayScale: CGFloat
+    var dotSize: CGFloat = 7
     var hasDot = false
     let offersDetail: Bool
     let isLoggedIn: Bool
@@ -52,7 +55,9 @@ struct GalleryTagButton: View {
         Button {
             actions.search(tag.chip.searchKeyword)
         } label: {
-            GalleryTagLabel(tag: tag, fill: fill, hasDot: hasDot)
+            GalleryTagLabel(
+                tag: tag, fill: fill, look: look, displayScale: displayScale, dotSize: dotSize, hasDot: hasDot
+            )
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -73,10 +78,10 @@ struct GalleryTagButton: View {
 private struct GalleryTagLabel: View {
     let tag: GalleryTagChip
     let fill: Color
+    let look: Look
+    let displayScale: CGFloat
+    let dotSize: CGFloat
     let hasDot: Bool
-
-    @Environment(\.look) private var look
-    @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 7
 
     var body: some View {
         let content = tag.chip.content
@@ -84,7 +89,7 @@ private struct GalleryTagLabel: View {
             if hasDot {
                 Circle()
                     .fill((tag.namespace ?? .other).markColor)
-                    .frame(width: dot, height: dot)
+                    .frame(width: dotSize, height: dotSize)
             }
             if tag.chip.hasVote {
                 Image(systemName: content.votedSymbol)
@@ -94,7 +99,7 @@ private struct GalleryTagLabel: View {
             Text(tag.text)
                 .foregroundStyle(content.textColor ?? (content.isWeak ? look.secondaryLabel : look.label))
             if let imageURL = tag.imageURL {
-                TagImage(url: imageURL)
+                TagImage(url: imageURL, displayScale: displayScale)
             }
         }
         .font(.footnote)
@@ -111,7 +116,7 @@ private struct GalleryTagLabel: View {
 /// Tag translation picture backed by `PipelineImage` (zero Kingfisher).
 struct TagImage: View {
     let url: URL
-    @Environment(\.displayScale) private var displayScale
+    let displayScale: CGFloat
 
     var body: some View {
         Image(systemName: "photo")

@@ -11,6 +11,8 @@ struct QuickSearchSheet: View {
     let onSelect: (String) -> Void
 
     @State private var model = QuickSearchModel()
+    @State private var saveCount = 0
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -18,13 +20,21 @@ struct QuickSearchSheet: View {
                 .navigationTitle(L10n.Localizable.QuickSearchView.Title.quickSearch)
                 .toolbar { toolbar }
                 .navigationDestination(item: $model.editor) { editor in
-                    QuickSearchWordForm(model: model, editor: editor)
+                    QuickSearchWordForm(model: model, editor: editor) { saveCount += 1 }
                 }
         }
         .task { await model.observe() }
+        .onChange(of: model.words.isEmpty) { _, isEmpty in
+            if isEmpty, model.isEditing { model.isEditing = false }
+        }
+        .sensoryFeedback(.selection, trigger: model.isEditing)
+        .sensoryFeedback(.success, trigger: saveCount)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            SheetCloseButton { dismiss() }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             Button(L10n.Localizable.QuickSearchView.Title.newWord, systemImage: "plus", action: model.startAdding)
             // The symbol carries the system's localized "Edit" label for VoiceOver.
@@ -32,6 +42,7 @@ struct QuickSearchSheet: View {
                 Image(systemName: "pencil.circle")
                     .symbolVariant(model.isEditing ? .fill : .none)
             }
+            .disabled(model.words.isEmpty)
             .accessibilityAddTraits(model.isEditing ? .isSelected : [])
         }
     }
@@ -41,16 +52,20 @@ private struct QuickSearchList: View {
     @Bindable var model: QuickSearchModel
     let onSelect: (String) -> Void
 
+    @State private var deleteCount = 0
     @Environment(\.look) private var look
 
     var body: some View {
         List {
             ForEach(model.words) { word in
                 Button {
-                    guard !model.isEditing else { return }
-                    onSelect(word.content)
+                    if model.isEditing {
+                        model.startEditing(word)
+                    } else {
+                        onSelect(word.content)
+                    }
                 } label: {
-                    QuickSearchWordRow(word: word, showsDisclosure: !model.isEditing)
+                    QuickSearchWordRow(word: word, isEditing: model.isEditing)
                 }
                 .tint(look.label)
                 .lookFormRow()
@@ -65,6 +80,7 @@ private struct QuickSearchList: View {
                 }
             }
             .onDelete { offsets in
+                deleteCount += 1
                 Task { await model.delete(atOffsets: offsets) }
             }
             .onMove { source, destination in
@@ -77,13 +93,21 @@ private struct QuickSearchList: View {
                 if model.isLoading {
                     LoadingStateView()
                 } else {
-                    EmptyStateView()
+                    EmptyStateView(
+                        title: L10n.Localizable.QuickSearchView.Empty.title,
+                        message: L10n.Localizable.QuickSearchView.Empty.body,
+                        systemImage: "bookmark",
+                        actionTitle: L10n.Localizable.QuickSearchView.Empty.action
+                    ) {
+                        model.startAdding()
+                    }
                 }
             }
         }
         .environment(\.editMode, editMode)
         .animation(.default, value: model.words)
         .animation(.default, value: model.isEditing)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: deleteCount)
         .confirmationDialog(
             L10n.Localizable.ConfirmationDialog.Title.delete,
             isPresented: isConfirmingDeletion,
@@ -91,6 +115,7 @@ private struct QuickSearchList: View {
             presenting: model.pendingDeletion
         ) { _ in
             Button(L10n.Localizable.ConfirmationDialog.Button.delete, role: .destructive) {
+                deleteCount += 1
                 Task { await model.confirmDeletion() }
             }
         }
@@ -113,7 +138,7 @@ private struct QuickSearchList: View {
 
 private struct QuickSearchWordRow: View {
     let word: QuickSearchWord
-    let showsDisclosure: Bool
+    let isEditing: Bool
 
     @Environment(\.look) private var look
 
@@ -133,12 +158,10 @@ private struct QuickSearchWordRow: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 0)
-            if showsDisclosure {
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(look.tertiaryLabel)
-                    .accessibilityHidden(true)
-            }
+            Image(systemName: isEditing ? "pencil" : "chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(isEditing ? AnyShapeStyle(.tint) : AnyShapeStyle(look.tertiaryLabel))
+                .accessibilityHidden(true)
         }
         .padding(.vertical, Tokens.Spacing.xSmall)
         .contentShape(.rect)
@@ -152,8 +175,10 @@ private struct QuickSearchWordForm: View {
 
     @Bindable var model: QuickSearchModel
     let editor: QuickSearchEditor
+    let onSaved: () -> Void
 
     @FocusState private var focusedField: Field?
+    @State private var isSaving = false
 
     var body: some View {
         Form {
@@ -184,12 +209,19 @@ private struct QuickSearchWordForm: View {
         }
         .lookFormStyle()
         .navigationTitle(title)
+        .onAppear { focusedField = .name }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 SheetConfirmButton {
-                    Task { await model.saveDraft() }
+                    guard !isSaving else { return }
+                    isSaving = true
+                    onSaved()
+                    Task {
+                        await model.saveDraft()
+                        isSaving = false
+                    }
                 }
-                .disabled(!model.canSaveDraft)
+                .disabled(!model.canSaveDraft || isSaving)
             }
         }
     }

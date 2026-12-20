@@ -104,7 +104,7 @@ struct ListMoreMenuContent<Form: View>: View {
             if let summary = controls.filterSummary {
                 Button { perform(.filters) } label: {
                     Text(L10n.Localizable.ToolbarItem.Button.filters)
-                    Text(summary.shortText)
+                    if !summary.isDefault { Text(summary.shortText) }
                     Image(
                         systemName: summary.isDefault
                             ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill"
@@ -164,15 +164,19 @@ extension ListMoreMenuContent where Form == EmptyView {
 
 extension FilterSummary {
     var shortText: String {
-        summaryParts(categories: L10n.Localizable.List.Filter.summary(categoriesShown, Self.categoryCount))
+        guard !isDefault else { return L10n.Localizable.FiltersView.Title.filters }
+        return summaryParts(categories: L10n.Localizable.List.Filter.summary(categoriesShown, Self.categoryCount))
     }
 
     var longText: String {
-        summaryParts(categories: L10n.Localizable.List.Filter.Summary.categories(categoriesShown, Self.categoryCount))
+        let categories = L10n.Localizable.List.Filter.Summary.categories(categoriesShown, Self.categoryCount)
+        guard !isDefault else { return categories }
+        return summaryParts(categories: categories)
     }
 
     private func summaryParts(categories: String) -> String {
-        var parts = [categories]
+        var parts: [String] = []
+        if categoriesShown < Self.categoryCount { parts.append(categories) }
         if let minimumRating { parts.append(L10n.Localizable.List.Filter.minRating(minimumRating)) }
         switch (minimumPages, maximumPages) {
         case let (lower?, upper?): parts.append(L10n.Localizable.List.Filter.Pages.range(lower, upper))
@@ -180,7 +184,10 @@ extension FilterSummary {
         case let (nil, upper?): parts.append(L10n.Localizable.List.Filter.Pages.range(1, upper))
         case (nil, nil): break
         }
-        return parts.joined(separator: " · ")
+        if advancedOptionCount > 0 {
+            parts.append(L10n.Localizable.FiltersView.Title.optionsOn(advancedOptionCount))
+        }
+        return parts.isEmpty ? categories : parts.joined(separator: " · ")
     }
 }
 
@@ -225,7 +232,10 @@ extension View {
 
     func listFindBar(_ input: ListDesignInput) -> some View {
         topBar(isPresented: input.controls.isFinding, spacing: 0) {
-            ListFindBar(text: Binding(get: { input.feed.findText }, set: { input.feed.findText = $0 })) {
+            ListFindBar(
+                text: Binding(get: { input.feed.findText }, set: { input.feed.findText = $0 }),
+                matchCount: input.feed.entries.count
+            ) {
                 input.perform(.find)
             }
         }
@@ -249,11 +259,14 @@ extension View {
 
 private struct ListFindBar: View {
     @Binding var text: String
+    let matchCount: Int
     let close: () -> Void
 
     @FocusState private var isFocused: Bool
     @State private var isShown = false
+    @State private var taps = 0
     @Environment(\.look) private var look
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let height: CGFloat = 40
 
@@ -261,14 +274,17 @@ private struct ListFindBar: View {
         GlassGroup(spacing: Tokens.Spacing.small) {
             HStack(spacing: Tokens.Spacing.small) {
                 field
-                Button(action: close) {
+                Button {
+                    taps += 1
+                    close()
+                } label: {
                     Image(systemName: "xmark")
                         .font(.body.weight(.medium))
                         .foregroundStyle(look.label)
                         .frame(width: Self.height, height: Self.height)
                         .contentShape(.circle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.glassPress)
                 .glassSurface(in: .circle, isInteractive: true)
                 .accessibilityLabel(L10n.Localizable.Common.close)
             }
@@ -276,9 +292,11 @@ private struct ListFindBar: View {
         .padding(.horizontal, Tokens.Spacing.large)
         .padding(.vertical, Tokens.Spacing.small)
         .opacity(isShown ? 1 : 0)
+        .scaleEffect(isShown || reduceMotion ? 1 : 0.96, anchor: .top)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .onAppear {
             isFocused = true
-            withAnimation(.smooth(duration: 0.25)) { isShown = true }
+            withAnimation(reduceMotion ? .none : .smooth(duration: 0.25)) { isShown = true }
         }
     }
 
@@ -294,7 +312,19 @@ private struct ListFindBar: View {
             .textInputAutocapitalization(.never)
             .onSubmit { isFocused = false }
             if !text.isEmpty {
-                Button { text = "" } label: {
+                Text(verbatim: "\(matchCount)")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(matchCount == 0 ? look.tertiaryLabel : look.secondaryLabel)
+                    .contentTransition(.numericText())
+                    .accessibilityLabel(
+                        matchCount == 1
+                            ? L10n.Localizable.List.gallery(matchCount)
+                            : L10n.Localizable.List.galleries(matchCount)
+                    )
+                Button {
+                    taps += 1
+                    text = ""
+                } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(look.tertiaryLabel)
                 }
                 .buttonStyle(.plain)
@@ -426,20 +456,34 @@ private struct GalleryActionsFeedback: ViewModifier {
     let actions: GalleryActionsModel
     @Environment(UserStore.self) private var userStore
     @State private var hud: HUDConfiguration?
+    @State private var lastReportID: Int?
 
     func body(content: Content) -> some View {
         content
             .hud($hud)
-            .onChange(of: actions.favoriteReport) { _, report in
-                guard let report else { return }
-                hud = .symbol(
-                    "heart.fill",
-                    title: L10n.Localizable.List.Favorited.hud(userStore.favoriteFolderName(report.folder))
-                )
-                FavoriteTip.record(report)
+            .onAppear { lastReportID = actions.favoriteReport?.id }
+            .onChange(of: actions.feedback) { _, feedback in
+                guard let feedback else { return }
+                if feedback.isSuccess {
+                    if let report = actions.favoriteReport, report.id != lastReportID {
+                        lastReportID = report.id
+                        let folder = userStore.favoriteFolderName(report.folder)
+                        switch report.kind {
+                        case .moved:
+                            hud = .symbol("folder.fill", title: L10n.Localizable.List.Favorited.Moved.hud(folder))
+                        case .quick, .chosen:
+                            hud = .symbol("heart.fill", title: L10n.Localizable.List.Favorited.hud(folder))
+                        }
+                        FavoriteTip.record(report)
+                    } else {
+                        hud = .symbol("heart.slash", title: L10n.Localizable.List.Favorited.Removed.hud)
+                    }
+                } else {
+                    hud = HUDConfiguration(kind: .error, title: L10n.Localizable.List.Favorited.Failed.hud)
+                }
             }
             .sensoryFeedback(trigger: actions.feedback) { _, feedback in
-                feedback.map { $0.isSuccess ? SensoryFeedback.success : .error }
+                feedback?.isSuccess == true ? .success : nil
             }
     }
 }

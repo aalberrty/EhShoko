@@ -385,7 +385,9 @@ extension ReaderPageView: UIContextMenuInteractionDelegate {
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard page > 0, !liveTextWantsTouch(at: location), let menu = delegate?.contextMenu(for: self) else {
+        guard page > 0, showsImage, !liveTextWantsTouch(at: location),
+              let menu = delegate?.contextMenu(for: self)
+        else {
             return nil
         }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in menu }

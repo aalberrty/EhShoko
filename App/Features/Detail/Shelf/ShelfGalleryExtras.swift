@@ -16,9 +16,7 @@ struct ShelfGalleryPreviews: View {
                     title: L10n.Localizable.Gallery.previews,
                     link: model.showsAllPreviews ? L10n.Localizable.Gallery.all(model.pageCount) : nil
                 ) { model.destination = .previews }
-                ShelfPreviewStrip(
-                    gid: model.gallery.gid, previews: previews, current: model.readingProgress ?? 0
-                ) { model.openReader(page: $0) }
+                ShelfPreviewStrip(gid: model.gallery.gid, previews: previews, model: model)
                     .equatable()
                     .padding(.top, Tokens.Spacing.small)
             }
@@ -29,13 +27,12 @@ struct ShelfGalleryPreviews: View {
 private struct ShelfPreviewStrip: View, Equatable {
     let gid: String
     let previews: [PreviewThumbnail]
-    let current: Int
-    let open: (Int) -> Void
+    let model: GalleryDetailModel
 
     static let width: CGFloat = 74
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.gid == rhs.gid && lhs.previews == rhs.previews && lhs.current == rhs.current
+        lhs.gid == rhs.gid && lhs.previews == rhs.previews && lhs.model === rhs.model
     }
 
     var body: some View {
@@ -43,11 +40,11 @@ private struct ShelfPreviewStrip: View, Equatable {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Tokens.Spacing.small) {
                     ForEach(previews) { preview in
-                        Button { open(preview.index) } label: {
-                            ShelfPreviewCell(preview: preview, isCurrent: preview.index == current)
+                        Button { model.openReader(page: preview.index) } label: {
+                            ShelfPreviewCell(preview: preview, model: model)
                                 .readerSource(.preview(gid: gid, page: preview.index))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cardPress)
                         .id(preview.index)
                     }
                 }
@@ -55,9 +52,8 @@ private struct ShelfPreviewStrip: View, Equatable {
             }
             .scrollIndicators(.hidden)
             .contentMargins(.horizontal, ShelfGalleryLayout.leading, for: .scrollContent)
-            .onChange(of: current, initial: true) { _, page in
-                guard page > 0, previews.contains(where: { $0.index == page }) else { return }
-                proxy.scrollTo(page, anchor: .center)
+            .stripReadingScrollSync(model: model, previews: previews) { target in
+                proxy.scrollTo(target, anchor: .center)
             }
         }
     }
@@ -65,11 +61,13 @@ private struct ShelfPreviewStrip: View, Equatable {
 
 private struct ShelfPreviewCell: View {
     let preview: PreviewThumbnail
-    let isCurrent: Bool
+    let model: GalleryDetailModel
 
     var body: some View {
+        let isCurrent = model.readingProgress == preview.index
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         PreviewThumbnailView(thumbnail: preview)
+            .equatable()
             .frame(width: ShelfPreviewStrip.width, height: ShelfPreviewStrip.width / Tokens.Aspect.preview)
             .clipShape(shape)
             .overlay(alignment: .bottomLeading) {
@@ -105,7 +103,9 @@ struct ShelfGalleryComments: View {
             VStack(alignment: .leading, spacing: 0) {
                 ShelfGallerySectionHeading(
                     title: L10n.Localizable.DetailView.Section.Title.comments,
-                    link: L10n.Localizable.Gallery.all(comments.count)
+                    link: comments.count > 2
+                        ? L10n.Localizable.Gallery.all(comments.count)
+                        : L10n.Localizable.Search.Link.open
                 ) { model.destination = .comments(scrollTo: nil) }
                 ShelfCommentPreviews(comments: Array(comments.prefix(2))) { id in
                     model.destination = .comments(scrollTo: id)
@@ -127,7 +127,7 @@ private struct ShelfCommentPreviews: View, Equatable {
         VStack(spacing: Tokens.Spacing.small) {
             ForEach(comments) { item in
                 Button { open(item.id) } label: { ShelfCommentPreview(item: item) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cardPress)
             }
         }
         .padding(.horizontal, Tokens.Spacing.large)

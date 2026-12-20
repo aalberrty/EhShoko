@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Material fallback for `glassSurface` on iOS 18.
 enum GlassFallback {
@@ -87,6 +88,26 @@ private struct GlassProminentButtonStyle: ViewModifier {
             content.buttonStyle(.borderedProminent).foregroundStyle(onTint)
         }
     }
+}
+
+/// Tactile press feedback for custom-shaped glass buttons on iOS 18; no-op on iOS 26 where
+/// interactive Liquid Glass supplies its own touch response.
+struct GlassPressButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        if #available(iOS 26, *) {
+            configuration.label
+        } else {
+            let reduceMotion = UIAccessibility.isReduceMotionEnabled
+            configuration.label
+                .scaleEffect(!reduceMotion && configuration.isPressed ? 0.94 : 1)
+                .opacity(configuration.isPressed ? 0.72 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+        }
+    }
+}
+
+extension ButtonStyle where Self == GlassPressButtonStyle {
+    static var glassPress: GlassPressButtonStyle { GlassPressButtonStyle() }
 }
 
 private struct GlassMorph<ID: Hashable & Sendable>: ViewModifier {

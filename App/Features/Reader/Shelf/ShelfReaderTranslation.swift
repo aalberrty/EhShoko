@@ -30,6 +30,7 @@ private struct ShelfTranslateButton: View {
     private struct Snapshot {
         var isOn = false
         var cachedCount = 0
+        var isHoldingOriginal = false
     }
 
     let model: ReaderModel
@@ -44,7 +45,8 @@ private struct ShelfTranslateButton: View {
         if isShown {
             let fresh = Snapshot(
                 isOn: model.translation.isOn,
-                cachedCount: model.translation.pagesTranslatedBefore
+                cachedCount: model.translation.pagesTranslatedBefore,
+                isHoldingOriginal: model.translation.isHoldingOriginal
             )
             frozen.value = fresh
             shown = fresh
@@ -72,6 +74,7 @@ private struct ShelfTranslateButton: View {
             }
         }
         .sensoryFeedback(.selection, trigger: shown.isOn)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: shown.isHoldingOriginal)
     }
 }
 
@@ -93,30 +96,48 @@ private struct ShelfTranslateButtonStyle: ButtonStyle {
 }
 
 /// Distinguishes a short tap (toggles translation) from a press-and-hold (peeks at original).
+/// Delays peeking by 200 ms so normal short taps to turn translation off never flash the original.
 final class ShelfTranslatePress {
-    static let holdDuration: Duration = .milliseconds(350)
+    static let holdDuration: Duration = .milliseconds(200)
 
-    private var start: ContinuousClock.Instant?
     private var holdsOriginal = false
+    private var didPeek = false
     private var number = 0
     private var liftedNumber = 0
+    private var peekTask: Task<Void, Never>?
+
+    deinit {
+        peekTask?.cancel()
+    }
 
     func began(on model: ReaderModel) {
+        peekTask?.cancel()
+        peekTask = nil
         number += 1
-        start = .now
+        didPeek = false
         holdsOriginal = model.translation.isOn
-        if holdsOriginal {
+        guard holdsOriginal else { return }
+        let pressNumber = number
+        peekTask = Task { @MainActor [weak self, weak model] in
+            try? await Task.sleep(for: Self.holdDuration)
+            guard !Task.isCancelled, let self, let model,
+                  self.number == pressNumber, self.liftedNumber != pressNumber, model.translation.isOn
+            else { return }
+            self.didPeek = true
             model.translation.holdOriginal(true)
         }
     }
 
     func lifted(on model: ReaderModel) {
+        peekTask?.cancel()
+        peekTask = nil
         guard liftedNumber != number else {
             model.toggleTranslation()
             return
         }
         liftedNumber = number
-        if isHold {
+        if didPeek {
+            didPeek = false
             model.translation.holdOriginal(false)
         } else {
             model.toggleTranslation()
@@ -124,21 +145,18 @@ final class ShelfTranslatePress {
     }
 
     func ended(on model: ReaderModel) {
+        peekTask?.cancel()
+        peekTask = nil
         guard holdsOriginal else { return }
-        if isHold {
+        if didPeek {
             model.translation.holdOriginal(false)
             return
         }
         let pressNumber = number
-        Task { @MainActor [weak self] in
-            guard let self, self.number == pressNumber, liftedNumber != pressNumber else { return }
+        Task { @MainActor [weak self, weak model] in
+            guard let self, let model, self.number == pressNumber, liftedNumber != pressNumber else { return }
             model.translation.holdOriginal(false)
         }
-    }
-
-    private var isHold: Bool {
-        guard holdsOriginal, let start else { return false }
-        return ContinuousClock.now - start >= Self.holdDuration
     }
 }
 
@@ -183,9 +201,7 @@ private struct ShelfTranslationCapsuleContent: Equatable {
     init?(model: ReaderModel) {
         let translation = model.translation
         guard let status = translation.status else {
-            guard translation.isWaitingForModels,
-                  let text = model.translationAvailability.installingText
-            else { return nil }
+            guard let text = model.translationAvailability.installingText else { return nil }
             self.init(kind: .working, text: text)
             return
         }
@@ -195,15 +211,17 @@ private struct ShelfTranslationCapsuleContent: Equatable {
         }
         switch status {
         case .gettingReady, .translating:
-            guard let text = status.text(showsDone: true) else { return nil }
+            guard let text = status.text else { return nil }
             self.init(kind: .working, text: text)
             if translation.isGettingReadyLong {
                 note = ReaderTranslationStatus.longWaitText
             }
-        case .translated, .nothingToDraw:
+        case .translated:
             self.init(kind: .done, text: Strings.target, detail: Strings.Status.hold)
+        case .nothingToDraw:
+            return nil
         case .failed:
-            guard let text = status.text(showsDone: true) else { return nil }
+            guard let text = status.text else { return nil }
             self.init(kind: .failed, text: text, detail: ReaderTranslationStatus.retryTitle)
         }
     }
@@ -222,6 +240,7 @@ private struct ShelfTranslationCapsuleRow: View {
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
     @Environment(\.onTint) private var onTint
+    @State private var retries = 0
 
     private static let height: CGFloat = 38
     private static let retryInset: CGFloat = 8
@@ -238,7 +257,10 @@ private struct ShelfTranslationCapsuleRow: View {
             if let detail = content.detail {
                 Rectangle().fill(look.separator).frame(width: 1, height: 16).accessibilityHidden(true)
                 if content.kind == .failed {
-                    Button(action: retry) {
+                    Button {
+                        retries += 1
+                        retry()
+                    } label: {
                         Text(detail)
                             .fontWeight(.semibold)
                             .foregroundStyle(tint)
@@ -246,7 +268,8 @@ private struct ShelfTranslationCapsuleRow: View {
                             .frame(minHeight: Self.height)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cardPress)
+                    .sensoryFeedback(.impact(weight: .light), trigger: retries)
                 } else {
                     Text(detail).foregroundStyle(look.secondaryLabel)
                 }
@@ -254,12 +277,13 @@ private struct ShelfTranslationCapsuleRow: View {
         }
         .font(.footnote.weight(.medium))
         .lineLimit(1)
-        .minimumScaleFactor(0.8)
+        .minimumScaleFactor(0.75)
         .padding(.leading, 8)
         .padding(.trailing, content.kind == .failed ? 14 - Self.retryInset : 14)
         .padding(.vertical, content.note == nil ? 0 : 6)
         .frame(minHeight: Self.height)
         .glassSurface(in: Capsule(), isInteractive: content.kind == .failed)
+        .padding(.horizontal, Tokens.Spacing.small)
         .accessibilityElement(children: content.kind == .failed ? .contain : .combine)
     }
 

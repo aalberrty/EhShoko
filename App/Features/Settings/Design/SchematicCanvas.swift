@@ -45,7 +45,8 @@ nonisolated struct PaletteTone: Sendable {
 /// Look tokens resolved into sRGB `CGColor`s once per `(look, accent, scheme, contrast)` and cached
 /// on `@MainActor` (at most 12 entries), eliminating redundant `UIColor.resolvedColor` work across
 /// all 11 previews on `DesignScreen` and every frame of `PresetStage`.
-nonisolated struct SchematicPalette: Equatable, Hashable, Sendable {
+/// `@unchecked Sendable` is safe because every stored color and `CGGradient` is immutable.
+nonisolated struct SchematicPalette: Equatable, Hashable, @unchecked Sendable {
     struct Key: Hashable, Sendable {
         let look: Look
         let accent: RGBColor
@@ -56,6 +57,8 @@ nonisolated struct SchematicPalette: Equatable, Hashable, Sendable {
     let key: Key
     let tokens: [CGColor]
     let groundClear: CGColor
+    let fadeGradient: CGGradient?
+    let wallBackdropGradient: CGGradient?
     let dropAlpha: CGFloat
     let titleDesign: Font.Design
 
@@ -135,8 +138,17 @@ nonisolated struct SchematicPalette: Equatable, Hashable, Sendable {
         let chrome = look == .ledger
             ? (key.isDark ? Self.hex(0x34312E, 0.96) : Self.hex(0xFFFDF8, 0.97))
             : (key.isDark ? Self.hex(0x3E3E42, 0.94) : Self.hex(0xFCFCFD, 0.96))
+        let groundClear = ground.copy(alpha: 0) ?? ground
         self.key = key
-        self.groundClear = ground.copy(alpha: 0) ?? ground
+        self.groundClear = groundClear
+        self.fadeGradient = CGGradient(
+            colorsSpace: Self.srgb, colors: [groundClear, ground, ground] as CFArray, locations: [0, 0.7, 1]
+        )
+        self.wallBackdropGradient = CGGradient(
+            colorsSpace: Self.srgb,
+            colors: [Self.wallBackdropCover, Self.wallBackdropMid, ground] as CFArray,
+            locations: [0, 0.55, 1]
+        )
         self.dropAlpha = key.isDark ? 0.5 : 0.16
         self.titleDesign = look.titleDesign
         self.tokens = [
@@ -240,10 +252,7 @@ nonisolated struct SchematicCanvas {
 
     func fade(from top: CGFloat) {
         let rect = CGRect(x: 0, y: top, width: 100, height: height - top)
-        let colors = [palette.groundClear, palette.ground, palette.ground] as CFArray
-        guard rect.height > 0, let gradient = CGGradient(
-            colorsSpace: SchematicPalette.srgb, colors: colors, locations: [0, 0.7, 1]
-        ) else { return }
+        guard rect.height > 0, let gradient = palette.fadeGradient else { return }
         context.saveGState()
         context.clip(to: rect)
         context.drawLinearGradient(gradient, start: CGPoint(x: 0, y: top), end: CGPoint(x: 0, y: height), options: [])

@@ -1,8 +1,8 @@
+import Dependencies
 import EhCore
 import EhFeatures
 import EhModels
 import SwiftUI
-import UIKit
 
 // MARK: - ShelfGalleryView
 
@@ -14,32 +14,34 @@ struct ShelfGalleryView: View {
     @Environment(AppRouter.self) private var appRouter: AppRouter?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.look) private var look
-    @State private var width: CGFloat?
-    @State private var hud: HUDConfiguration?
+    @Dependency(\.clipboardClient) private var clipboard
+
+    @State private var isWideOverride: Bool?
+    @State private var feedback = DetailFeedbackHost()
 
     var body: some View {
         ScrollView {
             if isWide { wide } else { compact }
         }
         .background(look.background)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .modifier(ShelfGalleryBarTitle(model: model))
+        .onGeometryChange(for: Bool.self) { $0.size.width >= ShelfGalleryLayout.twoColumnWidth } action: {
+            isWideOverride = $0
+        }
+        .galleryHiddenBarTitle(model)
         .toolbar {
             ShelfGalleryToolbar(model: model) { keyword in stack?.push(.search(keyword: keyword)) }
         }
         .galleryDock(.shelf, model: model, signIn: signIn)
-        .hud($hud)
-        .galleryFavoriteHUD(model, hud: $hud)
+        .galleryFeedbackOverlay(feedback, model: model)
     }
 
     private var isWide: Bool {
-        guard let width else { return sizeClass == .regular }
-        return width >= ShelfGalleryLayout.twoColumnWidth
+        isWideOverride ?? (sizeClass == .regular)
     }
 
     private var compact: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            ShelfGalleryHeader(model: model) { hud = .copiedToClipboard }
+            ShelfGalleryHeader(model: model, copy: copy)
             ShelfGalleryMain(model: model, signIn: signIn)
             ShelfGalleryMore(model: model)
         }
@@ -50,7 +52,7 @@ struct ShelfGalleryView: View {
     private var wide: some View {
         HStack(alignment: .top, spacing: Tokens.Spacing.small) {
             VStack(alignment: .leading, spacing: 0) {
-                ShelfGalleryHeader(model: model) { hud = .copiedToClipboard }
+                ShelfGalleryHeader(model: model, copy: copy)
                 ShelfGalleryMain(model: model, signIn: signIn)
             }
             .frame(maxWidth: .infinity, alignment: .top)
@@ -68,6 +70,11 @@ struct ShelfGalleryView: View {
     private func signIn() {
         appRouter?.presentSignIn()
     }
+
+    private func copy(_ text: String) {
+        clipboard.copyText(text)
+        feedback.copied()
+    }
 }
 
 private struct ShelfGalleryMain: View {
@@ -76,24 +83,35 @@ private struct ShelfGalleryMain: View {
 
     var body: some View {
         if let failure = model.loadingState.failed, model.detail == nil || !failure.isRetryable {
-            ErrorStateView(error: failure, retry: failure.isRetryable ? { model.refetch() } : nil)
+            failureView(failure)
                 .statusActionForm(.filled)
                 .padding(.top, Tokens.Spacing.xxLarge)
         } else if let detail = model.detail {
-            if let failure = model.loadingState.failed {
-                ListOfflineBanner(form: .line(failure.savedPageNotice), retry: model.refetch)
-                    .padding(.horizontal, Tokens.Spacing.large)
-                    .padding(.top, Tokens.Spacing.medium)
-            }
-            ShelfGalleryFigures(
-                detail: detail, model: model,
-                isTranslated: (model.tagRows.isEmpty ? model.gallery.tags : model.tagRows.map(\.tag)).sayTranslated
+            GalleryCachedBanner(
+                model: model, topPadding: Tokens.Spacing.medium, horizontalPadding: Tokens.Spacing.large
             )
-            .padding(.top, Tokens.Spacing.medium)
+            ShelfGalleryFigures(detail: detail, model: model, isTranslated: model.isTranslated)
+                .padding(.top, Tokens.Spacing.medium)
             ShelfGalleryActions(model: model, signIn: signIn)
             ShelfGalleryPreviews(model: model)
         } else {
             ShelfGalleryPlaceholder()
+        }
+    }
+
+    @ViewBuilder
+    private func failureView(_ failure: AppError) -> some View {
+        if failure.needsSignIn {
+            ErrorStateView(
+                error: failure,
+                actionTitle: L10n.Localizable.NotLoginView.Button.login,
+                secondaryAction: failure.isRetryable
+                    ? .init(title: L10n.Localizable.ErrorView.Button.retry, perform: model.refetch)
+                    : nil,
+                retry: signIn
+            )
+        } else {
+            ErrorStateView(error: failure, retry: failure.isRetryable ? { model.refetch() } : nil)
         }
     }
 }
@@ -109,20 +127,11 @@ private struct ShelfGalleryMore: View {
     }
 }
 
-private struct ShelfGalleryBarTitle: ViewModifier {
-    let model: GalleryDetailModel
-    @Environment(SettingsStore.self) private var settings
-
-    func body(content: Content) -> some View {
-        content.hiddenBarTitle(model.titles.shown(prefersJapanese: settings.displaysJapaneseTitle).parsed.core)
-    }
-}
-
 // MARK: - ShelfGalleryHeader
 
 struct ShelfGalleryHeader: View {
     let model: GalleryDetailModel
-    let copied: () -> Void
+    let copy: (String) -> Void
 
     @Environment(SettingsStore.self) private var settings
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -137,12 +146,12 @@ struct ShelfGalleryHeader: View {
         VStack(alignment: .leading, spacing: 0) {
             layout {
                 ShelfGalleryCover(url: model.gallery.coverURL ?? model.detail?.coverURL)
-                ShelfGalleryHeading(model: model, title: title, isStacked: typeSize.isAccessibilitySize)
+                ShelfGalleryHeading(model: model, title: title, isStacked: typeSize.isAccessibilitySize, copy: copy)
             }
             .padding(.leading, ShelfGalleryLayout.leading)
             .padding(.trailing, ShelfGalleryLayout.trailing)
             if let other = title.other {
-                ShelfGalleryOtherTitle(text: other, copied: copied)
+                ShelfGalleryOtherTitle(text: other, copy: copy)
                     .padding(.top, 12)
             }
         }
@@ -169,6 +178,7 @@ private struct ShelfGalleryHeading: View {
     let model: GalleryDetailModel
     let title: ShownGalleryTitle
     let isStacked: Bool
+    let copy: (String) -> Void
 
     @Environment(StackRouter.self) private var stack: StackRouter?
     @Environment(\.look) private var look
@@ -195,6 +205,12 @@ private struct ShelfGalleryHeading: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
                 .accessibilityAddTraits(.isHeader)
+                .contextMenu {
+                    Button(title.full, systemImage: "doc.on.doc") { copy(title.full) }
+                    if let other = title.other {
+                        Button(other, systemImage: "doc.on.doc") { copy(other) }
+                    }
+                }
             if let credit = title.parsed.dottedCredit {
                 GalleryCredit(model: model, title: title) { keyword in
                     stack?.push(.search(keyword: keyword))
@@ -207,7 +223,11 @@ private struct ShelfGalleryHeading: View {
                 .padding(.top, 6)
             }
             Spacer(minLength: Tokens.Spacing.small)
-            ShelfGalleryUploader(model: model)
+            ShelfGalleryUploader(
+                uploader: model.uploader,
+                postedDate: model.detail?.postedDate ?? model.gallery.postedDate
+            )
+            .equatable()
         }
         .lineLimit(isStacked ? nil : 2)
         .frame(
@@ -218,20 +238,24 @@ private struct ShelfGalleryHeading: View {
     }
 }
 
-private struct ShelfGalleryUploader: View {
-    let model: GalleryDetailModel
+private struct ShelfGalleryUploader: View, Equatable {
+    let uploader: String?
+    let postedDate: Date
 
     @Environment(StackRouter.self) private var stack: StackRouter?
     @Environment(\.look) private var look
 
     private static let uploaderLink = URL(string: "ehshoko-gallery:uploader")
 
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.uploader == rhs.uploader && lhs.postedDate == rhs.postedDate
+    }
+
     var body: some View {
-        if let uploader = model.uploader, !uploader.isEmpty {
+        if let uploader, !uploader.isEmpty {
             Text(line(uploader: uploader))
                 .font(.footnote)
                 .foregroundStyle(look.secondaryLabel)
-                .tint(look.secondaryLabel)
                 .environment(\.openURL, OpenURLAction { _ in
                     stack?.push(.search(keyword: DetailSearchKeyword.uploader(uploader)))
                     return .handled
@@ -240,8 +264,7 @@ private struct ShelfGalleryUploader: View {
     }
 
     private func line(uploader: String) -> AttributedString {
-        let posted = (model.detail?.postedDate ?? model.gallery.postedDate)
-            .formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+        let posted = postedDate.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
         var line = AttributedString(L10n.Localizable.Gallery.uploadedBy(uploader, posted))
         if let range = line.range(of: uploader) {
             line[range].link = Self.uploaderLink
@@ -253,7 +276,7 @@ private struct ShelfGalleryUploader: View {
 
 private struct ShelfGalleryOtherTitle: View {
     let text: String
-    let copied: () -> Void
+    let copy: (String) -> Void
 
     @Environment(\.look) private var look
     @State private var isExpanded = false
@@ -277,15 +300,14 @@ private struct ShelfGalleryOtherTitle: View {
         .padding(.trailing, ShelfGalleryLayout.trailing)
         .contentShape(.rect)
         .onTapGesture { withAnimation(.snappy) { isExpanded.toggle() } }
-        .onLongPressGesture(perform: copy)
+        .contextMenu {
+            Button(L10n.Localizable.ReadingView.ContextMenu.Button.copy, systemImage: "doc.on.doc") {
+                copy(text)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: L10n.Localizable.ReadingView.ContextMenu.Button.copy, copy)
-    }
-
-    private func copy() {
-        UIPasteboard.general.string = text
-        copied()
+        .accessibilityAction(named: L10n.Localizable.ReadingView.ContextMenu.Button.copy) { copy(text) }
     }
 }
 
@@ -311,6 +333,7 @@ struct ShelfGalleryToolbar: ToolbarContent {
                 Button(L10n.Localizable.Gallery.Action.similar, systemImage: "photo.on.rectangle.angled") {
                     if let keyword = model.similarGalleryKeyword { similar(keyword) }
                 }
+                .disabled(model.similarGalleryKeyword == nil)
                 Section {
                     Button(L10n.Localizable.Gallery.Action.archive, systemImage: "arrow.down.circle") {
                         model.showArchives()
@@ -322,7 +345,7 @@ struct ShelfGalleryToolbar: ToolbarContent {
                     .disabled(model.torrentCount == 0)
                 }
             } label: {
-                Image(systemName: "ellipsis")
+                Label(L10n.Localizable.List.Action.more, systemImage: "ellipsis")
             }
             .disabled(!model.isMenuEnabled)
         }

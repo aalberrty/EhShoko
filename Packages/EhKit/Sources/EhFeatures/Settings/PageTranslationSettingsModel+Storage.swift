@@ -112,6 +112,7 @@ extension PageTranslationSettingsModel {
     public func commitAddress() {
         guard settings.pageTranslationSourceAddress != addressDraft else { return }
         settings.pageTranslationSourceAddress = addressDraft
+        if addressState != .invalid { sourceSaveCount += 1 }
     }
 
     /// Whether a token for the private store is kept. The token itself is never read back.
@@ -131,6 +132,7 @@ extension PageTranslationSettingsModel {
     private func writeToken(_ token: String?) async {
         do {
             try await store.setSourceToken(token)
+            if token != nil { sourceSaveCount += 1 }
         } catch {
             // The Keychain refused: the token row keeps showing what is kept.
             logger.warning("The access token could not be kept: \(error)", category: "PageTranslation")

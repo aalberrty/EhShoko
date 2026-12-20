@@ -25,11 +25,12 @@ struct ReaderClosingPage: View {
     @Environment(\.readerPageStyle) private var style
     @Dependency(\.settings) private var settings
     @Dependency(\.userStore) private var userStore
+    @State private var hud: HUDConfiguration?
 
     static let bottomReserve: CGFloat = 176
 
-    static func bottomReserve(viewportInset: CGFloat, coveredBottom: CGFloat) -> CGFloat {
-        viewportInset > 0 ? 0 : max(bottomReserve, coveredBottom)
+    static func bottomReserve(hasBottomInset: Bool, coveredBottom: CGFloat) -> CGFloat {
+        hasBottomInset ? 0 : max(bottomReserve, coveredBottom)
     }
 
     static func makeController(
@@ -50,12 +51,15 @@ struct ReaderClosingPage: View {
 
     var body: some View {
         let detail = context?.detail ?? ownDetail.model
+        let hasBottomInset = viewport?.hasBottomInset ?? false
+        let reserve = Self.bottomReserve(
+            hasBottomInset: hasBottomInset,
+            coveredBottom: hasBottomInset ? 0 : (viewport?.coveredBottom ?? 0)
+        )
         ReaderClosingSlotLayout {
             ScrollView(.vertical) {
                 column(detail: detail)
-                    .padding(.bottom, Self.bottomReserve(
-                        viewportInset: viewport?.bottomInset ?? 0, coveredBottom: viewport?.coveredBottom ?? 0
-                    ))
+                    .padding(.bottom, reserve)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                         sizeReporter.contentHeightDidChange(height)
                     }
@@ -63,7 +67,8 @@ struct ReaderClosingPage: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .background { Color(uiColor: .readerBackground).ignoresSafeArea() }
-        .modifier(ReaderClosingFeedback(detail: ownDetail.model))
+        .modifier(ReaderClosingFeedback(detail: detail, recordsTip: context?.detail == nil, hud: $hud))
+        .hud($hud)
         .lookEnvironment(style.look, accent: style.accent ?? .systemBlue)
         .environment(userStore)
         .task { await loadDetail() }
@@ -74,7 +79,8 @@ struct ReaderClosingPage: View {
         let view = ReaderClosingColumn(
             gallery: gallery, pageCount: pageCount, detail: detail,
             prefersJapaneseTitle: settings.displaysJapaneseTitle,
-            leave: context.map { context in { context.leave(to: $0) } }
+            leave: context.map { context in { context.leave(to: $0) } },
+            onHUD: { hud = $0 }
         )
         #if DEBUG || HARNESS
         view.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
@@ -123,6 +129,10 @@ final class ReaderClosingSizeReporter {
 
 private struct ReaderClosingFeedback: ViewModifier {
     let detail: GalleryDetailModel?
+    let recordsTip: Bool
+    @Binding var hud: HUDConfiguration?
+
+    @Environment(UserStore.self) private var userStore
 
     func body(content: Content) -> some View {
         content
@@ -130,7 +140,10 @@ private struct ReaderClosingFeedback: ViewModifier {
                 feedback.map { $0.isSuccess ? .success : .error }
             }
             .onChange(of: detail?.favoriteReport) { _, report in
-                if let report { FavoriteTip.record(report) }
+                guard let report else { return }
+                let folderName = userStore.favoriteFolderName(report.folder)
+                hud = .symbol("heart.fill", title: L10n.Localizable.List.Favorited.hud(folderName))
+                if recordsTip { FavoriteTip.record(report) }
             }
     }
 }
@@ -138,26 +151,41 @@ private struct ReaderClosingFeedback: ViewModifier {
 // MARK: - ReaderClosingSlotLayout
 
 struct ReaderClosingSlotLayout: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    struct Cache {
+        var width: CGFloat?
+        var height: CGFloat = 0
+    }
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.width = nil
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         guard let content = subviews.first else { return .zero }
         let width = proposal.width ?? content.sizeThatFits(.unspecified).width
         if let height = proposal.height, height > 0, height.isFinite {
             return CGSize(width: width, height: height)
         }
-        return CGSize(width: width, height: contentHeight(content, width: width))
+        return CGSize(width: width, height: contentHeight(content, width: width, cache: &cache))
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         guard let content = subviews.first else { return }
-        let height = contentHeight(content, width: bounds.width)
+        let height = contentHeight(content, width: bounds.width, cache: &cache)
         let frame = height <= bounds.height
             ? CGRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
             : bounds
         content.place(at: frame.origin, proposal: ProposedViewSize(frame.size))
     }
 
-    private func contentHeight(_ content: LayoutSubview, width: CGFloat) -> CGFloat {
-        content.sizeThatFits(ProposedViewSize(width: width, height: nil)).height.rounded(.up)
+    private func contentHeight(_ content: LayoutSubview, width: CGFloat, cache: inout Cache) -> CGFloat {
+        if cache.width == width { return cache.height }
+        let height = content.sizeThatFits(ProposedViewSize(width: width, height: nil)).height.rounded(.up)
+        cache.width = width
+        cache.height = height
+        return height
     }
 }
 

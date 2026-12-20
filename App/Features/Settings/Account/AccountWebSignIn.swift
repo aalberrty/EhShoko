@@ -22,11 +22,28 @@ struct AccountWebView: View {
                         ProgressView {
                             Text(L10n.Localizable.LoginView.Web.finishing).foregroundStyle(look.secondaryLabel)
                         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(look.surface)
+                    } else if let error = session.loadError {
+                        ErrorStateView(
+                            title: L10n.Localizable.ErrorView.Headline.networkingFailed,
+                            message: error.localizedDescription,
+                            systemImage: "wifi.exclamationmark"
+                        ) { session.reload() }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(look.surface)
                     }
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
                     ToolbarItem(placement: .principal) { if session.isLoading { ProgressView() } }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { session.reload() } label: {
+                            Label(
+                                L10n.Localizable.ReadingView.ContextMenu.Button.reload,
+                                systemImage: "arrow.clockwise"
+                            )
+                        }
+                        .disabled(session.coversPage || session.isLoading)
+                    }
                 }
                 .navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
         }
@@ -42,10 +59,13 @@ private final class AccountWebSession {
     var isLoading = false
     var title = ""
     var url: URL?
+    var loadError: (any Error)?
     private(set) var phase = Phase.forum
 
     @ObservationIgnored let dataStore = WKWebsiteDataStore.nonPersistent()
     @ObservationIgnored private weak var webView: WKWebView?
+    @ObservationIgnored private var initialURL: URL?
+    @ObservationIgnored private var hasLoadedOnce = false
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var watchTask: Task<Void, Never>?
@@ -66,6 +86,9 @@ private final class AccountWebSession {
         loadTask?.cancel()
         observations.forEach { $0.invalidate() }
         self.webView = webView
+        initialURL = url
+        hasLoadedOnce = false
+        loadError = nil
         // Omit `.initial` so `makeUIView` never mutates `@Observable` state during a SwiftUI view update.
         observations = [
             webView.observe(\.isLoading, options: [.new]) { [weak self] view, _ in
@@ -93,7 +116,24 @@ private final class AccountWebSession {
         }
     }
 
-    func loadDidEnd(at loadedURL: URL, finish: @escaping ([WebCookie]) -> Void) {
+    func reload() {
+        loadError = nil
+        guard let webView else { return }
+        if webView.url != nil {
+            webView.reload()
+        } else if let initialURL {
+            webView.load(URLRequest(url: initialURL))
+        }
+    }
+
+    func navigationDidStart() {
+        loadError = nil
+    }
+
+    func loadDidEnd(at loadedURL: URL?, finish: (([WebCookie]) -> Void)?) {
+        loadError = nil
+        hasLoadedOnce = true
+        guard let loadedURL, let finish else { return }
         switch phase {
         case .forum:
             guard WebSignIn.isForumSignedIn(at: loadedURL) else { return }
@@ -107,14 +147,18 @@ private final class AccountWebSession {
         }
     }
 
-    func loadDidFail(_ error: any Error, finish: @escaping ([WebCookie]) -> Void) {
+    func loadDidFail(_ error: any Error, finish: (([WebCookie]) -> Void)?) {
         let nsError = error as NSError
         guard !(nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled) else { return }
         switch phase {
-        case .forum, .done: break
+        case .forum:
+            if !hasLoadedOnce { loadError = error }
+        case .done:
+            break
         case .profile:
             resumeLoad(.failure(error))
         case .finishing:
+            guard let finish else { return }
             // ExHentai navigation failed; complete login with the E-Hentai cookies already captured.
             Task { self.hand(await self.allCookies(), to: finish) }
         }
@@ -246,20 +290,21 @@ private struct WKWebViewContainer: UIViewRepresentable {
             self.onLoginFinished = onLoginFinished
         }
 
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            session.navigationDidStart()
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard let currentURL = webView.url, let onLoginFinished else { return }
-            session.loadDidEnd(at: currentURL, finish: onLoginFinished)
+            session.loadDidEnd(at: webView.url, finish: onLoginFinished)
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
-            guard let onLoginFinished else { return }
             session.loadDidFail(error, finish: onLoginFinished)
         }
 
         func webView(
             _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error
         ) {
-            guard let onLoginFinished else { return }
             session.loadDidFail(error, finish: onLoginFinished)
         }
     }

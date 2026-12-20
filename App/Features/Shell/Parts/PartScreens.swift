@@ -31,12 +31,22 @@ struct GalleryPage: View {
 private struct GalleryPageHost: ViewModifier {
     @Bindable var model: GalleryDetailModel
 
+    @State private var errorHUD: HUDConfiguration?
+    @Environment(AccountSession.self) private var accountSession: AccountSession?
     @Environment(AppRouter.self) private var appRouter: AppRouter?
     @Environment(StackRouter.self) private var stack: StackRouter?
 
     func body(content: Content) -> some View {
         content
             .task { await model.load() }
+            .onChange(of: accountSession?.isLoggedIn) { _, _ in
+                model.refreshAccountState()
+            }
+            .onChange(of: model.operationErrorCount) { _, _ in
+                guard let error = model.operationError else { return }
+                errorHUD = .error(caption: error.headline ?? error.alertText)
+            }
+            .hud($errorHUD)
             .onChange(of: model.pushedDestination, initial: true) { _, destination in
                 guard let destination, let stack else { return }
                 stack.push(.detailChild(DetailChildRoute(parent: model, destination: destination)))
@@ -136,13 +146,13 @@ struct GalleryChildScreen: View {
     private func archives(_ archiveURL: URL, design: DesignStyle) -> some View {
         switch design {
         case .shelf:
-            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL) {
+            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL, hasCloseButton: true) {
                 ArchivesList(model: $0, ground: look.surface)
             } failure: {
                 SheetFailure(error: $0, retry: $1)
             }
         case .wall:
-            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL) {
+            ArchivesSheet(gallery: model.gallery, archiveURL: archiveURL, hasCloseButton: true) {
                 ArchivesList(model: $0, ground: look.fill2)
             } failure: {
                 WallSheetFailure(error: $0, retry: $1)
@@ -156,13 +166,13 @@ struct GalleryChildScreen: View {
     private func torrents(design: DesignStyle) -> some View {
         switch design {
         case .shelf:
-            TorrentsSheet(gallery: model.gallery) {
+            TorrentsSheet(gallery: model.gallery, hasCloseButton: true) {
                 TorrentsList(model: $0, ground: look.surface)
             } failure: {
                 SheetFailure(error: $0, retry: $1)
             }
         case .wall:
-            TorrentsSheet(gallery: model.gallery) {
+            TorrentsSheet(gallery: model.gallery, hasCloseButton: true) {
                 TorrentsList(model: $0, ground: look.fill2)
             } failure: {
                 WallSheetFailure(error: $0, retry: $1)

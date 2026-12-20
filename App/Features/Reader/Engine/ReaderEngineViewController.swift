@@ -249,9 +249,16 @@ final class ReaderEngineViewController: UIViewController {
 
     private func handleSingleTap(at point: CGPoint) {
         switch ReaderTapZone.action(atX: point.x, width: view.bounds.width, direction: configuration.direction) {
-        case .previousPage: _ = content?.advance(by: -1, animated: true)
-        case .nextPage: _ = content?.advance(by: 1, animated: true)
-        case .togglePanel: delegate?.readerDidTapToTogglePanel()
+        case .previousPage:
+            if content?.advance(by: -1, animated: true) != true {
+                delegate?.readerDidTapToTogglePanel()
+            }
+        case .nextPage:
+            if content?.advance(by: 1, animated: true) != true {
+                delegate?.readerDidTapToTogglePanel()
+            }
+        case .togglePanel:
+            delegate?.readerDidTapToTogglePanel()
         }
     }
 

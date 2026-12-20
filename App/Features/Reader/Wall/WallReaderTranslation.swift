@@ -76,19 +76,52 @@ private struct WallReaderTranslateButton: View {
 
     @ViewBuilder private var downloadRing: some View {
         if case .installing(let progress) = availability {
-            let fraction = progress?.fraction ?? 1
-            ZStack {
-                Circle().inset(by: 1.5).stroke(look.fill, lineWidth: 3)
+            WallReaderDownloadRing(fraction: progress?.fraction, reduceMotion: reduceMotion)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .transition(.opacity)
+        }
+    }
+}
+
+private struct WallReaderDownloadRing: View {
+    let fraction: Double?
+    let reduceMotion: Bool
+
+    @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
+    @State private var spinning = false
+    @State private var pulsing = false
+
+    var body: some View {
+        ZStack {
+            Circle().inset(by: 1.5).stroke(look.fill, lineWidth: 3)
+            if let fraction {
                 Circle()
                     .inset(by: 1.5)
                     .trim(from: 0, to: fraction)
                     .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(reduceMotion ? nil : .linear(duration: 0.25), value: fraction)
+            } else {
+                Circle()
+                    .inset(by: 1.5)
+                    .trim(from: 0, to: 0.28)
+                    .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(spinning ? 360 : 0))
+                    .opacity(reduceMotion && pulsing ? 0.35 : 1)
+                    .onAppear {
+                        if reduceMotion {
+                            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+                                pulsing = true
+                            }
+                        } else {
+                            withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) {
+                                spinning = true
+                            }
+                        }
+                    }
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .transition(.opacity)
         }
     }
 }
@@ -212,7 +245,7 @@ private struct WallReaderPillSegment: View {
     @ViewBuilder private var label: some View {
         switch mode {
         case .original: Text(L10n.Localizable.Reader.Translate.Wipe.original)
-        case .compare: Image(systemName: "rectangle.split.2x1")
+        case .compare: Image(systemName: "square.lefthalf.filled")
         case .translated: Text(L10n.Localizable.Reader.Translate.Wipe.translated)
         }
     }
@@ -232,6 +265,7 @@ private struct WallReaderTranslationToast: View {
     @Environment(\.onTint) private var onTint
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var frozen = ReaderFrozenBox(Snapshot())
+    @State private var retries = 0
 
     var body: some View {
         let shown: Snapshot
@@ -244,7 +278,7 @@ private struct WallReaderTranslationToast: View {
         }
         let note = shown.isLongWait ? ReaderTranslationStatus.longWaitText : nil
         return Group {
-            if let status = shown.status, let text = status.text(showsDone: false) {
+            if let status = shown.status, let text = status.text {
                 HStack(spacing: Tokens.Spacing.small) {
                     if status.isWorking {
                         ProgressView().controlSize(.small).tint(look.label)
@@ -282,7 +316,10 @@ private struct WallReaderTranslationToast: View {
     }
 
     private var retryButton: some View {
-        Button(action: model.retryTranslation) {
+        Button {
+            retries += 1
+            model.retryTranslation()
+        } label: {
             Text(ReaderTranslationStatus.retryTitle)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
@@ -292,6 +329,7 @@ private struct WallReaderTranslationToast: View {
                 .background(tint, in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
+        .sensoryFeedback(.impact(weight: .light), trigger: retries)
     }
 }

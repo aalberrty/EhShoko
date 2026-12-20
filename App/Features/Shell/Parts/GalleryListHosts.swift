@@ -97,15 +97,21 @@ struct RankedListHost<Header: View>: View {
             Button(L10n.Localizable.JumpPageView.Button.confirm) {
                 if !toplists.confirmJumpPage() { invalidJumps += 1 }
             }
+            .disabled(!canJump(toplists.jumpPageText, maximum: current.maximumPage))
             .keyboardShortcut(.defaultAction)
             AlertCancelButton(title: L10n.Localizable.JumpPageView.Button.cancel)
         } message: {
-            Text(verbatim: "1 – \(current.maximumPage)")
+            Text(L10n.Localizable.JumpPageView.Message.range(current.maximumPage))
         }
         .sensoryFeedback(.error, trigger: invalidJumps)
         .onAppear {
             if case .period(let type) = choice { toplists.select(type) }
         }
+    }
+
+    private func canJump(_ text: String, maximum: Int) -> Bool {
+        guard maximum >= 1, let page = Int(text.trimmingCharacters(in: .whitespaces)) else { return false }
+        return (1...maximum).contains(page)
     }
 
     private func menu(for list: GalleryListModel) -> ListMenuControls {
@@ -147,6 +153,8 @@ struct FolderListHost<Header: View>: View {
     let folder: Int
     let header: Header
 
+    @Environment(\.look) private var look
+
     var body: some View {
         if let list = favorites.loadedList(for: folder) {
             let orders = FavoritesSortOrder.allCases
@@ -168,7 +176,7 @@ struct FolderListHost<Header: View>: View {
                 header: header
             )
         } else {
-            Color.clear.task(id: folder) { _ = favorites.list(for: folder) }
+            look.background.ignoresSafeArea().task(id: folder) { _ = favorites.list(for: folder) }
         }
     }
 }
@@ -195,24 +203,45 @@ struct OwnedFolderListHost<Header: View>: View {
 
 struct HistoryListHost<Header: View>: View {
     let context: ListContext
+    let history: HistoryModel
     let header: Header
-    @State private var history = HistoryModel()
+
+    @State private var isClearing = false
+    @State private var clears = 0
 
     var body: some View {
         @Bindable var history = history
         ListHost(
             context: context, feed: ListFeed(history),
-            menu: ListMenuControls(find: true, clear: history.canClear),
+            menu: ListMenuControls(find: true, clear: history.canClear && !isClearing),
             performOwn: { if $0 == .clear { history.isClearConfirmationPresented = true } },
             header: header
         )
+        .hud(isClearing ? .loading : nil) {}
         .confirmationDialog(
-            L10n.Localizable.ConfirmationDialog.Title.clear,
+            L10n.Localizable.ConfirmationDialog.Title.clearHistory,
             isPresented: $history.isClearConfirmationPresented, titleVisibility: .visible
         ) {
             Button(L10n.Localizable.ConfirmationDialog.Button.clear, role: .destructive) {
-                Task { await history.clear() }
+                clears += 1
+                Task {
+                    isClearing = true
+                    defer { isClearing = false }
+                    await history.clear()
+                }
             }
+            .disabled(isClearing)
         }
+        .sensoryFeedback(.warning, trigger: clears)
+    }
+}
+
+struct OwnedHistoryListHost<Header: View>: View {
+    let context: ListContext
+    let header: Header
+    @State private var history = HistoryModel()
+
+    var body: some View {
+        HistoryListHost(context: context, history: history, header: header)
     }
 }

@@ -13,20 +13,26 @@
 "enum.toplists_type.value.all_time" = "全部时间";
 
 // MARK: Response
-"website.response.hath_client_not_found" = "此操作需要一个已关联到你账户的 H@H 客户端。";
-"website.response.hath_client_not_online" = "你的 H@H 客户端好像没有在线。请先启动它，然后再试一次。";
-"website.response.invalid_resolution" = "此画廊无法以所选分辨率下载。";
+"website.response.hath_client_not_found" = "你的账户未关联 H@H 客户端。";
+"website.response.hath_client_not_online" = "H@H 客户端已离线。请先启动它再重试。";
+"website.response.invalid_resolution" = "此分辨率不可用。";
 
 // MARK: HUD
 "hud.title.error" = "错误";
 "hud.title.success" = "完成";
 "hud.title.loading" = "正在载入…";
-"hud.title.communicating" = "正在连接网站…";
+"hud.title.communicating" = "正在发送…";
 "hud.caption.copied_to_clipboard" = "已拷贝";
 "hud.caption.saved_to_photo_library" = "已存储到“照片”";
+"hud.saved" = "已保存";
+"hud.error.no_link" = "剪贴板中没有画廊链接";
+"hud.error.open_link" = "无法打开链接";
+"hud.error.image_action" = "无法完成图片操作";
+"hud.error.hath_failed" = "无法发送到 H@H";
 
 // MARK: AutoLock
 "local_authorization.reason" = "解锁 EhShoko 以继续。";
+"local_authorization.tap_to_unlock" = "轻点解锁";
 
 // MARK: Common value
 "common.value.stars" = "%@ 颗星";
@@ -43,6 +49,8 @@
 "common.close" = "关闭";
 "common.cancel" = "取消";
 "common.back" = "返回";
+"common.add" = "添加";
+"common.none" = "无";
 
 // MARK: TabItem
 "tab_item.title.home" = "主页";
@@ -55,6 +63,7 @@
 "jump_page_view.title.jump_page" = "前往页面";
 "jump_page_view.button.confirm" = "前往";
 "jump_page_view.button.cancel" = "取消";
+"jump_page_view.message.range" = "请输入 1 到 %d 之间的页码";
 
 // MARK: AlertView
 "loading_view.title.loading" = "正在载入…";
@@ -64,31 +73,40 @@
 "error_view.button.drop_database" = "删除数据库";
 "error_view.title.try_later" = "请过一会儿再试。";
 "error_view.title.network" = "无法连接到网站。";
-"error_view.title.parsing" = "网站返回了 EhShoko 无法读取的页面。网站可能有所改动，或暂时无法访问。";
+"error_view.title.parsing" = "EhShoko 无法读取网站返回的页面。网站可能有所变动，或暂时无法访问。";
 "error_view.title.unknown" = "出了点问题。";
 "error_view.title.not_found" = "这里什么都没有。";
-"error_view.title.database_corrupted" = "EhShoko 的数据库已损坏。\n请在 GitHub 上报告此问题。";
-"error_view.title.ip_banned" = "由于短时间内载入了过多页面，看起来像是在自动下载，网站已暂时封锁你的 IP 地址。封锁将在 %@后解除。";
+"error_view.title.database_corrupted" = "无法打开 EhShoko 的本地数据库。请删除它以重新开始，或在 GitHub 上报告此问题。";
+"error_view.title.ip_banned" = "由于短时间内载入了过多页面，你的 IP 地址已被暂时封锁。封锁将在 %@后解除。";
 "error_view.title.copyright_claim" = "因 %@ 提出版权主张，此画廊已被下架。";
 "error_view.title.gallery_unavailable" = "此画廊已被移除或无法查看。";
-"error_view.title.exhentai_access_denied" = "ExHentai 未接受你的登录。登录可能已过期，或该账户没有 ExHentai 的访问权限。EhShoko 暂时使用 E-Hentai，下次打开 App 或在“设置 › 账户”中登录时会再次尝试 ExHentai。";
-"error_view.title.login_required" = "此页面需要登录，但你尚未登录或登录已过期。请在“设置 › 账户”中重新登录。";
-"error_view.title.server_error" = "服务器返回了错误 %@，而不是页面。服务器可能暂时无法访问。";
+"error_view.title.exhentai_access_denied" = "会话可能已过期，或此账户无法访问 ExHentai。在“设置”中重新登录前，EhShoko 将使用 E-Hentai。";
+"error_view.title.login_required" = "尚未登录或会话已过期。请在“设置”中登录以查看此页面。";
+"error_view.title.server_error" = "服务器返回了错误 %@，可能暂时无法访问。";
 "error_view.headline.parse_failed" = "无法读取页面";
 "error_view.headline.exhentai_access_denied" = "ExHentai 拒绝了登录";
 "error_view.headline.login_required" = "需要登录";
 "error_view.headline.server_error" = "服务器错误";
 "error_view.headline.challenge" = "需要浏览器验证";
 "error_view.headline.not_on_ehentai" = "E-Hentai 上不存在";
-"error_view.title.challenge" = "网站要求进行只有网页才能完成的验证，因此无法加载。请在“设置 › 账户”中通过网页重新登录，然后再试。";
+"error_view.headline.database_corrupted" = "数据库已损坏";
+"error_view.headline.ip_banned" = "IP 已暂时被封锁";
+"error_view.headline.expunged" = "画廊不可用";
+"error_view.headline.copyright_claim" = "因版权原因已移除";
+"error_view.headline.networking_failed" = "连接失败";
+"error_view.headline.not_found" = "未找到内容";
+"error_view.headline.unknown" = "出错了";
+"error_view.headline.login_not_accepted" = "登录未被接受";
+"error_view.title.challenge" = "网站要求进行浏览器验证。请在“设置”中通过网页登录，然后再试。";
 "error_view.title.not_on_ehentai" = "E-Hentai 上不存在此画廊，可尝试使用可访问 ExHentai 的账户打开。";
 
 // MARK: ConfirmationDialog
-"confirmation_dialog.title.drop_database" = "EhShoko 存储的所有内容都将被抹掉。\n要删除数据库吗？";
+"confirmation_dialog.title.drop_database" = "本地历史记录、阅读进度和已保存的搜索都将被清除。你的网站账户和收藏不会受影响。";
 "confirmation_dialog.title.remove_custom_translations" = "要移除你导入的翻译吗？";
 "confirmation_dialog.title.logout" = "要退出登录吗？";
 "confirmation_dialog.title.delete" = "要删除吗？此操作无法撤销。";
 "confirmation_dialog.title.clear" = "要全部清除吗？此操作无法撤销。";
+"confirmation_dialog.title.clear_history" = "要清除浏览历史吗？已缓存的页面翻译也会一并移除。此操作无法撤销。";
 "confirmation_dialog.title.reset" = "要将所有筛选条件恢复为默认值吗？";
 "confirmation_dialog.button.drop_database" = "删除数据库";
 "confirmation_dialog.button.remove" = "移除";
@@ -101,9 +119,9 @@
 
 // MARK: NewDawnView
 "new_dawn_view.title.first" = "新的一天";
-"new_dawn_view.title.second" = "今天的首次访问为你赢得了奖励。";
+"new_dawn_view.title.second" = "今日首次访问";
 // Greeting
-"struct.greeting.mark.start" = "今日奖励：";
+"struct.greeting.mark.start" = "你获得了 ";
 "struct.greeting.mark.separator" = "、";
 "struct.greeting.mark.and" = " 和 ";
 "struct.greeting.mark.end" = "";
@@ -145,6 +163,9 @@
 "quick_search_view.title.content" = "搜索词";
 "quick_search_view.title.name" = "名称";
 "quick_search_view.placeholder.optional" = "可选";
+"quick_search_view.empty.title" = "暂无保存的搜索";
+"quick_search_view.empty.body" = "保存常用标签查询，一键快速搜索。";
+"quick_search_view.empty.action" = "新建搜索";
 
 // MARK: SettingView
 "setting_view.title.setting" = "设置";
@@ -161,19 +182,22 @@
 "account_setting_view.button.account_configuration" = "网站设置";
 "account_setting_view.button.tags_management" = "管理我的标签";
 "account_setting_view.button.copy_cookies" = "拷贝 Cookie";
+"account_setting_view.cookies.footer" = "轻点输入框以粘贴 Cookie 值，更改会自动保存。";
 // CookieValue
 "struct.cookie_value.localized_string.expired" = "已过期";
 "struct.cookie_value.localized_string.mystery" = "无效";
 "struct.cookie_value.localized_string.none" = "未设置";
+"struct.cookie_value.localized_string.valid" = "有效";
 
 // MARK: LoginView
 "login_view.title.login" = "登录";
 "login_view.title.username" = "用户名";
 "login_view.title.password" = "密码";
 "login_view.button.web_login" = "在网页上登录";
-"login_view.challenge.title" = "论坛要求进行浏览器验证";
-"login_view.challenge.body" = "E-Hentai 论坛现在会对每次登录进行只有网页才能完成的验证。请改为在论坛网页上登录，EhShoko 会沿用该登录。";
-"login_view.failed.not_accepted" = "论坛未接受此次登录。请检查用户名和密码后再试，或在网页上登录。";
+"login_view.button.use_cookies" = "改用 Cookie";
+"login_view.challenge.title" = "需要浏览器验证";
+"login_view.challenge.body" = "请在 E-Hentai 网页上登录以完成安全验证，EhShoko 会保存你的登录状态。";
+"login_view.failed.not_accepted" = "用户名或密码有误，或登录未被接受。请核对信息后重试，或在网页上登录。";
 "login_view.web.finishing" = "正在完成登录…";
 
 // MARK: GeneralSettingView
@@ -196,6 +220,11 @@
 "general_setting_view.section.title.navigation" = "链接";
 "general_setting_view.section.title.security" = "隐私";
 "general_setting_view.section.title.caches" = "储存空间";
+"general_setting_view.confirmation.clear_cache" = "要清除图像缓存吗？";
+"general_setting_view.footer.auto_lock_passcode" = "请在 iOS“设置”中设置设备密码以使用自动锁定。";
+"general_setting_view.footer.auto_lock_blur" = "启用自动锁定时，App 切换器模糊显示会保持开启。";
+"general_setting_view.footer.tags_unavailable" = "当前语言暂无内置标签数据库，可在下方导入自定义 JSON 文件。";
+"general_setting_view.error.invalid_tags_file" = "无法读取该文件。请选择有效的 EhTagTranslation JSON 文件。";
 // AutoLockPolicy
 "enum.auto_lock_policy.value.never" = "永不";
 "enum.auto_lock_policy.value.instantly" = "立即";
@@ -203,6 +232,10 @@
 // MARK: LogsView
 "logs_view.title.logs" = "日志";
 "logs_view.title.latest" = "当前";
+"logs_view.button.open_folder" = "在“文件”中打开";
+"logs_view.empty.title" = "暂无日志";
+"logs_view.detail.empty" = "此日志为空";
+"logs_view.detail.load_earlier" = "加载更早的记录";
 
 // MARK: AppearanceSettingView
 "appearance_setting_view.title.theme" = "主题";
@@ -234,7 +267,6 @@
 
 // MARK: AboutView
 "about_view.title.ehShoko" = "EhShoko";
-"about_view.title.version" = "版本";
 "about_view.section.title.special_thanks" = "鸣谢";
 "about_view.section.title.acknowledgements" = "开源软件";
 
@@ -268,7 +300,7 @@
 "gallery_infos_view.title.cover_URL" = "封面链接";
 "gallery_infos_view.title.archive_URL" = "归档链接";
 "gallery_infos_view.title.torrent_URL" = "种子链接";
-"gallery_infos_view.title.parent_URL" = "父画廊链接";
+"gallery_infos_view.title.parent_URL" = "父链接";
 "gallery_infos_view.title.category" = "分类";
 "gallery_infos_view.title.uploader" = "上传者";
 "gallery_infos_view.title.posted_date" = "发布时间";
@@ -276,7 +308,7 @@
 "gallery_infos_view.title.language" = "语言";
 "gallery_infos_view.title.page_count" = "页数";
 "gallery_infos_view.title.file_size" = "大小";
-"gallery_infos_view.title.favorited_times" = "被收藏次数";
+"gallery_infos_view.title.favorited_times" = "收藏数";
 "gallery_infos_view.title.favorited" = "已收藏";
 "gallery_infos_view.title.rating_count" = "评分人数";
 "gallery_infos_view.title.average_rating" = "平均评分";
@@ -310,7 +342,7 @@
 "reading_view.context_menu.button.save" = "存储到“照片”";
 "reading_view.context_menu.button.save_original" = "存储原图";
 "reading_view.context_menu.button.share" = "共享";
-"reading_view.toolbar_item.title.dual_page_mode" = "双页并排";
+"reading_view.toolbar_item.title.dual_page_mode" = "双页跨页";
 "reading_view.toolbar_item.title.except_the_cover" = "封面单独显示";
 "reading_view.toolbar_item.button.retry_all_failed_images" = "重试失败的页面";
 "reading_view.toolbar_item.button.reload_all_images" = "重新载入所有页面";
@@ -320,7 +352,7 @@
 
 // MARK: FiltersView
 "filters_view.title.filters" = "筛选";
-"filters_view.title.advanced_settings" = "高级选项";
+"filters_view.title.advanced_settings" = "启用更多筛选";
 "filters_view.title.search_gallery_name" = "搜索标题";
 "filters_view.title.search_gallery_tags" = "搜索标签";
 "filters_view.title.search_gallery_description" = "搜索简介";
@@ -335,13 +367,14 @@
 "filters_view.title.disable_language_filter" = "忽略语言过滤";
 "filters_view.title.disable_uploader_filter" = "忽略上传者过滤";
 "filters_view.title.disable_tags_filter" = "忽略标签过滤";
-"filters_view.section.title.advanced" = "高级";
-"filters_view.section.title.default_filter" = "你的默认过滤";
+"filters_view.section.title.advanced" = "更多选项";
+"filters_view.section.title.default_filter" = "网站账户过滤";
 "filters_view.section.title.narrow_down" = "缩小范围";
 "filters_view.title.pages_separator" = "至";
 "filters_view.title.any" = "不限";
-"filters_view.title.options_on" = "已开启 %d 项";
-"filters_view.section.footer.separate_filters" = "列表、订阅和搜索各有自己的筛选条件。更改即时生效。";
+"filters_view.title.options_on" = "已更改 %d 项";
+"filters_view.section.footer.separate_filters" = "列表、订阅和搜索各自保留独立的筛选条件。";
+"filters_view.confirmation.reset_range" = "要将“%@”的筛选条件恢复为默认值吗？";
 // FilterRange
 "enum.filter_range.value.search" = "搜索";
 "enum.filter_range.value.global" = "列表";
@@ -356,25 +389,27 @@
 "eh_setting_view.button.rename" = "重命名";
 "eh_setting_view.button.create_new" = "新建方案";
 "eh_setting_view.toolbar_item.button.done" = "完成";
+"eh_setting_view.toolbar_item.button.save" = "保存";
+"eh_setting_view.toolbar_item.button.open_web" = "在网页中打开";
 
 "eh_setting_view.section.title.image_load_settings" = "图像载入";
 "eh_setting_view.title.load_images_through_the_hath_network" = "通过 H@H 载入图像";
 "eh_setting_view.title.hah_region" = "H@H 区域";
-"eh_setting_view.description.hah_region" = "网站认为你位于 **%1$@**（或正在使用当地的 VPN），因此会从 **%2$@** H@H 区域载入图像。如果判断有误，或你想使用其他区域（例如使用分流 VPN 时），请在下方选择区域。";
+"eh_setting_view.description.hah_region" = "检测到的位置：**%1$@**（区域：**%2$@**）。若使用 VPN 或加载缓慢，可选择其他区域。";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "任意客户端";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "仅默认端口的客户端";
 "enum.eh_setting.load_through_hath_setting.value.modern_no" = "否（新版，HTTPS）";
 "enum.eh_setting.load_through_hath_setting.value.legacy_no" = "否（旧版，HTTP）";
 "enum.eh_setting.load_through_hath_setting.description.any_client" = "推荐选项。";
-"enum.eh_setting.load_through_hath_setting.description.default_port_only" = "可能较慢。如果防火墙或代理会拦截非标准端口的出站连接，请选择此项。";
-"enum.eh_setting.load_through_hath_setting.description.modern_no" = "仅限捐助者。可浏览的页数会减少。仅在遇到严重问题时使用。";
-"enum.eh_setting.load_through_hath_setting.description.legacy_no" = "仅限捐助者。新版浏览器默认可能无法使用，适用于旧版浏览器。";
+"enum.eh_setting.load_through_hath_setting.description.default_port_only" = "速度较慢。若防火墙或代理拦截非标准端口，请选择此项。";
+"enum.eh_setting.load_through_hath_setting.description.modern_no" = "仅限捐助者。页面上限较低，仅在 H@H 不可用时使用。";
+"enum.eh_setting.load_through_hath_setting.description.legacy_no" = "仅限捐助者。供旧版浏览器使用的未加密 HTTP。";
 
 "eh_setting_view.section.title.image_size_settings" = "图像大小";
 "eh_setting_view.title.image_resolution" = "分辨率";
 "eh_setting_view.title.image_size" = "最大尺寸";
-"eh_setting_view.description.image_size" = "网站会自动缩小图像以适应屏幕。你也可以在这里限制图像的最大显示尺寸，图像本身不会被重新采样。设为 0 表示不限制。";
+"eh_setting_view.description.image_size" = "限制图像显示尺寸上限，不重新采样（0 = 不限制）。";
 "eh_setting_view.title.horizontal" = "宽度";
 "eh_setting_view.title.vertical" = "高度";
 // EhSetting.ImageResolution
@@ -400,7 +435,7 @@
 "eh_setting_view.title.display_mode" = "布局";
 "eh_setting_view.section.title.show_search_range_indicator" = "结果范围";
 "eh_setting_view.title.show_search_range_indicator" = "显示结果范围";
-"eh_setting_view.description.gallery_category" = "选择最新页面和搜索默认显示的分类。变暗的分类将被隐藏。";
+"eh_setting_view.description.gallery_category" = "选择最新页面和搜索的默认分类。变暗的分类将被隐藏。";
 // EhSetting.DisplayMode
 "enum.eh_setting.display_mode.value.compact" = "紧凑";
 "enum.eh_setting.display_mode.value.thumbnail" = "缩略图";
@@ -420,15 +455,15 @@
 "eh_setting_view.section.title.ratings" = "评分";
 "eh_setting_view.title.ratings_color" = "星星颜色";
 "eh_setting_view.promt.ratings_color" = "RRGGB";
-"eh_setting_view.description.ratings_color" = "你评过分的画廊，其星星会显示颜色：默认 2 星及以下为红色，2.5 至 4 星为绿色，4.5 或 5 星为蓝色。如需更改，请输入五个字母，每颗星一个：R（红）、G（绿）、B（蓝）或 Y（黄）。默认的 RRGGB 表示第 1、2 颗星为红色，第 3、4 颗为绿色，第 5 颗为蓝色。";
+"eh_setting_view.description.ratings_color" = "五个字母，每颗星对应一个：R（红）、G（绿）、B（蓝）或 Y（黄）。默认为 RRGGB。";
 
 "eh_setting_view.section.title.tag_filtering_threshold" = "标签过滤阈值";
 "eh_setting_view.title.tag_filtering_threshold" = "阈值";
-"eh_setting_view.description.tag_filtering_threshold" = "你在“我的标签”中以负权重添加的标签会为画廊扣分。画廊总分低于此值时将被隐藏。可输入 0 到 -9999 之间的值。";
+"eh_setting_view.description.tag_filtering_threshold" = "隐藏标签总权重低于此值的画廊。";
 
 "eh_setting_view.section.title.tag_watching_threshold" = "标签订阅阈值";
 "eh_setting_view.title.tag_watching_threshold" = "阈值";
-"eh_setting_view.description.tag_watching_threshold" = "当新画廊至少有一个正权重的订阅标签，且其订阅标签的权重总和达到此值或更高时，就会出现在“订阅”中。可输入 0 到 9999 之间的值。";
+"eh_setting_view.description.tag_watching_threshold" = "当画廊的订阅标签总权重达到此值时，显示在“订阅”中。";
 
 "eh_setting_view.section.title.filtered_removal_count" = "过滤数量";
 "eh_setting_view.title.show_filtered_removal_count" = "显示过滤数量";
@@ -440,7 +475,7 @@
 "enum.eh_setting.excluded_languages_category.value.rewrite" = "改写";
 
 "eh_setting_view.section.title.excluded_uploaders" = "隐藏的上传者";
-"eh_setting_view.description.excluded_uploaders" = "此处列出的上传者的画廊不会出现在列表和搜索结果中，无论你搜索什么。每行输入一个用户名。";
+"eh_setting_view.description.excluded_uploaders" = "在所有列表和搜索中隐藏这些上传者的画廊。每行输入一个用户名。";
 "eh_setting_view.description.excluded_uploaders_count" = "已使用 **%@ / %@** 个名额。";
 
 "eh_setting_view.section.title.search_result_count" = "每页结果数";
@@ -464,7 +499,7 @@
 
 "eh_setting_view.section.title.viewport_override" = "页面宽度";
 "eh_setting_view.title.virtual_width" = "宽度";
-"eh_setting_view.description.virtual_width" = "设置网站在手机和平板电脑上排版页面时使用的宽度，通常由设备根据屏幕密度自动决定。缩略图比例为 100%% 时，640 至 1400 之间的值效果较好。";
+"eh_setting_view.description.virtual_width" = "覆盖移动端网页排版宽度（0 = 自动；100%% 缩放下推荐 640–1400 px）。";
 
 "eh_setting_view.section.title.gallery_comments" = "评论";
 "eh_setting_view.title.comments_sort_order" = "评论排序";
@@ -486,7 +521,7 @@
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "缩略图标注";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "标注";
 
-"eh_setting_view.section.title.original_images" = "载入原始文件而不是重采样版本。如果你在上方选择了“自动”以外的宽度且图像比它更宽，或原图超过 10 MiB（一年以前的画廊为 4 MiB），仍会使用重采样版本。";
+"eh_setting_view.section.title.original_images" = "当分辨率为“自动”且文件小于 10 MB（一年前的画廊为 4 MB）时载入原图。";
 "eh_setting_view.title.use_original_images" = "使用原图";
 
 "eh_setting_view.section.title.multi_page_viewer" = "多页浏览器";
@@ -549,9 +584,9 @@
 "shell.library.favorites" = "收藏";
 
 // MARK: Selectable designs: first screens
-"start.shelf.popular" = "当前热门";
+"start.shelf.popular" = "热门";
 "start.shelf.see_all" = "查看全部";
-"start.shelf.popular_failed" = "无法载入热门";
+"start.shelf.popular_failed" = "无法载入";
 "start.ledger.lists" = "列表";
 "start.ledger.quick_searches" = "快速搜索";
 "start.ledger.favorites_total" = "共 %@";
@@ -560,11 +595,12 @@
 
 // MARK: Selectable designs: lists
 "list.pages" = "%d 页";
-"list.pages.short" = "%d 页";
+"list.page" = "%d 页";
+"list.pages.short" = "%d页";
 "list.filter.summary" = "%1$d / %2$d";
 "list.filter.summary.categories" = "%1$d / %2$d 个分类";
 "list.filter.min_rating" = "★ %d+";
-"list.filter.pages.at_least" = "%d 页及以上";
+"list.filter.pages.at_least" = "%d+ 页";
 "list.filter.pages.range" = "%1$d–%2$d 页";
 "list.sorted.favorited" = "按收藏时间排序";
 "list.sorted.posted" = "按发布时间排序";
@@ -578,16 +614,20 @@
 "list.page.previous" = "上一页";
 "list.page.jump" = "前往页面…";
 "list.find" = "在此列表中查找";
+"list.find.empty" = "没有匹配“%@”的结果";
+"list.find.clear" = "清除筛选";
 "list.empty" = "没有画廊";
 "list.galleries" = "%d 个画廊";
 "list.gallery" = "%d 个画廊";
 "list.empty.ledger" = "这里还什么都没有";
+"list.end" = "已到底部";
 "list.more.failed" = "无法载入更多";
-"list.offline.title" = "你已离线";
-"list.offline.body" = "正在显示已载入的内容。历史记录和读过的页面仍可打开。";
-"list.offline.short" = "离线 · 显示已载入的内容";
+"list.offline.title" = "离线 · 显示已载入项";
+"list.offline.body" = "正在显示已载入项。历史记录与已缓存的页面仍可打开。";
+"list.offline.short" = "离线 · 显示已载入项";
 "list.offline.history" = "打开历史记录";
 "list.cover.missing" = "封面未存储";
+"list.cover.unavailable" = "封面不可用";
 "list.day.today" = "今天";
 "list.day.yesterday" = "昨天";
 "list.density.columns" = "%d 列";
@@ -605,15 +645,18 @@
 "list.action.more" = "更多";
 "list.action.search_artist" = "搜索 %@";
 "list.favorited.hud" = "已添加到 %@";
+"list.favorited.moved.hud" = "已移动到 %@";
+"list.favorited.removed.hud" = "已取消收藏";
+"list.favorited.failed.hud" = "无法更新收藏";
 "list.signin.watched.title" = "登录以查看订阅";
-"list.signin.watched.body" = "“订阅”会汇集与你账户中所订阅标签相符的新画廊。";
+"list.signin.watched.body" = "与你订阅的标签相符的新画廊。";
 "list.signin.favorites.title" = "登录以查看你的收藏";
 "list.signin.cookies" = "改用 Cookie";
-"list.signin.note" = "收藏、评分、评论和 ExHentai 同样需要账户。浏览、搜索和阅读无需账户。";
+"list.signin.note" = "浏览、搜索和阅读无需账户。";
 "list.search.empty.title" = "没有匹配的画廊";
-"list.search.empty.body" = "在当前的搜索筛选条件下，没有同时匹配所有关键词的结果。可以放宽其中一项：";
+"list.search.empty.body" = "尝试放宽筛选条件或移除某个关键词：";
 "list.search.empty.filters" = "搜索筛选：%@";
-"list.search.loosen.rating" = "取消 ★ %d+ 的评分下限";
+"list.search.loosen.rating" = "移除 ★ %d+ 最低评分";
 "list.search.loosen.categories" = "包含全部 %d 个分类";
 "list.search.loosen.term" = "去掉 %@ 再搜索";
 "list.search.empty.note" = "搜索有自己的筛选条件，与列表和“订阅”分开。";
@@ -622,8 +665,8 @@
 "gallery.read" = "阅读";
 "gallery.continue" = "继续阅读";
 "gallery.continue.page" = "第 %1$d 页，共 %2$d 页";
-"gallery.continue.short" = "%1$d / %2$d";
-"gallery.uploaded_by" = "由 %1$@ 上传 · %2$@";
+"gallery.continue.short" = "%1$d/%2$d";
+"gallery.uploaded_by" = "%1$@ · %2$@";
 "gallery.figure.rating" = "评分";
 "gallery.figure.pages" = "页数";
 "gallery.figure.pages.read" = "已读 %d";
@@ -650,10 +693,14 @@
 "gallery.tags.count" = "标签 · %d";
 "gallery.all" = "全部 %d";
 "gallery.tags.vote" = "投票";
+"gallery.tags.vote_hint" = "轻点标签即可投票";
 "gallery.tags.more" = "+%d";
 "gallery.comments.uploader" = "上传者";
 "gallery.comments.write" = "写评论";
-"gallery.offline" = "离线 · 显示已存储的页面";
+"gallery.comments.empty.title" = "暂无评论";
+"gallery.comments.sign_in" = "登录后即可评论";
+"gallery.offline" = "离线 · 本地副本";
+"gallery.saved_copy.refresh_failed" = "无法刷新 · 本地副本";
 
 // MARK: Selectable designs: reader
 "reader.page.of" = "第 %1$d 页，共 %2$d 页";
@@ -663,10 +710,10 @@
 "reader.settings" = "设置";
 "reader.page.label" = "第 %d 页";
 "reader.page.failed" = "此页面未能载入";
-"reader.page.reload_failed" = "重新载入全部 %d 个失败的页面";
-"reader.page.loading" = "载入中 · %1$@ / %2$@";
+"reader.page.reload_failed" = "重试全部 %d 个失败项";
+"reader.page.loading" = "%1$@ / %2$@";
 "reader.page.reason.timed_out" = "图片服务器超时。";
-"reader.page.reason.status" = "图片服务器返回了错误 %d。";
+"reader.page.reason.status" = "图片服务器错误 %d。";
 "reader.page.reason.unreadable" = "无法读取图片。";
 "reader.live_text" = "实况文本";
 "reader.action.save" = "存储";
@@ -676,12 +723,12 @@
 "search.scope.favorites" = "收藏";
 "search.scope.watched" = "订阅";
 "search.suggestions" = "建议";
-"search.titles_for" = "在标题中搜索“%@”";
+"search.titles_for" = "搜索“%@”";
 "search.group.tags" = "标签";
 "search.group.saved" = "已存储";
 "search.group.recent" = "最近";
-"search.link.title" = "打开拷贝的链接";
-"search.link.body" = "剪贴板中有一个链接";
+"search.link.title" = "剪贴板中的链接";
+"search.link.body" = "在 EhShoko 中打开";
 "search.link.open" = "打开";
 "search.hint" = "按标题或标签搜索";
 "search.scope.signin" = "登录后可在此搜索";
@@ -700,7 +747,7 @@
 
 // MARK: Selectable designs: settings
 "settings.account.signed_in" = "已登录";
-"settings.account.signed_in.credits" = "已登录 · %@ Credits";
+"settings.account.signed_in.credits" = "%@ Credits";
 "settings.account.signed_out" = "未登录";
 "settings.account.site" = "网站账户设置";
 "settings.account.cookies" = "Cookie";
@@ -709,8 +756,8 @@
 "settings.design.own_mix" = "你自己的搭配";
 "settings.design.every_page" = "所有页面均为 %@";
 "settings.design.from" = "%1$@ 用 %2$@";
-"settings.design.changed" = "有 %1$d 个页面与 %2$@ 不同";
-"settings.design.pages" = "页面";
+"settings.design.changed" = "相对 %2$@ 更改了 %1$d 项";
+"settings.design.pages" = "布局";
 "settings.design.part.bar" = "底部栏";
 "settings.design.part.start" = "起始画面";
 "settings.design.part.list" = "列表";
@@ -732,11 +779,11 @@
 "settings.design.desc.list.shelf" = "详细列表行";
 "settings.design.desc.list.wall" = "封面墙，双指开合调整密度";
 "settings.design.desc.list.ledger" = "紧凑列表行，或仅显示标题";
-"settings.design.desc.gallery.shelf" = "数据、操作方块、分组标签";
+"settings.design.desc.gallery.shelf" = "统计数据、操作方块、分组标签";
 "settings.design.desc.gallery.wall" = "以封面自身颜色为背景的封面卡片";
 "settings.design.desc.gallery.ledger" = "信息表格，标签以文字显示";
 "settings.design.desc.reader.shelf" = "上方工具栏和下方面板";
-"settings.design.desc.reader.wall" = "底部一组控件";
+"settings.design.desc.reader.wall" = "底部单控制条";
 "settings.design.desc.reader.ledger" = "可上拉的控制面板";
 "settings.design.desc.search.shelf" = "顶部是范围，输入框在键盘上方";
 "settings.design.desc.search.wall" = "固定在底部";
@@ -751,7 +798,7 @@
 "settings.design.customise" = "自定义";
 "settings.design.look" = "外观";
 "settings.design.accent" = "强调色";
-"settings.design.accent.own" = "跟随配色";
+"settings.design.accent.own" = "预设默认";
 "settings.design.accent.custom" = "自定义…";
 "settings.design.lists.header" = "列表中";
 "settings.design.lists.tags_note" = "Ledger 的列表行不显示标签。";
@@ -763,13 +810,13 @@
 "settings.design.caption.reader" = "阅读器的控制栏。三种设计的翻页方式相同。";
 "settings.design.caption.search" = "输入搜索的地方：输入框、建议、快速搜索和最近搜索。";
 "settings.design.caption.library" = "收藏夹的显示方式。";
-"settings.design.caption.look" = "整个 App 的配色、字体和强调色，与各页面的选择无关。";
+"settings.design.caption.look" = "应用于整个 App 的配色、字体与强调色。";
 "settings.design.setup" = "逐步设置";
 "settings.design.setup.title" = "体验设置";
 "settings.design.setup.step" = "%1$d / %2$d";
 "settings.design.setup.summary" = "摘要";
 "settings.design.setup.start.title" = "从一个预设开始";
-"settings.design.setup.start.body" = "看看每一种的操作方式，选一种作为起点，或保留现有设置。";
+"settings.design.setup.start.body" = "看看各预设的交互方式。选一个作为起点，或保留当前配置。";
 "settings.design.setup.start.keep" = "保留现有设置";
 "settings.design.setup.start.replace" = "在此选择预设会替换你在后面步骤中的选择。";
 "settings.design.setup.so_far" = "目前：%@";
@@ -781,10 +828,10 @@
 "settings.design.setup.skip" = "跳过";
 "settings.design.setup.back_to_summary" = "返回摘要";
 "settings.design.setup.apply" = "应用";
-"settings.design.setup.nothing_yet" = "尚未做任何改动。轻点某一行可返回对应步骤。";
+"settings.design.setup.nothing_yet" = "轻点“应用”前不会生效。轻点任意一行即可编辑。";
 "settings.design.setup.no_changes" = "这就是你现在的设置。";
-"settings.design.setup.differ.one" = "有一个页面与 %1$@ 不同：%2$@。";
-"settings.design.setup.differ.many" = "有 %1$d 个页面与 %2$@ 不同：%3$@。";
+"settings.design.setup.differ.one" = "有 1 处与 %1$@ 不同：%2$@。";
+"settings.design.setup.differ.many" = "有 %1$d 处与 %2$@ 不同：%3$@。";
 "settings.design.setup.discard.title" = "放弃所做的更改？";
 "settings.design.setup.discard.confirm" = "放弃";
 "settings.design.setup.discard.keep" = "继续编辑";
@@ -807,15 +854,16 @@
 "settings.design.stage.a11y.wall" = "一整面封面墙，底部只有一条工具栏。双指开合改变封面大小，轻扫工具栏切换列表，进入画廊后工具栏变为操作按钮。阅读器只有一条可拖移翻页的工具栏。";
 "settings.design.stage.a11y.ledger" = "从列表索引进入紧凑的列表。轻扫列表行显示操作。画廊像一页文档，阅读器的控制栏是可以上拉的面板。";
 "offer.title" = "选择你的体验";
-"offer.body" = "EhShoko 提供三种风格。看看每一种，选一种，或自己搭配。随时可以在设置中更改。";
+"offer.body" = "EhShoko 提供三种设计。预览每一种，选择预设，或自由搭配——随时可在设置中更改。";
 "offer.use" = "使用 %@";
 "offer.not_now" = "以后再说";
-"tip.favorite.title" = "按住可选择收藏夹";
-"tip.favorite.message" = "轻点会存储到上次使用的收藏夹：%@。";
+"tip.favorite.title" = "按住选择收藏夹";
+"tip.favorite.message" = "轻点即可收藏至 %@。";
 "reader.end" = "末尾";
 "reader.closing.kicker" = "已读完 · 共 %d 页";
-"reader.closing.rating.yours" = "你的评分 · 平均 %1$@（%2$d 人）";
-"reader.closing.rating.none" = "为此画廊评分 · 平均 %1$@（%2$d 人）";
+"reader.closing.kicker.one" = "已读完 · 共 %d 页";
+"reader.closing.rating.yours" = "已评分 · 均分 %1$@（%2$d）";
+"reader.closing.rating.none" = "轻点或拖动评分 · %1$@（%2$d）";
 "reader.closing.signin" = "登录后可评分和收藏";
 "reader.closing.failed" = "载入失败";
 "reader.closing.favorited" = "已收藏";
@@ -831,13 +879,13 @@
 "reader.translate.translated" = "译文";
 "reader.translate.compare" = "对比";
 "reader.translate.switch" = "翻译为%@";
-"reader.translate.group" = "翻译 · 在此 %@ 上";
+"reader.translate.group" = "翻译";
 "reader.translate.status.preparing" = "正在准备翻译…";
-"reader.translate.status.preparing.long_wait" = "更新后首次准备最多需要一分钟。";
+"reader.translate.status.preparing.long_wait" = "更新后首次运行最多需要一分钟。";
 "reader.translate.status.translating" = "正在翻译第 %d 页…";
-"reader.translate.status.hold" = "按住“翻译”可查看原文";
+"reader.translate.status.hold" = "按住查看原文";
 "reader.translate.status.failed" = "无法翻译第 %d 页";
-"reader.translate.status.downloading" = "正在下载翻译模型 · %1$@ / %2$@";
+"reader.translate.status.downloading" = "正在下载 · %1$@ / %2$@";
 "reader.translate.wipe.original" = "原文";
 "reader.translate.wipe.translated" = "译文";
 "reader.translate.a11y.on" = "翻译已开启";
@@ -847,50 +895,51 @@
 "reader.translate.a11y.wipe" = "对比原文和译文";
 "reader.translate.unavailable" = "此设备性能无法满足翻译功能所需";
 "translation.download.title" = "在此 %@ 上翻译页面";
-"translation.download.body" = "页面上的日语会直接重绘为简体中文。只需下载一次，之后可离线使用，任何内容都不会离开你的设备。";
+"translation.download.body" = "在页面上直接将日语翻译为简体中文。只需下载一次，即可在设备上离线使用。";
 "translation.download.start" = "下载（%@）";
 "translation.download.progress" = "%1$@ / %2$@";
 "translation.download.remaining" = "大约还剩 %@";
 "translation.download.pause" = "暂停";
 "translation.download.resume" = "继续";
 "translation.download.keep_reading" = "继续阅读";
-"translation.download.footer" = "下载完成后，将在此画廊中开始翻译。";
-"translation.download.preparing" = "正在准备模型，此后仅在更新后才会再次进行。";
+"translation.download.footer" = "就绪后将自动开始翻译。";
+"translation.download.preparing" = "仅在更新后需要执行一次。";
 "translation.download.offline" = "没有网络连接。恢复联网后会继续下载。";
-"translation.download.failed" = "下载已停止";
-"translation.download.checksum" = "有文件与校验和不符，已删除";
+"translation.download.failed" = "下载失败。";
+"translation.download.checksum" = "下载的文件已损坏并被移除，请重试。";
 "translation.download.no_space" = "空间不足：需要 %1$@，可用 %2$@";
-"translation.download.no_source" = "请先在“设置”中填写模型来源";
+"translation.download.no_source" = "请先在“设置”中添加模型来源。";
 "translation.download.open_settings" = "打开设置";
-"translation.download.nc" = "其中部分模型仅限非商业用途免费使用。署名信息见“模型与许可”。";
-"translation.check.reason.chip" = "此设备的 %@ 芯片太慢，无法翻译页面。";
-"translation.check.reason.missed" = "在测试页上漏掉了气泡。";
+"translation.download.nc" = "部分模型仅限非商业用途。可在“设置 › 翻译”中查看署名信息。";
+"translation.check.reason.chip" = "%@ 芯片性能不足，无法在设备上进行页面翻译。";
+"translation.check.reason.missed" = "在测试页上漏检了气泡。";
 "translation.check.reason.misread" = "在测试页上认错了文字。";
 "translation.check.reason.untranslated" = "测试页上有文字没有被翻译。";
 "translation.check.reason.misplaced" = "在测试页上，译文画错了位置。";
-"translation.check.reason.slow" = "翻译测试页耗时过长。";
-"translation.check.reason.memory" = "翻译测试页占用的内存过多。";
-"translation.check.reason.interrupted" = "检查在完成前中断了，可能是内存不足。";
+"translation.check.reason.slow" = "测试页处理速度过慢。";
+"translation.check.reason.memory" = "测试页占用内存过多。";
+"translation.check.reason.interrupted" = "检查在完成前中断（可能由于内存不足）。";
 "translation.check.reason.models" = "检查时无法载入模型。";
 "translation.check.figure.chip" = "在搭载 A12X 的 iPad 上测得：平均每页 %1$@，额外内存 %2$@。";
-"translation.check.figure.missed" = "%2$d 个气泡中找到了 %1$d 个。";
+"translation.check.figure.missed" = "检测到 %1$d / %2$d 个气泡。";
 "translation.check.figure.misread" = "%2$d 个气泡中正确识别了 %1$d 个。";
 "translation.check.figure.untranslated" = "%2$d 个气泡中翻译了 %1$d 个。";
 "translation.check.figure.misplaced" = "%2$d 个气泡中有 %1$d 个画在了正确位置。";
-"translation.check.figure.slow" = "测试页在此设备上耗时 %1$@，在 %3$@ 上为 %2$@。上限为后者的 %4$d 倍。";
-"translation.check.figure.memory" = "检查额外占用了 %1$@ 内存，上限为 %2$@。";
+"translation.check.figure.slow" = "此设备耗时 %1$@（%3$@ 为 %2$@；上限 %4$d×）。";
+"translation.check.figure.memory" = "占用了 %1$@ 内存（上限：%2$@）。";
 "settings.translation" = "页面翻译";
 "settings.translation.headline" = "日语 → %1$@，在此 %2$@ 上";
 "settings.translation.status.none" = "未下载";
 "settings.translation.status.downloading" = "正在下载 · %1$@ / %2$@";
 "settings.translation.status.paused" = "已暂停 · %1$@ / %2$@";
-"settings.translation.status.preparing" = "正在准备";
+"settings.translation.status.preparing" = "正在准备模型…";
 "settings.translation.status.ready" = "已就绪 · 可离线使用";
-"settings.translation.status.no_source" = "请先在下方填写私有模型来源";
+"settings.translation.ready_hint" = "阅读画廊时，可在阅读器控制栏中开启“翻译”。";
+"settings.translation.status.no_source" = "请在下方添加私有模型来源";
 "settings.translation.status.unavailable" = "此设备性能无法满足此功能所需";
-"settings.translation.status.checking" = "正在检查此设备能否翻译";
-"settings.translation.status.waiting_heat" = "正在等待此设备降温";
-"settings.translation.status.waiting_low_power" = "正在等待低电量模式关闭";
+"settings.translation.status.checking" = "正在检查此设备的兼容性…";
+"settings.translation.status.waiting_heat" = "正在等待此设备降温…";
+"settings.translation.status.waiting_low_power" = "关闭低电量模式以继续。";
 "settings.translation.check.again" = "重新检查";
 "settings.translation.models" = "模型";
 "settings.translation.detector" = "查找文字";
@@ -901,26 +950,27 @@
 "settings.translation.installed" = "已安装";
 "settings.translation.needs" = "需要 %@";
 "settings.translation.sound_effects" = "翻译画中的拟声词";
-"settings.translation.sound_effects.unavailable" = "%@ 不区分拟声词与其他文字，因此此设置不起作用。";
+"settings.translation.sound_effects.unavailable" = "%@ 不区分拟声词与对白。";
 "settings.translation.figure.found_balloon" = "找到的气泡文字";
-"settings.translation.figure.read_exact" = "准确识别的行";
-"settings.translation.figure.right" = "完全译对的行";
-"settings.translation.figure.time_page" = "每页所需时间";
-"settings.translation.figure.time_block" = "每个文字块所需时间";
-"settings.translation.figure.time_tile" = "每个画面图块所需时间";
+"settings.translation.figure.read_exact" = "准确识别的行数";
+"settings.translation.figure.right" = "准确翻译的行数";
+"settings.translation.figure.time_page" = "每页耗时";
+"settings.translation.figure.time_block" = "每文本块耗时";
+"settings.translation.figure.time_tile" = "每画面图块耗时";
 "settings.translation.figure.memory" = "内存";
-"settings.translation.figure.picture" = "与参考图一致的画面";
+"settings.translation.figure.picture" = "与参考画面一致";
 "settings.translation.value.tally" = "%1$d / %2$d";
 "settings.translation.value.seconds" = "%@ 秒";
 "settings.translation.value.milliseconds" = "%@ 毫秒";
 "settings.translation.value.not_measured" = "未测量";
 "settings.translation.basis.mac" = "在 Mac 上";
 "settings.translation.compare.rank" = "第 %1$d 名，共 %2$d 个";
-"settings.translation.measured.footer" = "准确度来自我们自己对 %1$d 页的测试。速度和内存在 %2$@ 上测得。你的页面和设备会有所不同。";
+"settings.translation.measured.footer" = "准确度基于 %1$d 页样本测试，速度与内存于 %2$@ 测得。实际表现会有所不同。";
 "settings.translation.storage" = "储存空间";
 "settings.translation.storage.models" = "此 %@ 上的模型";
 "settings.translation.storage.pages" = "已翻译的页面";
-"settings.translation.storage.clear_pages" = "清除已翻译的页面";
+"settings.translation.storage.clear_pages" = "清除已翻译页面";
+"settings.translation.storage.clear_pages.confirm" = "要清除所有已缓存的翻译页面吗？";
 "settings.translation.storage.delete_all" = "删除所有模型";
 "settings.translation.storage.delete_all.message" = "在重新下载模型之前，页面翻译将无法使用。";
 "settings.translation.source" = "私有模型来源";
@@ -928,11 +978,13 @@
 "settings.translation.source.address.invalid" = "无效";
 "settings.translation.source.token" = "访问令牌";
 "settings.translation.source.token.kept" = "已保存";
+"settings.translation.source.footer" = "可选。仅在使用自托管或私有模型来源时需要。";
+"settings.translation.source.remove_token" = "移除令牌";
 "settings.translation.licences" = "模型与许可";
 "settings.translation.credit.author" = "作者";
 "settings.translation.credit.licence" = "许可证";
 "settings.translation.credit.source" = "来源";
-"settings.translation.credit.changes" = "本项目所做的修改";
+"settings.translation.credit.changes" = "由 EhShoko 修改";
 "settings.translation.credit.nc" = "仅限非商业用途";
-"settings.translation.not_public" = "未收录于公开模型库";
-"settings.translation.not_public.why" = "其许可不允许本项目分发。可通过私有来源选用。";
+"settings.translation.not_public" = "仅限私有来源";
+"settings.translation.not_public.why" = "其许可不允许 EhShoko 分发。添加私有模型来源后即可使用。";

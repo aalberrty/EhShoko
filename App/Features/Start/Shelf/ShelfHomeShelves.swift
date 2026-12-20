@@ -1,3 +1,4 @@
+import EhCore
 import EhFeatures
 import EhModels
 import SwiftUI
@@ -33,15 +34,23 @@ struct ShelfContinueShelf: View {
     let margins: ShelfHomeMargins
     let open: (ContinueItem) -> Void
 
+    @State private var taps = 0
+    @Environment(\.look) private var look
+
     var body: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: ShelfContinueCard.spacing) {
                 ForEach(items) { item in
-                    Button { open(item) } label: { ShelfContinueCard(item: item).equatable() }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(item.title.core)
-                        .accessibilityValue(item.progressText)
-                        .accessibilityHint(L10n.Localizable.Shell.Continue.reading)
+                    Button {
+                        taps += 1
+                        open(item)
+                    } label: {
+                        ShelfContinueCard(item: item, look: look).equatable()
+                    }
+                    .buttonStyle(.cardPress)
+                    .accessibilityLabel(item.title.core)
+                    .accessibilityValue(item.progressText)
+                    .accessibilityHint(L10n.Localizable.Shell.Continue.reading)
                 }
             }
             .scrollTargetLayout()
@@ -51,25 +60,28 @@ struct ShelfContinueShelf: View {
         .contentMargins(.horizontal, margins.leading, for: .scrollContent)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, 1)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 
 private struct ShelfContinueCard: View, Equatable {
     let item: ContinueItem
+    let look: Look
     @ScaledMetric(relativeTo: .subheadline) private var height: CGFloat = 104
-    @Environment(\.look) private var look
 
     static let width: CGFloat = 292
     static let spacing: CGFloat = 12
     static let cornerRadius: CGFloat = 20
     static let cover = CGSize(width: 62, height: 89)
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.item == rhs.item }
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item && lhs.look == rhs.look
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         HStack(alignment: .top, spacing: 12) {
-            CoverImage(url: item.gallery.coverURL, size: Self.cover, cornerRadius: 12)
+            ListCoverImage(url: item.gallery.coverURL, size: Self.cover, cornerRadius: 12, look: look)
                 .readerSource(.continueCard(gid: item.id))
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title.core)
@@ -152,15 +164,47 @@ private struct ShelfPopularContent: View {
     let margins: ShelfHomeMargins
     let open: (Gallery) -> Void
 
+    @State private var hasAppeared = false
+    @State private var showsFilters = false
+    @Environment(FilterStore.self) private var filterStore: FilterStore?
+
     var body: some View {
         let entries = model.entries
-        if !entries.isEmpty {
-            ShelfPopularShelf(entries: entries, margins: margins, open: open)
-        } else if model.loadingState.failed != nil {
-            ShelfPopularFailed(margins: margins, retry: model.reload)
-        } else {
-            ShelfPopularPlaceholders(margins: margins)
+        Group {
+            if !entries.isEmpty {
+                ShelfPopularShelf(entries: entries, margins: margins, open: open)
+            } else if model.loadingState.isLoading || !hasAppeared {
+                ShelfPopularPlaceholders(margins: margins)
+            } else if model.loadingState.failed == .notFound, hasActiveGlobalFilters {
+                ShelfPopularFailed(
+                    margins: margins,
+                    message: L10n.Localizable.List.empty,
+                    actionTitle: L10n.Localizable.FiltersView.Title.filters,
+                    action: { showsFilters = true }
+                )
+            } else {
+                ShelfPopularFailed(
+                    margins: margins,
+                    message: L10n.Localizable.Start.Shelf.popularFailed,
+                    actionTitle: L10n.Localizable.ErrorView.Button.retry,
+                    action: model.reload
+                )
+            }
         }
+        .onAppear {
+            hasAppeared = true
+            model.loadIfNeeded()
+        }
+        .sheet(isPresented: $showsFilters) {
+            FiltersSheet(range: .global)
+        }
+        .onChange(of: filterStore?.globalFilter) { _, _ in
+            model.reload()
+        }
+    }
+
+    private var hasActiveGlobalFilters: Bool {
+        filterStore.map { !FilterSummary($0.globalFilter).isDefault } ?? false
     }
 }
 
@@ -169,15 +213,19 @@ struct ShelfPopularShelf: View {
     let margins: ShelfHomeMargins
     let open: (Gallery) -> Void
 
+    @State private var taps = 0
+    @Environment(\.look) private var look
+    @Environment(GalleryActionsModel.self) private var actions: GalleryActionsModel?
+
     var body: some View {
         ShelfPopularFrame {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: ShelfPopularCell.spacing) {
                     ForEach(entries) { entry in
-                        Button { open(entry.gallery) } label: { ShelfPopularCell(entry: entry).equatable() }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(entry.title.core)
-                            .accessibilityValue(ShelfPopularCell.accessibilityValue(of: entry))
+                        ShelfPopularItemButton(entry: entry, look: look, actions: actions) {
+                            taps += 1
+                            open(entry.gallery)
+                        }
                     }
                 }
                 .scrollTargetLayout()
@@ -186,6 +234,29 @@ struct ShelfPopularShelf: View {
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, margins.leading, for: .scrollContent)
             .accessibilityIdentifier("shelf.popular")
+            .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        }
+    }
+}
+
+private struct ShelfPopularItemButton: View {
+    let entry: GalleryEntry
+    let look: Look
+    let actions: GalleryActionsModel?
+    let open: () -> Void
+
+    var body: some View {
+        let button = Button(action: open) {
+            ShelfPopularCell(entry: entry, look: look).equatable()
+        }
+        .buttonStyle(.cardPress)
+        .accessibilityLabel(entry.title.core)
+        .accessibilityValue(ShelfPopularCell.accessibilityValue(of: entry))
+
+        if let actions {
+            button.galleryContextMenu(entry, actions: actions)
+        } else {
+            button
         }
     }
 }
@@ -203,17 +274,19 @@ private struct ShelfPopularFrame<Content: View>: View {
 
 private struct ShelfPopularCell: View, Equatable {
     let entry: GalleryEntry
-    @Environment(\.look) private var look
+    let look: Look
 
     static let cover = CGSize(width: 104, height: 149)
     static let spacing: CGFloat = 12
 
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.entry == rhs.entry }
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.entry == rhs.entry && lhs.look == rhs.look
+    }
 
     var body: some View {
         let gallery = entry.gallery
         VStack(alignment: .leading, spacing: 0) {
-            CoverImage(url: gallery.coverURL, size: Self.cover, cornerRadius: 10)
+            ListCoverImage(url: gallery.coverURL, size: Self.cover, cornerRadius: 10, look: look)
                 .galleryZoomSource(entry.id, from: .coverShelf)
             Self.titleLine(Text(entry.title.core)).foregroundStyle(look.label)
             Self.ratingLine(Text(Self.ratingText(rating: entry.ratingText, pages: gallery.pageCount)))
@@ -254,23 +327,30 @@ private struct ShelfPopularCell: View, Equatable {
 
 private struct ShelfPopularFailed: View {
     let margins: ShelfHomeMargins
-    let retry: () -> Void
+    let message: String
+    let actionTitle: String
+    let action: () -> Void
+    @State private var taps = 0
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let stacks = typeSize.isAccessibilitySize
         ShelfHomeHeading.layout(stacks: stacks) {
-            Text(L10n.Localizable.Start.Shelf.popularFailed)
+            Text(message)
                 .font(.subheadline)
                 .foregroundStyle(look.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if !stacks { Spacer(minLength: 0) }
-            Button(L10n.Localizable.ErrorView.Button.retry, action: retry)
-                .font(.subheadline.weight(.medium))
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-                .buttonStyle(.borderless)
+            Button(actionTitle) {
+                taps += 1
+                action()
+            }
+            .font(.subheadline.weight(.medium))
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+            .buttonStyle(.borderless)
+            .sensoryFeedback(.impact(weight: .light), trigger: taps)
         }
         .padding(.leading, margins.leading)
         .padding(.trailing, margins.trailing)

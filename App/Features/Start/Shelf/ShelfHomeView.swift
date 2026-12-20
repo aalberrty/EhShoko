@@ -13,6 +13,7 @@ struct ShelfHomeView: View {
     @Environment(\.openGallery) private var openGallery
     @Environment(\.showLibraryHistory) private var showLibraryHistory
     @Environment(\.openContinueReader) private var openContinueReader
+    @Environment(\.tabsBarRootReselections) private var rootReselections
 
     private static let top = "ShelfHomeView.top"
 
@@ -23,7 +24,7 @@ struct ShelfHomeView: View {
                 ShelfHomeHeader(popular: popular, actions: actions)
                     .id(Self.top)
             }
-            .onChange(of: appRouter.rootReselectionCount(for: .home)) {
+            .onChange(of: rootReselections) {
                 popular.reload()
                 withAnimation { proxy.scrollTo(Self.top, anchor: .top) }
             }
@@ -112,7 +113,7 @@ struct ShelfHomeTitle: View {
             Text(L10n.Localizable.HomeView.Title.home)
                 .font(.largeTitle.bold())
                 .foregroundStyle(look.label)
-                .accessibilityHidden(true)
+                .accessibilityAddTraits(.isHeader)
         }
         .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
         .minimumScaleFactor(0.8)
@@ -160,6 +161,7 @@ struct ShelfHomeHeading: View {
     var action: () -> Void = {}
     let margins: ShelfHomeMargins
     static let spaceAbove: CGFloat = 11
+    @State private var linkTaps = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @ViewBuilder
@@ -177,7 +179,10 @@ struct ShelfHomeHeading: View {
             Text(title).lookSectionHeader().lineLimit(stacks ? 2 : 1)
             if !stacks { Spacer(minLength: 0) }
             if let link {
-                Button(action: action) {
+                Button {
+                    linkTaps += 1
+                    action()
+                } label: {
                     HStack(spacing: 2) {
                         Text(link)
                         Image(systemName: "chevron.forward").imageScale(.small).fontWeight(.semibold)
@@ -189,6 +194,7 @@ struct ShelfHomeHeading: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
+                .sensoryFeedback(.impact(weight: .light), trigger: linkTaps)
             }
         }
         .frame(minHeight: 44)

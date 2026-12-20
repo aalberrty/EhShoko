@@ -9,9 +9,13 @@ private typealias MenuTitles = L10n.Localizable.DetailView.ContextMenu.Button
 // MARK: - Shared Comments Modifiers & Components
 
 extension View {
-    /// Shared comments screen host: link resolution, target scroll, Write-a-comment dock, and composer sheet.
-    func commentsScreen(_ model: CommentsModel, pillSymbol: String? = nil) -> some View {
-        modifier(CommentsScreenModifier(model: model, pillSymbol: pillSymbol))
+    /// Shared comments screen host: empty state, link resolution, target scroll, dock, composer, and unified HUD.
+    func commentsScreen(
+        _ model: CommentsModel, ground: Color, pillSymbol: String? = nil, copyFeedback: CommentsCopyFeedback
+    ) -> some View {
+        modifier(
+            CommentsScreenModifier(model: model, ground: ground, pillSymbol: pillSymbol, copyFeedback: copyFeedback)
+        )
     }
 
     /// Isolates highlight opacity animation to the single targeted comment row rather than the whole list.
@@ -35,20 +39,45 @@ extension View {
     }
 }
 
+/// Isolates comment-copy HUD triggers out of comments list bodies.
+@Observable
+final class CommentsCopyFeedback {
+    var count = 0
+    func copied() { count += 1 }
+}
+
 private struct CommentsScreenModifier: ViewModifier {
     @Bindable var model: CommentsModel
+    let ground: Color
     let pillSymbol: String?
+    let copyFeedback: CommentsCopyFeedback
 
+    @State private var transientHUD: HUDConfiguration?
     @Environment(StackRouter.self) private var stack
     @Environment(AppRouter.self) private var appRouter: AppRouter?
 
+    private var activeHUD: HUDConfiguration? {
+        model.linkHUD ?? transientHUD
+    }
+
     func body(content: Content) -> some View {
-        ScrollViewReader { proxy in
-            content
-                .onChange(of: model.scrollTarget) { _, target in
-                    guard let target else { return }
-                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+        ZStack {
+            ground.ignoresSafeArea()
+            if model.comments.isEmpty {
+                EmptyStateView(
+                    title: L10n.Localizable.Gallery.Comments.Empty.title,
+                    message: "",
+                    systemImage: "bubble.left"
+                )
+            } else {
+                ScrollViewReader { proxy in
+                    content
+                        .onChange(of: model.scrollTarget) { _, target in
+                            guard let target else { return }
+                            withAnimation { proxy.scrollTo(target, anchor: .top) }
+                        }
                 }
+            }
         }
         .navigationTitle(L10n.Localizable.CommentsView.Title.comments)
         .navigationBarTitleDisplayMode(.inline)
@@ -58,7 +87,10 @@ private struct CommentsScreenModifier: ViewModifier {
         })
         .task(id: model.isScrollTargetReady) { await model.scrollToTarget() }
         .dock(.pill(DockItem(
-            title: L10n.Localizable.Gallery.Comments.write, systemImage: pillSymbol,
+            title: model.canCompose
+                ? L10n.Localizable.Gallery.Comments.write
+                : L10n.Localizable.Gallery.Comments.signIn,
+            systemImage: pillSymbol,
             action: .writeComment, isDimmed: !model.canCompose
         ))) { _ in
             if model.canCompose {
@@ -68,10 +100,23 @@ private struct CommentsScreenModifier: ViewModifier {
             }
         }
         .sheet(item: $model.composer) { composer in
-            PostCommentSheet(composer: composer) { text in model.submit(text, for: composer) }
+            PostCommentSheet(
+                composer: composer,
+                errorText: { model.submitError?.alertText ?? model.detail.operationError?.alertText }
+            ) { text in
+                await model.submitAndWait(text, for: composer)
+            }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: model.composer) { _, composer in composer != nil }
-        .hud(model.linkHUD, dismiss: model.dismissLinkState)
+        .onChange(of: copyFeedback.count) { transientHUD = .copiedToClipboard }
+        .onChange(of: model.detail.operationErrorCount) { _, count in
+            guard count > 0, model.composer == nil else { return }
+            transientHUD = .error(caption: model.detail.operationError?.alertText)
+        }
+        .hud(activeHUD) {
+            model.dismissLinkState()
+            transientHUD = nil
+        }
     }
 }
 
@@ -158,13 +203,15 @@ private struct CommentImages: View {
     let spacing: CGFloat
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        let baseWidth: CGFloat = sizeClass == .regular ? 600 : 360
         HStack(spacing: spacing) {
             ForEach(images.indices, id: \.self) { index in
                 let image = images[index]
                 let fraction: CGFloat = images.count > 1 ? 4 : 2
-                RemoteImage(url: image.imageURL, width: 600 / fraction)
+                RemoteImage(url: image.imageURL, width: baseWidth / fraction)
                     .containerRelativeFrame(.horizontal) { width, _ in width / fraction }
                     .onTapGesture {
                         if let link = image.link { openURL(link) }
@@ -179,7 +226,7 @@ private struct CommentImages: View {
 
 struct ShelfCommentsScreen: View {
     @State private var model: CommentsModel
-    @State private var copyHUD: HUDConfiguration?
+    @State private var copyFeedback = CommentsCopyFeedback()
     @Environment(\.look) private var look
 
     init(detail: GalleryDetailModel, scrollTo commentID: String?) {
@@ -195,14 +242,12 @@ struct ShelfCommentsScreen: View {
                 .listRowSeparatorTint(look.separator)
                 .commentVoteSwipes(item, model: model)
                 .contextMenu {
-                    CommentMenu(item: item, model: model) { copyHUD = .copiedToClipboard }
+                    CommentMenu(item: item, model: model) { copyFeedback.copied() }
                 }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(look.background)
-        .commentsScreen(model, pillSymbol: "square.and.pencil")
-        .hud($copyHUD)
+        .commentsScreen(model, ground: look.background, pillSymbol: "square.and.pencil", copyFeedback: copyFeedback)
     }
 }
 
@@ -221,6 +266,7 @@ private struct ShelfCommentRow: View, Equatable {
 
 struct ShelfCommentByline: View {
     let item: CommentItem
+    var isWall = false
 
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -233,25 +279,25 @@ struct ShelfCommentByline: View {
             Text(item.author)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(look.label)
-                .layoutPriority(1)
+                .layoutPriority(isWall ? 0 : 1)
             if item.isUploaderComment {
                 Text(L10n.Localizable.Gallery.Comments.uploader)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tint)
             }
             Text(item.comment.commentDate.shortDateAndTime)
-                .font(.footnote)
+                .font(isWall ? .caption : .footnote)
                 .foregroundStyle(look.secondaryLabel)
-            if !typeSize.isAccessibilitySize {
-                Spacer(minLength: Tokens.Spacing.small)
-            }
+                .layoutPriority(isWall ? 1 : 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: Tokens.Spacing.small) }
             CommentVoteMark(comment: item.comment)
                 .font(.caption)
             if let score = item.comment.score {
                 Text(score)
-                    .font(.footnote)
+                    .font(isWall ? .footnote.weight(.semibold) : .footnote)
                     .monospacedDigit()
                     .foregroundStyle(look.secondaryLabel)
+                    .layoutPriority(isWall ? 2 : 0)
             }
         }
         .lineLimit(1)
@@ -263,7 +309,7 @@ struct ShelfCommentByline: View {
 
 struct WallCommentsView: View {
     @State private var model: CommentsModel
-    @State private var copyHUD: HUDConfiguration?
+    @State private var copyFeedback = CommentsCopyFeedback()
 
     @Environment(\.chrome) private var chrome
     @Environment(\.look) private var look
@@ -283,17 +329,17 @@ struct WallCommentsView: View {
                         .equatable()
                         .commentHighlight(item, model: model)
                         .contextMenu {
-                            CommentMenu(item: item, model: model) { copyHUD = .copiedToClipboard }
+                            CommentMenu(item: item, model: model) { copyFeedback.copied() }
                         }
                 }
             }
             .padding(.horizontal, Tokens.Spacing.medium)
             .padding(.bottom, Tokens.Spacing.large)
         }
-        .background { metrics.ground(look).ignoresSafeArea() }
-        .commentsScreen(model, pillSymbol: "square.and.pencil")
+        .commentsScreen(
+            model, ground: metrics.ground(look), pillSymbol: "square.and.pencil", copyFeedback: copyFeedback
+        )
         .toolbar(removing: .title)
-        .hud($copyHUD)
     }
 
     private func heading(count: Int) -> some View {
@@ -317,16 +363,9 @@ private struct WallCommentBlock: View, Equatable {
     let item: CommentItem
     let fill: Color
 
-    @Environment(\.look) private var look
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.item == rhs.item && lhs.fill == rhs.fill
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
-            byline
+            ShelfCommentByline(item: item, isWall: true)
             CommentBlocks(item: item, imageSpacing: 6)
                 .font(.subheadline)
         }
@@ -336,45 +375,13 @@ private struct WallCommentBlock: View, Equatable {
         .background(fill, in: .rect(cornerRadius: 18, style: .continuous))
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 18, style: .continuous))
     }
-
-    private var byline: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Tokens.Spacing.small))
-        return layout {
-            Text(item.author)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(look.label)
-            if item.isUploaderComment {
-                Text(L10n.Localizable.Gallery.Comments.uploader)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tint)
-            }
-            Text(item.comment.commentDate.shortDateAndTime)
-                .font(.caption)
-                .foregroundStyle(look.secondaryLabel)
-                .layoutPriority(1)
-            if !typeSize.isAccessibilitySize { Spacer(minLength: Tokens.Spacing.small) }
-            CommentVoteMark(comment: item.comment)
-                .font(.caption)
-            if let score = item.comment.score {
-                Text(score)
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(look.secondaryLabel)
-                    .layoutPriority(2)
-            }
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
-    }
 }
 
 // MARK: - LedgerCommentsView
 
 struct LedgerCommentsView: View {
     @State private var model: CommentsModel
-    @State private var copyHUD: HUDConfiguration?
+    @State private var copyFeedback = CommentsCopyFeedback()
 
     @Environment(\.look) private var look
 
@@ -389,8 +396,7 @@ struct LedgerCommentsView: View {
         List {
             if let uploader {
                 Section {
-                    row(uploader)
-                        .id(uploader.id)
+                    row(uploader).id(uploader.id)
                 } header: {
                     Text(L10n.Localizable.Gallery.Comments.uploader).ledgerSmallCaps()
                 }
@@ -405,9 +411,7 @@ struct LedgerCommentsView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background { look.background.ignoresSafeArea() }
-        .commentsScreen(model)
-        .hud($copyHUD)
+        .commentsScreen(model, ground: look.background, copyFeedback: copyFeedback)
     }
 
     private func row(_ item: CommentItem) -> some View {
@@ -418,7 +422,7 @@ struct LedgerCommentsView: View {
             .listRowSeparatorTint(look.separator)
             .commentVoteSwipes(item, model: model)
             .contextMenu {
-                CommentMenu(item: item, model: model) { copyHUD = .copiedToClipboard }
+                CommentMenu(item: item, model: model) { copyFeedback.copied() }
             }
     }
 }
@@ -427,30 +431,52 @@ private struct LedgerCommentRow: View, Equatable {
     let item: CommentItem
 
     @Environment(\.look) private var look
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.item == rhs.item }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(item.author) · \(item.comment.commentDate.shortDateAndTime)")
-                    .ledgerSmallCaps()
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                CommentVoteMark(comment: item.comment)
-                    .font(.caption2)
-                if let score = item.comment.score {
-                    Text(score)
-                        .font(.caption.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(look.secondaryLabel)
-                }
-            }
-            .accessibilityElement(children: .combine)
+            byline
             CommentBlocks(item: item, imageSpacing: 6)
                 .font(.subheadline)
                 .lineSpacing(2)
         }
         .padding(.vertical, 6)
+    }
+
+    @ViewBuilder
+    private var byline: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.author).ledgerSmallCaps()
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(item.comment.commentDate.shortDateAndTime).ledgerSmallCaps()
+                    voteAndScore
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(item.author) · \(item.comment.commentDate.shortDateAndTime)")
+                    .ledgerSmallCaps()
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                voteAndScore
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    @ViewBuilder
+    private var voteAndScore: some View {
+        CommentVoteMark(comment: item.comment)
+            .font(.caption2)
+        if let score = item.comment.score {
+            Text(score)
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(look.secondaryLabel)
+        }
     }
 }

@@ -237,7 +237,7 @@ struct PrivacyOverlayView: View {
                     .animation(.linear(duration: 0.1), value: lock.blurRadius)
             }
             if lock.isLocked {
-                LockControl(action: unlock)
+                LockControl(isAuthenticating: lock.isAuthenticating, action: unlock)
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
         }
@@ -259,19 +259,42 @@ private struct SnapshotView: UIViewRepresentable {
 }
 
 private struct LockControl: View {
+    let isAuthenticating: Bool
     let action: () -> Void
+
+    @State private var taps = 0
     @Environment(\.look) private var look
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 44, weight: .regular))
-                .foregroundStyle(look.label)
+        Button {
+            taps += 1
+            action()
+        } label: {
+            VStack(spacing: Tokens.Spacing.medium) {
+                ZStack {
+                    if isAuthenticating {
+                        ProgressView()
+                            .controlSize(.large)
+                    } else {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 44, weight: .regular))
+                            .foregroundStyle(look.label)
+                    }
+                }
                 .frame(width: 96, height: 96)
                 .background(look.fill, in: .circle)
-                .contentShape(.circle)
+                Text(L10n.Localizable.LocalAuthorization.tapToUnlock)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(look.secondaryLabel)
+            }
+            .opacity(isAuthenticating ? 0.6 : 1)
+            .animation(.easeInOut(duration: 0.2), value: isAuthenticating)
+            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
+        .disabled(isAuthenticating)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: taps)
         .accessibilityLabel(L10n.Localizable.LocalAuthorization.reason)
+        .accessibilityHint(L10n.Localizable.LocalAuthorization.tapToUnlock)
     }
 }

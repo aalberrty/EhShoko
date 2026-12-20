@@ -7,19 +7,22 @@ import SwiftUI
 
 /// Continue bar in the tab accessory (iOS 26.1+) or legacy floating capsule (iOS 18 / 26.0).
 struct TabsBarAccessory: View {
+    @State private var taps = 0
     @Environment(ContinueModel.self) private var continueModel
     @Environment(\.openContinueReader) private var openContinueReader
 
     var body: some View {
         if let item = continueModel.first {
             Button {
+                taps += 1
                 openContinueReader(item, from: .bar)
             } label: {
                 TabAccessoryPlacementReader { isCompact in
                     TabsBarAccessoryLabel(item: item, isCompact: isCompact)
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.glassPress)
+            .sensoryFeedback(.impact(weight: .light), trigger: taps)
             .accessibilityLabel(L10n.Localizable.Shell.Continue.reading)
             .accessibilityValue(item.spokenProgress)
             .accessibilityShowsLargeContentViewer {
@@ -40,14 +43,14 @@ private struct TabsBarAccessoryLabel: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            CoverImage(url: item.gallery.coverURL, size: Self.coverSize, cornerRadius: 5)
+            ListCoverImage(url: item.gallery.coverURL, size: Self.coverSize, cornerRadius: 5, look: look)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title.core)
                     .font(.subheadline.weight(.semibold))
                     .lookTitleDesign()
                     .foregroundStyle(look.label)
                 if !isCompact {
-                    Text(L10n.Localizable.Shell.Continue.page(item.page, item.pageCount))
+                    Text(L10n.Localizable.Reader.Page.of(item.page, item.pageCount))
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(look.secondaryLabel)

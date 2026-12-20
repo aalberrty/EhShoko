@@ -77,11 +77,7 @@ struct ShelfGalleryFigures: View {
     }
 
     private var favorited: ShelfFigure {
-        typealias Figure = L10n.Localizable.Gallery.Figure
-        return ShelfFigure(
-            title: Figure.favorited, value: detail.favoritedCount.formatted(),
-            caption: .text(detail.favoritedCount == 1 ? Figure.person : Figure.people)
-        )
+        ShelfFigure(title: L10n.Localizable.Gallery.Figure.favorited, value: detail.favoritedCount.formatted())
     }
 }
 
@@ -150,6 +146,7 @@ struct ShelfGalleryActions: View {
     let model: GalleryDetailModel
     let signIn: () -> Void
 
+    @Environment(SettingsStore.self) private var settings
     @Environment(UserStore.self) private var userStore
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -177,45 +174,61 @@ struct ShelfGalleryActions: View {
     @ViewBuilder
     private var favorite: some View {
         let isFavorited = model.isFavorited
-        let title = isFavorited ? L10n.Localizable.List.Action.unfavorite : L10n.Localizable.List.Action.favorite
+        let spokenTitle = isFavorited ? L10n.Localizable.List.Action.unfavorite : L10n.Localizable.List.Action.favorite
+        let visibleTitle = isFavorited
+            ? L10n.Localizable.Gallery.Figure.favorited
+            : L10n.Localizable.List.Action.favorite
         let tile = ShelfActionLabel(
-            title: L10n.Localizable.List.Action.favorite, systemImage: isFavorited ? "heart.fill" : "heart",
+            title: visibleTitle, systemImage: isFavorited ? "heart.fill" : "heart",
             isDimmed: !model.isLoggedIn
         )
         if model.isLoggedIn {
+            let selectedFolder = model.favoriteReport?.folder ?? settings.lastFavoriteFolder
             Menu {
-                ShelfFavoriteFolderMenu(model: model, userStore: userStore)
+                ShelfFavoriteFolderMenu(model: model, selectedFolder: selectedFolder, userStore: userStore)
             } label: { tile } primaryAction: {
                 isFavorited ? model.unfavorite() : model.quickFavorite()
             }
             .menuStyle(.button)
             .menuOrder(.fixed)
-            .buttonStyle(.plain)
-            .accessibilityLabel(title)
+            .buttonStyle(.cardPress)
+            .accessibilityLabel(spokenTitle)
         } else {
             Button(action: signIn) { tile }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
+                .buttonStyle(.cardPress)
+                .accessibilityLabel(spokenTitle)
         }
     }
 
     private var rate: some View {
         ShelfActionTile(
-            title: L10n.Localizable.Gallery.Action.rate, systemImage: model.userRating > 0 ? "star.fill" : "star",
+            title: model.formattedUserRating ?? L10n.Localizable.Gallery.Action.rate,
+            systemImage: model.userRating > 0 ? "star.fill" : "star",
             isDimmed: !model.isLoggedIn
         ) { model.isLoggedIn ? model.toggleRatingControl() : signIn() }
+            .accessibilityLabel(L10n.Localizable.Gallery.Action.rate)
+            .accessibilityValue(
+                model.userRating > 0 ? RatingStars.accessibilityValue(for: Double(model.userRating) / 2) : ""
+            )
             .galleryRatingPopover(model)
     }
 }
 
 struct ShelfFavoriteFolderMenu: View {
     let model: GalleryDetailModel
+    let selectedFolder: Int
     let userStore: UserStore
 
     var body: some View {
         Section {
             ForEach(Array(FavoriteReport.folders), id: \.self) { folder in
-                Button(userStore.favoriteFolderName(folder)) { model.favorite(category: folder) }
+                if folder == selectedFolder {
+                    Toggle(isOn: Binding(get: { true }, set: { _ in model.favorite(category: folder) })) {
+                        Text(userStore.favoriteFolderName(folder))
+                    }
+                } else {
+                    Button(userStore.favoriteFolderName(folder)) { model.favorite(category: folder) }
+                }
             }
         }
         if model.isFavorited {
@@ -239,7 +252,7 @@ private struct ShelfActionTile: View {
         Button(action: action) {
             ShelfActionLabel(title: title, systemImage: systemImage, isDimmed: isDimmed || !isEnabled)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
         .disabled(!isEnabled)
     }
 }
@@ -284,7 +297,7 @@ struct ShelfGalleryTags: View {
     var body: some View {
         let rows = model.tagRows
         if !rows.isEmpty {
-            let total = rows.reduce(0) { $0 + $1.chips.count }
+            let total = model.totalTagCount
             let hasHidden = rows.contains { $0.chips.count > visibleChips(of: $0) }
             let actions = GalleryTagActions(model) { keyword in
                 searchHaptic.fire()
@@ -354,6 +367,7 @@ private struct ShelfTagGroup: View, Equatable {
     let expand: () -> Void
 
     @Environment(\.look) private var look
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.dynamicTypeSize) private var typeSize
 
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -378,7 +392,8 @@ private struct ShelfTagGroup: View, Equatable {
             FlowLayout(spacing: 6) {
                 ForEach(tags) { tag in
                     GalleryTagButton(
-                        tag: tag, fill: look.fill3, offersDetail: offersDetail, isLoggedIn: isLoggedIn, actions: actions
+                        tag: tag, fill: look.fill3, look: look, displayScale: displayScale,
+                        offersDetail: offersDetail, isLoggedIn: isLoggedIn, actions: actions
                     )
                 }
                 if hidden > 0 {

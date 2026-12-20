@@ -7,8 +7,31 @@ import SwiftUI
 
 @Observable
 final class ReaderViewport {
-    var bottomInset: CGFloat = 0
+    var bottomInset: CGFloat = 0 {
+        didSet {
+            let has = bottomInset > 0
+            if has != hasBottomInset { hasBottomInset = has }
+        }
+    }
+    private(set) var hasBottomInset = false
     var coveredBottom: CGFloat = 0
+    @ObservationIgnored var wipeDivider: ReaderWipeDividerState?
+}
+
+/// Non-observable hit zone and drag callbacks shared between `ReaderTranslationWipe` and the engine frame.
+final class ReaderWipeDividerState {
+    var lineX: CGFloat = 0
+    var verticalRange: ClosedRange<CGFloat> = 0...0
+    var handleYRange: ClosedRange<CGFloat> = 0...0
+    var onBegan: ((CGFloat) -> Void)?
+    var onChanged: ((CGFloat) -> Void)?
+    var onEnded: (() -> Void)?
+
+    func contains(point: CGPoint, halfWidth: CGFloat) -> Bool {
+        abs(point.x - lineX) <= halfWidth
+            && verticalRange.contains(point.y)
+            && !handleYRange.contains(point.y)
+    }
 }
 
 /// Non-observable cache box used by hidden reader controls to freeze their last rendered values
@@ -134,25 +157,36 @@ private struct ReaderDestinationSheets: ViewModifier {
 
 struct ReaderAutoPlayMenu<Label: View>: View {
     let model: ReaderModel
+    var isShown = true
     let select: (ReaderAutoPlayPolicy) -> Void
-    @ViewBuilder let label: (_ isOn: Bool) -> Label
+    @ViewBuilder let label: (_ policy: ReaderAutoPlayPolicy) -> Label
+
+    @State private var frozen = ReaderFrozenBox(ReaderAutoPlayPolicy.off)
 
     var body: some View {
-        let policy = model.autoPlay
-        let selection = Binding(get: { model.autoPlay }, set: { select($0) })
-        Menu {
+        let policy: ReaderAutoPlayPolicy
+        if isShown {
+            let fresh = model.autoPlay
+            frozen.value = fresh
+            policy = fresh
+        } else {
+            policy = frozen.value
+        }
+        let selection = Binding(get: { policy }, set: { select($0) })
+        return Menu {
             Section(L10n.Localizable.Reader.autoplay) {
                 Picker(L10n.Localizable.Reader.autoplay, selection: selection) {
-                    ForEach(ReaderAutoPlayPolicy.allCases) { policy in
-                        Text(policy.localizedName).tag(policy)
+                    ForEach(ReaderAutoPlayPolicy.allCases) { choice in
+                        Text(choice.localizedName).tag(choice)
                     }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
         } label: {
-            label(policy != .off)
+            label(policy)
         }
+        .accessibilityLabel(L10n.Localizable.Reader.autoplay)
         .accessibilityValue(policy.intervalName)
     }
 }

@@ -85,20 +85,27 @@ extension PageTranslationCardFigure.Value {
 
 /// Numbers as they were measured, for the cards and the device check's reasons.
 enum MeasuredText {
+    private static let secondsStyle: FloatingPointFormatStyle<Double> =
+        .number.precision(.fractionLength(0...2))
+    private static let integerStyle: IntegerFormatStyle<Int> = .number
+    private static let megabytesStyle = Measurement<UnitInformationStorage>.FormatStyle(
+        width: .abbreviated, usage: .asProvided
+    )
+
     /// A time below one second is in whole milliseconds (0.0179 s is 18 ms), above it in
     /// seconds with up to two decimals as measured (1.65 s, 27.8 s).
     static func seconds(_ seconds: Double) -> String {
         guard seconds < 1 else {
-            return Strings.Value.seconds(seconds.formatted(.number.precision(.fractionLength(0...2))))
+            return Strings.Value.seconds(seconds.formatted(Self.secondsStyle))
         }
         // Through microseconds, so 0.0105 s rounds to 11 ms and not to 10.
         let microseconds = Int((seconds * 1_000_000).rounded())
-        return Strings.Value.milliseconds(((microseconds + 500) / 1000).formatted())
+        return Strings.Value.milliseconds(((microseconds + 500) / 1000).formatted(Self.integerStyle))
     }
 
     static func megabytes(_ megabytes: Int) -> String {
         Measurement(value: Double(megabytes), unit: UnitInformationStorage.megabytes)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided))
+            .formatted(Self.megabytesStyle)
     }
 }
 
@@ -117,8 +124,10 @@ extension PageTranslationCardFigure {
 }
 
 extension Int64 {
+    private static let fileByteStyle = ByteCountFormatStyle(style: .file)
+
     var byteText: String {
-        formatted(.byteCount(style: .file))
+        formatted(Self.fileByteStyle)
     }
 }
 

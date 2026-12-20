@@ -112,6 +112,11 @@ extension ReaderPageView {
         placeTranslationWipe()
     }
 
+    func updateTranslationWipeOnMove(_ wipe: ReaderTranslationWipeLine?) {
+        translation.wipe = wipe
+        placeTranslationWipeOnMove()
+    }
+
     func placeTranslationWipe() {
         guard let view = translation.view, view.hasPatches else { return }
         guard let wipe = translation.wipe, let space = wipe.space, let window, space.window === window else {
@@ -368,6 +373,7 @@ final class ReaderTranslationOverlayView: UIView {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        var currentSublayers = self.layer.sublayers ?? []
         for (index, patch) in patches.enumerated() {
             let key = PatchRectKey(patch.rect)
             let layer: CALayer
@@ -384,8 +390,12 @@ final class ReaderTranslationOverlayView: UIView {
                 layer = makePatchLayer(for: patch, filter: filter)
             }
             updated.append(layer)
-            if self.layer.sublayers?.indices.contains(index) != true || self.layer.sublayers?[index] !== layer {
+            if !currentSublayers.indices.contains(index) || currentSublayers[index] !== layer {
                 self.layer.insertSublayer(layer, at: UInt32(index))
+                if let existingIndex = currentSublayers.firstIndex(where: { $0 === layer }) {
+                    currentSublayers.remove(at: existingIndex)
+                }
+                currentSublayers.insert(layer, at: min(index, currentSublayers.count))
             }
         }
         for leftover in reusable.values.flatMap({ $0 }) {
@@ -408,10 +418,9 @@ final class ReaderTranslationOverlayView: UIView {
 
     func clear() {
         visibleFromX = nil
-        clipsToBounds = false
-        guard !patchLayers.isEmpty else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        layer.masksToBounds = false
         patchLayers.forEach { $0.removeFromSuperlayer() }
         CATransaction.commit()
         patchLayers = []
@@ -422,7 +431,13 @@ final class ReaderTranslationOverlayView: UIView {
         let clamped = x.map { min(max($0, 0), pageSize.width) }
         guard clamped != visibleFromX else { return }
         visibleFromX = clamped
-        clipsToBounds = clamped != nil
+        let shouldClip = clamped != nil
+        if layer.masksToBounds != shouldClip {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.masksToBounds = shouldClip
+            CATransaction.commit()
+        }
         layOutVisiblePart()
     }
 
@@ -444,7 +459,7 @@ final class ReaderTranslationOverlayView: UIView {
     @discardableResult
     private func layOutVisiblePart() -> CGAffineTransform {
         guard pageSize.width > 0, pageSize.height > 0, imageRect.width > 0, imageRect.height > 0 else {
-            return transform
+            return layer.affineTransform()
         }
         let start = visibleFromX ?? 0
         let shown = CGRect(x: start, y: 0, width: pageSize.width - start, height: pageSize.height)
@@ -452,12 +467,14 @@ final class ReaderTranslationOverlayView: UIView {
         let scaleY = imageRect.height / pageSize.height
         let scale = CGAffineTransform(scaleX: scaleX, y: scaleY)
         let centre = CGPoint(x: imageRect.minX + shown.midX * scaleX, y: imageRect.minY + shown.midY * scaleY)
-        if bounds != shown || center != centre || transform != scale {
-            UIView.performWithoutAnimation {
-                if bounds != shown { bounds = shown }
-                if center != centre { center = centre }
-                if transform != scale { transform = scale }
-            }
+        let currentTransform = layer.affineTransform()
+        if layer.bounds != shown || layer.position != centre || currentTransform != scale {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            if layer.bounds != shown { layer.bounds = shown }
+            if layer.position != centre { layer.position = centre }
+            if currentTransform != scale { layer.setAffineTransform(scale) }
+            CATransaction.commit()
         }
         return scale
     }

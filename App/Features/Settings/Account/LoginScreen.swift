@@ -12,24 +12,35 @@ struct LoginScreen: View {
     var body: some View {
         ZStack {
             look.surface.ignoresSafeArea()
-            LoginWaves()
-            VStack(spacing: Tokens.Spacing.large) {
-                field(L10n.Localizable.LoginView.Title.username, $model.username, .username)
-                field(L10n.Localizable.LoginView.Title.password, $model.password, .password)
-                Button { run { await model.login() } } label: {
-                    Image(systemName: "chevron.forward").font(.title.weight(.semibold)).frame(width: 64, height: 64)
-                        .opacity(model.loginState.isLoading ? 0 : 1)
-                        .overlay { if model.loginState.isLoading { ProgressView() } }
+            LoginWaves(isCovered: model.webLoginURL != nil)
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: Tokens.Spacing.large) {
+                        field(L10n.Localizable.LoginView.Title.username, $model.username, .username)
+                        field(L10n.Localizable.LoginView.Title.password, $model.password, .password)
+                        Button { run { await model.login() } } label: {
+                            Image(systemName: "chevron.forward").font(.title.weight(.semibold))
+                                .frame(width: 64, height: 64)
+                                .opacity(model.loginState.isLoading ? 0 : 1)
+                                .overlay { if model.loginState.isLoading { ProgressView() } }
+                        }
+                        .glassButtonStyle().buttonBorderShape(.circle)
+                        .disabled(model.isLoginDisabled || model.loginState.isLoading)
+                        .accessibilityLabel(L10n.Localizable.LoginView.Title.login)
+                        .padding(.top, Tokens.Spacing.large)
+                        if let error = model.loginState.failed, focusedField == nil {
+                            failureView(error).padding(.top, Tokens.Spacing.small)
+                        }
+                        alternativeSignInButtons
+                    }
+                    .frame(maxWidth: 360)
+                    .padding(.horizontal, Tokens.Spacing.xLarge)
+                    .padding(.vertical, Tokens.Spacing.xLarge)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
                 }
-                .glassButtonStyle().buttonBorderShape(.circle)
-                .disabled(model.isLoginDisabled || model.loginState.isLoading)
-                .accessibilityLabel(L10n.Localizable.LoginView.Title.login)
-                .padding(.top, Tokens.Spacing.xxLarge)
-                if let error = model.loginState.failed, focusedField == nil {
-                    failureView(error).padding(.top, Tokens.Spacing.large)
-                }
+                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxWidth: 360).padding(.horizontal, Tokens.Spacing.xxLarge * 2)
         }
         .onSubmit { run { await model.submit() } }
         .onChange(of: model.focusedField) { _, val in focusedField = val }
@@ -44,7 +55,7 @@ struct LoginScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { model.presentWebLogin() } label: {
-                    Label(L10n.Localizable.LoginView.Title.login, systemImage: "globe")
+                    Label(L10n.Localizable.LoginView.Button.webLogin, systemImage: "globe")
                 }
             }
         }
@@ -74,14 +85,31 @@ struct LoginScreen: View {
         }
     }
 
+    private var alternativeSignInButtons: some View {
+        let isFailed = model.loginState.failed != nil && focusedField == nil
+        return VStack(spacing: Tokens.Spacing.medium) {
+            if isFailed {
+                Button(L10n.Localizable.LoginView.Button.webLogin, systemImage: "globe") { model.presentWebLogin() }
+                    .glassButtonStyle().buttonBorderShape(.capsule)
+            } else {
+                Button(L10n.Localizable.LoginView.Button.webLogin, systemImage: "globe") { model.presentWebLogin() }
+                    .font(.subheadline.weight(.medium))
+            }
+            NavigationLink(value: Route.settings(.account)) {
+                Label(L10n.Localizable.LoginView.Button.useCookies, systemImage: "key")
+                    .font(.subheadline)
+            }
+            .foregroundStyle(look.secondaryLabel)
+        }
+        .padding(.top, Tokens.Spacing.small)
+    }
+
     private func failureView(_ error: AppError) -> some View {
         let title = error == .challenged ? L10n.Localizable.LoginView.Challenge.title : error.headline
         let body = error == .challenged ? L10n.Localizable.LoginView.Challenge.body : error.alertText
-        return VStack(spacing: Tokens.Spacing.medium) {
+        return VStack(spacing: Tokens.Spacing.small) {
             if let title { Text(title).font(.headline).fontDesign(look.titleDesign).foregroundStyle(look.label) }
             Text(body).font(.subheadline).foregroundStyle(look.secondaryLabel)
-            Button(L10n.Localizable.LoginView.Button.webLogin, systemImage: "globe") { model.presentWebLogin() }
-                .glassButtonStyle().buttonBorderShape(.capsule).padding(.top, Tokens.Spacing.small)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }
@@ -91,13 +119,15 @@ struct LoginScreen: View {
 
 /// Draws both animated login waves as two continuous fills in one 30fps `Canvas` without `.drawingGroup()`.
 private struct LoginWaves: View {
+    let isCovered: Bool
     @Environment(\.look) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         let fill = look.fill, fill2 = look.fill2
-        let isPaused = reduceMotion || isLowPowerMode
+        let isPaused = reduceMotion || isLowPowerMode || isCovered || scenePhase != .active
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: isPaused)) { timeline in
             Canvas { context, size in
                 let offset = timeline.date.timeIntervalSinceReferenceDate.remainder(dividingBy: 4) * size.width / 4
