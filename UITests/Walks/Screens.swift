@@ -77,6 +77,11 @@ struct Screens {
         .pause(seconds: 0.8),
         .tap(done),
     ]
+    /// The first button of the sign-in sheet, which rises over wherever Sign in was pressed.
+    static let signInOnWeb = Target.button("Sign in on the web page")
+    /// Closes the sign-in sheet by its Close, the last in the tree: what is under the sheet may
+    /// have a "Close" of its own (a link's gallery sheet, Wall's gallery page).
+    static let closeSignIn: [Step] = [.tap(close.last), .waitGone(signInOnWeb, timeout: 5)]
     static let experienceBar = Target(matches: [.identifier("Experience")], type: .navigationBar)
 
     /// Settings' "Customize" row, which opens Experience.
@@ -203,7 +208,12 @@ struct Screens {
     /// Leaves the reader by its Close, with its controls showing, and waits until the reader is
     /// gone: until its Close has left the tree. (What was under the reader is in the tree all
     /// the while and proves nothing.)
-    static let closeReader: [Step] = [.tap(readerClose), .waitGone(readerCloseInTree, timeout: 10)]
+    ///
+    /// Close is tapped at its middle, where a finger presses it. XCTest's own tap chooses its
+    /// point itself, and on iOS 18.5 under Shelf's reader, whose top group slides in, that point
+    /// was off the round button twice in a row: the page under it took the tap and hid the
+    /// controls, and the reader stayed open.
+    static let closeReader: [Step] = [.tap(readerClose.atCentre), .waitGone(readerCloseInTree, timeout: 10)]
 
     var favourite: [Step] {
         if environment.isSignedIn {
@@ -215,10 +225,10 @@ struct Screens {
                 .screenshot("unfavourited"),
             ]
         }
-        // Signed out, Favourite opens Settings at Sign in.
+        // Signed out, Favourite raises the sign-in sheet over the gallery page.
         return [
-            .tap(Self.favourite), .wait(Target.label("Sign in")), .screenshot("favourite-sign-in"),
-        ] + Self.closeSettings + [.wait(Self.readPill)]
+            .tap(Self.favourite), .wait(Self.signInOnWeb), .screenshot("favourite-sign-in"),
+        ] + Self.closeSignIn + [.wait(Self.readPill)]
     }
 
     var comments: [Step] {
