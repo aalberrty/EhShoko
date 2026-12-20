@@ -92,4 +92,29 @@ import Testing
         #expect(TagSuggestionEngine.keywords(of: "a b c") == ["a b c", "b c", "c"])
         #expect(TagSuggestionEngine.keywords(of: "a$ b c") == ["a$ b c", "b c", "c"])
     }
+
+    @Test func topKSearchReturnsAccurateTotalMatchesRegardlessOfRowOrder() throws {
+        // Deliberately unsorted across namespaces and tags (matches dropping SQL `ORDER BY`).
+        let rows: [(namespace: TagNamespace, tag: String, displayValue: String)] = [
+            (.artist, "bigbang", "大爆炸"),
+            (.female, "lolicon", "萝莉"),
+            (.female, "big breasts", "巨乳"),
+            (.male, "big penis", "大阴茎"),
+            (.female, "breast feeding", "哺乳"),
+            (.female, "big ass", "大屁股")
+        ]
+        let index = try TagSuggestionIndex.build(from: rows)
+
+        let topTwo = index.search(for: "big", limit: 2)
+        #expect(topTwo.totalMatches == 4)
+        #expect(keys(topTwo.items) == ["female:big ass", "male:big penis"])
+
+        let nsTopTwo = index.search(for: "f:", limit: 2)
+        #expect(nsTopTwo.totalMatches == 4)
+        #expect(keys(nsTopTwo.items) == ["female:big ass", "female:big breasts"])
+
+        let multiTopOne = index.search(for: "big br", limit: 1)
+        #expect(multiTopOne.totalMatches == 2)
+        #expect(keys(multiTopOne.items) == ["female:big breasts"])
+    }
 }

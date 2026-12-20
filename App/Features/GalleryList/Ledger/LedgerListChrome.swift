@@ -3,16 +3,10 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// What a Ledger list puts in its screen's top bar: a centred inline title with a subtitle
-/// under it and, trailing, the covers toggle and More. Under a first screen's header the
-/// screen draws the title and the list keeps only its trailing items.
-///
-/// The subtitle says what the list is narrowed to: the filter in words, for favourites the
-/// count and the order, or "0 galleries" for a search that found nothing. Where the bar does
-/// not hold the list's primary control (under `tabs`), the subtitle is that control.
+// MARK: - Chrome & Principal Title
+
 struct LedgerListChrome: ViewModifier {
     let input: ListDesignInput
-    /// A favourites folder on a screen of its own: its title is a menu of the folders.
     let ownFolder: Int?
     @Binding var showsCovers: Bool
 
@@ -20,6 +14,7 @@ struct LedgerListChrome: ViewModifier {
     @Environment(\.lookTint) private var tint
 
     func body(content: Content) -> some View {
+        let coversTitle = showsCovers ? L10n.Localizable.List.Covers.hide : L10n.Localizable.List.Covers.show
         content
             .modifier(LedgerListTitleItems(input: input, ownFolder: ownFolder, isShown: input.context.drawsHeadingLine))
             .toolbar {
@@ -27,25 +22,17 @@ struct LedgerListChrome: ViewModifier {
                     Button { showsCovers.toggle() } label: {
                         Label(coversTitle, systemImage: "eye.slash")
                     }
-                    // In the label's colour, as drawn; the toggle in the tint while covers are off.
                     .tint(showsCovers ? look.label : tint)
                     ListMoreMenu(controls: input.controls.menu, perform: input.perform) {
-                        Button(coversTitle, systemImage: showsCovers ? "eye.slash" : "eye") {
-                            showsCovers.toggle()
-                        }
+                        Button(coversTitle, systemImage: showsCovers ? "eye.slash" : "eye") { showsCovers.toggle() }
                     }
                     .tint(look.label)
                 }
             }
             .listFindBar(input)
     }
-
-    private var coversTitle: String {
-        showsCovers ? L10n.Localizable.List.Covers.hide : L10n.Localizable.List.Covers.show
-    }
 }
 
-/// The title and subtitle, as the bar's principal item, when the list has its own screen.
 private struct LedgerListTitleItems: ViewModifier {
     let input: ListDesignInput
     let ownFolder: Int?
@@ -57,7 +44,6 @@ private struct LedgerListTitleItems: ViewModifier {
     func body(content: Content) -> some View {
         if isShown {
             content
-                // For Back and the app switcher; the principal item draws it on screen.
                 .navigationTitle(input.context.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -74,43 +60,33 @@ private struct LedgerListTitleItems: ViewModifier {
         }
     }
 
-    /// The filter in words, or the favourites' count and order, or for a search that found
-    /// nothing "0 galleries"; `nil` for none of these.
     private var subtitle: String? {
         switch input.controls.primary {
         case .filter(let summary):
-            // The empty search's state below says the filter in words.
             if let found = emptySearchCount { return found }
             return summary.isDefault ? nil : summary.longText
         case .sort(let sort):
-            var parts = [String]()
+            var parts: [String] = []
             if let count = folderCount {
                 parts.append(count.formatted())
             } else if let found = emptySearchCount {
                 parts.append(found)
             }
-            if let order = Self.order(of: sort) {
-                parts.append(order)
-            }
+            if let order = Self.order(of: sort) { parts.append(order) }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         case nil:
             return nil
         }
     }
 
-    /// "0 galleries" when the list is a search that found nothing; `nil` otherwise. Only a
-    /// search's title reads the list's phase, which changes when a page comes in.
     private var emptySearchCount: String? {
         switch input.context.kind {
         case .search, .scopedSearch: break
         case .place, .folder: return nil
         }
         guard input.feed.phase == .empty else { return nil }
-        return Self.galleries(input.feed.entries.count)
-    }
-
-    private static func galleries(_ count: Int) -> String {
-        count == 1 ? L10n.Localizable.List.gallery(count) : L10n.Localizable.List.galleries(count)
+        let count = input.feed.entries.count
+        return count == 1 ? L10n.Localizable.List.gallery(count) : L10n.Localizable.List.galleries(count)
     }
 
     private var folderCount: Int? {
@@ -118,8 +94,6 @@ private struct LedgerListTitleItems: ViewModifier {
         return folder == -1 ? userStore.favoriteTotalCount : userStore.favoriteFolderCounts[folder]
     }
 
-    /// "newest favourited first" or "newest posted first". The sort's options are the site's
-    /// orders, by index.
     private static func order(of sort: ListMenuPicker) -> String? {
         let orders = EhSetting.FavoritesSortOrder.allCases
         guard let selection = sort.selection, orders.indices.contains(selection) else { return nil }
@@ -130,9 +104,6 @@ private struct LedgerListTitleItems: ViewModifier {
     }
 }
 
-/// The principal item: the title, Toplists' period menu or a folder's menu of folders, over the
-/// subtitle, the page menu, or under `tabs` the primary control. The bar's own title menu
-/// would not show beside a principal item, so the folders are a menu on the title here.
 private struct LedgerListTitle: View {
     let title: String
     let controls: ListControls
@@ -140,15 +111,12 @@ private struct LedgerListTitle: View {
     let ownFolder: Int?
     let barHoldsPrimaryControl: Bool
     let perform: (ListMenuAction) -> Void
-
     @Environment(\.look) private var look
 
     var body: some View {
         VStack(spacing: 0) {
             titleLine
-            subtitleLine
-                .font(.caption)
-                .foregroundStyle(look.secondaryLabel)
+            subtitleLine.font(.caption).foregroundStyle(look.secondaryLabel)
         }
         .lineLimit(1)
         .multilineTextAlignment(.center)
@@ -157,33 +125,12 @@ private struct LedgerListTitle: View {
     @ViewBuilder
     private var titleLine: some View {
         if let period = controls.menu.period {
-            Menu {
-                ListPickerToggles(picker: period) { perform(.period($0)) }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(Self.joined(title, period.selectedTitle))
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(look.secondaryLabel)
-                }
-                .font(.headline)
-                .fontDesign(look.titleDesign)
-                .foregroundStyle(look.label)
+            Menu { ListPickerToggles(picker: period) { perform(.period($0)) } } label: {
+                let text = period.selectedTitle.flatMap { $0 == title ? nil : title + " · " + $0 } ?? title
+                menuTitleLabel(text)
             }
         } else if let ownFolder {
-            Menu {
-                ListFolderMenu(current: ownFolder)
-            } label: {
-                HStack(spacing: 4) {
-                    Text(title)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(look.secondaryLabel)
-                }
-                .font(.headline)
-                .fontDesign(look.titleDesign)
-                .foregroundStyle(look.label)
-            }
+            Menu { ListFolderMenu(current: ownFolder) } label: { menuTitleLabel(title) }
         } else {
             Text(title)
                 .font(.headline)
@@ -193,16 +140,23 @@ private struct LedgerListTitle: View {
         }
     }
 
+    private func menuTitleLabel(_ text: String) -> some View {
+        HStack(spacing: 4) {
+            Text(text)
+            Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(look.secondaryLabel)
+        }
+        .font(.headline)
+        .fontDesign(look.titleDesign)
+        .foregroundStyle(look.label)
+    }
+
     @ViewBuilder
     private var subtitleLine: some View {
         if let page = controls.menu.page {
-            Menu {
-                ListPageEntries(page: page, isTitled: false, perform: perform)
-            } label: {
+            Menu { ListPageEntries(page: page, isTitled: false, perform: perform) } label: {
                 HStack(spacing: 3) {
                     Text(L10n.Localizable.List.Page.divider(page.current))
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
                 }
             }
         } else if !barHoldsPrimaryControl, case .filter = controls.primary {
@@ -211,22 +165,208 @@ private struct LedgerListTitle: View {
             }
             .buttonStyle(.plain)
         } else if !barHoldsPrimaryControl, case .sort(let sort) = controls.primary {
-            Menu {
-                ListPickerToggles(picker: sort) { perform(.sort($0)) }
-            } label: {
+            Menu { ListPickerToggles(picker: sort) { perform(.sort($0)) } } label: {
                 HStack(spacing: 3) {
                     Text(subtitle ?? sort.title)
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
                 }
             }
         } else if let subtitle {
             Text(subtitle)
         }
     }
+}
 
-    private static func joined(_ title: String, _ choice: String?) -> String {
-        guard let choice, choice != title else { return title }
-        return title + " · " + choice
+// MARK: - Search Loosening & Inline States
+
+struct LedgerLooseningState: View {
+    let keyword: String
+    let perform: (ListMenuAction) -> Void
+
+    @Environment(FilterStore.self) private var filterStore
+    @Environment(StackRouter.self) private var stack
+    @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
+    @ScaledMetric(relativeTo: .largeTitle) private var circleSize: CGFloat = 72
+
+    var body: some View {
+        let filter = filterStore[.search]
+        let terms = SearchTokens.split(keyword)
+        ScrollView {
+            VStack(spacing: 0) {
+                chips(terms)
+                Text(L10n.Localizable.List.Search.Empty.filters(FilterSummary(filter).longText))
+                    .font(.footnote)
+                    .foregroundStyle(look.secondaryLabel)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Tokens.Spacing.small)
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: circleSize * 0.4, weight: .medium))
+                    .foregroundStyle(look.secondaryLabel)
+                    .frame(width: circleSize, height: circleSize)
+                    .background(look.fill3, in: .circle)
+                    .padding(.top, Tokens.Spacing.xxLarge)
+                    .accessibilityHidden(true)
+                Text(L10n.Localizable.List.Search.Empty.title)
+                    .font(.title2.bold())
+                    .fontDesign(look.titleDesign)
+                    .foregroundStyle(look.label)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Tokens.Spacing.large)
+                    .accessibilityAddTraits(.isHeader)
+                Text(L10n.Localizable.List.Search.Empty.body)
+                    .font(.subheadline)
+                    .foregroundStyle(look.secondaryLabel)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Tokens.Spacing.small)
+                ways(SearchLoosening.actions(for: keyword, filter: filter))
+                    .padding(.top, Tokens.Spacing.large)
+                Text(L10n.Localizable.List.Search.Empty.note)
+                    .font(.footnote)
+                    .foregroundStyle(look.tertiaryLabel)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, Tokens.Spacing.large)
+            }
+            .padding(.horizontal, Tokens.Spacing.large)
+            .padding(.vertical, Tokens.Spacing.medium)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+        }
+        .background { look.background.ignoresSafeArea() }
+    }
+
+    @ViewBuilder
+    private func chips(_ terms: SearchTokens) -> some View {
+        let texts = terms.tokens.map(Self.chipText) + (terms.remainder.isEmpty ? [] : [terms.remainder])
+        if !texts.isEmpty {
+            FlowLayout(spacing: 6, lineSpacing: 6) {
+                ForEach(texts, id: \.self) { text in
+                    Text(verbatim: text)
+                        .font(.footnote.weight(.medium))
+                        .fontDesign(look.syntaxDesign)
+                        .foregroundStyle(look.label)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 28)
+                        .background(look.fill3, in: .capsule)
+                }
+            }
+        }
+    }
+
+    private func ways(_ loosenings: [SearchLoosening]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(loosenings.enumerated()), id: \.element) { offset, loosening in
+                Button { apply(loosening) } label: {
+                    HStack(spacing: Tokens.Spacing.medium) {
+                        Image(systemName: Self.symbol(of: loosening)).foregroundStyle(tint).frame(width: 24)
+                        Text(Self.title(of: loosening))
+                            .foregroundStyle(look.label)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(look.tertiaryLabel)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 46)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .overlay(alignment: .top) {
+                    if offset > 0 { look.separator.frame(height: 0.5).padding(.leading, 14) }
+                }
+            }
+        }
+        .background(look.raised, in: .rect(cornerRadius: 20, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(look.separator, lineWidth: 0.5) }
+    }
+
+    private func apply(_ loosening: SearchLoosening) {
+        switch loosening.perform(on: keyword, filterStore: filterStore) {
+        case .reload: perform(.reload)
+        case .search(let keyword): stack.push(.search(keyword: keyword))
+        }
+    }
+
+    private static func chipText(_ token: SearchToken) -> String {
+        let tag = token.namespace.map { $0 + ": " + token.tag } ?? token.tag
+        return token.isExcluded ? "-" + tag : tag
+    }
+
+    private static func title(of loosening: SearchLoosening) -> String {
+        switch loosening {
+        case .dropMinimumRating(let rating): L10n.Localizable.List.Search.Loosen.rating(rating)
+        case .includeAllCategories: L10n.Localizable.List.Search.Loosen.categories(FilterSummary.categoryCount)
+        case .dropTag(let token): L10n.Localizable.List.Search.Loosen.term(chipText(token))
+        }
+    }
+
+    private static func symbol(of loosening: SearchLoosening) -> String {
+        switch loosening {
+        case .dropMinimumRating: "star.slash"
+        case .includeAllCategories: "square.grid.2x2"
+        case .dropTag: "tag.slash"
+        }
+    }
+}
+
+struct LedgerInlineState: View {
+    let phase: ListFeed.Phase
+    let feed: ListFeed
+    let filters: (() -> Void)?
+
+    @Environment(AppRouter.self) private var appRouter
+    @Environment(\.look) private var look
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.small) {
+            Image(systemName: symbol)
+                .font(.title.weight(.medium))
+                .foregroundStyle(look.tertiaryLabel)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.headline)
+                .fontDesign(look.titleDesign)
+                .foregroundStyle(look.label)
+            if case .failed(let error) = phase, error.headline != nil {
+                Text(error.alertText).font(.subheadline).foregroundStyle(look.secondaryLabel)
+            }
+            action.buttonStyle(.borderless).fontWeight(.semibold)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Tokens.Spacing.xxLarge)
+        .padding(.horizontal, Tokens.Spacing.large)
+    }
+
+    @ViewBuilder
+    private var action: some View {
+        switch phase {
+        case .signedOut:
+            Button(L10n.Localizable.NotLoginView.Button.login) { appRouter.presentSignIn() }
+        case .failed(let error) where error.isRetryable:
+            Button(L10n.Localizable.ErrorView.Button.retry) { feed.retry() }
+        case .empty:
+            if let filters { Button(L10n.Localizable.ToolbarItem.Button.filters, action: filters) }
+        default:
+            EmptyView()
+        }
+    }
+
+    private var symbol: String {
+        switch phase {
+        case .signedOut(let kind): kind == .watched ? "eye" : "heart"
+        case .failed(let error): error.symbol
+        default: "square.stack.3d.up.slash"
+        }
+    }
+
+    private var title: String {
+        switch phase {
+        case .signedOut(.watched): L10n.Localizable.List.Signin.Watched.title
+        case .signedOut(.favorites): L10n.Localizable.List.Signin.Favorites.title
+        case .failed(let error): error.headline ?? error.alertText
+        default: L10n.Localizable.List.Empty.ledger
+        }
     }
 }

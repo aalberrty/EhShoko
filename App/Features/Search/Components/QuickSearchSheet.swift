@@ -32,6 +32,7 @@ struct QuickSearchSheet: View {
                 Image(systemName: "pencil.circle")
                     .symbolVariant(model.isEditing ? .fill : .none)
             }
+            .accessibilityAddTraits(model.isEditing ? .isSelected : [])
         }
     }
 }
@@ -45,7 +46,10 @@ private struct QuickSearchList: View {
     var body: some View {
         List {
             ForEach(model.words) { word in
-                Button { onSelect(word.content) } label: {
+                Button {
+                    guard !model.isEditing else { return }
+                    onSelect(word.content)
+                } label: {
                     QuickSearchWordRow(word: word, showsDisclosure: !model.isEditing)
                 }
                 .tint(look.label)

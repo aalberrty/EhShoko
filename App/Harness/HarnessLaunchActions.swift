@@ -1,21 +1,10 @@
 import SwiftUI
 #if DEBUG || HARNESS
-import Kingfisher
+import Darwin
 #endif
 
 extension View {
-    /// What a measuring run asks of the real app at launch, read from its launch arguments, in
-    /// builds with the harness; elsewhere nothing. `Scripts/measure.sh signposts`
-    /// passes them, so a gallery or the reader can be measured on a phone nobody taps:
-    ///
-    /// | Argument | Meaning |
-    /// |---|---|
-    /// | `-HarnessLink <url>` | Opens the link once, as a link from outside would be opened: a gallery link opens the gallery sheet, a link to an image page also opens the reader at that page. |
-    /// | `-HarnessClearImageCache YES` | Empties the image cache, memory and disk, before the link is opened, so the cover and the pages download again. |
-    /// | `-HarnessExitAfter <s>` | That many seconds after the root appears, writes the memory footprint to `Library/Caches/ListHarness/footprint.json` and quits, which ends the recording. |
-    ///
-    /// A launch argument and not an `ehshoko://` link: a phone with two builds of the app may
-    /// hand the link to the other one.
+    /// Launch actions for measuring runs (`-HarnessLink`, `-HarnessClearImageCache`, `-HarnessExitAfter`).
     @ViewBuilder
     func harnessLaunchActions(open: @escaping (URL) -> Void) -> some View {
         #if DEBUG || HARNESS
@@ -29,8 +18,6 @@ extension View {
 #if DEBUG || HARNESS
 private struct HarnessLaunchActions: ViewModifier {
     let open: (URL) -> Void
-
-    /// The actions run once per process even if the root's task restarts.
     private static var hasRun = false
 
     func body(content: Content) -> some View {
@@ -47,83 +34,55 @@ nonisolated struct HarnessLaunchRequest: Sendable {
     var clearsImageCache = false
     var exitAfter: Double?
 
-    /// The request of the launch arguments, or `nil` when they ask for nothing.
     static var atLaunch: HarnessLaunchRequest? {
         let defaults = UserDefaults.standard
-        var request = HarnessLaunchRequest()
-        request.link = defaults.string(forKey: "HarnessLink").flatMap(URL.init(string:))
-        request.clearsImageCache = defaults.bool(forKey: "HarnessClearImageCache")
-        let exitAfter = defaults.double(forKey: "HarnessExitAfter")
-        request.exitAfter = exitAfter > 0 ? exitAfter : nil
-        let asksForNothing = request.link == nil && !request.clearsImageCache && request.exitAfter == nil
-        return asksForNothing ? nil : request
+        let link = defaults.string(forKey: "HarnessLink").flatMap(URL.init(string:))
+        let clears = defaults.bool(forKey: "HarnessClearImageCache")
+        let seconds = defaults.double(forKey: "HarnessExitAfter")
+        let exitAfter = seconds > 0 ? seconds : nil
+        return (link != nil || clears || exitAfter != nil)
+            ? HarnessLaunchRequest(link: link, clearsImageCache: clears, exitAfter: exitAfter) : nil
     }
 
     @MainActor
     func perform(open: (URL) -> Void) async {
-        // A footprint left by an earlier run must not pass for this one's.
         await HarnessFootprint.removeLast()
-        if clearsImageCache {
-            await HarnessImageCache.empty()
-        }
-        if let link {
-            open(link)
-        }
+        if clearsImageCache { await HarnessImageCache.empty() }
+        if let link { open(link) }
         guard let exitAfter else { return }
-        do {
-            try await Task.sleep(for: .seconds(exitAfter))
-        } catch {
-            return
-        }
+        do { try await Task.sleep(for: .seconds(exitAfter)) } catch { return }
         await HarnessFootprint(MemoryFootprint.current()).write()
         exit(0)
     }
 }
 
-/// Empties the image cache, memory and disk, so that what is shown next downloads and decodes
-/// again.
 enum HarnessImageCache {
-    static func empty() async {
-        ImagePipeline.cache.clearMemoryCache()
-        await withCheckedContinuation { continuation in
-            ImagePipeline.cache.clearDiskCache { continuation.resume() }
-        }
-    }
+    static func empty() async { await ImagePipeline.shared.clearAll() }
 }
 
-/// The footprint a timed run ends with; the JSON keys are what `measure.sh` reads.
+/// Footprint written to `Library/Caches/ListHarness/footprint.json` for `measure.sh`.
 nonisolated struct HarnessFootprint: Codable, Sendable {
     var footprintMB: Double
     var peakFootprintMB: Double
 
     init(_ footprint: MemoryFootprint?) {
-        footprintMB = footprint.map { Double($0.current) / 1_048_576 } ?? 0
-        peakFootprintMB = footprint.map { Double($0.peak) / 1_048_576 } ?? 0
+        footprintMB = footprint?.megabytes ?? 0
+        peakFootprintMB = footprint?.peakMegabytes ?? 0
     }
 
-    static var fileURL: URL {
-        URL.cachesDirectory.appending(path: "ListHarness/footprint.json")
-    }
+    static var fileURL: URL { URL.cachesDirectory.appending(path: "ListHarness/footprint.json") }
+    @concurrent static func removeLast() async { try? FileManager.default.removeItem(at: fileURL) }
 
-    @concurrent
-    static func removeLast() async {
-        try? FileManager.default.removeItem(at: fileURL)
-    }
-
-    @concurrent
-    func write() async {
+    @concurrent func write() async {
         guard let data = try? JSONEncoder().encode(self) else { return }
-        let url = Self.fileURL
-        HarnessFile.write(data, to: url)
+        HarnessFile.write(data, to: Self.fileURL)
     }
 }
 
-/// Writes a file `measure.sh` fetches afterwards.
+/// File I/O helpers shared by the harnesses.
 nonisolated enum HarnessFile {
-    /// Atomically where it can. `measure.sh` puts a marker file there before a run, and on
-    /// some systems the device's copy service then creates the folder as its own (root's):
-    /// the app cannot add or replace a file in such a folder, only write into the marker
-    /// file, which is the app's. So a failed atomic write is tried again in place.
+    /// Writes atomically, falling back to an in-place write when `measure.sh`'s pre-created marker
+    /// lives in a root-owned directory on device where atomic rename is rejected.
     static func write(_ data: Data, to url: URL) {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         do {
@@ -131,6 +90,57 @@ nonisolated enum HarnessFile {
         } catch {
             try? data.write(to: url)
         }
+    }
+
+    static func append(_ data: Data, to url: URL) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: url)
+        }
+    }
+}
+
+/// Process memory footprint and VM ledgers from `TASK_VM_INFO`.
+nonisolated struct MemoryFootprint: Equatable, Sendable {
+    var current: UInt64
+    var peak: UInt64
+    var anonymous: UInt64 = 0
+    var fileBacked: UInt64 = 0
+    var compressed: UInt64 = 0
+    var graphics: Int64 = 0
+
+    static func current() -> MemoryFootprint? {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        guard status == KERN_SUCCESS else { return nil }
+        return MemoryFootprint(
+            current: info.phys_footprint, peak: UInt64(max(info.ledger_phys_footprint_peak, 0)),
+            anonymous: info.internal, fileBacked: info.external, compressed: info.compressed,
+            graphics: info.ledger_tag_graphics_footprint
+        )
+    }
+
+    var megabytes: Double { Double(current) / 1_048_576 }
+    var peakMegabytes: Double { Double(peak) / 1_048_576 }
+
+    func ledgerChange(since earlier: MemoryFootprint) -> String {
+        func delta(_ now: Double, _ prev: Double) -> Double { (now - prev) / 1_048_576 }
+        let format = "footprint %+.1f MB (now %.1f), anonymous %+.1f, "
+            + "file-backed %+.1f, compressed %+.1f, graphics %+.1f"
+        return String(
+            format: format, delta(Double(current), Double(earlier.current)), megabytes,
+            delta(Double(anonymous), Double(earlier.anonymous)), delta(Double(fileBacked), Double(earlier.fileBacked)),
+            delta(Double(compressed), Double(earlier.compressed)), delta(Double(graphics), Double(earlier.graphics))
+        )
     }
 }
 #endif

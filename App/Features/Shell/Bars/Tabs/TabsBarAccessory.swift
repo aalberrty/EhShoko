@@ -1,23 +1,19 @@
+import EhCore
 import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Continue in the tab bar's accessory: the cover, the title and the
-/// page of the gallery read last, and how far through it the reader is; one tap opens the
-/// reader there.
-///
-/// It draws no background: the accessory's glass is the system's, and the capsule's on the
-/// systems that have no accessory, so nothing in it is glass. It has two forms: the full one,
-/// and the compact one for the bar's inline slot, where the accessory moves when the bar
-/// minimises.
+// MARK: - Continue Accessory & Progress Ring
+
+/// Continue bar in the tab accessory (iOS 26.1+) or legacy floating capsule (iOS 18 / 26.0).
 struct TabsBarAccessory: View {
     @Environment(ContinueModel.self) private var continueModel
-    @Environment(AppRouter.self) private var appRouter
+    @Environment(\.openContinueReader) private var openContinueReader
 
     var body: some View {
         if let item = continueModel.first {
             Button {
-                appRouter.reading = ReadingRequest(gallery: item.gallery, page: item.page)
+                openContinueReader(item, from: .bar)
             } label: {
                 TabAccessoryPlacementReader { isCompact in
                     TabsBarAccessoryLabel(item: item, isCompact: isCompact)
@@ -26,8 +22,6 @@ struct TabsBarAccessory: View {
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.Localizable.Shell.Continue.reading)
             .accessibilityValue(item.spokenProgress)
-            // The slot's height is the system's and the text in it stops growing, so the
-            // largest sizes read it the way they read a tab: held, in the large content viewer.
             .accessibilityShowsLargeContentViewer {
                 Label(item.title.core, systemImage: "play.fill")
             }
@@ -35,19 +29,14 @@ struct TabsBarAccessory: View {
     }
 }
 
-/// The accessory's content at the slot's size: 48 pt high, 360 pt wide on a 402 pt phone and
-/// 234 pt in the inline slot, as wide as the window on an iPad.
 private struct TabsBarAccessoryLabel: View {
     let item: ContinueItem
-    /// The inline slot: the cover, the title and the ring only.
     let isCompact: Bool
 
     @Environment(\.look) private var look
 
-    /// The slot's height on every system. Never an unlimited height: in the capsule's bottom
-    /// inset that would take the screen.
-    private static var height: CGFloat { 48 }
-    private static var coverSize: CGSize { CGSize(width: 25, height: 36) }
+    private static let height: CGFloat = 48
+    private static let coverSize = CGSize(width: 25, height: 36)
 
     var body: some View {
         HStack(spacing: 10) {
@@ -68,16 +57,205 @@ private struct TabsBarAccessoryLabel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             TabsBarProgressRing(fraction: item.fraction)
         }
-        // The ring is concentric with the capsule's end; the cover's corners stay inside the
-        // curve of the other end.
         .padding(.leading, 9)
         .padding(.trailing, 7)
         .frame(maxWidth: .infinity)
         .frame(height: Self.height)
-        // Two lines fit the slot up to this size.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .contentShape(.rect)
-        // On the content, inside the accessory's glass: a marker around glass does nothing.
+        // Must sit INSIDE the accessory/capsule glass effect; marking outside glass breaks zoom.
         .readerSource(.continueBar(gid: item.id))
+    }
+}
+
+struct TabsBarProgressRing: View {
+    let fraction: Double
+
+    @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
+
+    private static let diameter: CGFloat = 34
+    private static let lineWidth: CGFloat = 3
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(look.fill, lineWidth: Self.lineWidth)
+            Circle()
+                .trim(from: 0, to: min(max(fraction, 0), 1))
+                .stroke(tint, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Image(systemName: "play.fill")
+                .font(.caption)
+                .foregroundStyle(look.label)
+        }
+        .padding(Self.lineWidth / 2)
+        .frame(width: Self.diameter, height: Self.diameter)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - System Accessory Host (iOS 26.1+)
+
+/// Always attached and toggled via `isEnabled` so adding/removing it never rebuilds every tab.
+struct TabsBarAccessoryHost: ViewModifier {
+    let router: AppRouter
+    let hasLeadingColumn: Bool
+
+    @Environment(ContinueModel.self) private var continueModel
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
+
+    func body(content: Content) -> some View {
+        content.tabAccessory(isEnabled: isEnabled) {
+            TabsBarAccessory()
+        }
+    }
+
+    private var isEnabled: Bool {
+        TabAccessoryKind.usesSystemAccessory && continueModel.first != nil && router.showsContinue(
+            in: router.selectedTab,
+            hasLeadingColumn: hasLeadingColumn
+                && StartStructure.leadingColumnFits(width: sizeClass, height: heightClass)
+        )
+    }
+}
+
+extension AppRouter {
+    func showsContinue(in tab: AppTab, hasLeadingColumn: Bool) -> Bool {
+        let stack = stack(for: tab)
+        guard !stack.hidesBrowseChrome, stack.sideGallery == nil else { return false }
+        return switch tab {
+        case .home: !hasLeadingColumn || stack.isLeadingColumnHidden
+        case .search: !stack.isAtRoot
+        case .watched, .top, .library: true
+        }
+    }
+}
+
+// MARK: - Legacy Capsule Accessory (iOS 18 & iOS 26.0)
+
+extension EnvironmentValues {
+    @Entry var tabsBarKeepsLegacyAccessory = false
+    @Entry var tabsBarHoldsSearchSurface = false
+    @Entry var tabsBarLegacyEdge = TabsBarLegacyEdge()
+}
+
+nonisolated struct TabsBarLegacyEdge: Equatable, Sendable {
+    var inset: CGFloat = 0
+    var isKeyboardUp = false
+}
+
+struct TabsBarLegacyEdgeReader: ViewModifier {
+    let tab: AppTab
+
+    func body(content: Content) -> some View {
+        // Constant for the process lifetime so this branch never alters tab identity.
+        if TabAccessoryKind.usesSystemAccessory {
+            content
+        } else {
+            content
+                .modifier(TabsBarLegacyCapsuleHost(tab: tab))
+                .modifier(TabsBarLegacyEdgeMeasure())
+        }
+    }
+}
+
+private struct TabsBarLegacyCapsuleHost: ViewModifier {
+    let tab: AppTab
+
+    @Environment(AppRouter.self) private var appRouter
+    @Environment(ContinueModel.self) private var continueModel
+    @Environment(SettingsStore.self) private var settings
+    @Environment(\.tabsBarLegacyEdge) private var edge
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
+
+    func body(content: Content) -> some View {
+        let isVisible = isVisible
+        content.overlay(alignment: .bottom) {
+            ZStack {
+                if isVisible {
+                    TabsBarAccessory()
+                        .legacyTabAccessoryCapsule()
+                        .transition(.opacity)
+                }
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .animation(.smooth(duration: 0.25), value: isVisible)
+        }
+    }
+
+    private var isVisible: Bool {
+        continueModel.first != nil && !edge.isKeyboardUp && appRouter.showsContinue(
+            in: tab,
+            hasLeadingColumn: StartStructure.hasLeadingColumn(settings)
+                && StartStructure.leadingColumnFits(width: sizeClass, height: heightClass)
+        )
+    }
+}
+
+private struct TabsBarLegacyEdgeMeasure: ViewModifier {
+    @State private var inset: CGFloat = 0
+    @State private var restingInset: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.tabsBarLegacyEdge, TabsBarLegacyEdge(inset: inset, isKeyboardUp: inset > restingInset + 1))
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset = $0 }
+            .background {
+                Color.clear
+                    .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { restingInset = $0 }
+                    .ignoresSafeArea(.keyboard, edges: .bottom)
+            }
+    }
+}
+
+/// Reserves capsule height on iOS 18 / 26.0 screens that keep the tab bar; no-op on iOS 26.1+.
+struct TabsBarLegacyAccessory: ViewModifier {
+    let isAllowed: Bool
+    @Environment(\.tabsBarKeepsLegacyAccessory) private var keepsAccessory
+
+    func body(content: Content) -> some View {
+        if keepsAccessory, !TabAccessoryKind.usesSystemAccessory {
+            content.modifier(TabsBarCapsuleRoom(isAllowed: isAllowed))
+        } else {
+            content
+        }
+    }
+}
+
+private struct TabsBarCapsuleRoom: ViewModifier {
+    let isAllowed: Bool
+
+    @State private var screenInset: CGFloat = 0
+    @Environment(\.tabsBarHoldsSearchSurface) private var holdsSearchSurface
+    @Environment(\.tabsBarLegacyEdge) private var edge
+    @Environment(\.chrome) private var chrome
+    @Environment(\.isPresented) private var isPushed
+    @Environment(StackRouter.self) private var stack
+    @Environment(ContinueModel.self) private var continueModel: ContinueModel?
+
+    func body(content: Content) -> some View {
+        let isUnderBar = isAllowed && !chrome.isSidePane
+        content
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear.frame(height: isUnderBar ? room + lift : 0)
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { inset in
+                if isUnderBar { screenInset = inset }
+            }
+    }
+
+    private var room: CGFloat {
+        guard chrome.continueIsInChrome, !edge.isKeyboardUp, stack.sideGallery == nil else { return 0 }
+        if holdsSearchSurface, !isPushed { return 0 }
+        return continueModel?.first != nil ? LegacyTabAccessoryMetrics.room : 0
+    }
+
+    /// Compensates for iOS 26.0 retaining the hidden-bar safe area after popping back from a gallery.
+    private var lift: CGFloat {
+        guard TabAccessoryKind.isIOS26_0, !edge.isKeyboardUp, screenInset > 0 else { return 0 }
+        let missing = edge.inset - screenInset
+        return missing > 2 ? missing : 0
     }
 }

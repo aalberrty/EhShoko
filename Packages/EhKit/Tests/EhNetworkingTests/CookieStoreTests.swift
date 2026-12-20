@@ -243,4 +243,40 @@ struct CookieStoreTests {
         #expect(values(CookieName.skipServer, on: host.url.appendingPathComponent("s/abc/1-1")) == ["12345-67890"])
         #expect(values(CookieName.skipServer, on: host.url).isEmpty)
     }
+
+    @Test func setOrEditCookieRefreshesExpiredAndSessionCookies() {
+        put(CookieName.selectedProfile, "old", on: eh, expiresIn: -60)
+        put(CookieName.ignoreOffensive, "0", on: eh, expiresIn: nil)
+
+        store.setOrEditCookie(for: eh, name: CookieName.selectedProfile, value: "2")
+        store.setOrEditCookie(for: eh, name: CookieName.ignoreOffensive, value: "1")
+
+        #expect(store.cookie(named: CookieName.selectedProfile, for: eh) == CookieValue(rawValue: "2", status: .valid))
+        #expect(store.cookie(named: CookieName.ignoreOffensive, for: eh) == CookieValue(rawValue: "1", status: .valid))
+    }
+
+    @Test func validCookieIsNotShadowedByExpiredDuplicate() {
+        store.adoptCookie(name: CookieName.ipbMemberId, value: "42", domain: CookieStore.ehentaiDomain)
+        put(CookieName.ipbMemberId, "stale", on: eh, expiresIn: -60)
+
+        #expect(store.cookie(named: CookieName.ipbMemberId, for: eh) == CookieValue(rawValue: "42", status: .valid))
+    }
+
+    @Test func setCredentialsIgnoresDeletedMaxAgeZeroAndPrefixMismatches() throws {
+        let header = [
+            "ipb_member_id=42;path=/",
+            "x_ipb_member_id=999; path=/",
+            "ipb_pass_hash=abc; Max-Age=0; path=/",
+            "igneous=deleted; expires=Thu, 01-Jan-1970 00:00:01 GMT; path=/"
+        ].joined(separator: ", ")
+        let response = try #require(HTTPURLResponse(
+            url: eh, statusCode: 200, httpVersion: nil, headerFields: ["Set-Cookie": header]
+        ))
+
+        store.setCredentials(response: response)
+
+        #expect(store.memberID(for: .ehentai) == "42")
+        #expect(store.passHash(for: .ehentai).isEmpty)
+        #expect(store.igneous(for: .exhentai).isEmpty)
+    }
 }

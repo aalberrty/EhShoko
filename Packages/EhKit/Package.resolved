@@ -1,5 +1,5 @@
 {
-  "originHash" : "7e125e9d15513375d256bfecbf2d37e4abf1b9d71dc5fa0395ad07952c1c3862",
+  "originHash" : "55ee21cbb0ee3781536f66bea624a9e99b06e84f39128755ad7aa889e24d6978",
   "pins" : [
     {
       "identity" : "combine-schedulers",
@@ -17,15 +17,6 @@
       "state" : {
         "revision" : "92a554cd0d5e8d67cb18993c6054e73fe42c066c",
         "version" : "7.12.0"
-      }
-    },
-    {
-      "identity" : "kanna",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/tid-kijyun/Kanna",
-      "state" : {
-        "revision" : "3c73af6d3859d9240db60aef233941a715387744",
-        "version" : "6.1.0"
       }
     },
     {
@@ -62,15 +53,6 @@
       "state" : {
         "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
         "version" : "604.0.0"
-      }
-    },
-    {
-      "identity" : "swiftyopencc",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ddddxxx/SwiftyOpenCC",
-      "state" : {
-        "revision" : "1d8105a0f7199c90af722bff62728050c858e777",
-        "version" : "2.0.0-beta"
       }
     },
     {

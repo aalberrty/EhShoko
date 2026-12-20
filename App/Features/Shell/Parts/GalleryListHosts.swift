@@ -3,11 +3,8 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-// The models behind each kind of list, above the list part's switch (`GalleryListScreen`
-// picks one by what the context lists). Each owns its models, computes the list's controls
-// from them and performs what only that kind of list can do; `ListHost` does the rest.
-
-/// Front Page, Popular, Watched, and a search within Watched or the favourites: one list.
+/// Per-kind model hosts owned above `ListHost` and `ListDesignSwitch` so switching list designs
+/// preserves loaded pages and scroll state.
 struct PlainListHost<Header: View>: View {
     let context: ListContext
     let header: Header
@@ -40,13 +37,11 @@ struct PlainListHost<Header: View>: View {
         case .scopedSearch(.watched, let keyword): .watched(keyword: keyword)
         case .scopedSearch(.favorites, let keyword): .favorites(category: -1, keyword: keyword, sortOrder: nil)
         case .scopedSearch(.everywhere, let keyword): .search(keyword: keyword)
-        // The other kinds have hosts of their own; Front Page is the list of last resort.
         case .search, .folder: .frontpage
         }
     }
 }
 
-/// The site's search results, recorded in the search history when the keyword was typed.
 struct SearchListHost<Header: View>: View {
     let context: ListContext
     let header: Header
@@ -71,7 +66,6 @@ struct SearchListHost<Header: View>: View {
     }
 }
 
-/// Toplists: one list per period, and Popular when the context offers it.
 struct RankedListHost<Header: View>: View {
     let context: ListContext
     let header: Header
@@ -88,9 +82,7 @@ struct RankedListHost<Header: View>: View {
         _choice = State(initialValue: context.rankedChoices.first ?? .period(.yesterday))
     }
 
-    private var list: GalleryListModel {
-        choice == .popular ? popular : toplists.list
-    }
+    private var list: GalleryListModel { choice == .popular ? popular : toplists.list }
 
     var body: some View {
         @Bindable var toplists = toplists
@@ -112,7 +104,6 @@ struct RankedListHost<Header: View>: View {
         }
         .sensoryFeedback(.error, trigger: invalidJumps)
         .onAppear {
-            // The model starts on Yesterday; a context may start elsewhere.
             if case .period(let type) = choice { toplists.select(type) }
         }
     }
@@ -139,7 +130,6 @@ struct RankedListHost<Header: View>: View {
             choice = context.rankedChoices[index]
             if case .period(let type) = choice { toplists.select(type) }
         case .nextPage:
-            // `current` is 0-based and the jump takes a 1-based page.
             list.jumpToPage(String(list.pageNumber.current + 2))
         case .previousPage:
             list.jumpToPage(String(list.pageNumber.current))
@@ -151,18 +141,6 @@ struct RankedListHost<Header: View>: View {
     }
 }
 
-extension RankedChoice {
-    var title: String {
-        switch self {
-        case .popular: GalleryListKind.popular.title
-        case .period(let type): type.localizedName
-        }
-    }
-}
-
-/// A favourites folder of a model the library owns: the folder the library shows in place,
-/// which follows its choice, or one pushed from it. Either way it is that folder's list in the
-/// model, so what the library loaded is shown and kept.
 struct FolderListHost<Header: View>: View {
     let context: ListContext
     let favorites: FavoritesModel
@@ -171,40 +149,33 @@ struct FolderListHost<Header: View>: View {
 
     var body: some View {
         if let list = favorites.loadedList(for: folder) {
-            host(list)
+            let orders = FavoritesSortOrder.allCases
+            let options = orders.enumerated().map {
+                ListMenuPicker.Option(id: $0.offset, title: $0.element.localizedName)
+            }
+            let sort = ListMenuPicker(
+                title: L10n.Localizable.List.sort, systemImage: "arrow.up.arrow.down",
+                options: options, selection: list.favoritesSortOrder.flatMap(orders.firstIndex(of:))
+            )
+            ListHost(
+                context: context, feed: ListFeed(list, signIn: .favorites),
+                menu: ListMenuControls(sort: sort, quickSearch: true, reload: true), primary: .sort(sort),
+                performOwn: { action in
+                    if case .sort(let index) = action, orders.indices.contains(index) {
+                        favorites.setSortOrder(orders[index], in: folder)
+                    }
+                },
+                header: header
+            )
         } else {
-            // Whoever shows a folder of the model opens it first (the library chooses it, a
-            // push asks for its list), so this is only a route kept without its list. Made
-            // once the screen is up, not while it is drawn.
-            Color.clear.onAppear { _ = favorites.list(for: folder) }
+            Color.clear.task(id: folder) { _ = favorites.list(for: folder) }
         }
-    }
-
-    private func host(_ list: GalleryListModel) -> some View {
-        let orders = FavoritesSortOrder.allCases
-        let sort = ListMenuPicker(
-            title: L10n.Localizable.List.sort, systemImage: "arrow.up.arrow.down",
-            options: orders.enumerated().map { ListMenuPicker.Option(id: $0.offset, title: $0.element.localizedName) },
-            selection: list.favoritesSortOrder.flatMap(orders.firstIndex(of:))
-        )
-        return ListHost(
-            context: context, feed: ListFeed(list, signIn: .favorites),
-            menu: ListMenuControls(sort: sort, quickSearch: true, reload: true), primary: .sort(sort),
-            performOwn: { action in
-                if case .sort(let index) = action, orders.indices.contains(index) {
-                    favorites.setSortOrder(orders[index], in: folder)
-                }
-            },
-            header: header
-        )
     }
 }
 
-/// A favourites folder pushed on its own (`Route.favoritesFolder`): it owns the model.
 struct OwnedFolderListHost<Header: View>: View {
     let context: ListContext
     let header: Header
-
     @State private var favorites: FavoritesModel
 
     init(context: ListContext, folder: Int, header: Header) {
@@ -222,11 +193,9 @@ struct OwnedFolderListHost<Header: View>: View {
     }
 }
 
-/// History, from the database.
 struct HistoryListHost<Header: View>: View {
     let context: ListContext
     let header: Header
-
     @State private var history = HistoryModel()
 
     var body: some View {
@@ -234,9 +203,7 @@ struct HistoryListHost<Header: View>: View {
         ListHost(
             context: context, feed: ListFeed(history),
             menu: ListMenuControls(find: true, clear: history.canClear),
-            performOwn: { action in
-                if action == .clear { history.isClearConfirmationPresented = true }
-            },
+            performOwn: { if $0 == .clear { history.isClearConfirmationPresented = true } },
             header: header
         )
         .confirmationDialog(

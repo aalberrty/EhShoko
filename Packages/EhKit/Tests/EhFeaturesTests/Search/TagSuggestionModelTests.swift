@@ -30,7 +30,9 @@ import Testing
         }
     }
 
-    nonisolated private static func suggestion(key: String, value: String, original: String = "") -> SearchTagSuggestion {
+    nonisolated private static func suggestion(
+        key: String, value: String, original: String = ""
+    ) -> SearchTagSuggestion {
         let tag = TagTranslation(namespace: .female, key: key, value: value)
         return SearchTagSuggestion(
             suggestion: TagSuggestion(
@@ -186,6 +188,12 @@ import Testing
 
 @Suite struct TagSuggestionServiceSourceTests {
     @Test func rendersSuggestionsFromTheDictionary() async throws {
+        let emptyDatabase = try await TestDatabase.inMemory()
+        let emptyService = withDependencies { $0.database = emptyDatabase } operation: {
+            TagTranslationService.testValue
+        }
+        #expect(await TagSuggestionSource.service(emptyService).hasTranslations() == false)
+
         let database = try await TestDatabase.inMemory()
         let glasses = TagTranslation(namespace: .female, key: "glasses", value: "眼镜")
         let gloves = TagTranslation(namespace: .female, key: "gloves", value: "手套")
@@ -200,10 +208,10 @@ import Testing
             TagTranslationService.testValue
         }
         let source = TagSuggestionSource.service(service)
-        #expect(await source.hasTranslations() == false)
-
-        await service.load()
+        // Automatically triggers `service.load()` when Search opens before post-launch load completes.
+        #expect(!service.isLoaded)
         #expect(await source.hasTranslations())
+        #expect(service.isLoaded)
 
         let results = await source.suggestions("f:gl", 1)
         #expect(results.matchCount == 2)

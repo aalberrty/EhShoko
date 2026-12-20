@@ -73,13 +73,38 @@ import Testing
         #expect(String(decoding: try await transport.send(makeRequest()).data, as: UTF8.self) == "itself")
     }
 
+    @Test func invalidateDetachesInFlightWithoutBreakingActiveCallers() async throws {
+        let (started, markStarted) = AsyncStream<Void>.makeStream()
+        let (release, releaseFirst) = AsyncStream<Void>.makeStream()
+        let firstReply = HTTPResponse(
+            data: Data("first".utf8),
+            response: HTTPURLResponse(url: makeRequest().url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        )
+        stub.on(.any, replies: .handler { _ in
+            markStarted.yield()
+            for await _ in release { break }
+            return firstReply
+        }, .html("fresh"))
+
+        let first = Task { [transport] in try await transport.send(makeRequest()) }
+        for await _ in started { break }
+        transport.invalidate()
+
+        #expect(try await text(makeRequest()) == "fresh")
+        releaseFirst.yield()
+        #expect(String(decoding: try await first.value.data, as: UTF8.self) == "first")
+        #expect(stub.requests.count == 2)
+    }
+
     // MARK: The client
 
     /// What is asked for ahead is what the operation itself asks for, or it would be asked twice.
     @Test func theClientsOwnRequestsFindTheirHeadStart() async throws {
         stub.on(.any, reply: .fixture("Parser/List/PopularCompactList.html"))
         stub.on(.path("/g/3103480/0000000000/"), reply: .fixture("Parser/Gallery/GalleryDetail.html"))
-        let client = EhClient(transport: transport, cookies: CookieStore(storage: InMemoryCookieStorage()), host: { .ehentai })
+        let client = EhClient(
+            transport: transport, cookies: CookieStore(storage: InMemoryCookieStorage()), host: { .ehentai }
+        )
         var filter = Filter()
         filter.doujinshi = true
 

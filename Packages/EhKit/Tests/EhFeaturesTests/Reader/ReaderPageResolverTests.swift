@@ -394,16 +394,38 @@ private final class ResolverHarness {
 
         harness.resolver.retryAllFailed()
 
-        // The page with an image shows it again; nothing is refetched for it.
-        #expect(harness.resolver.state(of: 1) == .image(harness.site.image(1)))
+        // The page with an image transitions to `.refetching` and refetches via `reload:1`.
+        #expect(harness.resolver.status(of: 1) == .refetching)
+        #expect(harness.resolver.state(of: 1) == .pending)
         #expect(harness.resolver.state(of: 30) == .pending)
-        await eventually { harness.isResolved(2) }
+        await eventually {
+            harness.isResolved(2) && harness.resolver.state(of: 1) == .image(harness.site.reloadedImage(1))
+        }
         await readerSettle()
         // Page 30 waits until it is needed again.
         #expect(harness.site.count(of: "page:30") == 1)
-        #expect(harness.site.count(of: "reload:1") == 1)
+        #expect(harness.site.count(of: "reload:1") == 2)
         harness.resolver.need([30])
         await eventually { harness.isResolved(30) }
+    }
+
+    @Test func nonAppErrorFailsWithoutInfiniteRetryLoop() async {
+        struct UnexpectedError: Error {}
+        let site = ReaderTestSite()
+        var attempts = 0
+        let resolver = ReaderPageResolver(
+            gallery: site.gallery, client: site.client, previewConfig: .normal(rows: 4)
+        ) { _ in
+            attempts += 1
+            throw UnexpectedError()
+        }
+
+        resolver.need([1])
+        await eventually { resolver.state(of: 1) == .failed }
+        await readerSettle()
+
+        #expect(resolver.failure(of: 1) == .unknown)
+        #expect(attempts == 1)
     }
 
     @Test func resetForgetsEverythingAndResolvesNeededPagesAgain() async {

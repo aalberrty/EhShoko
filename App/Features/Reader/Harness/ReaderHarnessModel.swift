@@ -1,90 +1,47 @@
 #if DEBUG || HARNESS
+import EhCore
 import EhFeatures
 import EhModels
+import Foundation
 import Observation
 import QuartzCore
 import UIKit
 
-/// The host side of the reader harness: a made-up gallery whose page URLs "resolve" after a
-/// delay and sometimes fail, so every state of the engine can be reached by hand.
-///
-/// Page states live outside observation on purpose. The engine asks for them when it needs
-/// them and is told about changes page by page through the proxy.
-///
-/// With a recorder attached, every call the engine makes is written down
-/// (`ReaderHarnessRecorder`). That is why what the engine asks (`pageCount`, `hasTrailer`) is
-/// kept apart from what the harness's own views read (`galleryPageCount`, `showsClosingSlot`).
+/// Synthetic reader host implementing `ReaderEngineDataSource` and `ReaderEngineDelegate`.
 @Observable
 final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
     var configuration: ReaderConfiguration
     private(set) var galleryPageCount: Int
     private(set) var currentPage: Int
-    /// Whether the reader is on the closing page's slot.
     private(set) var isAtEnd = false
     var isPanelVisible: Bool
-    /// Seconds a page takes to resolve its URL, and again to download its image.
     var latency: Double
-    /// Whether the host hands the engine aspect ratios before the images load.
-    var knowsAspectRatios: Bool {
-        didSet {
-            if knowsAspectRatios != oldValue {
-                proxy.reloadData()
-            }
-        }
-    }
-    /// Whether a slot for the closing page follows the last page. It holds the closing page,
-    /// or the stand-in where the setup asks for it (`ReaderHarnessSetup.slotContent`).
-    var showsClosingSlot: Bool {
-        didSet {
-            if showsClosingSlot != oldValue {
-                proxy.reloadData()
-            }
-        }
-    }
-    /// Makes the stand-in ask for more height, which the vertical strip then gives it.
+    var knowsAspectRatios: Bool { didSet { if knowsAspectRatios != oldValue { proxy.reloadData() } } }
+    var showsClosingSlot: Bool { didSet { if showsClosingSlot != oldValue { proxy.reloadData() } } }
     var isStandInTall = false
-    /// How often each control of the stand-in was tapped.
     private(set) var standInTaps: [String: Int] = [:]
-    /// The look of the page status views and the closing page; `nil`: the app's.
     var look: Look?
-    /// What the gallery shows of its made-up translation (`ReaderHarnessTranslation.swift`).
     var translationMode = ReaderHarnessTranslationMode.off {
-        didSet {
-            if translationMode != oldValue {
-                translationModeDidChange()
-            }
-        }
+        didSet { if translationMode != oldValue { translationModeDidChange() } }
     }
-    /// Seconds between automatic page turns; 0 is off.
-    var autoAdvanceInterval = 0.0 {
-        didSet { restartAutoAdvance() }
-    }
+    var autoAdvanceInterval = 0.0 { didSet { restartAutoAdvance() } }
     private(set) var events: [String] = []
 
     @ObservationIgnored let setup: ReaderHarnessSetup
     @ObservationIgnored let proxy = ReaderEngineProxy()
     @ObservationIgnored var recorder: ReaderHarnessRecorder?
-    /// The made-up translation; `nil` until Translate is "pressed".
     @ObservationIgnored var translation: ReaderHarnessTranslation?
-    /// The pages the engine last said the reader is on.
     @ObservationIgnored var pagesOnScreen: [Int] = []
-    /// Seconds from this model's creation to the first image the engine reported.
     @ObservationIgnored private(set) var firstPageDelay: Double?
     @ObservationIgnored private let createdAt = CACurrentMediaTime()
     @ObservationIgnored private var states: [Int: ReaderPageState] = [:]
     @ObservationIgnored private var resolving: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var attempts: [Int: Int] = [:]
-    /// Pages whose image the engine reported as loaded or failed.
     @ObservationIgnored private var reported: Set<Int> = []
-    /// Pages whose URL did not resolve or whose image did not load, until they are retried.
     @ObservationIgnored private var failedPages: Set<Int> = []
     @ObservationIgnored private var autoAdvance: Task<Void, Never>?
-    /// Fresh URLs every time the harness opens, so images download again instead of coming
-    /// from the disk cache.
     @ObservationIgnored private let session = UUID().uuidString.prefix(8).lowercased()
 
-    /// `translation`: a translation made ahead. The reader then opens with Translate on, so
-    /// the engine is told what to show before it exists.
     init(setup: ReaderHarnessSetup = ReaderHarnessSetup(), translation: ReaderHarnessTranslation? = nil) {
         self.setup = setup
         configuration = setup.configuration
@@ -103,15 +60,12 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         }
     }
 
-    // MARK: Controls
-
     func setPageCount(_ count: Int) {
         guard count != galleryPageCount else { return }
         galleryPageCount = count
         resetPages()
     }
 
-    /// Forgets every resolved URL.
     func resetPages() {
         resolving.values.forEach { $0.cancel() }
         resolving = [:]
@@ -139,20 +93,9 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         ReaderHarnessFiles.log("\(setup.name): stand-in control \(control) tapped")
     }
 
-    /// Resolution fails once for every seventh page; the image fails once for every eleventh.
     static func failsResolutionFirst(_ page: Int) -> Bool { page % 7 == 0 }
     static func failsImageFirst(_ page: Int) -> Bool { page % 11 == 0 }
 
-    private func failsResolution(_ page: Int, attempt: Int) -> Bool {
-        setup.failingPages.map { $0.resolution.contains(page) } ?? (Self.failsResolutionFirst(page) && attempt == 0)
-    }
-
-    private func failsImage(_ page: Int, attempt: Int) -> Bool {
-        setup.failingPages.map { $0.image.contains(page) } ?? (Self.failsImageFirst(page) && attempt == 0)
-    }
-
-    /// Whether nothing more is expected for a page that has a view: it is resolved, or nobody
-    /// is resolving it, and its image has loaded or failed.
     func isSettled(_ page: Int) -> Bool {
         switch states[page] ?? .pending {
         case .pending: resolving[page] == nil
@@ -183,32 +126,28 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         return showsClosingSlot
     }
 
-    // The two members for the page status views are not recorded: they are not page calls.
-
-    /// The harness's pages fail as if the site could not be reached.
-    func failureReason(at page: Int) -> AppError? {
-        states[page] == .failed ? .networkingFailed : nil
-    }
-
+    func failureReason(at page: Int) -> AppError? { states[page] == .failed ? .networkingFailed : nil }
     var failedPageCount: Int { failedPages.count }
 
-    /// The closing page, with a detail model of its own whose requests are counted in the log
-    /// (`ReaderClosingHarness`), or the stand-in where the setup asks for it.
     func makeTrailerViewController() -> UIViewController? {
         recorder?.add("D makeTrailer")
         let started = CACurrentMediaTime()
         let name = setup.name
         let controller = switch setup.slotContent {
-        case .standIn:
-            ReaderHarnessStandIn.makeController(model: self)
+        case .standIn: ReaderHarnessStandIn.makeController(model: self)
         case .closingPage:
-            ReaderClosingHarness.makeController(pageCount: galleryPageCount) { line in
-                ReaderHarnessFiles.log("\(name): \(line)")
+            ReaderClosingHarness.makeController(pageCount: galleryPageCount) {
+                ReaderHarnessFiles.log("\(name): \($0)")
             }
         }
-        let duration = CACurrentMediaTime() - started
-        log(String(format: "closing page made in %.1f ms, on page %d", duration * 1_000, currentPage))
+        let elapsed = (CACurrentMediaTime() - started) * 1_000
+        log(String(format: "closing page made in %.1f ms, on page %d", elapsed, currentPage))
         return controller
+    }
+
+    func translationOverlay(at page: Int) -> PageTranslationOverlay? {
+        recorder?.add("D translationOverlay \(page)")
+        return translation?.overlay(at: page)
     }
 
     // MARK: ReaderEngineDelegate
@@ -220,16 +159,12 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
 
     func readerNeedsPages(_ pages: [Int]) {
         recorder?.add("E needs " + pages.map(String.init).joined(separator: ","))
-        for page in pages where (states[page] ?? .pending) == .pending {
-            resolve(page)
-        }
+        for page in pages where (states[page] ?? .pending) == .pending { resolve(page) }
     }
 
     func readerNoLongerNeedsPages(_ pages: [Int]) {
         recorder?.add("E release " + pages.map(String.init).joined(separator: ","))
-        for page in pages {
-            resolving.removeValue(forKey: page)?.cancel()
-        }
+        for page in pages { resolving.removeValue(forKey: page)?.cancel() }
     }
 
     func readerDidRequestRetry(page: Int) {
@@ -241,9 +176,7 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
     func readerDidRequestRetryAllFailed() {
         recorder?.add("E retry all failed")
         log("retry \(failedPages.count) failed pages")
-        for page in failedPages.sorted() {
-            retry(page)
-        }
+        for page in failedPages.sorted() { retry(page) }
     }
 
     func readerDidLoadImage(page: Int, pixelSize: CGSize) {
@@ -253,9 +186,8 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         if firstPageDelay == nil {
             let delay = CACurrentMediaTime() - createdAt
             firstPageDelay = delay
-            ReaderHarnessFiles.log(String(
-                format: "%@: first page shown after %.0f ms (page %d)", setup.name, delay * 1_000, page
-            ))
+            let msg = String(format: "%@: first page shown after %.0f ms (page %d)", setup.name, delay * 1_000, page)
+            ReaderHarnessFiles.log(msg)
         }
         log("loaded page \(page) at \(Int(pixelSize.width))×\(Int(pixelSize.height))")
     }
@@ -281,13 +213,11 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
             }
         ]
         if case .image(let url) = states[page] {
-            let entries = [
-                (Strings.copy, "plus.square.on.square"),
-                (Strings.save, "square.and.arrow.down"),
-                (Strings.saveOriginal, "square.and.arrow.down.on.square"),
-                (Strings.share, "square.and.arrow.up")
+            let items = [
+                (Strings.copy, "plus.square.on.square"), (Strings.save, "square.and.arrow.down"),
+                (Strings.saveOriginal, "square.and.arrow.down.on.square"), (Strings.share, "square.and.arrow.up")
             ]
-            actions += entries.map { title, symbol in
+            actions += items.map { title, symbol in
                 UIAction(title: title, image: UIImage(systemName: symbol)) { [weak self] _ in
                     self?.reportOriginal(of: url, page: page, action: title)
                 }
@@ -302,7 +232,31 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
         isAtEnd = isCurrent
     }
 
+    func readerDidFailToShowTranslation(page: Int) {
+        recorder?.add("E translationFailed \(page)")
+        ReaderHarnessFiles.log("\(setup.name): the translation of page \(page) could not be shown")
+        guard let translation else { return }
+        let drawsAgain = translation.didFail(page: page)
+        proxy.reloadTranslation(page)
+        guard drawsAgain else { return }
+        let proxy = proxy
+        translation.startMaking(pages: [page]) { proxy.reloadTranslation($0) }
+    }
+
+    func readerDidChangePagesOnScreen(_ pages: [Int]) { pagesOnScreen = pages }
+
     // MARK: Private
+
+    private func translationModeDidChange() {
+        if translationMode != .off, translation == nil {
+            let created = ReaderHarnessTranslation()
+            translation = created
+            let pages = Array(currentPage...max(galleryPageCount, currentPage)) + Array(1..<currentPage).reversed()
+            let proxy = proxy
+            created.startMaking(pages: pages) { proxy.reloadTranslation($0) }
+        }
+        proxy.setTranslationDisplay(translationMode == .translated ? .translated : .original)
+    }
 
     private func retry(_ page: Int) {
         reported.remove(page)
@@ -321,24 +275,25 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
             guard !Task.isCancelled, let self else { return }
             resolving[page] = nil
             let attempt = attempts[page, default: 0]
-            if failsResolution(page, attempt: attempt) {
+            let failsRes = setup.failingPages.map { $0.resolution.contains(page) }
+                ?? (Self.failsResolutionFirst(page) && attempt == 0)
+            let failsImg = setup.failingPages.map { $0.image.contains(page) }
+                ?? (Self.failsImageFirst(page) && attempt == 0)
+            if failsRes {
                 states[page] = .failed
             } else if let url = ReaderHarnessURLProtocol.url(
-                forPage: page, session: session, attempt: attempt, latency: setup.downloadLatency ?? latency,
-                fails: failsImage(page, attempt: attempt)
+                forPage: page, session: session, attempt: attempt,
+                latency: setup.downloadLatency ?? latency, fails: failsImg
             ) {
                 states[page] = .image(url)
             } else {
                 states[page] = .failed
             }
-            if states[page] == .failed {
-                failedPages.insert(page)
-            }
+            if states[page] == .failed { failedPages.insert(page) }
             proxy.reloadPage(page)
         }
     }
 
-    /// Shows that the untouched original is still on disk for the host to save or share.
     private func reportOriginal(of url: URL, page: Int, action: String) {
         Task { [weak self] in
             let bytes = await ImagePipeline.storedOriginalData(for: url)?.count
@@ -365,9 +320,89 @@ final class ReaderHarnessModel: ReaderEngineDataSource, ReaderEngineDelegate {
 
     private func log(_ event: String) {
         events.append(event)
-        if events.count > 4 {
-            events.removeFirst(events.count - 4)
+        if events.count > 4 { events.removeFirst(events.count - 4) }
+    }
+}
+
+/// Ordered engine call recorder (`D`, `E`, `T`, `M` lines).
+final class ReaderHarnessRecorder {
+    private(set) var lines: [String] = []
+    func add(_ line: String) { lines.append(line) }
+
+    func add(_ event: ReaderEngineProbeEvent) {
+        switch event {
+        case .prefetch(let visible, let loaded):
+            add("T prefetch visible=\(Self.text(visible)) loaded=\(Self.text(loaded))")
+        case .configure(let page, let request):
+            let target = request.target
+            add("T configure \(page) px=\(target.pixelWidth)x\(target.pixelHeight ?? 0) keeps=\(request.keepsInMemory)")
+        case .pageContent(let page): add("T content \(page)")
         }
+    }
+
+    private static func text(_ range: ClosedRange<Int>?) -> String {
+        range.map { "\($0.lowerBound)...\($0.upperBound)" } ?? "none"
+    }
+}
+
+/// Off-main-thread writer for `Library/Caches/ReaderHarness/` (also cleared by `TranslationHarnessRun`).
+nonisolated enum ReaderHarnessFiles {
+    static let directory = URL.cachesDirectory.appending(path: "ReaderHarness", directoryHint: .isDirectory)
+    private static let queue = DispatchQueue(label: "app.ehshoko.reader-harness.files", qos: .utility)
+    private static let origin = CACurrentMediaTime()
+
+    static func write(_ lines: [String], to name: String) {
+        let data = Data((lines.joined(separator: "\n") + "\n").utf8)
+        queue.async { HarnessFile.write(data, to: directory.appending(path: name)) }
+    }
+
+    static func append(_ lines: [String], to name: String) {
+        let data = Data((lines.joined(separator: "\n") + "\n").utf8)
+        queue.async { HarnessFile.append(data, to: directory.appending(path: name)) }
+    }
+
+    static func flush() { queue.sync {} }
+
+    static func log(_ line: String) {
+        append([String(format: "%9.3f ", CACurrentMediaTime() - origin) + line], to: "log.txt")
+    }
+}
+
+/// Counts late main-thread frames between `start()` and `stop()`.
+final class ReaderHarnessFrameMeter: NSObject {
+    struct Result {
+        var frames = 0
+        var late = 0
+        var worst = 0.0
+        var text: String { String(format: "frames=%d late=%d worst=%.0fms", frames, late, worst * 1_000) }
+    }
+
+    private var link: CADisplayLink?
+    private var previous: CFTimeInterval = 0
+    private var result = Result()
+
+    func start() {
+        link?.invalidate()
+        result = Result()
+        previous = 0
+        let created = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        created.add(to: .main, forMode: .common)
+        link = created
+    }
+
+    func stop() -> Result {
+        link?.invalidate()
+        link = nil
+        return result
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        defer { previous = link.timestamp }
+        guard previous > 0 else { return }
+        let interval = link.timestamp - previous
+        result.frames += 1
+        result.worst = max(result.worst, interval)
+        if interval > link.duration * 1.5 { result.late += 1 }
     }
 }
 #endif

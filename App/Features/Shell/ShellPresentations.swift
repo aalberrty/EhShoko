@@ -4,41 +4,31 @@ import EhModels
 import EhNetworking
 import SwiftUI
 
-/// What the shell presents over the browsing UI, under either bar: the Settings sheet, the
-/// gallery sheet for links opened from outside the app, the daily greeting, the reader
-/// opened from Continue, the offer after install, and the link HUD. Attached above the bar's
-/// switch, so none of them goes away when the bar or a design changes behind it.
-///
-/// Only the topmost presenter can present, so each sheet attaches what may arrive while it
-/// is up: a link's gallery over Settings, Settings over a link's gallery (opened from its
-/// page), the greeting over either. Whichever came second is above (`ShellSheetOrder`).
-///
-/// It also gives every screen below it two openers: `\.openContinueReader`, and `\.openURL`
-/// for the app's own links (`ehshoko://`, which the Index's paste button and the search
-/// surface's copied-link offer hand it), opened here as a shared link is, without a trip
-/// through the system.
+/// Global modal presentations above the bar switch: Settings, deep-link gallery sheet, daily
+/// greeting, Continue reader, post-install offer, and link HUD.
+/// Whichever of Settings and the gallery sheet opened second stays stacked above (`ShellSheetOrder`).
 struct ShellPresentations: ViewModifier {
     let model: AppModel
-    /// The bar in use, which says where Continue is and so what the reader zooms out of.
     let bar: BarStyle
 
-    /// The gallery of the reader last opened from Continue.
     @State private var lastRead: Gallery?
-    /// The Continue control that opened that reader, when it said.
     @State private var continueOrigin = ContinueReaderOrigin()
-    /// Which of Settings and the gallery sheet was above the other at the last update.
     @State private var sheetOrder = ShellSheetOrder()
 
     func body(content: Content) -> some View {
         let router = model.router
-        let order = sheetOrder.next(isSettingsUp: router.isSettingsPresented, isGalleryUp: router.presentedGallery != nil)
+        let order = sheetOrder.next(
+            isSettingsUp: router.isSettingsPresented, isGalleryUp: router.presentedGallery != nil
+        )
         content
-            .sheet(isPresented: settings(isAtRoot: order.settingsAtRoot)) {
+            .sheet(isPresented: settingsBinding(isAtRoot: order.settingsAtRoot)) {
                 SettingsSheet(router: router)
                     .modifier(GallerySheet(router: router, isActive: true))
                     .newDawnSheet(router: router, isTopmost: router.presentedGallery == nil)
             }
-            .modifier(GallerySheet(router: router, isActive: order.galleryAtRoot, holdsSettings: order.settingsOverGallery))
+            .modifier(GallerySheet(
+                router: router, isActive: order.galleryAtRoot, holdsSettings: order.settingsOverGallery
+            ))
             .newDawnSheet(
                 router: router, isTopmost: router.presentedGallery == nil && !router.isSettingsPresented
             )
@@ -52,7 +42,7 @@ struct ShellPresentations: ViewModifier {
             .sensoryFeedback(.impact(weight: .light), trigger: router.presentedGallery?.gid) { _, new in new != nil }
             .task(id: model.links.request) { await model.links.handleRequest() }
             .task(id: model.activationRequest) { await model.performActivationWork() }
-            // Outside the sheets, so the screens in them have both too.
+            // Attached outside sheets so screens inside sheets inherit both openers too.
             .environment(\.openContinueReader, ContinueReaderOpener(router: router, origin: continueOrigin))
             .environment(\.openURL, OpenURLAction { [links = model.links] url in
                 guard url.scheme == EhURL.appScheme else { return .systemAction }
@@ -61,9 +51,6 @@ struct ShellPresentations: ViewModifier {
             })
     }
 
-    /// What the reader opened from Continue zooms out of: the control that said it opened it
-    /// (`\.openContinueReader`), else under `tabs` the bar's accessory and under `command` the
-    /// first screen's card or banner.
     private func continueSource(_ request: ReadingRequest) -> ReaderSourceID {
         let gid = request.gallery.gid
         switch continueOrigin.control(for: gid) ?? (bar == .tabs ? .bar : .card) {
@@ -72,8 +59,6 @@ struct ShellPresentations: ViewModifier {
         }
     }
 
-    /// Where the reader's closing page leads, once the reader opened from Continue has
-    /// closed: onto the stack the user is on.
     private func leaveReader(_ exit: ReaderExit) {
         let router = model.router
         switch exit {
@@ -88,8 +73,7 @@ struct ShellPresentations: ViewModifier {
         }
     }
 
-    /// Settings presented by the root: up, and not over the gallery sheet.
-    private func settings(isAtRoot: Bool) -> Binding<Bool> {
+    private func settingsBinding(isAtRoot: Bool) -> Binding<Bool> {
         Binding(
             get: { isAtRoot },
             set: { if !$0, isAtRoot { model.router.dismissSettings() } }
@@ -100,7 +84,6 @@ struct ShellPresentations: ViewModifier {
         Binding(get: { model.router.reading }, set: { model.router.reading = $0 })
     }
 
-    /// Progress of a link being opened; the error HUD clears itself.
     private var linkHUD: HUDConfiguration? {
         switch model.links.progress {
         case .loading: .loading
@@ -110,13 +93,6 @@ struct ShellPresentations: ViewModifier {
     }
 }
 
-/// Settings: a sheet with its own stack, opened from the account button, the place menu and
-/// the sign-in prompts (`AppRouter.presentSettings`, `presentSignIn`). Done, the system's
-/// confirm button at the top trailing corner, closes it.
-///
-/// A change of look made here leaves every screen on the path as it is, scrolled where it was:
-/// the separators of its lists follow the look through the window's traits (`LookTrait`), not
-/// by building the screens again.
 struct SettingsSheet: View {
     let router: AppRouter
 
@@ -134,10 +110,265 @@ struct SettingsSheet: View {
 }
 
 extension AppRouter {
-    /// Opens sign-in: the Settings sheet at Settings › Sign in, Back leading to the page with
-    /// the account card. Every prompt for an account opens it this way and at once, without
-    /// asking first.
     func presentSignIn() {
         presentSettings([.settings(.login)])
+    }
+}
+
+// MARK: - Deep-Link Gallery Sheet & Sheet Ordering
+
+struct GallerySheet: ViewModifier {
+    let router: AppRouter
+    let isActive: Bool
+    var holdsSettings = false
+
+    @Environment(\.chrome) private var chrome
+
+    func body(content: Content) -> some View {
+        content.sheet(item: presentedGallery) { gallery in
+            GallerySheetStack(router: router, gallery: gallery)
+                .environment(\.chrome, chrome.presented(isSheet: true))
+                .sheet(isPresented: settings) {
+                    SettingsSheet(router: router)
+                        .newDawnSheet(router: router, isTopmost: true)
+                }
+                .newDawnSheet(router: router, isTopmost: !holdsSettings)
+        }
+    }
+
+    private var presentedGallery: Binding<Gallery?> {
+        Binding(
+            get: { isActive ? router.presentedGallery : nil },
+            set: { if $0 == nil, isActive { router.dismissPresentedGallery() } }
+        )
+    }
+
+    private var settings: Binding<Bool> {
+        Binding(
+            get: { holdsSettings && router.isSettingsPresented },
+            set: { if !$0, holdsSettings { router.dismissSettings() } }
+        )
+    }
+}
+
+private struct GallerySheetStack: View {
+    let router: AppRouter
+    let gallery: Gallery
+
+    var body: some View {
+        BottomChrome(router: router.presented) {
+            RoutedStack(router: router.presented) {
+                GalleryPage(
+                    gallery: gallery,
+                    intent: router.takePresentedGalleryTarget(for: gallery.gid).map(DetailIntent.init)
+                )
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        SheetCloseButton { router.dismissPresentedGallery() }
+                    }
+                }
+            }
+        }
+        .pushesGalleries(on: router.presented)
+    }
+}
+
+nonisolated struct ShellSheetOrder: Equatable, Sendable {
+    var isSettingsUp = false
+    var isGalleryUp = false
+    var settingsOverGallery = false
+
+    func next(isSettingsUp: Bool, isGalleryUp: Bool) -> ShellSheetOrder {
+        let settingsOverGallery: Bool = if !isSettingsUp || !isGalleryUp {
+            false
+        } else if self.isSettingsUp, self.isGalleryUp {
+            self.settingsOverGallery
+        } else {
+            self.isGalleryUp && !self.isSettingsUp
+        }
+        return ShellSheetOrder(
+            isSettingsUp: isSettingsUp, isGalleryUp: isGalleryUp, settingsOverGallery: settingsOverGallery
+        )
+    }
+
+    var settingsAtRoot: Bool { isSettingsUp && !settingsOverGallery }
+    var galleryAtRoot: Bool { isGalleryUp && (!isSettingsUp || settingsOverGallery) }
+}
+
+// MARK: - Continue Reader Opener & Origin
+
+nonisolated enum ContinueControl: Hashable, Sendable {
+    case bar
+    case card
+}
+
+nonisolated struct ContinueReaderOpener: Equatable {
+    private weak var router: AppRouter?
+    private weak var origin: ContinueReaderOrigin?
+
+    init(router: AppRouter?, origin: ContinueReaderOrigin?) {
+        self.router = router
+        self.origin = origin
+    }
+
+    @MainActor
+    func callAsFunction(_ item: ContinueItem, from control: ContinueControl) {
+        origin?.record(control, for: item.gallery.gid)
+        router?.reading = ReadingRequest(gallery: item.gallery, page: item.page)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.router === rhs.router && lhs.origin === rhs.origin
+    }
+}
+
+/// Non-observable box recording which Continue control opened the reader so its zoom matches.
+final class ContinueReaderOrigin {
+    private var gid: String?
+    private var control: ContinueControl?
+
+    func record(_ control: ContinueControl, for gid: String) {
+        self.gid = gid
+        self.control = control
+    }
+
+    func control(for gid: String) -> ContinueControl? {
+        self.gid == gid ? control : nil
+    }
+
+    func clear() {
+        gid = nil
+        control = nil
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var openContinueReader = ContinueReaderOpener(router: nil, origin: nil)
+}
+
+// MARK: - Experience Offer & New Dawn Greeting
+
+private struct ExperienceOfferSlot: ViewModifier {
+    let offer: ExperienceOfferModel
+    let router: AppRouter
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: isPresented, onDismiss: { offer.didDismiss() }) {
+                ExperienceOfferSheet(model: offer)
+            }
+            .onChange(of: router.presentedGallery != nil) { _, isPresented in
+                if isPresented { offer.linkPresented() }
+            }
+    }
+
+    private var isPresented: Binding<Bool> {
+        Binding(
+            get: { offer.isPresented },
+            // Only user swipe triggers "Not now"; suppression by lock/greeting keeps the offer queued.
+            set: { if !$0, offer.isPresented { offer.notNow() } }
+        )
+    }
+}
+
+extension View {
+    func newDawnSheet(router: AppRouter, isTopmost: Bool) -> some View {
+        modifier(NewDawnPresenter(router: router, isTopmost: isTopmost))
+    }
+}
+
+private struct NewDawnPresenter: ViewModifier {
+    let router: AppRouter
+    let isTopmost: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: greeting) { greeting in
+                NewDawnSheet(greeting: greeting)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: isTopmost ? router.presentedGreeting : nil) { _, new in
+                new != nil
+            }
+    }
+
+    private var greeting: Binding<Greeting?> {
+        Binding(
+            get: { isTopmost ? router.presentedGreeting : nil },
+            set: { if $0 == nil, isTopmost { router.presentedGreeting = nil } }
+        )
+    }
+}
+
+struct NewDawnSheet: View {
+    let greeting: Greeting
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.look) private var look
+    @State private var width: CGFloat = 0
+
+    private var sunWidth: CGFloat { width * 0.4 }
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Sun(width: sunWidth, color: look.rating, showsRays: colorScheme == .light)
+                .offset(x: sunWidth / 2, y: -sunWidth / 2)
+                .accessibilityHidden(true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    line(L10n.Localizable.NewDawnView.Title.first, font: .largeTitle, color: look.label)
+                    line(L10n.Localizable.NewDawnView.Title.second, font: .title2, color: look.secondaryLabel)
+                    line(greeting.gainContent ?? "", font: .title3, color: look.label)
+                        .padding(.top, 40)
+                }
+                .padding(.horizontal, Tokens.Spacing.xLarge)
+                .padding(.top, sunWidth * 0.8)
+                .padding(.bottom, Tokens.Spacing.xLarge)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .ignoresSafeArea(edges: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private func line(_ text: String, font: Font, color: Color) -> some View {
+        Text(text)
+            .font(font)
+            .fontWeight(.bold)
+            .fontDesign(look.titleDesign)
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct Sun: View {
+    let width: CGFloat
+    let color: Color
+    let showsRays: Bool
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(color)
+                .frame(width: width, height: width)
+            if showsRays {
+                ForEach(0..<8, id: \.self) { index in
+                    ray(at: Double(index) * 45 + 22.5)
+                }
+            }
+        }
+    }
+
+    private func ray(at degrees: Double) -> some View {
+        let beam = width / 10
+        let distance = width / 1.2
+        let radians = degrees * .pi / 180
+        return RoundedRectangle(cornerRadius: beam / 3)
+            .fill(color)
+            .frame(width: beam, height: beam * 5)
+            .rotationEffect(.degrees(degrees))
+            .offset(x: distance * sin(radians), y: -distance * cos(radians))
     }
 }

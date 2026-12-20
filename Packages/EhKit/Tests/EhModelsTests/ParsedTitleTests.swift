@@ -48,7 +48,8 @@ import Testing
             )
         ),
         Case(
-            raw: "[Fatalpulse (朝凪)] VictimGirls19 JEZEBEL AMAZONES (ダンジョンに出会いを求めるのは間違っているだろうか)  [カラー化] [無修正] [DL版] [韓国翻訳]",
+            raw: "[Fatalpulse (朝凪)] VictimGirls19 JEZEBEL AMAZONES "
+                + "(ダンジョンに出会いを求めるのは間違っているだろうか)  [カラー化] [無修正] [DL版] [韓国翻訳]",
             expected: ParsedTitle(
                 core: "VictimGirls19 JEZEBEL AMAZONES", circle: "Fatalpulse", artists: ["朝凪"],
                 parody: "ダンジョンに出会いを求めるのは間違っているだろうか", language: "韓国翻訳",
@@ -200,6 +201,15 @@ import Testing
     @Test func theEmptyTitle() {
         #expect(TitleParser.parse("") == ParsedTitle(raw: ""))
         #expect(TitleParser.parse("   ") == ParsedTitle(raw: "   "))
+    }
+
+    @Test func nestedParensInCreditAndUnbalancedParensInTrailingBracket() {
+        let nested = TitleParser.parse("[Circle (Artist (Alias))] Story Title [English]")
+        #expect(nested == ParsedTitle(
+            core: "Story Title", circle: "Circle", artists: ["Artist (Alias)"], language: "English"
+        ))
+        let unbalanced = "[Circle] Story Title [Digital (unclosed]"
+        #expect(TitleParser.parse(unbalanced) == ParsedTitle(raw: unbalanced))
     }
 
     // MARK: Languages

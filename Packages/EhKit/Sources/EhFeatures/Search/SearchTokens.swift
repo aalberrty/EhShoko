@@ -1,15 +1,13 @@
+import EhModels
 import Foundation
 
-/// One accepted tag in a search: an exact `namespace:tag$` term, which the search field shows
-/// as a token instead of as text.
+// MARK: - Search tokens
+
+/// One accepted exact tag (`namespace:tag$`) shown as a token in the search field.
 nonisolated public struct SearchToken: Hashable, Sendable, Identifiable {
-    /// The term as the site receives it, e.g. `f:"big breasts$"` or `-artist:glacier$`.
     public let term: String
-    /// The namespace as written (`f`, `female`), or `nil` for a tag without one.
     public let namespace: String?
-    /// The tag without its quotes and `$`, e.g. `big breasts`.
     public let tag: String
-    /// A `-` term: galleries with the tag are left out.
     public let isExcluded: Bool
 
     public var id: String { term }
@@ -42,16 +40,11 @@ nonisolated public struct SearchToken: Hashable, Sendable, Identifiable {
     }
 }
 
-/// A search keyword as the search field shows it: the accepted tags as tokens, and the rest as
-/// text.
+/// A search keyword split into exact tag tokens and the remaining free text.
 nonisolated public struct SearchTokens: Hashable, Sendable {
     public var tokens: [SearchToken] = []
-    /// The terms that are not exact tags, in their order, separated by single spaces.
     public var remainder: String = ""
 
-    /// Splits `keyword` into its exact tag terms, wherever they are, and the other terms.
-    /// The site matches every term whatever their order, so moving the tags first keeps the
-    /// search the same.
     public static func split(_ keyword: String) -> SearchTokens {
         var tokens = [SearchToken]()
         var rest = [String]()
@@ -86,5 +79,173 @@ nonisolated public struct SearchTokens: Hashable, Sendable {
         }
         if !current.isEmpty { terms.append(current) }
         return terms
+    }
+}
+
+// MARK: - Search field editing rules
+
+nonisolated public struct TagSearchFieldEdit: Equatable, Sendable {
+    public var tokens: [SearchToken]
+    public var text: String
+    public var beforeCaret: String
+
+    public init(tokens: [SearchToken], text: String, beforeCaret: String) {
+        self.tokens = tokens
+        self.text = text
+        self.beforeCaret = beforeCaret
+    }
+
+    public static let empty = TagSearchFieldEdit(tokens: [], text: "", beforeCaret: "")
+}
+
+nonisolated extension SearchTokens {
+    public static let marks: Set<Character> = ["-", "~"]
+
+    public static func lookupText(beforeCaret text: String) -> String {
+        guard let mark = lastWordMark(in: text) else { return text }
+        var text = text
+        text.remove(at: mark)
+        return text
+    }
+
+    private static func lastWordMark(in text: String) -> String.Index? {
+        let start = text.lastIndex(where: \.isWhitespace).map(text.index(after:)) ?? text.startIndex
+        return start < text.endIndex && marks.contains(text[start]) ? start : nil
+    }
+
+    public static func needsSpace(beforeKey key: String, after previous: Character?) -> Bool {
+        guard key.hasSuffix(":"), let previous else { return false }
+        return !previous.isWhitespace && !marks.contains(previous)
+    }
+
+    public static func completedTerm(beforeCaret text: String) -> String? {
+        guard text.last == " " else { return nil }
+        let body = text.dropLast()
+        let start = body.lastIndex(where: \.isWhitespace).map(body.index(after:)) ?? body.startIndex
+        let word = String(body[start...])
+        if word.hasPrefix("\"") || word.contains(":\"") || word.hasSuffix("\"") {
+            return quotedTerm(endingAt: body)
+        }
+        return SearchToken(term: word) == nil ? nil : word
+    }
+
+    private static func quotedTerm(endingAt text: Substring) -> String? {
+        guard text.hasSuffix("$\""), let close = text.indices.last else { return nil }
+        guard let open = text[..<close].lastIndex(of: "\"") else { return nil }
+        let start = text[..<open].lastIndex(where: \.isWhitespace).map(text.index(after:)) ?? text.startIndex
+        let term = String(text[start...])
+        return SearchToken(term: term) == nil ? nil : term
+    }
+
+    public static func replacement(
+        for fragment: String, keyword: String, beforeCaret text: String
+    ) -> (length: Int, term: String)? {
+        let lookup = lookupText(beforeCaret: text)
+        guard let length = matchedLength(of: fragment, atEndOf: lookup) else { return nil }
+        guard let mark = lastWordMark(in: text) else { return (length, keyword) }
+        return (length + 1, String(text[mark]) + keyword)
+    }
+
+    private static func matchedLength(of fragment: String, atEndOf text: String) -> Int? {
+        let fragment = TagSuggestionModel.normalize(fragment)
+        guard !fragment.isEmpty else { return nil }
+        let normalized = TagSuggestionModel.normalize(text)
+        guard normalized.lowercased().hasSuffix(fragment.lowercased()) else { return nil }
+        var remaining = fragment.count
+        var index = text.endIndex
+        var previousWasSpace = false
+        while remaining > 0, index > text.startIndex {
+            index = text.index(before: index)
+            let isSpace = text[index] == " "
+            if !(isSpace && previousWasSpace) { remaining -= 1 }
+            previousWasSpace = isSpace
+        }
+        return text[index...].utf16.count
+    }
+}
+
+// MARK: - Search loosening & credit searches
+
+/// Actions offered on an empty search result to relax narrow filters or drop the last tag.
+nonisolated public enum SearchLoosening: Hashable, Sendable {
+    case dropMinimumRating(Int)
+    case includeAllCategories
+    case dropTag(SearchToken)
+
+    public static func actions(for keyword: String, filter: Filter) -> [SearchLoosening] {
+        let summary = FilterSummary(filter)
+        var actions = [SearchLoosening]()
+        if let rating = summary.minimumRating {
+            actions.append(.dropMinimumRating(rating))
+        }
+        if summary.categoriesShown < FilterSummary.categoryCount {
+            actions.append(.includeAllCategories)
+        }
+        if let tag = SearchTokens.split(keyword).tokens.last {
+            actions.append(.dropTag(tag))
+        }
+        return actions
+    }
+
+    public func applied(to keyword: String, filter: Filter) -> (keyword: String, filter: Filter) {
+        var keyword = keyword
+        var filter = filter
+        switch self {
+        case .dropMinimumRating:
+            filter.minRatingActivated = false
+        case .includeAllCategories:
+            filter.doujinshi = false
+            filter.manga = false
+            filter.artistCG = false
+            filter.gameCG = false
+            filter.western = false
+            filter.nonH = false
+            filter.imageSet = false
+            filter.cosplay = false
+            filter.asianPorn = false
+            filter.misc = false
+        case .dropTag(let tag):
+            var split = SearchTokens.split(keyword)
+            if let index = split.tokens.lastIndex(of: tag) {
+                split.tokens.remove(at: index)
+                keyword = split.keyword
+            }
+        }
+        return (keyword, filter)
+    }
+}
+
+/// Search targets built from a gallery's circle and up to three artists.
+nonisolated public struct GalleryCreditSearch: Identifiable, Equatable, Sendable {
+    public enum Kind: Sendable {
+        case circle, artist
+    }
+
+    public let name: String
+    public let keyword: String
+    public let kind: Kind
+
+    public var id: String { keyword }
+
+    public static func targets(for entry: GalleryEntry) -> [GalleryCreditSearch] {
+        let title = entry.title
+        let tags = entry.gallery.tags
+        var targets: [GalleryCreditSearch] = []
+        if let circle = title.circle, !circle.isEmpty {
+            targets.append(target(circle, namespace: .group, kind: .circle, tags: tags))
+        }
+        for artist in title.artists.prefix(3) where !artist.isEmpty {
+            targets.append(target(artist, namespace: .artist, kind: .artist, tags: tags))
+        }
+        var seen = Set<String>()
+        return targets.filter { seen.insert($0.keyword).inserted }
+    }
+
+    private static func target(_ name: String, namespace: TagNamespace, kind: Kind, tags: [GalleryTag]) -> Self {
+        let lowered = name.lowercased()
+        let match = tags.first { $0.namespace == namespace }.flatMap { tag in
+            tag.contents.first { $0.text.lowercased() == lowered }.map { $0.searchKeyword(tag: tag) }
+        }
+        return GalleryCreditSearch(name: name, keyword: match ?? "\"\(name)\"", kind: kind)
     }
 }

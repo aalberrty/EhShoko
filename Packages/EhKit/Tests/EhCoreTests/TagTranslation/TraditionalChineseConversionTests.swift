@@ -45,4 +45,21 @@ import Testing
     @Test func noPreferredLanguageConvertsNothing() {
         #expect(TagTranslationPreparation.traditionalChineseConverter(preferredLanguages: []) == nil)
     }
+
+    @Test func regionMatchingIsCaseInsensitiveAndMapsMacauToHongKong() throws {
+        #expect(try converted("zh-hant-hk")["femalea"]?.value == "頭髮裏面為線")
+        #expect(try converted("zh-Hant-MO")["femalea"]?.value == "頭髮裏面為線")
+        #expect(try converted("zh-hant-tw")["othermemory"]?.value == "記憶體")
+    }
+
+    @Test func batchConvertPreservesAlignmentWithTrailingCarriageReturn() async {
+        let entries = Samples.keyed([
+            Samples.translation(.female, "a", "巨乳\r"),
+            Samples.translation(.female, "b", "头发")
+        ])
+        let rows = await TagTranslationPreparation.prepare(entries, traditionalChineseFor: ["zh-Hant-TW"])
+        let byKey = Dictionary(uniqueKeysWithValues: rows.map { ($0.key, $0.translation.value) })
+        #expect(byKey["femalea"] == "巨乳\r")
+        #expect(byKey["femaleb"] == "頭髮")
+    }
 }

@@ -2,8 +2,7 @@ import EhCore
 import EhModels
 import SwiftUI
 
-/// The reading settings, as a sheet inside the reader. Every control writes its `SettingsStore`
-/// property, and the reader behind the sheet follows at once.
+/// Reading settings presented as a medium-detent sheet over the reader.
 struct ReaderSettingsSheet: View {
     let showsLandscapeSetting: Bool
 
@@ -38,13 +37,14 @@ struct ReaderSettingsSheet: View {
                             Text(verbatim: "\(height)pt").tag(Double(height))
                         }
                     }
-                    // The separator sits between the pages of the vertical strip.
                     .disabled(settings.readingDirection != .vertical)
-                    ReaderScaleFactorRow(
-                        title: Strings.Title.maximumScaleFactor, value: $settings.maximumScaleFactor, range: 1.5...10
+                    LabeledSlider(
+                        title: Strings.Title.maximumScaleFactor,
+                        value: $settings.maximumScaleFactor, range: 1.5...10
                     )
-                    ReaderScaleFactorRow(
-                        title: Strings.Title.doubleTapScaleFactor, value: $settings.doubleTapScaleFactor, range: 1.5...5
+                    LabeledSlider(
+                        title: Strings.Title.doubleTapScaleFactor,
+                        value: $settings.doubleTapScaleFactor, range: 1.5...5
                     )
                 }
             }
@@ -52,46 +52,14 @@ struct ReaderSettingsSheet: View {
             .navigationTitle(Strings.Title.reading)
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                // An iPhone in landscape has no room to pull the sheet down.
                 if verticalSizeClass == .compact {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Image(systemName: "chevron.down")
-                        }
-                        .accessibilityLabel(L10n.Localizable.Common.close)
+                        Button { dismiss() } label: { Image(systemName: "chevron.down") }
+                            .accessibilityLabel(L10n.Localizable.Common.close)
                     }
                 }
             }
         }
-        // Half height leaves the page visible while its settings change.
         .presentationDetents([.medium, .large])
-    }
-}
-
-private struct ReaderScaleFactorRow: View {
-    let title: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-
-    var body: some View {
-        VStack {
-            LabeledContent(title) {
-                Text(verbatim: label(value)).foregroundStyle(.tint)
-            }
-            Slider(value: $value, in: range, step: 0.5) {
-                Text(title)
-            } minimumValueLabel: {
-                Text(verbatim: label(range.lowerBound)).font(.callout.weight(.medium))
-            } maximumValueLabel: {
-                Text(verbatim: label(range.upperBound)).font(.callout.weight(.medium))
-            }
-        }
-        .padding(.vertical, Tokens.Spacing.small)
-    }
-
-    private func label(_ factor: Double) -> String {
-        "\(factor.formatted(.number.precision(.fractionLength(1))))x"
     }
 }
