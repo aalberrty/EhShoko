@@ -96,7 +96,6 @@
 "error_view.headline.networking_failed" = "連線失敗";
 "error_view.headline.not_found" = "找不到內容";
 "error_view.headline.unknown" = "發生錯誤";
-"error_view.headline.login_not_accepted" = "登入未被接受";
 "error_view.title.challenge" = "網站要求進行瀏覽器驗證。請在「設定」中透過網頁登入，然後再試一次。";
 "error_view.title.not_on_ehentai" = "E-Hentai 上不存在此畫廊，可嘗試使用可存取 ExHentai 的帳號開啟。";
 
@@ -191,13 +190,10 @@
 
 // MARK: LoginView
 "login_view.title.login" = "登入";
-"login_view.title.username" = "使用者名稱";
-"login_view.title.password" = "密碼";
+"login_view.account" = "使用你的 E-Hentai 論壇帳號";
 "login_view.button.web_login" = "在網頁上登入";
 "login_view.button.use_cookies" = "改用 Cookie";
-"login_view.challenge.title" = "需要瀏覽器驗證";
-"login_view.challenge.body" = "請在 E-Hentai 網頁上登入以完成安全驗證，EhShoko 會儲存你的登入狀態。";
-"login_view.failed.not_accepted" = "使用者名稱或密碼有誤，或登入未被接受。請核對資訊後再試，或在網頁上登入。";
+"login_view.failed.unfinished" = "登入未完成，請再試一次。";
 "login_view.web.finishing" = "正在完成登入…";
 
 // MARK: GeneralSettingView

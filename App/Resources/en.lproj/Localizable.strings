@@ -96,7 +96,6 @@
 "error_view.headline.networking_failed" = "Connection failed";
 "error_view.headline.not_found" = "Nothing found";
 "error_view.headline.unknown" = "Something went wrong";
-"error_view.headline.login_not_accepted" = "Sign-in not accepted";
 "error_view.title.challenge" = "The site requested a browser check. Sign in on the web page in Settings, then try again.";
 "error_view.title.not_on_ehentai" = "This gallery doesn't exist on E-Hentai. Try opening it with an account that can access ExHentai.";
 
@@ -191,13 +190,10 @@
 
 // MARK: LoginView
 "login_view.title.login" = "Sign in";
-"login_view.title.username" = "Username";
-"login_view.title.password" = "Password";
+"login_view.account" = "With your E-Hentai forum account";
 "login_view.button.web_login" = "Sign in on the web page";
 "login_view.button.use_cookies" = "Use cookies instead";
-"login_view.challenge.title" = "Browser check required";
-"login_view.challenge.body" = "Sign in on the E-Hentai web page to complete the security check. EhShoko will save your session.";
-"login_view.failed.not_accepted" = "Incorrect username or password, or sign-in wasn't accepted. Check your details or sign in on the web page.";
+"login_view.failed.unfinished" = "The sign-in didn't finish. Try again.";
 "login_view.web.finishing" = "Finishing sign-in…";
 
 // MARK: GeneralSettingView

@@ -39,7 +39,6 @@ nonisolated public enum SearchScope: String, Hashable, Sendable, CaseIterable {
 /// Screens of the Settings sheet's stack.
 nonisolated public enum SettingsRoute: Hashable, Sendable {
     case account
-    case login
     case ehSetting
     case general
     case design

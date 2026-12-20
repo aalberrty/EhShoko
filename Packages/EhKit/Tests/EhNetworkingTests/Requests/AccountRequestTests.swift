@@ -7,25 +7,6 @@ private typealias T = RequestTesting
 
 @Suite struct AccountRequestTests {
     @Test(arguments: GalleryHost.allCases)
-    func loginAlwaysPostsToTheForum(host: GalleryHost) {
-        T.expectFormPOST(
-            T.builder(host).login(username: "panda", password: "secret"),
-            "https://forums.e-hentai.org/index.php?act=Login&CODE=01",
-            body: "b=d&bt=1-1&CookieDate=1&UserName=panda&PassWord=secret&ipb_login_submit=Login!"
-        )
-    }
-
-    @Test func loginEscapesEveryCharacterThatWouldSplitTheForm() {
-        // A password containing `&`, `=` or `+` must reach the server intact.
-        T.expectFormPOST(
-            T.eh.login(username: "pan da", password: "p%a&s=s+中"),
-            "https://forums.e-hentai.org/index.php?act=Login&CODE=01",
-            body: "b=d&bt=1-1&CookieDate=1&UserName=pan%20da&PassWord=p%25a%26s%3Ds%2B%E4%B8%AD"
-                + "&ipb_login_submit=Login!"
-        )
-    }
-
-    @Test(arguments: GalleryHost.allCases)
     func profileWithoutFieldsPostsAnEmptyForm(host: GalleryHost) {
         T.expectFormPOST(T.builder(host).ehProfile(), T.origin(host) + "/uconfig.php", body: "")
     }

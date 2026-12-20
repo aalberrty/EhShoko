@@ -268,7 +268,7 @@ public enum AppError: Error, Sendable, Identifiable, Hashable {
     case expunged(String)
     case networkingFailed, webImageFailed, parseFailed, exhentaiAccessDenied, loginRequired
     case serverError(Int)
-    case challenged, notOnEhentai, loginNotAccepted, noUpdates, notFound, unknown
+    case challenged, notOnEhentai, noUpdates, notFound, unknown
 
     public var id: String { localizedDescription }
     public var isRetryable: Bool {
@@ -291,7 +291,6 @@ public enum AppError: Error, Sendable, Identifiable, Hashable {
         case .serverError(let status): "Server Error \(status)"
         case .challenged: "Cloudflare Challenge"
         case .notOnEhentai: "Not on E-Hentai"
-        case .loginNotAccepted: "Login Not Accepted"
         case .noUpdates: "No updates available"
         case .notFound: "Not found"
         case .unknown: "Unknown Error"

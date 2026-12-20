@@ -3,7 +3,8 @@ import EhFeatures
 import SwiftUI
 import WebKit
 
-/// Unified `WKWebView` sheet for web login, tags management, and site settings on iOS 18 and 26.
+/// Unified `WKWebView` screen for the web sign-in, tags management and site settings on iOS 18 and 26:
+/// a sheet of its own for the site's pages, the full-height step of `SignInSheet` for the sign-in.
 /// Calls JavaScript only via ObjC `__callAsyncJavaScript` so binaries never link `libswiftWebKit.dylib`.
 struct AccountWebView: View {
     let url: URL
@@ -13,15 +14,16 @@ struct AccountWebView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.look) private var look
 
+    /// A sign-in's bar says whose page asks for the password; the site's other pages show their title.
+    private var isSignIn: Bool { onLoginFinished != nil }
+
     var body: some View {
         NavigationStack {
             WKWebViewContainer(url: url, session: session, onLoginFinished: onLoginFinished)
                 .ignoresSafeArea(edges: .bottom)
                 .overlay {
                     if session.coversPage {
-                        ProgressView {
-                            Text(L10n.Localizable.LoginView.Web.finishing).foregroundStyle(look.secondaryLabel)
-                        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(look.surface)
+                        WebSignInCover()
                     } else if let error = session.loadError {
                         ErrorStateView(
                             title: L10n.Localizable.ErrorView.Headline.networkingFailed,
@@ -32,9 +34,14 @@ struct AccountWebView: View {
                         .background(look.surface)
                     }
                 }
+                .overlay(alignment: .top) {
+                    if isSignIn, session.isLoading, !session.coversPage { WebLoadingBar(progress: session.progress) }
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } }
-                    ToolbarItem(placement: .principal) { if session.isLoading { ProgressView() } }
+                    ToolbarItem(placement: .principal) {
+                        if isSignIn { WebAddress(url: session.url ?? url) } else if session.isLoading { ProgressView() }
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { session.reload() } label: {
                             Label(
@@ -45,9 +52,62 @@ struct AccountWebView: View {
                         .disabled(session.coversPage || session.isLoading)
                     }
                 }
-                .navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(isSignIn ? "" : session.title).navigationBarTitleDisplayMode(.inline)
         }
         .onDisappear { session.close(finish: onLoginFinished) }
+    }
+}
+
+/// The page's host, with a lock when the connection is HTTPS.
+private struct WebAddress: View {
+    let url: URL
+    @Environment(\.look) private var look
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.xSmall) {
+            if url.scheme == "https" {
+                Image(systemName: "lock.fill").font(.caption2).foregroundStyle(look.secondaryLabel)
+                    .accessibilityHidden(true)
+            }
+            Text(verbatim: url.host() ?? "").font(.subheadline.weight(.semibold)).foregroundStyle(look.label)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// How far the page has loaded, as a line under the bar.
+private struct WebLoadingBar: View {
+    let progress: Double
+
+    var body: some View {
+        Rectangle().fill(.tint).frame(height: 2)
+            .scaleEffect(x: max(0.05, progress), anchor: .leading)
+            .animation(.linear(duration: 0.2), value: progress)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Covers the pages loaded after the forum's sign-in, while the profile and ExHentai's cookie
+/// are read. It shows the forum's name and picture as soon as the profile has given them.
+private struct WebSignInCover: View {
+    @Environment(UserStore.self) private var user
+    @Environment(\.look) private var look
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.medium) {
+            if let name = user.knownName {
+                AccountPortrait(pictureFile: user.pictureFile, size: 84).accessibilityHidden(true)
+                Text(name).font(.title2.weight(.semibold)).fontDesign(look.titleDesign).foregroundStyle(look.label)
+            }
+            HStack(spacing: Tokens.Spacing.small) {
+                ProgressView()
+                Text(L10n.Localizable.LoginView.Web.finishing).foregroundStyle(look.secondaryLabel)
+            }
+        }
+        .multilineTextAlignment(.center).padding(.horizontal, Tokens.Spacing.xLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(look.surface)
+        .animation(.default, value: user.knownName)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -60,6 +120,7 @@ private final class AccountWebSession {
     var title = ""
     var url: URL?
     var loadError: (any Error)?
+    private(set) var progress = 0.0
     private(set) var phase = Phase.forum
 
     @ObservationIgnored let dataStore = WKWebsiteDataStore.nonPersistent()
@@ -106,6 +167,9 @@ private final class AccountWebSession {
                 MainActor.assumeIsolated {
                     if self?.url != view.url { self?.url = view.url }
                 }
+            },
+            webView.observe(\.estimatedProgress, options: [.new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.note(progress: view.estimatedProgress) }
             }
         ]
         loadTask = Task { [weak webView, dataStore] in
@@ -114,6 +178,11 @@ private final class AccountWebSession {
             guard !Task.isCancelled else { return }
             webView?.load(URLRequest(url: url))
         }
+    }
+
+    /// WebKit reports progress in many small steps; the bar needs only the visible ones.
+    private func note(progress next: Double) {
+        if next < progress || next - progress >= 0.04 || next >= 1 { progress = next }
     }
 
     func reload() {

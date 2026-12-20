@@ -18,7 +18,6 @@ extension AppError {
         case .networkingFailed: "wifi.exclamationmark"
         case .parseFailed: "rectangle.and.text.magnifyingglass"
         case .exhentaiAccessDenied: "person.crop.circle.badge.xmark"
-        case .loginNotAccepted: "person.crop.circle.badge.exclamationmark"
         case .challenged: "exclamationmark.shield.fill"
         case .notOnEhentai: "eye.slash.circle.fill"
         case .loginRequired: "person.crop.circle.badge.questionmark.fill"
@@ -38,7 +37,6 @@ extension AppError {
         case .parseFailed: Headline.parseFailed
         case .exhentaiAccessDenied: Headline.exhentaiAccessDenied
         case .loginRequired: Headline.loginRequired
-        case .loginNotAccepted: Headline.loginNotAccepted
         case .serverError: Headline.serverError
         case .challenged: Headline.challenge
         case .notOnEhentai: Headline.notOnEhentai
@@ -59,7 +57,6 @@ extension AppError {
         case .parseFailed: Title.parsing
         case .exhentaiAccessDenied: Title.exhentaiAccessDenied
         case .loginRequired: Title.loginRequired
-        case .loginNotAccepted: L10n.Localizable.LoginView.Failed.notAccepted
         case .challenged: Title.challenge
         case .notOnEhentai: Title.notOnEhentai
         case .serverError(let status): Title.serverError("\(status)")

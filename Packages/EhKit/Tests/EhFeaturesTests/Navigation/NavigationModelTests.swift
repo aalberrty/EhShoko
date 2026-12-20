@@ -403,10 +403,10 @@ import Testing
 
     @Test func settingsOpensAtAGivenPath() {
         let router = AppRouter()
-        router.presentSettings([.settings(.account), .settings(.login)])
+        router.presentSettings([.settings(.general), .settings(.logs)])
 
         #expect(router.isSettingsPresented)
-        #expect(router.settings.path == [.settings(.account), .settings(.login)])
+        #expect(router.settings.path == [.settings(.general), .settings(.logs)])
         // Settings is not a tab: nothing else moves.
         #expect(router.selectedTab == .home)
     }

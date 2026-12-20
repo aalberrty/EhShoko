@@ -42,7 +42,6 @@ struct SettingsDestination: View {
     var body: some View {
         switch route {
         case .account: AccountSettingScreen()
-        case .login: LoginScreen()
         case .ehSetting: EhSettingScreen()
         case .general: GeneralSettingsScreen()
         case .design: DesignScreen()
