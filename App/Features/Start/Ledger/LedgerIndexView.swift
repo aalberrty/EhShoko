@@ -50,7 +50,7 @@ struct LedgerIndexView: View {
         if let link = await model.pastedGalleryLink() {
             openURL(link)
         } else {
-            hud = .error
+            hud = .error(caption: L10n.Localizable.Hud.Error.noLink)
         }
     }
 }
@@ -91,11 +91,12 @@ struct LedgerIndexListItem: Identifiable, Equatable {
     var id: GalleryListKind { kind }
 
     static func items(
-        frontPage: FilterSummary, watched: FilterSummary, isSignedIn: Bool, historyCount: Int?,
-        showsFilters: Bool
+        frontPage: FilterSummary? = nil, watched: FilterSummary? = nil,
+        isSignedIn: Bool, historyCount: Int?
     ) -> [Self] {
-        func summary(_ filter: FilterSummary) -> String? {
-            showsFilters && !filter.isDefault ? filter.shortText : nil
+        func summary(_ filter: FilterSummary?) -> String? {
+            guard let filter, !filter.isDefault else { return nil }
+            return filter.shortText
         }
         return [
             Self(kind: .frontpage, value: summary(frontPage)),
@@ -158,12 +159,12 @@ private struct LedgerIndexPageLists: View {
         let items = LedgerIndexListItem.items(
             frontPage: FilterSummary(filterStore.globalFilter),
             watched: FilterSummary(filterStore.watchedFilter),
-            isSignedIn: accountSession.isLoggedIn, historyCount: model.historyCount, showsFilters: true
+            isSignedIn: accountSession.isLoggedIn, historyCount: model.historyCount
         )
         LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.lists).ledgerIndexPageHeader()
         ForEach(items) { item in
             LedgerIndexPageRow(isLast: item.kind == items.last?.kind) { navigation.open(item.kind) } label: {
-                LedgerLine(mark: .symbol(item.kind.systemImage), title: item.kind.title, value: item.value)
+                LedgerLine(mark: .symbol(item.kind.systemImage), title: item.kind.title, value: item.value).equatable()
             }
         }
     }
@@ -180,18 +181,26 @@ private struct LedgerIndexPageFavorites: View {
 
     var body: some View {
         if accountSession.isLoggedIn {
-            let total = userStore.favoriteTotalCount
-                .map { L10n.Localizable.Start.Ledger.favoritesTotal($0.formatted()) }
-                ?? L10n.Localizable.Library.all
+            let totalLabel = if let count = userStore.favoriteTotalCount {
+                "\(L10n.Localizable.Library.all) · \(count.formatted())"
+            } else {
+                L10n.Localizable.Library.all
+            }
             LedgerIndexSectionHeader(title: L10n.Localizable.Shell.Place.favorites) {
-                Button { navigation.openFolder(-1) } label: { Text(total).hitAreaOutset() }
-                    .buttonStyle(.borderless)
-                    .hitAreaOutsetReturned()
+                Button { navigation.openFolder(-1) } label: {
+                    HStack(spacing: 2) {
+                        Text(totalLabel).monospacedDigit()
+                        Image(systemName: "chevron.forward").imageScale(.small).fontWeight(.semibold)
+                    }
+                    .hitAreaOutset()
+                }
+                .buttonStyle(.borderless)
+                .hitAreaOutsetReturned()
             }
             .ledgerIndexPageHeader()
             LazyVGrid(columns: typeSize >= .xxxLarge ? Self.oneColumn : Self.twoColumns, spacing: 6) {
                 ForEach(userStore.libraryFolders) { folder in
-                    LedgerFolderCell(folder: folder) { navigation.openFolder(folder.index) }
+                    LedgerFolderCell(folder: folder) { navigation.openFolder(folder.index) }.equatable()
                 }
             }
             .padding(.horizontal, 16)
@@ -200,6 +209,7 @@ private struct LedgerIndexPageFavorites: View {
             LedgerIndexSectionHeader(title: L10n.Localizable.Shell.Place.favorites).ledgerIndexPageHeader()
             LedgerIndexPageRow(isLast: true, action: navigation.signIn) {
                 LedgerLine(mark: .symbol("person.crop.circle"), title: L10n.Localizable.Start.Ledger.signInFavorites)
+                    .equatable()
             }
         }
     }
@@ -213,15 +223,32 @@ private struct LedgerIndexPageQuickSearches: View {
     var body: some View {
         let words = model.quickSearches
         LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-            EditLink(action: edit)
+            if words.isEmpty {
+                Button(action: edit) { Text(L10n.Localizable.Common.add).hitAreaOutset() }
+                    .buttonStyle(.borderless)
+                    .hitAreaOutsetReturned()
+            } else {
+                EditLink(action: edit)
+            }
         }
         .ledgerIndexPageHeader()
-        ForEach(words) { word in
-            LedgerIndexPageRow(isLast: word.id == words.last?.id) { navigation.run(word.content) } label: {
+        if words.isEmpty {
+            LedgerIndexPageRow(isLast: true, action: edit) {
                 LedgerLine(
-                    mark: .symbol("magnifyingglass"), title: word.content,
-                    value: word.name.isEmpty ? nil : word.name, isSyntax: true
+                    mark: .symbol("plus.circle"),
+                    title: L10n.Localizable.QuickSearchView.Empty.action
                 )
+                .equatable()
+            }
+        } else {
+            ForEach(words) { word in
+                LedgerIndexPageRow(isLast: word.id == words.last?.id) { navigation.run(word.content) } label: {
+                    LedgerLine(
+                        mark: .symbol("magnifyingglass"), title: word.content,
+                        value: word.name.isEmpty ? nil : word.name, isSyntax: true
+                    )
+                    .equatable()
+                }
             }
         }
     }

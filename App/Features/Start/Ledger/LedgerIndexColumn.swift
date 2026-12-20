@@ -52,14 +52,11 @@ private struct LedgerIndexColumnContinue: View {
 
 private struct LedgerIndexColumnLists: View {
     let model: LedgerIndexModel
-    @Environment(FilterStore.self) private var filterStore
     @Environment(AccountSession.self) private var accountSession
 
     var body: some View {
         let items = LedgerIndexListItem.items(
-            frontPage: FilterSummary(filterStore.globalFilter),
-            watched: FilterSummary(filterStore.watchedFilter),
-            isSignedIn: accountSession.isLoggedIn, historyCount: model.historyCount, showsFilters: false
+            isSignedIn: accountSession.isLoggedIn, historyCount: model.historyCount
         )
         Section {
             ForEach(items) { item in
@@ -67,6 +64,7 @@ private struct LedgerIndexColumnLists: View {
                     mark: .symbol(item.kind.systemImage), title: item.kind.title,
                     value: item.value, showsChevron: false
                 )
+                .equatable()
                 .tag(LedgerIndexPlace.list(item.kind))
             }
         } header: {
@@ -87,12 +85,14 @@ private struct LedgerIndexColumnFavorites: View {
                     mark: .allFolders, title: L10n.Localizable.Library.all,
                     value: userStore.favoriteTotalCount?.formatted(), showsChevron: false
                 )
+                .equatable()
                 .tag(LedgerIndexPlace.folder(-1))
                 ForEach(userStore.libraryFolders) { folder in
                     LedgerLine(
                         mark: .folder(folder.index), title: folder.name,
                         value: folder.count?.formatted(), showsChevron: false
                     )
+                    .equatable()
                     .tag(LedgerIndexPlace.folder(folder.index))
                 }
             } else {
@@ -101,8 +101,8 @@ private struct LedgerIndexColumnFavorites: View {
                         mark: .symbol("person.crop.circle"),
                         title: L10n.Localizable.Start.Ledger.signInFavorites, showsChevron: false
                     )
+                    .equatable()
                 }
-                .buttonStyle(.plain)
             }
         } header: {
             LedgerIndexSectionHeader(title: L10n.Localizable.Shell.Place.favorites)
@@ -116,19 +116,35 @@ private struct LedgerIndexColumnQuickSearches: View {
     let edit: () -> Void
 
     var body: some View {
+        let words = model.quickSearches
         Section {
-            ForEach(model.quickSearches) { word in
-                Button { navigation.run(word.content) } label: {
+            if words.isEmpty {
+                Button(action: edit) {
                     LedgerLine(
-                        mark: .symbol("magnifyingglass"), title: word.content,
-                        value: word.name.isEmpty ? nil : word.name, isSyntax: true, showsChevron: false
+                        mark: .symbol("plus.circle"),
+                        title: L10n.Localizable.QuickSearchView.Empty.action, showsChevron: false
                     )
+                    .equatable()
                 }
-                .buttonStyle(.plain)
+            } else {
+                ForEach(words) { word in
+                    Button { navigation.run(word.content) } label: {
+                        LedgerLine(
+                            mark: .symbol("magnifyingglass"), title: word.content,
+                            value: word.name.isEmpty ? nil : word.name, isSyntax: true, showsChevron: false
+                        )
+                        .equatable()
+                    }
+                }
             }
         } header: {
             LedgerIndexSectionHeader(title: L10n.Localizable.Start.Ledger.quickSearches) {
-                EditLink(action: edit)
+                if words.isEmpty {
+                    Button(L10n.Localizable.Common.add, action: edit)
+                        .buttonStyle(.borderless)
+                } else {
+                    EditLink(action: edit)
+                }
             }
         }
     }
@@ -169,13 +185,17 @@ struct LedgerIndexContinueCard: View {
     let isCompact: Bool
     let open: () -> Void
 
+    @State private var taps = 0
     @Environment(\.look) private var look
     @Environment(\.onTint) private var onTint
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: isCompact ? 14 : 18, style: .continuous)
-        Button(action: open) {
+        Button {
+            taps += 1
+            open()
+        } label: {
             content
                 .padding(.leading, 10)
                 .padding(.trailing, 12)
@@ -188,17 +208,19 @@ struct LedgerIndexContinueCard: View {
                 .overlay { shape.strokeBorder(look.separator, lineWidth: 0.5) }
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .accessibilityLabel(L10n.Localizable.Shell.Continue.reading)
         .accessibilityValue(item.spokenProgress)
     }
 
     private var content: some View {
         HStack(spacing: 12) {
-            CoverImage(
+            ListCoverImage(
                 url: item.gallery.coverURL,
                 size: isCompact ? CGSize(width: 34, height: 49) : CGSize(width: 40, height: 57),
-                cornerRadius: 5
+                cornerRadius: 5,
+                look: look
             )
             VStack(alignment: .leading, spacing: 2) {
                 Text(isCompact ? L10n.Localizable.Shell.Continue.title : L10n.Localizable.Shell.Continue.reading)
@@ -207,7 +229,7 @@ struct LedgerIndexContinueCard: View {
                     .font(isCompact ? .subheadline.weight(.semibold) : .headline)
                     .lookTitleDesign()
                     .foregroundStyle(look.label)
-                Text(item.progressText)
+                Text(item.pageText)
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(look.secondaryLabel)

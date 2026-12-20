@@ -46,20 +46,28 @@ private struct GalleryDockModifier: ViewModifier {
     let model: GalleryDetailModel
     let signIn: () -> Void
 
+    @Environment(SettingsStore.self) private var settings
     @Environment(UserStore.self) private var userStore
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.chrome) private var chrome
 
+    private var hidesDock: Bool {
+        model.detail == nil && model.loadingState.failed?.isRetryable == false
+    }
+
     func body(content: Content) -> some View {
-        content.dock(dockContent) { perform($0) }
+        content.dock(hidesDock ? nil : dockContent) { perform($0) }
     }
 
     private var dockContent: DockContent {
-        let favorite = GalleryDockItems.favorite(model: model, folderName: userStore.favoriteFolderName)
+        let selectedFolder = model.favoriteReport?.folder ?? settings.lastFavoriteFolder
+        let favorite = GalleryDockItems.favorite(
+            model: model, selectedFolder: selectedFolder, folderName: userStore.favoriteFolderName
+        )
         switch style {
         case .shelf:
             let pill = GalleryDockItems.read(model: model, systemImage: "book.fill") { page, count in
-                L10n.Localizable.Gallery.Continue.page(page, count)
+                L10n.Localizable.Gallery.Continue.short(page, count)
             }
             let comments = DockItem(
                 title: L10n.Localizable.DetailView.Section.Title.comments, systemImage: "bubble.left", action: .comments
@@ -79,7 +87,7 @@ private struct GalleryDockModifier: ViewModifier {
             )
         case .ledger:
             let pill = GalleryDockItems.read(model: model) { page, count in
-                L10n.Localizable.Gallery.Continue.page(page, count)
+                L10n.Localizable.Gallery.Continue.short(page, count)
             }
             let comments = DockItem(
                 title: L10n.Localizable.CommentsView.Title.comments,
@@ -148,20 +156,29 @@ private struct GalleryDockModifier: ViewModifier {
 
 @MainActor
 enum GalleryDockItems {
-    static func favorite(model: GalleryDetailModel, folderName: (Int) -> String) -> DockItem {
+    static func favorite(
+        model: GalleryDetailModel, selectedFolder: Int, folderName: (Int) -> String
+    ) -> DockItem {
         let isFavorited = model.isFavorited
         return DockItem(
             title: isFavorited ? L10n.Localizable.List.Action.unfavorite : L10n.Localizable.List.Action.favorite,
             systemImage: isFavorited ? "heart.fill" : "heart",
             action: isFavorited ? .unfavorite : .favorite,
-            menu: model.isLoggedIn ? folderMenu(isFavorited: isFavorited, folderName: folderName) : nil,
+            menu: model.isLoggedIn
+                ? folderMenu(isFavorited: isFavorited, selectedFolder: selectedFolder, folderName: folderName)
+                : nil,
             isDimmed: !model.isLoggedIn
         )
     }
 
-    private static func folderMenu(isFavorited: Bool, folderName: (Int) -> String) -> DockMenu {
+    private static func folderMenu(
+        isFavorited: Bool, selectedFolder: Int, folderName: (Int) -> String
+    ) -> DockMenu {
         let folders = FavoriteReport.folders.map { folder in
-            DockMenuEntry(title: folderName(folder), action: .favoriteIn(folder: folder))
+            DockMenuEntry(
+                title: folderName(folder), action: .favoriteIn(folder: folder),
+                isSelected: folder == selectedFolder
+            )
         }
         var sections = [DockMenuSection(entries: folders)]
         if isFavorited {
@@ -226,34 +243,46 @@ private struct GalleryFavoriteHUD: ViewModifier {
     @Environment(UserStore.self) private var userStore
 
     func body(content: Content) -> some View {
-        content.onChange(of: model.favoriteReport) { _, report in
-            guard let report else { return }
-            let name = userStore.favoriteFolderName(report.folder)
-            hud = .symbol("heart.fill", title: L10n.Localizable.List.Favorited.hud(name))
-            FavoriteTip.record(report)
-        }
+        content
+            .onChange(of: model.favoriteReport) { _, report in
+                guard let report else { return }
+                let name = userStore.favoriteFolderName(report.folder)
+                hud = .symbol("heart.fill", title: L10n.Localizable.List.Favorited.hud(name))
+                FavoriteTip.record(report)
+            }
+            .onChange(of: model.unfavoriteCount) { _, count in
+                guard count > 0 else { return }
+                hud = .symbol("heart.slash", title: L10n.Localizable.List.Favorited.Removed.hud)
+            }
     }
 }
 
-/// Shared lazy gallery credit control: resolves search targets only when tapped or opened
-/// instead of running an eager `.task` on initial detail presentation.
+/// Shared lazy gallery credit control: derives menu items purely from parsed titles without reading
+/// `model.tagRows` during `body`, and resolves tag keywords lazily on tap.
 struct GalleryCredit<Label: View>: View {
     let model: GalleryDetailModel
     let title: ShownGalleryTitle
     let search: (String) -> Void
     @ViewBuilder let label: Label
 
+    private struct Entry: Identifiable {
+        let id: String
+        let name: String
+        let kind: GalleryCreditSearch.Kind
+        var systemImage: String { kind == .circle ? "person.2" : "paintbrush.pointed" }
+    }
+
     var body: some View {
-        let names = title.parsed.artists.count + (title.parsed.circle == nil ? 0 : 1)
+        let items = entries
         Group {
-            if names > 1 {
+            if items.count > 1 {
                 Menu {
-                    ForEach(searches) { target in
+                    ForEach(items) { item in
                         Button(
-                            L10n.Localizable.List.Action.searchArtist(target.name),
-                            systemImage: target.systemImage
+                            L10n.Localizable.List.Action.searchArtist(item.name),
+                            systemImage: item.systemImage
                         ) {
-                            search(target.keyword)
+                            search(model.creditSearchKeyword(for: item.name, kind: item.kind))
                         }
                     }
                 } label: {
@@ -263,7 +292,9 @@ struct GalleryCredit<Label: View>: View {
                 .menuOrder(.fixed)
             } else {
                 Button {
-                    if let target = searches.first { search(target.keyword) }
+                    if let item = items.first {
+                        search(model.creditSearchKeyword(for: item.name, kind: item.kind))
+                    }
                 } label: {
                     label
                 }
@@ -272,46 +303,110 @@ struct GalleryCredit<Label: View>: View {
         .buttonStyle(.plain)
     }
 
-    private var searches: [GalleryCreditSearch] {
-        var gallery = model.gallery
-        gallery.title = title.full
-        if !model.tagRows.isEmpty { gallery.tags = model.tagRows.map(\.tag) }
-        return GalleryCreditSearch.targets(for: GalleryEntry(gallery: gallery))
+    private var entries: [Entry] {
+        var result: [Entry] = []
+        if let circle = title.parsed.circle, !circle.isEmpty {
+            result.append(Entry(id: "c:\(circle)", name: circle, kind: .circle))
+        }
+        var seenArtists = Set<String>()
+        for artist in title.parsed.artists.prefix(3) where !artist.isEmpty {
+            if seenArtists.insert(artist.lowercased()).inserted {
+                result.append(Entry(id: "a:\(artist)", name: artist, kind: .artist))
+            }
+        }
+        return result
     }
 }
 
-private struct GalleryRatingPopover: View {
+struct GalleryRatingPopover: View {
     @Bindable var model: GalleryDetailModel
+    var usesSmallCapsHeader = false
+
     @Environment(\.look) private var look
+    @Environment(\.layoutDirection) private var layoutDirection
+    @State private var controlWidth: CGFloat = 0
+    @State private var dragRating: Int?
+    @GestureState private var isDragging = false
+
+    private static let readoutFormat = FloatingPointFormatStyle<Double>.number
+        .precision(.fractionLength(1))
+
+    private var shownRating: Int { dragRating ?? model.userRating }
 
     var body: some View {
-        RatingControl(rating: $model.userRating) { model.rate($0) }
-            .font(.title)
-            .foregroundStyle(look.rating)
-            .padding(.horizontal, Tokens.Spacing.xLarge)
-            .padding(.vertical, Tokens.Spacing.large)
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: model.ratingCommitCount)
-            .presentationCompactAdaptation(.popover)
+        VStack(spacing: Tokens.Spacing.small) {
+            readout
+            RatingControl(rating: $model.userRating) { model.rate($0) }
+                .font(.title)
+                .foregroundStyle(look.rating)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { controlWidth = $0 }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 0)
+                        .updating($isDragging) { _, state, _ in state = true }
+                        .onChanged { gesture in
+                            dragRating = abs(gesture.translation.height) > 60 ? nil : rating(at: gesture.location.x)
+                        }
+                        .onEnded { _ in dragRating = nil }
+                )
+                .onChange(of: isDragging) { if !isDragging { dragRating = nil } }
+        }
+        .padding(.horizontal, Tokens.Spacing.xLarge)
+        .padding(.vertical, Tokens.Spacing.large)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: model.ratingCommitCount)
+        .presentationCompactAdaptation(.popover)
+    }
+
+    @ViewBuilder
+    private var readout: some View {
+        if shownRating > 0 {
+            let value = (Double(shownRating) / 2).formatted(Self.readoutFormat)
+            Text("\(value) ★")
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(dragRating == nil ? look.label : look.rating)
+                .contentTransition(.numericText())
+        } else if usesSmallCapsHeader {
+            Text(Action.rate).ledgerSmallCaps()
+        } else {
+            Text(Action.rate)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(look.secondaryLabel)
+        }
+    }
+
+    private func rating(at x: CGFloat) -> Int {
+        guard controlWidth > 0 else { return model.userRating }
+        let effectiveX = layoutDirection == .rightToLeft ? controlWidth - x : x
+        let halfStars = Int((effectiveX / (controlWidth / 5) * 2).rounded(.down)) + 1
+        return min(max(halfStars, 1), 10)
     }
 }
 
 extension GalleryDetailModel {
+    private static let tileRatingFormat = FloatingPointFormatStyle<Double>.number
+        .precision(.fractionLength(0...1))
+
     var torrentsTitle: String {
         torrentCount > 0 ? Action.Torrents.count(torrentCount) : Action.torrents
     }
-}
 
-extension [GalleryTag] {
-    var sayTranslated: Bool {
-        contains { tag in
-            tag.namespace == .language && tag.contents.contains { $0.text == "translated" }
-        }
+    var formattedUserRating: String? {
+        guard userRating > 0 else { return nil }
+        return "\((Double(userRating) / 2).formatted(Self.tileRatingFormat)) ★"
     }
 }
 
 @MainActor
 extension AppError {
     var savedPageNotice: String {
-        self == .networkingFailed ? L10n.Localizable.Gallery.offline : headline ?? L10n.Localizable.Gallery.offline
+        self == .networkingFailed
+            ? L10n.Localizable.Gallery.offline
+            : L10n.Localizable.Gallery.SavedCopy.refreshFailed
+    }
+
+    var needsSignIn: Bool {
+        switch self {
+        case .loginRequired, .exhentaiAccessDenied, .challenged: true
+        default: false
+        }
     }
 }

@@ -113,11 +113,11 @@ private nonisolated struct LookPalette: Sendable {
     let background, surface, raised, label, secondaryLabel, tertiaryLabel: LookColor
     let separator, fill, fill2, fill3, defaultAccent, onAccent: LookColor
 
-    static let rating = LookColor(0xF0A000, 0xFFD60A)
+    static let rating = LookColor(0xC87D00, 0xFFD60A)
     private static let coolFill1 = LookColor(light: (0x787880, 0.20), dark: (0x787880, 0.32))
     private static let coolFill2 = LookColor(light: (0x787880, 0.13), dark: (0x787880, 0.22))
     private static let coolFill3 = LookColor(light: (0x787880, 0.075), dark: (0x787880, 0.13))
-    private static let coolSec = LookColor(light: (0x3C3C43, 0.68), dark: (0xEBEBF5, 0.66))
+    private static let coolSec = LookColor(light: (0x3C3C43, 0.73), dark: (0xEBEBF5, 0.66))
     private static let coolTert = LookColor(light: (0x3C3C43, 0.42), dark: (0xEBEBF5, 0.40))
     private static let coolSep = LookColor(light: (0x3C3C43, 0.17), dark: (0x787880, 0.38))
 
@@ -126,7 +126,7 @@ private nonisolated struct LookPalette: Sendable {
         raised: LookColor(0xFFFFFF, 0x2C2C2E), label: LookColor(0x000000, 0xFFFFFF),
         secondaryLabel: coolSec, tertiaryLabel: coolTert, separator: coolSep,
         fill: coolFill1, fill2: coolFill2, fill3: coolFill3,
-        defaultAccent: LookColor(0x5856D6, 0x807DFF), onAccent: LookColor(0xFFFFFF, 0xFFFFFF)
+        defaultAccent: LookColor(0x5856D6, 0x5E5CE6), onAccent: LookColor(0xFFFFFF, 0xFFFFFF)
     )
 
     static let wall = LookPalette(
@@ -286,24 +286,41 @@ private struct WindowLookWriter: UIViewRepresentable {
     }
 }
 
-extension EhModels.Category {
-    nonisolated var markColor: Color {
-        Color("Look/Category/\((self == .private ? .misc : self).rawValue)")
+nonisolated extension EhModels.Category {
+    private static let fallbackMarkColor = Color("Look/Category/\(Self.misc.rawValue)")
+    private static let markColors: [Self: Color] = Dictionary(
+        uniqueKeysWithValues: allCases.map { category in
+            let named: Self = category == .private ? .misc : category
+            return (category, Color("Look/Category/\(named.rawValue)"))
+        }
+    )
+
+    var markColor: Color {
+        Self.markColors[self] ?? Self.fallbackMarkColor
     }
 }
 
-extension TagNamespace {
-    nonisolated var markColor: Color {
-        let named: TagNamespace = switch self {
-        case .language, .reclass, .temp: .other
-        default: self
+nonisolated extension TagNamespace {
+    private static let fallbackMarkColor = Color("Look/Namespace/\(Self.other.rawValue)")
+    private static let markColors: [Self: Color] = Dictionary(
+        uniqueKeysWithValues: allCases.map { namespace in
+            let named: TagNamespace = switch namespace {
+            case .language, .reclass, .temp: .other
+            default: namespace
+            }
+            return (namespace, Color("Look/Namespace/\(named.rawValue)"))
         }
-        return Color("Look/Namespace/\(named.rawValue)")
+    )
+
+    var markColor: Color {
+        Self.markColors[self] ?? Self.fallbackMarkColor
     }
 }
 
 nonisolated enum FolderColor {
+    private static let colors: [Color] = (0...9).map { Color("Look/Folder/Folder \($0)") }
+
     static func color(forFolder index: Int) -> Color {
-        Color("Look/Folder/Folder \(min(max(index, 0), 9))")
+        colors[min(max(index, 0), 9)]
     }
 }

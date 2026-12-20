@@ -104,11 +104,15 @@ struct ReaderEngineTranslation {
 extension ReaderEngineViewController {
     func setTranslationDisplay(_ display: ReaderTranslationDisplay) {
         guard display != translation.display else { return }
+        let wasCompare: Bool = if case .compare = translation.display { true } else { false }
         translation.display = display
         let isDisplayed = display != .original
         if isDisplayed, !translation.asksForOverlays {
             translation.asksForOverlays = true
             content?.forEachPageView(configureTranslation(of:))
+        } else if wasCompare, case .compare = display {
+            let wipe = translationWipe
+            content?.forEachPageView { $0.updateTranslationWipeOnMove(wipe) }
         } else {
             let wipe = translationWipe
             content?.forEachPageView {

@@ -29,10 +29,17 @@ struct ReadingSettingsScreen: View {
             }
             .settingsRow()
             Section {
-                Picker(Strings.Title.separatorHeight, selection: $settings.contentDividerHeight) {
-                    ForEach([0, 5, 10, 15, 20], id: \.self) { Text(verbatim: "\($0)pt").tag(Double($0)) }
+                if settings.readingDirection == .vertical {
+                    Picker(Strings.Title.separatorHeight, selection: $settings.contentDividerHeight) {
+                        ForEach([0, 5, 10, 15, 20], id: \.self) { points in
+                            if points == 0 {
+                                Text(L10n.Localizable.Common.none).tag(Double(points))
+                            } else {
+                                Text(verbatim: "\(points)pt").tag(Double(points))
+                            }
+                        }
+                    }
                 }
-                .disabled(settings.readingDirection != .vertical)
                 LabeledSlider(
                     title: Strings.Title.maximumScaleFactor, value: $settings.maximumScaleFactor, range: 1.5...10
                 )
@@ -43,6 +50,7 @@ struct ReadingSettingsScreen: View {
             .settingsRow()
         }
         .pickerStyle(.menu)
+        .animation(.default, value: settings.readingDirection)
         .settingsFormStyle()
         .navigationTitle(Strings.Title.reading)
     }

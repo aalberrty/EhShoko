@@ -19,6 +19,7 @@ struct ReaderScreen: View {
             ReaderEngineFrame(viewport: session.viewport) {
                 ReaderEngineHost(model: model, bridge: session.bridge)
             }
+            .gesture(ReaderWipeDividerGesture(viewport: session.viewport))
             ReaderTranslationWipe(model: model, viewport: session.viewport)
                 .accessibilityElement(children: .contain)
                 .accessibilitySortPriority(-1)
@@ -83,9 +84,25 @@ private struct ReaderEngineHost: View {
     let bridge: ReaderEngineBridge
 
     @Environment(SettingsStore.self) private var settings
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        if model.isReady {
+        if !model.isReady {
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if model.pageCount == 0 {
+            ErrorStateView(
+                title: L10n.Localizable.ErrorView.Headline.notFound,
+                message: L10n.Localizable.ErrorView.Title.galleryUnavailable,
+                systemImage: "book.closed",
+                actionTitle: L10n.Localizable.ErrorView.Button.retry,
+                secondaryAction: .init(title: L10n.Localizable.Common.close) { dismiss() },
+                retry: { model.reloadAllImages() }
+            )
+            .onAppear {
+                if !model.showsPanel { model.showsPanel = true }
+            }
+        } else {
             ReaderEngineView(
                 configuration: configuration, initialPage: model.initialPage,
                 proxy: bridge.proxy, dataSource: bridge, delegate: bridge

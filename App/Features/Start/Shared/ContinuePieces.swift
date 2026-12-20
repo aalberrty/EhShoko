@@ -2,6 +2,11 @@ import EhFeatures
 import SwiftUI
 
 extension ContinueItem {
+    /// "Page 87 of 212".
+    var pageText: String {
+        L10n.Localizable.Reader.Page.of(page, pageCount)
+    }
+
     /// "Page 87 of 212 · 41%".
     var progressText: String {
         L10n.Localizable.Shell.Continue.progress(page, pageCount, Int((fraction * 100).rounded()))

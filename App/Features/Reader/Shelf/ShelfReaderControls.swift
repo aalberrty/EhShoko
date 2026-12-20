@@ -71,7 +71,7 @@ private struct ShelfReaderTopBar: View {
         HStack(spacing: ShelfReaderMetrics.topSpacing) {
             ReaderCloseControl()
             ShelfReaderTitleCapsule(model: model, spreads: spreads, isShown: isShown)
-            ShelfReaderActionGroup(model: model, offersDualPage: spreads.offersDualPage)
+            ShelfReaderActionGroup(model: model, offersDualPage: spreads.offersDualPage, isShown: isShown)
         }
     }
 }
@@ -122,21 +122,37 @@ private struct ShelfReaderTitleCapsule: View {
 }
 
 private struct ShelfReaderActionGroup: View {
+    private struct Snapshot {
+        var hasImage = false
+        var isAtEnd = false
+    }
+
     let model: ReaderModel
     let offersDualPage: Bool
+    let isShown: Bool
 
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
+    @State private var frozen = ReaderFrozenBox(Snapshot())
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button {
-                model.perform(.share, page: model.currentPage)
-            } label: {
+        let shown: Snapshot
+        if isShown {
+            let fresh = Snapshot(hasImage: model.currentPageHasImage, isAtEnd: model.isAtEnd)
+            frozen.value = fresh
+            shown = fresh
+        } else {
+            shown = frozen.value
+        }
+        let canShare = shown.isAtEnd ? model.gallery.galleryURL != nil : shown.hasImage
+        return HStack(spacing: 0) {
+            Button(action: share) {
                 Image(systemName: "square.and.arrow.up")
+                    .foregroundStyle(canShare ? look.label : look.tertiaryLabel)
                     .frame(width: ReaderMetrics.closeSize, height: ReaderMetrics.closeSize)
                     .contentShape(.rect)
             }
+            .disabled(!canShare)
             .accessibilityLabel(L10n.Localizable.ReadingView.ContextMenu.Button.share)
             .accessibilityShowsLargeContentViewer {
                 Label(L10n.Localizable.ReadingView.ContextMenu.Button.share, systemImage: "square.and.arrow.up")
@@ -156,6 +172,16 @@ private struct ShelfReaderActionGroup: View {
         .font(.body.weight(.medium))
         .foregroundStyle(look.label)
         .glassSurface(in: .capsule, isInteractive: true)
+    }
+
+    private func share() {
+        if model.isAtEnd {
+            if let url = model.gallery.galleryURL {
+                model.destination = .share(url)
+            }
+        } else {
+            model.perform(.share, page: model.currentPage)
+        }
     }
 }
 
@@ -215,15 +241,16 @@ private struct ShelfReaderButtonRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ReaderAutoPlayMenu(model: model, select: model.setAutoPlay) { isOn in
-                ShelfPanelButtonLabel(title: L10n.Localizable.Reader.autoplay, symbol: "timer", isOn: isOn)
+            ReaderAutoPlayMenu(model: model, isShown: isShown, select: model.setAutoPlay) { policy in
+                let title = policy.seconds.map { "\($0)s" } ?? L10n.Localizable.Reader.autoplay
+                ShelfPanelButtonLabel(title: title, symbol: "timer", isOn: policy != .off)
             }
             ShelfDirectionButton()
             ShelfTranslateSlot(model: model, isShown: isShown)
             Button {
                 model.showSettings()
             } label: {
-                ShelfPanelButtonLabel(title: L10n.Localizable.Reader.settings, symbol: "textformat.size")
+                ShelfPanelButtonLabel(title: L10n.Localizable.Reader.settings, symbol: "slider.horizontal.3")
             }
         }
         .buttonStyle(.plain)

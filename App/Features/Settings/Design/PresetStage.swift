@@ -12,9 +12,12 @@ struct PresetStage: View {
 
     @Binding private var selection: DesignStyle?
     private let isCovered: Bool
+    private let syncsSelection: Bool
 
     @State private var playback: StagePlayback
     @State private var pinned: DesignStyle?
+    @State private var announcedStyle: DesignStyle
+    @State private var lastSyncedSelection: DesignStyle?
     @State private var isStopped: Bool
     @State private var isOnScreen = true
     @State private var isShown = false
@@ -30,12 +33,18 @@ struct PresetStage: View {
     @Environment(\.lookTint) private var tint
     @Environment(SettingsStore.self) private var settings
 
-    init(selection: Binding<DesignStyle?>, staysOnInitialSelection: Bool = false, isCovered: Bool = false) {
+    init(
+        selection: Binding<DesignStyle?>, staysOnInitialSelection: Bool = false,
+        isCovered: Bool = false, syncsSelection: Bool = false
+    ) {
         _selection = selection
         self.isCovered = isCovered
+        self.syncsSelection = syncsSelection
         let initial = staysOnInitialSelection ? selection.wrappedValue : nil
+        let first = initial ?? .shelf
         _pinned = State(initialValue: initial)
-        _playback = State(initialValue: StagePlayback(first: initial ?? .shelf, takesTurns: initial == nil))
+        _announcedStyle = State(initialValue: first)
+        _playback = State(initialValue: StagePlayback(first: first, takesTurns: initial == nil))
         // Start paused in Low Power Mode so the stage doesn't spin a 30 fps canvas unprompted.
         _isStopped = State(initialValue: ProcessInfo.processInfo.isLowPowerModeEnabled)
     }
@@ -49,39 +58,16 @@ struct PresetStage: View {
 
     var body: some View {
         let palettes = StagePalettes(accent: settings.accentColor, colorScheme: colorScheme, contrast: contrast)
-        TimelineView(StageBeatSchedule(anchor: playback.isRunning ? playback.anchor : nil)) { timeline in
-            let currentBeat = beat(at: timeline.date)
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottomTrailing) {
-                    stage(currentBeat, palettes: palettes).frame(maxWidth: .infinity)
-                    if !isStill {
-                        pauseButton.padding([.trailing, .bottom], 6)
-                    }
+        VStack(spacing: 0) {
+            ZStack(alignment: .bottomTrailing) {
+                stage(palettes: palettes).frame(maxWidth: .infinity)
+                if !isStill {
+                    pauseButton.padding([.trailing, .bottom], 6)
                 }
-                .frame(width: Self.rowWidth)
-                VStack(spacing: 3) {
-                    Text(currentBeat.style.localizedName).font(.headline).foregroundStyle(look.label)
-                    Text(currentBeat.caption).font(.footnote).foregroundStyle(look.secondaryLabel)
-                }
-                .multilineTextAlignment(.center)
-                .accessibilityHidden(true)
-                .padding(.top, 8)
-                HStack(spacing: 0) {
-                    ForEach(playback.storyboard(currentBeat.style).playedBeats, id: \.self) { beatIndex in
-                        Capsule()
-                            .fill(beatIndex == currentBeat.beat ? tint : look.fill)
-                            .frame(width: 16, height: 4)
-                            .frame(width: 21, height: 20)
-                            .contentShape(.rect)
-                            .onTapGesture { turn(by: beatIndex - currentBeat.beat) }
-                            .allowsHitTesting(isStill)
-                    }
-                }
-                .accessibilityHidden(true)
-                .padding(.top, 2)
-                StageTiles(selection: selection, playing: currentBeat.style, choose: choose)
-                    .equatable()
-                    .padding(.top, 4)
+            }
+            .frame(width: Self.rowWidth)
+            TimelineView(StageBeatSchedule(anchor: playback.isRunning ? playback.anchor : nil)) { timeline in
+                beatChrome(for: beat(at: timeline.date))
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: choices)
@@ -99,13 +85,48 @@ struct PresetStage: View {
         .task { await watchLowPowerMode() }
     }
 
+    private func beatChrome(for currentBeat: StageBeat) -> some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 3) {
+                Text(currentBeat.style.localizedName).font(.headline).foregroundStyle(look.label)
+                Text(currentBeat.caption).font(.footnote).foregroundStyle(look.secondaryLabel)
+            }
+            .multilineTextAlignment(.center)
+            .accessibilityHidden(true)
+            .padding(.top, 8)
+            HStack(spacing: 0) {
+                ForEach(playback.storyboard(currentBeat.style).playedBeats, id: \.self) { beatIndex in
+                    Capsule()
+                        .fill(beatIndex == currentBeat.beat ? tint : look.fill)
+                        .frame(width: 16, height: 4)
+                        .frame(width: 21, height: 20)
+                        .contentShape(.rect)
+                        .onTapGesture { turn(by: beatIndex - currentBeat.beat) }
+                        .allowsHitTesting(isStill)
+                }
+            }
+            .accessibilityHidden(true)
+            .padding(.top, 2)
+            StageTiles(selection: selection, playing: currentBeat.style, choose: choose)
+                .equatable()
+                .padding(.top, 4)
+        }
+        .onChange(of: currentBeat.style) { _, newStyle in
+            announcedStyle = newStyle
+            if syncsSelection, pinned == nil, selection != newStyle {
+                lastSyncedSelection = newStyle
+                selection = newStyle
+            }
+        }
+    }
+
     private func beat(at date: Date) -> StageBeat {
         if isStill { return StagePager.beat(at: page, of: playback) }
         let (style, index) = playback.beat(at: playback.time(at: date))
         return StageBeat(style: style, beat: index)
     }
 
-    private func stage(_ currentBeat: StageBeat, palettes: StagePalettes) -> some View {
+    private func stage(palettes: StagePalettes) -> some View {
         ZStack {
             if isStill {
                 StageStill(position: page, playback: playback, palettes: palettes)
@@ -127,8 +148,8 @@ struct PresetStage: View {
         )
         .onScrollVisibilityChange(threshold: 0.5) { isOnScreen = $0 }
         .accessibilityElement()
-        .accessibilityLabel(Text(currentBeat.style.localizedName))
-        .accessibilityValue(Text(currentBeat.style.stageSummary(tabBarTucks: playback.tabBarTucks)))
+        .accessibilityLabel(Text(announcedStyle.localizedName))
+        .accessibilityValue(Text(announcedStyle.stageSummary(tabBarTucks: playback.tabBarTucks)))
         .accessibilityAddTraits(.isImage)
         .accessibilityAdjustableAction(adjust)
     }
@@ -149,6 +170,7 @@ struct PresetStage: View {
     }
 
     private func togglePause() {
+        choices += 1
         if isStopped { playback.touch(at: .now) }
         isStopped.toggle()
     }
@@ -160,23 +182,31 @@ struct PresetStage: View {
     }
 
     private func turn(by pages: Int) {
+        guard pages != 0 else { return }
+        choices += 1
         withAnimation(.easeInOut(duration: 0.3)) { page += Double(pages) }
     }
 
     private func pin(_ style: DesignStyle) {
         pinned = style
+        announcedStyle = style
         playback.show(style, takesTurns: false, at: .now)
         page = 0
         isStopped = false
     }
 
     private func selectionChanged(to value: DesignStyle?) {
+        if let value, value == lastSyncedSelection {
+            lastSyncedSelection = nil
+            return
+        }
         guard value != pinned else { return }
         if let value {
             pin(value)
         } else {
             pinned = nil
             let showing = StagePager.beat(at: page, of: playback)
+            announcedStyle = showing.style
             playback.takeTurns(at: .now)
             page = Double(StagePager.page(of: showing, in: playback))
         }

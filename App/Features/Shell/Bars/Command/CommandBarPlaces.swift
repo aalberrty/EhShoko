@@ -46,13 +46,15 @@ nonisolated struct CommandBarPlaces: Equatable, Sendable {
         hasLeadingColumn && entry == .list(.frontpage) && place == .start ? .start : entry
     }
 
-    func field(top: Route?, place: Place, isSignedIn: Bool = true) -> CommandBarField {
-        let resolved = rawField(top: top, place: place)
+    func field(
+        top: Route?, place: Place, isSignedIn: Bool = true, hasTrailingControl: Bool = true
+    ) -> CommandBarField {
+        let resolved = rawField(top: top, place: place, hasTrailingControl: hasTrailingControl)
         guard !isSignedIn, resolved.scope != .everywhere else { return resolved }
         return CommandBarField(scope: .everywhere, prompt: .everywhere, keyword: resolved.keyword)
     }
 
-    private func rawField(top: Route?, place: Place) -> CommandBarField {
+    private func rawField(top: Route?, place: Place, hasTrailingControl: Bool) -> CommandBarField {
         switch top {
         case .typedSearch(let keyword), .search(let keyword):
             return CommandBarField(scope: .everywhere, prompt: .everywhere, keyword: keyword)
@@ -68,7 +70,7 @@ nonisolated struct CommandBarPlaces: Equatable, Sendable {
             switch place {
             case .list(.watched): return CommandBarField(scope: .watched, prompt: .watched)
             case .list(.favorites): return CommandBarField(scope: .favorites, prompt: .favorites)
-            case .start where start == .ledger && !hasLeadingColumn:
+            case .start where start == .ledger && !hasLeadingColumn && !hasTrailingControl:
                 return CommandBarField(scope: .everywhere, prompt: .link)
             case .start, .list: return CommandBarField(scope: .everywhere, prompt: .everywhere)
             }

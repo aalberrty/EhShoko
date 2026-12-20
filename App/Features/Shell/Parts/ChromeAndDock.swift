@@ -117,7 +117,7 @@ nonisolated enum DockAction: Hashable, Sendable {
 
 // MARK: - Gallery Opener, Zoom Origin & Side-Pane Placement
 
-nonisolated struct GalleryOpener {
+nonisolated struct GalleryOpener: Equatable {
     fileprivate let router: StackRouter?
     fileprivate let usesSidePane: Bool
 
@@ -133,6 +133,10 @@ nonisolated struct GalleryOpener {
     @MainActor
     func callAsFunction(_ gallery: Gallery, intent: DetailIntent? = nil, from origin: GalleryOrigin = .list) {
         router?.open(gallery, intent: intent, origin: origin, inSidePane: usesSidePane)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.router === rhs.router && lhs.usesSidePane == rhs.usesSidePane
     }
 }
 

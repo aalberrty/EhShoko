@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 struct GeneralSettingsScreen: View {
     @State private var model = GeneralSettingsModel()
     @State private var isConfirmingClearCache = false
+    @State private var hud: HUDConfiguration?
+    @State private var feedbackCount = 0
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
 
@@ -17,7 +19,15 @@ struct GeneralSettingsScreen: View {
         Form {
             Section {
                 Button { Task { await model.openSystemSettings() } } label: {
-                    LabeledContent { Text(Self.languageName).foregroundStyle(.tint) } label: {
+                    LabeledContent {
+                        HStack(spacing: Tokens.Spacing.xSmall) {
+                            Text(Self.languageName).foregroundStyle(.tint)
+                            Image(systemName: "arrow.up.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(look.tertiaryLabel)
+                                .accessibilityHidden(true)
+                        }
+                    } label: {
                         Text(Strings.Title.language).foregroundStyle(look.label)
                     }
                 }
@@ -26,13 +36,16 @@ struct GeneralSettingsScreen: View {
                 }
             }
             .settingsRow()
-            TagTranslationSection()
+            TagTranslationSection {
+                hud = .saved
+                feedbackCount += 1
+            }
             Section {
                 Toggle(Strings.Title.redirectsLinksToTheSelectedHost, isOn: $settings.redirectsLinksToSelectedHost)
                 Toggle(Strings.Title.detectsLinksFromClipboard, isOn: $settings.detectsLinksFromClipboard)
             } header: { Text(Strings.Section.Title.navigation).settingsSectionHeader() }
             .settingsRow()
-            securitySection
+            SecuritySection(isPasscodeSet: model.isPasscodeSet)
             Section {
                 clearCacheRow
             } header: { Text(Strings.Section.Title.caches).settingsSectionHeader() }
@@ -40,52 +53,34 @@ struct GeneralSettingsScreen: View {
         }
         .settingsFormStyle()
         .navigationTitle(Strings.Title.general)
+        .hud($hud)
+        .sensoryFeedback(.success, trigger: feedbackCount)
         .task { await model.onAppear() }
     }
 
-    @ViewBuilder
-    private var securitySection: some View {
-        @Bindable var settings = settings
-        Section {
-            Picker(selection: $settings.autoLockPolicy) {
-                ForEach(AutoLockPolicy.allCases, id: \.self) { Text($0.localizedName).tag($0) }
-            } label: {
-                HStack {
-                    Text(Strings.Title.autoLock)
-                    if !model.isPasscodeSet && settings.autoLockPolicy != .never {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                    }
-                }
-            }
-            .pickerStyle(.menu)
-            VStack(alignment: .leading) {
-                Text(Strings.Title.backgroundBlurRadius)
-                Slider(value: $settings.backgroundBlurRadius, in: 0...100, step: 10) {
-                    Text(Strings.Title.backgroundBlurRadius)
-                } minimumValueLabel: { Image(systemName: "eye") } maximumValueLabel: { Image(systemName: "eye.slash") }
-                .accessibilityValue(Text(settings.backgroundBlurRadius, format: .number))
-            }
-        } header: { Text(Strings.Section.Title.security).settingsSectionHeader() }
-        .settingsRow()
-    }
-
     private var clearCacheRow: some View {
-        Button { isConfirmingClearCache = true } label: {
+        let isEmpty = model.imageCacheSize == 0
+        return Button { isConfirmingClearCache = true } label: {
             LabeledContent {
                 if model.isClearingImageCache {
                     ProgressView()
                 } else if let size = model.imageCacheSize {
-                    Text(Int64(size), format: .byteCount(style: .file)).foregroundStyle(.tint)
+                    Text(Int64(size), format: .byteCount(style: .file))
+                        .foregroundStyle(isEmpty ? AnyShapeStyle(look.secondaryLabel) : AnyShapeStyle(.tint))
                 }
             } label: { Text(Strings.Button.clearImageCaches).foregroundStyle(look.label) }
         }
-        .disabled(model.isClearingImageCache)
+        .disabled(model.isClearingImageCache || isEmpty)
         .confirmationDialog(
-            L10n.Localizable.ConfirmationDialog.Title.clear,
+            Strings.Confirmation.clearCache,
             isPresented: $isConfirmingClearCache, titleVisibility: .visible
         ) {
             Button(L10n.Localizable.ConfirmationDialog.Button.clear, role: .destructive) {
-                Task { await model.clearImageCache() }
+                Task {
+                    await model.clearImageCache()
+                    hud = .saved
+                    feedbackCount += 1
+                }
             }
         }
     }
@@ -98,10 +93,52 @@ struct GeneralSettingsScreen: View {
     }
 }
 
+private struct SecuritySection: View {
+    let isPasscodeSet: Bool
+    @Environment(SettingsStore.self) private var settings
+
+    private typealias Strings = L10n.Localizable.GeneralSettingView
+
+    var body: some View {
+        @Bindable var settings = settings
+        let blurLabel = settings.backgroundBlurRadius == 0
+            ? L10n.Localizable.Enum.AutoPlayPolicy.Value.off
+            : "\(Int(settings.backgroundBlurRadius))%"
+        Section {
+            Picker(Strings.Title.autoLock, selection: $settings.autoLockPolicy) {
+                ForEach(AutoLockPolicy.allCases, id: \.self) { Text($0.localizedName).tag($0) }
+            }
+            .pickerStyle(.menu)
+            VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
+                LabeledContent(Strings.Title.backgroundBlurRadius) {
+                    Text(verbatim: blurLabel).monospacedDigit().foregroundStyle(.tint)
+                }
+                Slider(value: $settings.backgroundBlurRadius, in: 0...100, step: 10) {
+                    Text(Strings.Title.backgroundBlurRadius)
+                } minimumValueLabel: { Image(systemName: "eye") } maximumValueLabel: { Image(systemName: "eye.slash") }
+                .accessibilityValue(Text(verbatim: blurLabel))
+            }
+        } header: {
+            Text(Strings.Section.Title.security).settingsSectionHeader()
+        } footer: {
+            if !isPasscodeSet && settings.autoLockPolicy != .never {
+                Text(Strings.Footer.autoLockPasscode).settingsFootnote()
+            } else if settings.autoLockPolicy != .never {
+                Text(Strings.Footer.autoLockBlur).settingsFootnote()
+            }
+        }
+        .settingsRow()
+    }
+}
+
 struct TagTranslationSection: View {
+    var onSaved: () -> Void = {}
+
     @State private var model = TagTranslationSettingsModel()
     @State private var isImporting = false
     @State private var isConfirmingRemoval = false
+    @State private var importFailed = false
+    @State private var lastActionWasImport = false
     @Environment(SettingsStore.self) private var settings
 
     private typealias Strings = L10n.Localizable.GeneralSettingView
@@ -111,16 +148,16 @@ struct TagTranslationSection: View {
         Section {
             Toggle(isOn: Binding(
                 get: { settings.enablesTagsExtension },
-                set: { isOn in Task { await model.setEnablesTagsExtension(isOn) } }
+                set: { isOn in
+                    importFailed = false
+                    lastActionWasImport = false
+                    Task { await model.setEnablesTagsExtension(isOn) }
+                }
             )) {
                 HStack {
                     Text(Strings.Title.enablesTagsExtension)
                     Spacer()
-                    if model.isLoading {
-                        ProgressView()
-                    } else if model.showsEmptyWarning {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-                    }
+                    if model.isLoading { ProgressView() }
                 }
             }
             if model.showsTranslationOptions {
@@ -136,24 +173,57 @@ struct TagTranslationSection: View {
                         isPresented: $isConfirmingRemoval, titleVisibility: .visible
                     ) {
                         Button(L10n.Localizable.ConfirmationDialog.Button.remove, role: .destructive) {
-                            Task { await model.removeCustomTranslations() }
+                            importFailed = false
+                            lastActionWasImport = false
+                            Task {
+                                await model.removeCustomTranslations()
+                                if model.failure == nil { onSaved() }
+                            }
                         }
                     }
             }
-        } header: { Text(Strings.Section.Title.tags).settingsSectionHeader() } footer: {
-            if let failure = model.failure {
-                Label { Text(failure.alertText) } icon: { Image(systemName: failure.symbol).accessibilityHidden(true) }
-                    .settingsFootnote()
-            }
+        } header: {
+            Text(Strings.Section.Title.tags).settingsSectionHeader()
+        } footer: {
+            footerContent
         }
         .settingsRow()
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
-            if case .success(let url) = result { Task { await model.importCustomTranslations(from: url) } }
+            switch result {
+            case .success(let url):
+                importFailed = false
+                lastActionWasImport = true
+                Task {
+                    await model.importCustomTranslations(from: url)
+                    if model.failure == nil { onSaved() }
+                }
+            case .failure:
+                importFailed = true
+            }
         }
         .task { await model.onAppear() }
         .animation(.default, value: model.showsTranslationOptions)
         .animation(.default, value: model.hasCustomTranslations)
         .animation(.default, value: model.isLoading)
+    }
+
+    @ViewBuilder
+    private var footerContent: some View {
+        let isInvalidFile = importFailed
+            || (model.failure == .parseFailed && (model.fileReadFailed || lastActionWasImport))
+        if isInvalidFile {
+            Label {
+                Text(Strings.Error.invalidTagsFile)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+            }
+            .settingsFootnote()
+        } else if let failure = model.failure {
+            Label { Text(failure.alertText) } icon: { Image(systemName: failure.symbol).accessibilityHidden(true) }
+                .settingsFootnote()
+        } else if model.showsEmptyWarning {
+            Text(Strings.Footer.tagsUnavailable).settingsFootnote()
+        }
     }
 }
 

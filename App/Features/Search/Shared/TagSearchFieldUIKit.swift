@@ -12,6 +12,7 @@ final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
     weak var controller: TagSearchFieldController?
     private var lastReported: TagSearchFieldEdit?
     private(set) var appliedRevision: Int?
+    private let warningFeedback = UINotificationFeedbackGenerator()
 
     /// Cached value inputs so `updateUIView` never compares freshly constructed dynamic `UIColor`
     /// instances (whose `!=` is always true and would trigger UIKit token relayout on every update).
@@ -169,6 +170,7 @@ final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
         let offset = field.offset(from: field.textualRange.start, to: range.start)
         if field.tokens.contains(where: { $0.searchToken == token }) {
             field.replace(range, withText: "")
+            warningFeedback.notificationOccurred(.warning)
         } else {
             field.replaceTextualPortion(of: range, with: token.makeFieldToken(), at: field.tokens.count)
         }

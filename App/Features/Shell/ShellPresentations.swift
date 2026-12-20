@@ -6,13 +6,45 @@ import SwiftUI
 
 /// Global modal presentations above the bar switch: Settings, deep-link gallery sheet, daily
 /// greeting, Continue reader, post-install offer, and link HUD.
-/// Whichever of Settings and the gallery sheet opened second stays stacked above (`ShellSheetOrder`).
+/// Static environment openers and background tasks live here so modal state updates never invalidate them.
 struct ShellPresentations: ViewModifier {
     let model: AppModel
     let bar: BarStyle
 
-    @State private var lastRead: Gallery?
     @State private var continueOrigin = ContinueReaderOrigin()
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(ShellModalPresentations(model: model, bar: bar, continueOrigin: continueOrigin))
+            .background { ShellBackgroundTasks(model: model) }
+            // Attached outside sheets so screens inside sheets inherit both openers too.
+            .environment(\.openContinueReader, ContinueReaderOpener(router: model.router, origin: continueOrigin))
+            .environment(\.openURL, OpenURLAction { [links = model.links] url in
+                guard url.scheme == EhURL.appScheme else { return .systemAction }
+                links.open(url)
+                return .handled
+            })
+    }
+}
+
+/// Zero-content background runner isolating activation and deep-link tasks from presentation bodies.
+private struct ShellBackgroundTasks: View {
+    let model: AppModel
+
+    var body: some View {
+        Color.clear
+            .task(id: model.links.request) { await model.links.handleRequest() }
+            .task(id: model.activationRequest) { await model.performActivationWork() }
+    }
+}
+
+/// Whichever of Settings and the gallery sheet opened second stays stacked above (`ShellSheetOrder`).
+private struct ShellModalPresentations: ViewModifier {
+    let model: AppModel
+    let bar: BarStyle
+    let continueOrigin: ContinueReaderOrigin
+
+    @State private var lastRead: Gallery?
     @State private var sheetOrder = ShellSheetOrder()
 
     func body(content: Content) -> some View {
@@ -38,17 +70,8 @@ struct ShellPresentations: ViewModifier {
                 if let request { lastRead = request.gallery }
             }
             .modifier(ExperienceOfferSlot(offer: model.experienceOffer, router: router))
-            .hud(linkHUD) { model.links.progress = nil }
+            .modifier(ShellLinkHUD(links: model.links))
             .sensoryFeedback(.impact(weight: .light), trigger: router.presentedGallery?.gid) { _, new in new != nil }
-            .task(id: model.links.request) { await model.links.handleRequest() }
-            .task(id: model.activationRequest) { await model.performActivationWork() }
-            // Attached outside sheets so screens inside sheets inherit both openers too.
-            .environment(\.openContinueReader, ContinueReaderOpener(router: router, origin: continueOrigin))
-            .environment(\.openURL, OpenURLAction { [links = model.links] url in
-                guard url.scheme == EhURL.appScheme else { return .systemAction }
-                links.open(url)
-                return .handled
-            })
     }
 
     private func continueSource(_ request: ReadingRequest) -> ReaderSourceID {
@@ -83,11 +106,19 @@ struct ShellPresentations: ViewModifier {
     private var reading: Binding<ReadingRequest?> {
         Binding(get: { model.router.reading }, set: { model.router.reading = $0 })
     }
+}
 
-    private var linkHUD: HUDConfiguration? {
-        switch model.links.progress {
+private struct ShellLinkHUD: ViewModifier {
+    let links: DeepLinkModel
+
+    func body(content: Content) -> some View {
+        content.hud(configuration) { links.progress = nil }
+    }
+
+    private var configuration: HUDConfiguration? {
+        switch links.progress {
         case .loading: .loading
-        case .failed: .error
+        case .failed: .error(caption: L10n.Localizable.Hud.Error.openLink)
         case nil: nil
         }
     }
@@ -305,6 +336,7 @@ struct NewDawnSheet: View {
     let greeting: Greeting
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.look) private var look
     @State private var width: CGFloat = 0
 
@@ -327,6 +359,20 @@ struct NewDawnSheet: View {
                 .padding(.bottom, Tokens.Spacing.xLarge)
             }
             .scrollBounceBehavior(.basedOnSize)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                dismiss()
+            } label: {
+                Text(L10n.Localizable.EhSettingView.ToolbarItem.Button.done)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .glassProminentButtonStyle()
+            .controlSize(.large)
+            .buttonBorderShape(.capsule)
+            .padding(.horizontal, Tokens.Spacing.xLarge)
+            .padding(.vertical, Tokens.Spacing.medium)
         }
         .ignoresSafeArea(edges: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

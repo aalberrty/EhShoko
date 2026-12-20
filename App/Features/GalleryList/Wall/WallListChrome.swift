@@ -16,12 +16,13 @@ struct WallListChrome: ViewModifier {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ListMoreMenu(controls: input.controls.menu, perform: input.perform) {
-                        Picker(selection: Binding(get: { density }, set: { setDensity($0) })) {
+                        Picker(
+                            L10n.Localizable.EhSettingView.Section.Title.coverScaling,
+                            selection: Binding(get: { density }, set: { setDensity($0) })
+                        ) {
                             ForEach(WallDensity.allCases, id: \.self) { item in
                                 Label(item.title, systemImage: item.systemImage).tag(item)
                             }
-                        } label: {
-                            EmptyView()
                         }
                         .pickerStyle(.inline)
                     }
@@ -71,29 +72,32 @@ struct WallListTop: View {
         let isOffline = feed.phase == .content && feed.staleError?.isNetworkError == true
         VStack(alignment: .leading, spacing: 0) {
             if menu.period != nil || menu.page != nil || primary != nil {
-                HStack(spacing: 8) {
-                    if let period = menu.period { pickerMenu(period) { input.perform(.period($0)) } }
-                    if let page = menu.page { pageMenu(page) }
-                    switch primary {
-                    case .filter(let summary):
-                        let icon = "line.3.horizontal.decrease" + (summary.isDefault ? "" : ".circle.fill")
-                        Button { input.perform(.filters) } label: {
-                            pill {
-                                Image(systemName: icon)
-                                Text(summary.shortText)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        if let period = menu.period { pickerMenu(period) { input.perform(.period($0)) } }
+                        if let page = menu.page { pageMenu(page) }
+                        switch primary {
+                        case .filter(let summary):
+                            let icon = "line.3.horizontal.decrease" + (summary.isDefault ? "" : ".circle.fill")
+                            Button { input.perform(.filters) } label: {
+                                pill {
+                                    Image(systemName: icon)
+                                    Text(summary.shortText)
+                                }
                             }
+                            .buttonStyle(.cardPress)
+                            .accessibilityLabel(L10n.Localizable.FiltersView.Title.filters)
+                            .accessibilityValue(summary.isDefault ? "" : summary.shortText)
+                        case .sort(let picker):
+                            pickerMenu(picker) { input.perform(.sort($0)) }
+                        case nil:
+                            EmptyView()
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(L10n.Localizable.FiltersView.Title.filters)
-                        .accessibilityValue(summary.shortText)
-                    case .sort(let picker):
-                        pickerMenu(picker) { input.perform(.sort($0)) }
-                    case nil:
-                        EmptyView()
                     }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
                 }
-                .padding(.horizontal, 6)
-                .padding(.bottom, 10)
+                .padding(.bottom, 8)
             }
             if isOffline {
                 ListOfflineBanner(form: .card) { feed.retry() }.padding(.bottom, 10)
@@ -121,7 +125,7 @@ struct WallListTop: View {
                 Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(look.secondaryLabel)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
         .accessibilityLabel(picker.title)
     }
 
@@ -132,7 +136,7 @@ struct WallListTop: View {
                 Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(look.secondaryLabel)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
         .accessibilityLabel(L10n.Localizable.List.Page.menu(page.title, page.current, page.maximum))
     }
 }

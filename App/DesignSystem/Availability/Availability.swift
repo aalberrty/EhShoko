@@ -223,7 +223,11 @@ private struct IOS26LeadingLargeTitle: ViewModifier {
             .toolbar {
                 if sharesRow {
                     ToolbarItem(placement: .title) {
-                        Text(title).font(.largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                        Text(title)
+                            .font(.largeTitle.bold())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .accessibilityAddTraits(.isHeader)
                     }
                 }
             }

@@ -28,8 +28,7 @@ struct CommandBar: View {
     let perform: (BarAction) -> Void
     let openSearch: (SearchScope) -> Void
 
-    @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.25))) private var pull: CGFloat = 0
-    @State private var steps = 0
+    @State private var pullBox = CommandBarPullBox()
 
     @Environment(AccountSession.self) private var accountSession
     @Environment(SettingsStore.self) private var settings
@@ -46,12 +45,14 @@ struct CommandBar: View {
         )
         let top = router.home.path.last
         let place = places.shown(router.place)
-        let field = places.field(top: top, place: router.place, isSignedIn: accountSession.isLoggedIn)
+        let field = places.field(
+            top: top, place: router.place, isSignedIn: accountSession.isLoggedIn, hasTrailingControl: control != nil
+        )
         let showsMenu = places.showsMenu(isAtRoot: top == nil)
         HStack(spacing: ActionDock.spacing) {
             if showsMenu {
                 CommandBarPlaceMenu(
-                    places: places, place: place, offset: labelOffset(in: places, at: place),
+                    places: places, place: place, pullBox: pullBox,
                     showsName: !typeSize.isAccessibilitySize,
                     choose: { switchPlace(to: $0, in: places) }, openSettings: { router.presentSettings() }
                 )
@@ -65,9 +66,11 @@ struct CommandBar: View {
         .frame(height: ActionDock.height)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .contentShape(.rect)
-        .highPriorityGesture(swipe(in: places, from: place))
+        .modifier(CommandBarSwipeGesture(
+            isEnabled: showsMenu, places: places, place: place,
+            isRightToLeft: layoutDirection == .rightToLeft, pullBox: pullBox
+        ) { switchPlace(to: $0, in: places) })
         .animation(.smooth(duration: 0.4), value: showsMenu)
-        .sensoryFeedback(.selection, trigger: steps)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Localizable.Shell.Bar.accessibility)
     }
@@ -75,15 +78,60 @@ struct CommandBar: View {
     private func switchPlace(to entry: Place, in places: CommandBarPlaces) {
         router.go(to: places.destination(for: entry, from: router.place), start: places.start)
     }
+}
 
-    private var isRightToLeft: Bool { layoutDirection == .rightToLeft }
+/// Observable horizontal drag offset read ONLY by `CommandBarPullOffset` so 120 Hz bar swipes
+/// never rebuild `CommandBar` or its place menu toggles.
+@Observable
+private final class CommandBarPullBox {
+    var offset: CGFloat = 0
+}
 
-    private func swipe(in places: CommandBarPlaces, from place: Place) -> some Gesture {
+private struct CommandBarSwipeGesture: ViewModifier {
+    let isEnabled: Bool
+    let places: CommandBarPlaces
+    let place: Place
+    let isRightToLeft: Bool
+    let pullBox: CommandBarPullBox
+    let onStep: (Place) -> Void
+
+    @GestureState private var isDragging = false
+    @State private var steps = 0
+
+    func body(content: Content) -> some View {
+        content
+            .highPriorityGesture(swipe, including: isEnabled ? .all : .subviews)
+            .onChange(of: isDragging) { _, dragging in
+                if !dragging, pullBox.offset != 0 {
+                    withAnimation(.snappy(duration: 0.25)) {
+                        pullBox.offset = 0
+                    }
+                }
+            }
+            .onChange(of: isEnabled) { _, enabled in
+                if !enabled, pullBox.offset != 0 {
+                    pullBox.offset = 0
+                }
+            }
+            .sensoryFeedback(.selection, trigger: steps)
+    }
+
+    private var swipe: some Gesture {
         DragGesture(minimumDistance: CommandBarSwipe.minimumDistance)
-            .updating($pull) { value, pull, _ in
-                pull = CommandBarSwipe.pull(value.translation)
+            .updating($isDragging) { _, state, _ in
+                state = true
+            }
+            .onChanged { value in
+                let pull = CommandBarSwipe.pull(value.translation)
+                let heading = CommandBarSwipe.heading(pull: pull, isRightToLeft: isRightToLeft)
+                pullBox.offset = CommandBarSwipe.labelOffset(
+                    pull: pull, hasNeighbour: places.neighbour(of: place, by: heading) != nil
+                )
             }
             .onEnded { value in
+                withAnimation(.snappy(duration: 0.25)) {
+                    pullBox.offset = 0
+                }
                 guard
                     let step = CommandBarSwipe.step(
                         predictedEnd: value.predictedEndTranslation, isRightToLeft: isRightToLeft
@@ -91,14 +139,8 @@ struct CommandBar: View {
                     let next = places.neighbour(of: place, by: step)
                 else { return }
                 steps += 1
-                switchPlace(to: next, in: places)
+                onStep(next)
             }
-    }
-
-    private func labelOffset(in places: CommandBarPlaces, at place: Place) -> CGFloat {
-        guard pull != 0 else { return 0 }
-        let heading = CommandBarSwipe.heading(pull: pull, isRightToLeft: isRightToLeft)
-        return CommandBarSwipe.labelOffset(pull: pull, hasNeighbour: places.neighbour(of: place, by: heading) != nil)
     }
 }
 
@@ -124,7 +166,7 @@ private struct CommandBarSearchField: View {
             .frame(minWidth: minimumWidth, maxWidth: .infinity, minHeight: ActionDock.height, alignment: .leading)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.glassPress)
         .chromeShape(.centre, in: .capsule)
         .accessibilityLabel(field.prompt.text)
         .accessibilityValue(field.keyword ?? "")
@@ -171,10 +213,11 @@ private struct CommandBarTrailingControl: View {
                 } label: {
                     CommandBarSymbol(systemImage: systemImage, showsDot: false)
                 }
+                .menuStyle(.button)
                 .menuOrder(.priority)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.glassPress)
         .chromeShape(.trailing, in: .circle)
         .accessibilityLabel(title)
         .accessibilityShowsLargeContentViewer {
@@ -222,21 +265,22 @@ private struct CommandBarSymbol: View {
 private struct CommandBarPlaceMenu: View {
     let places: CommandBarPlaces
     let place: Place
-    let offset: CGFloat
+    let pullBox: CommandBarPullBox
     let showsName: Bool
     let choose: (Place) -> Void
     let openSettings: () -> Void
 
     @State private var slide: CommandBarSlide
+    @State private var menuChoices = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
-        places: CommandBarPlaces, place: Place, offset: CGFloat, showsName: Bool,
+        places: CommandBarPlaces, place: Place, pullBox: CommandBarPullBox, showsName: Bool,
         choose: @escaping (Place) -> Void, openSettings: @escaping () -> Void
     ) {
         self.places = places
         self.place = place
-        self.offset = offset
+        self.pullBox = pullBox
         self.showsName = showsName
         self.choose = choose
         self.openSettings = openSettings
@@ -244,10 +288,9 @@ private struct CommandBarPlaceMenu: View {
     }
 
     var body: some View {
-        label
-            .accessibilityHidden(true)
-            .overlay { menu }
+        menu
             .chromeShape(.leading, in: .capsule)
+            .sensoryFeedback(.selection, trigger: menuChoices)
             .onChange(of: place) { _, place in
                 slide.aim(at: place, direction: places.direction(from: slide.shown, to: place))
             }
@@ -275,7 +318,8 @@ private struct CommandBarPlaceMenu: View {
         CommandBarPlaceLabel(
             place: slide.shown, title: places.title(of: slide.shown),
             systemImage: places.systemImage(of: slide.shown),
-            direction: reduceMotion ? 0 : slide.direction, offset: reduceMotion ? 0 : offset, showsName: showsName
+            direction: reduceMotion ? 0 : slide.direction, pullBox: pullBox,
+            appliesPull: !reduceMotion, showsName: showsName
         )
     }
 
@@ -283,7 +327,13 @@ private struct CommandBarPlaceMenu: View {
         Menu {
             Section {
                 ForEach(places.entries, id: \.self) { entry in
-                    Toggle(isOn: Binding(get: { places.isCurrent(entry, at: place) }, set: { _ in choose(entry) })) {
+                    Toggle(isOn: Binding(
+                        get: { places.isCurrent(entry, at: place) },
+                        set: { _ in
+                            if !places.isCurrent(entry, at: place) { menuChoices += 1 }
+                            choose(entry)
+                        }
+                    )) {
                         Label(places.title(of: entry), systemImage: places.systemImage(of: entry))
                     }
                 }
@@ -292,9 +342,12 @@ private struct CommandBarPlaceMenu: View {
                 Button(L10n.Localizable.SettingView.Title.setting, systemImage: "gearshape", action: openSettings)
             }
         } label: {
-            Color.clear.contentShape(.capsule)
+            label
+                .accessibilityHidden(true)
+                .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .menuStyle(.button)
+        .buttonStyle(.glassPress)
         .menuOrder(.priority)
         .accessibilityLabel(places.title(of: place))
         .accessibilityShowsLargeContentViewer {
@@ -324,7 +377,8 @@ private struct CommandBarPlaceLabel: View {
     let title: String
     let systemImage: String
     let direction: Int
-    let offset: CGFloat
+    let pullBox: CommandBarPullBox
+    let appliesPull: Bool
     let showsName: Bool
     @Environment(\.look) private var look
 
@@ -340,7 +394,7 @@ private struct CommandBarPlaceLabel: View {
                 .id(place)
                 .transition(transition)
             }
-            .offset(x: offset)
+            .modifier(CommandBarPullOffset(pullBox: pullBox, isEnabled: appliesPull))
             .padding(.leading, showsName ? 14 : 0)
             .frame(minWidth: showsName ? nil : ActionDock.height)
             .clipped()
@@ -362,5 +416,14 @@ private struct CommandBarPlaceLabel: View {
         case -1: .push(from: .leading)
         default: .opacity
         }
+    }
+}
+
+private struct CommandBarPullOffset: ViewModifier {
+    let pullBox: CommandBarPullBox
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        content.offset(x: isEnabled ? pullBox.offset : 0)
     }
 }

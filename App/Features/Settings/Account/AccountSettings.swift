@@ -46,6 +46,7 @@ struct AccountPicture<Fallback: View>: View {
 
 struct SettingsAccountSection: View {
     @State private var model = AccountSettingModel()
+    @State private var logoutCount = 0
     @Environment(UserStore.self) private var user
     @Environment(\.look) private var look
 
@@ -61,17 +62,27 @@ struct SettingsAccountSection: View {
                 }
                 cookiesRow
                 Button { model.isConfirmingLogout = true } label: {
-                    SettingsRowLabel(
-                        symbol: "rectangle.portrait.and.arrow.right",
-                        title: L10n.Localizable.AccountSettingView.Button.logout, role: .destructive
-                    )
+                    HStack {
+                        SettingsRowLabel(
+                            symbol: "rectangle.portrait.and.arrow.right",
+                            title: L10n.Localizable.AccountSettingView.Button.logout, role: .destructive
+                        )
+                        if model.isLoggingOut {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
                 }
+                .disabled(model.isLoggingOut)
                 .confirmationDialog(
                     L10n.Localizable.ConfirmationDialog.Title.logout,
                     isPresented: $model.isConfirmingLogout, titleVisibility: .visible
                 ) {
                     Button(L10n.Localizable.ConfirmationDialog.Button.logout, role: .destructive) {
-                        Task { await model.logout() }
+                        Task {
+                            await model.logout()
+                            if !model.isLoggedIn { logoutCount += 1 }
+                        }
                     }
                 }
             } else {
@@ -83,7 +94,10 @@ struct SettingsAccountSection: View {
                 }
                 cookiesRow
             }
-        }.settingsRow()
+        }
+        .settingsRow()
+        .animation(.default, value: model.isLoggedIn)
+        .sensoryFeedback(.success, trigger: logoutCount)
     }
 
     private var cookiesRow: some View {
@@ -91,10 +105,12 @@ struct SettingsAccountSection: View {
     }
 
     private var header: some View {
-        let title = model.isLoggedIn ? (user.displayName ?? Words.signedIn) : Words.signedOut
+        let displayName = user.displayName?.isEmpty == false ? user.displayName : nil
+        let credits = user.credits?.isEmpty == false ? user.credits : nil
+        let title = model.isLoggedIn ? (displayName ?? Words.signedIn) : Words.signedOut
         let subtitle: String? = if !model.isLoggedIn { nil }
-        else if let credits = user.credits { Words.SignedIn.credits(credits) }
-        else { user.displayName == nil ? nil : Words.signedIn }
+        else if let credits { Words.SignedIn.credits(credits) }
+        else { displayName == nil ? nil : Words.signedIn }
         return HStack(spacing: Tokens.Spacing.medium) {
             if model.isLoggedIn, let file = user.pictureFile {
                 AccountPicture(fileName: file, size: Self.avatarSize) { defaultAvatar }.accessibilityHidden(true)
@@ -127,7 +143,7 @@ struct SiteAccountSection: View {
                 HStack {
                     Text(L10n.Localizable.AccountSettingView.Button.tagsManagement).foregroundStyle(look.label)
                     Spacer()
-                    Image(systemName: "chevron.forward")
+                    Image(systemName: "arrow.up.forward")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
                 .contentShape(.rect)
@@ -154,7 +170,9 @@ struct AccountSettingScreen: View {
         .navigationTitle(L10n.Localizable.Settings.Account.cookies)
         .hud($hud)
         .sensoryFeedback(.success, trigger: model.copyCount)
+        .sensoryFeedback(.success, trigger: model.cookieCommitCount)
         .onChange(of: model.copyCount) { hud = .copiedToClipboard }
+        .onChange(of: model.cookieCommitCount) { hud = .saved }
         .onChange(of: model.cookieRevision, initial: true) { model.syncCookies() }
         .onDisappear { model.commitPendingEdits() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.commitPendingEdits() } }
@@ -163,13 +181,21 @@ struct AccountSettingScreen: View {
     private func cookieSection(
         _ host: GalleryHost, _ cookies: Binding<CookiesState>, _ fields: [AccountSettingModel.CookieField]
     ) -> some View {
-        Section {
+        let hasCookies = fields.contains { cookies.wrappedValue[field: $0].value.status != .notFound }
+        return Section {
             ForEach(fields, id: \.self) { field in
                 CookieRow(cookie: cookies[field: field]) { model.commit(field, host: host) }
             }
             Button(L10n.Localizable.AccountSettingView.Button.copyCookies) { model.copyCookies(host: host) }
                 .font(.subheadline)
-        } header: { Text(verbatim: host.rawValue).settingsSectionHeader() }
+                .disabled(!hasCookies)
+        } header: {
+            Text(verbatim: host.rawValue).settingsSectionHeader()
+        } footer: {
+            if host == .exhentai {
+                Text(L10n.Localizable.AccountSettingView.Cookies.footer).settingsFootnote()
+            }
+        }
         .settingsRow()
     }
 }
@@ -182,7 +208,7 @@ private struct CookieRow: View {
     var body: some View {
         let isValid = cookie.value.status == .valid
         let statusText: String = switch cookie.value.status {
-        case .valid: L10n.Localizable.Settings.Translation.Source.Token.kept
+        case .valid: L10n.Localizable.Struct.CookieValue.LocalizedString.valid
         case .notFound: L10n.Localizable.Struct.CookieValue.LocalizedString.none
         case .expired: L10n.Localizable.Struct.CookieValue.LocalizedString.expired
         case .mystery: L10n.Localizable.Struct.CookieValue.LocalizedString.mystery
@@ -199,7 +225,9 @@ private struct CookieRow: View {
                     .autocorrectionDisabled().submitLabel(.done).focused($isFocused)
                     .onSubmit(commit).onChange(of: isFocused) { _, focused in if !focused { commit() } }
                 Image(systemName: isValid ? "checkmark.circle" : "xmark.circle")
-                    .foregroundStyle(isValid ? .green : .red).accessibilityHidden(true)
+                    .foregroundStyle(isValid ? .green : .red)
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityHidden(true)
             }
         } label: { Text(verbatim: cookie.key) }
     }

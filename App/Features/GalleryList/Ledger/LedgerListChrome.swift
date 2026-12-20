@@ -12,24 +12,34 @@ struct LedgerListChrome: ViewModifier {
 
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let coversTitle = showsCovers ? L10n.Localizable.List.Covers.hide : L10n.Localizable.List.Covers.show
+        let coversSymbol = showsCovers ? "eye.slash" : "eye"
         content
             .modifier(LedgerListTitleItems(input: input, ownFolder: ownFolder, isShown: input.context.drawsHeadingLine))
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { showsCovers.toggle() } label: {
-                        Label(coversTitle, systemImage: "eye.slash")
+                    Button(action: toggleCovers) {
+                        Label(coversTitle, systemImage: coversSymbol)
+                            .contentTransition(.symbolEffect(.replace))
                     }
                     .tint(showsCovers ? look.label : tint)
                     ListMoreMenu(controls: input.controls.menu, perform: input.perform) {
-                        Button(coversTitle, systemImage: showsCovers ? "eye.slash" : "eye") { showsCovers.toggle() }
+                        Button(coversTitle, systemImage: coversSymbol, action: toggleCovers)
                     }
                     .tint(look.label)
                 }
             }
+            .sensoryFeedback(.selection, trigger: showsCovers)
             .listFindBar(input)
+    }
+
+    private func toggleCovers() {
+        withAnimation(reduceMotion ? .none : .smooth(duration: 0.22)) {
+            showsCovers.toggle()
+        }
     }
 }
 
@@ -63,7 +73,6 @@ private struct LedgerListTitleItems: ViewModifier {
     private var subtitle: String? {
         switch input.controls.primary {
         case .filter(let summary):
-            if let found = emptySearchCount { return found }
             return summary.isDefault ? nil : summary.longText
         case .sort(let sort):
             var parts: [String] = []
@@ -112,6 +121,7 @@ private struct LedgerListTitle: View {
     let barHoldsPrimaryControl: Bool
     let perform: (ListMenuAction) -> Void
     @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
 
     var body: some View {
         VStack(spacing: 0) {
@@ -159,11 +169,22 @@ private struct LedgerListTitle: View {
                     Image(systemName: "chevron.down").font(.caption2.weight(.bold))
                 }
             }
-        } else if !barHoldsPrimaryControl, case .filter = controls.primary {
+        } else if !barHoldsPrimaryControl, case .filter(let summary) = controls.primary {
             Button { perform(.filters) } label: {
-                Text(subtitle ?? L10n.Localizable.FiltersView.Title.filters)
+                HStack(spacing: 3) {
+                    Image(
+                        systemName: summary.isDefault
+                            ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill"
+                    )
+                    .font(.caption2.weight(.semibold))
+                    Text(subtitle ?? L10n.Localizable.FiltersView.Title.filters)
+                }
+                .foregroundStyle(summary.isDefault ? look.secondaryLabel : tint)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Localizable.FiltersView.Title.filters)
+            .accessibilityValue(summary.isDefault ? "" : summary.longText)
         } else if !barHoldsPrimaryControl, case .sort(let sort) = controls.primary {
             Menu { ListPickerToggles(picker: sort) { perform(.sort($0)) } } label: {
                 HStack(spacing: 3) {
@@ -183,6 +204,7 @@ struct LedgerLooseningState: View {
     let keyword: String
     let perform: (ListMenuAction) -> Void
 
+    @State private var taps = 0
     @Environment(FilterStore.self) private var filterStore
     @Environment(StackRouter.self) private var stack
     @Environment(\.look) private var look
@@ -221,11 +243,6 @@ struct LedgerLooseningState: View {
                     .padding(.top, Tokens.Spacing.small)
                 ways(SearchLoosening.actions(for: keyword, filter: filter))
                     .padding(.top, Tokens.Spacing.large)
-                Text(L10n.Localizable.List.Search.Empty.note)
-                    .font(.footnote)
-                    .foregroundStyle(look.tertiaryLabel)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, Tokens.Spacing.large)
             }
             .padding(.horizontal, Tokens.Spacing.large)
             .padding(.vertical, Tokens.Spacing.medium)
@@ -233,6 +250,7 @@ struct LedgerLooseningState: View {
             .frame(maxWidth: .infinity)
         }
         .background { look.background.ignoresSafeArea() }
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 
     @ViewBuilder
@@ -240,7 +258,7 @@ struct LedgerLooseningState: View {
         let texts = terms.tokens.map(Self.chipText) + (terms.remainder.isEmpty ? [] : [terms.remainder])
         if !texts.isEmpty {
             FlowLayout(spacing: 6, lineSpacing: 6) {
-                ForEach(texts, id: \.self) { text in
+                ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
                     Text(verbatim: text)
                         .font(.footnote.weight(.medium))
                         .fontDesign(look.syntaxDesign)
@@ -257,31 +275,52 @@ struct LedgerLooseningState: View {
     private func ways(_ loosenings: [SearchLoosening]) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(loosenings.enumerated()), id: \.element) { offset, loosening in
-                Button { apply(loosening) } label: {
-                    HStack(spacing: Tokens.Spacing.medium) {
-                        Image(systemName: Self.symbol(of: loosening)).foregroundStyle(tint).frame(width: 24)
-                        Text(Self.title(of: loosening))
-                            .foregroundStyle(look.label)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(look.tertiaryLabel)
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 46)
-                    .contentShape(.rect)
+                wayRow(
+                    symbol: Self.symbol(of: loosening),
+                    title: Self.title(of: loosening),
+                    showsTopSeparator: offset > 0
+                ) {
+                    apply(loosening)
                 }
-                .buttonStyle(.plain)
-                .overlay(alignment: .top) {
-                    if offset > 0 { look.separator.frame(height: 0.5).padding(.leading, 14) }
-                }
+            }
+            wayRow(
+                symbol: "line.3.horizontal.decrease",
+                title: L10n.Localizable.ToolbarItem.Button.filters,
+                showsTopSeparator: !loosenings.isEmpty
+            ) {
+                taps += 1
+                perform(.filters)
             }
         }
         .background(look.raised, in: .rect(cornerRadius: 20, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(look.separator, lineWidth: 0.5) }
     }
 
+    private func wayRow(
+        symbol: String, title: String, showsTopSeparator: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: Tokens.Spacing.medium) {
+                Image(systemName: symbol).foregroundStyle(tint).frame(width: 24)
+                Text(title)
+                    .foregroundStyle(look.label)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(look.tertiaryLabel)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 46)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.cardPress)
+        .overlay(alignment: .top) {
+            if showsTopSeparator { look.separator.frame(height: 0.5).padding(.leading, 14) }
+        }
+    }
+
     private func apply(_ loosening: SearchLoosening) {
+        taps += 1
         switch loosening.perform(on: keyword, filterStore: filterStore) {
         case .reload: perform(.reload)
         case .search(let keyword): stack.push(.search(keyword: keyword))

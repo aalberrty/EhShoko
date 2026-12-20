@@ -8,7 +8,7 @@ import SwiftUI
 struct TabsShell: View {
     let model: AppModel
 
-    @State private var searchScope = SearchScope.everywhere
+    @State private var searchScope = TabsBarSearchScope()
     /// Owned strictly by `TabsShell` and passed directly (never via `EnvironmentValues`, which
     /// outlives a destroyed `TabView` when switching bars and would leak `TabsBar*` objects).
     @State private var library = TabsBarLibrarySwitch()
@@ -31,7 +31,7 @@ struct TabsShell: View {
             }
             Tab(L10n.Localizable.Shell.Tab.top, systemImage: "chart.bar", value: AppTab.top) {
                 StackHost(router: router.top) {
-                    GalleryListScreen(context: .top)
+                    GalleryListScreen(context: .top).tabsAccountButton()
                 }
                 .modifier(TabsBarStack(tab: .top))
             }
@@ -43,7 +43,7 @@ struct TabsShell: View {
             }
             Tab(value: AppTab.search, role: .search) {
                 StackHost(router: router.search) {
-                    SearchSurface(scope: accountSession.isLoggedIn ? searchScope : .everywhere)
+                    TabsBarSearchTab(scopeBox: searchScope)
                 }
                 .modifier(TabsBarStack(tab: .search))
                 .environment(\.tabsBarHoldsSearchSurface, true)
@@ -55,10 +55,7 @@ struct TabsShell: View {
         .modifier(TabsBarSidePane(router: router))
         .environment(\.tabsBarKeepsLegacyAccessory, true)
         .environment(\.showLibraryHistory, TabsBarHistoryOpener(router: router, library: library))
-        .onChange(of: accountSession.isLoggedIn) { _, isLoggedIn in
-            if !isLoggedIn { searchScope = .everywhere }
-        }
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: model.tabReselectionFeedback)
+        .background { TabsBarReselectionFeedback(model: model) }
     }
 
     private var selection: Binding<AppTab> {
@@ -67,7 +64,7 @@ struct TabsShell: View {
             set: { tab in
                 let current = model.router.selectedTab
                 if tab == .search, current != .search {
-                    searchScope = scope(from: current)
+                    searchScope.scope = scope(from: current)
                 }
                 model.selectTab(tab)
             }
@@ -81,6 +78,33 @@ struct TabsShell: View {
         case .watched: .watched
         case .home, .top, .search: .everywhere
         }
+    }
+}
+
+/// Isolated observable box so switching to Search never rebuilds all 5 `Tab` definitions in `TabsShell`.
+@Observable
+private final class TabsBarSearchScope {
+    var scope: SearchScope = .everywhere
+}
+
+private struct TabsBarSearchTab: View {
+    let scopeBox: TabsBarSearchScope
+    @Environment(AccountSession.self) private var accountSession
+
+    var body: some View {
+        SearchSurface(scope: accountSession.isLoggedIn ? scopeBox.scope : .everywhere)
+            .onChange(of: accountSession.isLoggedIn) { _, isLoggedIn in
+                if !isLoggedIn { scopeBox.scope = .everywhere }
+            }
+    }
+}
+
+private struct TabsBarReselectionFeedback: View {
+    let model: AppModel
+
+    var body: some View {
+        Color.clear
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: model.tabReselectionFeedback)
     }
 }
 
@@ -163,9 +187,10 @@ nonisolated enum TabsBarLibrarySegment: Hashable, Sendable {
 final class TabsBarLibrarySwitch {
     var segment = TabsBarLibrarySegment.favorites
     @ObservationIgnored private(set) lazy var favorites = FavoritesModel()
+    @ObservationIgnored private(set) lazy var history = HistoryModel()
 }
 
-nonisolated struct TabsBarHistoryOpener {
+nonisolated struct TabsBarHistoryOpener: Equatable {
     private weak var router: AppRouter?
     private weak var library: TabsBarLibrarySwitch?
 
@@ -186,6 +211,10 @@ nonisolated struct TabsBarHistoryOpener {
         }
         return true
     }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.router === rhs.router && lhs.library === rhs.library
+    }
 }
 
 extension EnvironmentValues {
@@ -199,7 +228,7 @@ struct TabsBarLibraryTab: View {
         Group {
             switch library.segment {
             case .favorites: LibraryScreen(model: library.favorites)
-            case .history: GalleryListScreen(context: .place(.history, heading: .screen))
+            case .history: GalleryListScreen(context: .place(.history, heading: .screen), history: library.history)
             }
         }
         .leadingLargeTitle(L10n.Localizable.Shell.Tab.library)
@@ -224,5 +253,6 @@ private struct TabsBarLibraryPicker: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
+        .sensoryFeedback(.selection, trigger: library.segment)
     }
 }

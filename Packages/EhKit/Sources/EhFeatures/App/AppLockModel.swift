@@ -9,10 +9,10 @@ import Observation
 public final class AppLockModel {
     public private(set) var blurRadius: Double = 0
     public private(set) var isLocked = false
+    public private(set) var isAuthenticating = false
     @ObservationIgnored public var localizedReason = ""
 
     @ObservationIgnored private(set) var inactiveSince: Date?
-    @ObservationIgnored private(set) var isAuthenticating = false
     @ObservationIgnored private var ignoresNextActivation = false
     @ObservationIgnored private(set) var isPasscodeSet = false
 

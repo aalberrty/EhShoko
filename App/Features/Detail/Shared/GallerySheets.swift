@@ -97,7 +97,12 @@ extension ArchivesModel {
         case .finished(.hathClientNotFound): .error(caption: L10n.Localizable.Website.Response.hathClientNotFound)
         case .finished(.hathClientNotOnline): .error(caption: L10n.Localizable.Website.Response.hathClientNotOnline)
         case .finished(.invalidResolution): .error(caption: L10n.Localizable.Website.Response.invalidResolution)
-        case .finished(.failed): .error
+        case .finished(.failed(let error)):
+            HUDConfiguration(
+                kind: .error,
+                title: L10n.Localizable.Hud.Error.hathFailed,
+                caption: error == .unknown ? nil : error.alertText
+            )
         case nil: nil
         }
     }
@@ -218,6 +223,10 @@ struct TorrentsSheet<Rows: View, Failure: View>: View {
         self.failure = failure
     }
 
+    private var activeHUD: HUDConfiguration? {
+        model.isDownloadingShare ? .loading : hud
+    }
+
     var body: some View {
         RowsSheet(
             title: L10n.Localizable.TorrentsView.Title.torrents, hasCloseButton: hasCloseButton,
@@ -228,8 +237,12 @@ struct TorrentsSheet<Rows: View, Failure: View>: View {
             failure(error, model.retry)
         }
         .task { await model.load() }
-        .hud($hud)
+        .hud(activeHUD) { hud = nil }
         .onChange(of: model.copyCount) { hud = .copiedToClipboard }
+        .onChange(of: model.shareErrorCount) { _, count in
+            guard count > 0 else { return }
+            hud = .error(caption: model.shareError?.alertText)
+        }
         .sensoryFeedback(.success, trigger: model.copyCount)
         .sensoryFeedback(.impact(weight: .light), trigger: model.sharedFile) { _, file in file != nil }
         .sheet(item: $model.sharedFile) { file in
@@ -255,6 +268,14 @@ struct TorrentsList: View {
                     }
                     .tint(tint)
                 }
+                .contextMenu {
+                    Button(L10n.Localizable.ReadingView.ContextMenu.Button.copy, systemImage: "doc.on.doc") {
+                        model.copyMagnet(of: torrent)
+                    }
+                    Button(L10n.Localizable.DetailView.ToolbarItem.Button.share, systemImage: "square.and.arrow.up") {
+                        model.shareFile(of: torrent)
+                    }
+                }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -269,31 +290,38 @@ private struct TorrentRow: View {
 
     var body: some View {
         Button(action: copy) {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
-                Text(torrent.fileName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(look.label)
-                    .multilineTextAlignment(.leading)
-                HStack(spacing: Tokens.Spacing.medium) {
-                    figure(torrent.seedCount, systemImage: "arrow.up.circle")
-                    figure(torrent.peerCount, systemImage: "arrow.down.circle")
-                    figure(torrent.downloadCount, systemImage: "checkmark.circle")
-                    Spacer(minLength: 0)
-                    Text(torrent.fileSize)
+            HStack(alignment: .center, spacing: Tokens.Spacing.small) {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
+                    Text(torrent.fileName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(look.label)
+                        .multilineTextAlignment(.leading)
+                    HStack(spacing: Tokens.Spacing.medium) {
+                        figure(torrent.seedCount, systemImage: "arrow.up.circle")
+                        figure(torrent.peerCount, systemImage: "arrow.down.circle")
+                        figure(torrent.downloadCount, systemImage: "checkmark.circle")
+                        Spacer(minLength: 0)
+                        Text(torrent.fileSize)
+                    }
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(look.secondaryLabel)
+                    .lineLimit(1)
+                    Text(verbatim: "\(torrent.uploader) · \(torrent.postedDate.shortDateAndTime)")
+                        .font(.caption)
+                        .foregroundStyle(look.tertiaryLabel)
+                        .lineLimit(1)
                 }
-                .font(.footnote)
-                .monospacedDigit()
-                .foregroundStyle(look.secondaryLabel)
-                .lineLimit(1)
-                Text(verbatim: "\(torrent.uploader) · \(torrent.postedDate.shortDateAndTime)")
+                Image(systemName: "doc.on.doc")
                     .font(.caption)
                     .foregroundStyle(look.tertiaryLabel)
-                    .lineLimit(1)
+                    .accessibilityHidden(true)
             }
             .padding(.vertical, Tokens.Spacing.xxSmall)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityHint(L10n.Localizable.ReadingView.ContextMenu.Button.copy)
     }
 
     private func figure(_ value: Int, systemImage: String) -> some View {
@@ -315,26 +343,41 @@ struct GalleryInfosScreen: View {
     }
 
     var body: some View {
-        List(model.rows(fileSize: model.detail.sizeCount.formatted() + " " + model.detail.sizeType)) { row in
-            Button {
-                if let value = row.value { model.copy(value) }
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.medium) {
-                    Text(row.title).foregroundStyle(look.label)
-                    Spacer(minLength: Tokens.Spacing.small)
-                    Text(row.value ?? L10n.Localizable.GalleryInfosView.Value.none)
-                        .font(.subheadline)
-                        .foregroundStyle(row.value == nil ? look.tertiaryLabel : look.secondaryLabel)
-                        .lineLimit(3)
-                        .multilineTextAlignment(.trailing)
+        let fileSize = model.detail.sizeCount.formatted() + " " + model.detail.sizeType
+        List {
+            ForEach(model.sections(fileSize: fileSize)) { section in
+                Section {
+                    ForEach(section.rows) { row in
+                        Button {
+                            if let value = row.value { model.copy(value) }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.small) {
+                                Text(row.title).foregroundStyle(look.label)
+                                Spacer(minLength: Tokens.Spacing.small)
+                                Text(row.value ?? L10n.Localizable.GalleryInfosView.Value.none)
+                                    .font(.subheadline)
+                                    .foregroundStyle(row.value == nil ? look.tertiaryLabel : look.secondaryLabel)
+                                    .lineLimit(3)
+                                    .multilineTextAlignment(.trailing)
+                                if row.value != nil {
+                                    Image(systemName: "doc.on.doc")
+                                        .font(.caption2)
+                                        .foregroundStyle(look.tertiaryLabel)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(row.value == nil)
+                        .listRowBackground(look.raised)
+                        .listRowSeparatorTint(look.separator)
+                        .accessibilityHint(
+                            row.value == nil ? "" : L10n.Localizable.ReadingView.ContextMenu.Button.copy
+                        )
+                    }
                 }
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .disabled(row.value == nil)
-            .listRowBackground(look.raised)
-            .listRowSeparatorTint(look.separator)
-            .accessibilityHint(row.value == nil ? "" : L10n.Localizable.ReadingView.ContextMenu.Button.copy)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -369,36 +412,54 @@ struct GalleryInfoRow: Identifiable {
     var id: String { title }
 }
 
+struct GalleryInfoSection: Identifiable {
+    let id: String
+    let rows: [GalleryInfoRow]
+}
+
 extension GalleryInfosModel {
-    func rows(fileSize: String) -> [GalleryInfoRow] {
+    func sections(fileSize: String) -> [GalleryInfoSection] {
         typealias Title = L10n.Localizable.GalleryInfosView.Title
         typealias Value = L10n.Localizable.GalleryInfosView.Value
-        return [
-            GalleryInfoRow(title: Title.id, value: detail.gid),
-            GalleryInfoRow(title: Title.token, value: gallery.token),
+        let overview = [
             GalleryInfoRow(title: Title.title, value: detail.title),
             GalleryInfoRow(title: Title.japaneseTitle, value: detail.jpnTitle),
+            GalleryInfoRow(title: Title.category, value: detail.category.localizedName),
+            GalleryInfoRow(title: Title.uploader, value: detail.uploader),
+            GalleryInfoRow(title: Title.postedDate, value: detail.postedDate.shortDateAndTime),
+            GalleryInfoRow(title: Title.language, value: detail.language.localizedName),
+            GalleryInfoRow(title: Title.visibility, value: detail.visibility.localizedName),
+        ]
+        let stats = [
+            GalleryInfoRow(title: Title.pageCount, value: String(detail.pageCount)),
+            GalleryInfoRow(title: Title.fileSize, value: fileSize),
+            GalleryInfoRow(
+                title: Title.averageRating,
+                value: detail.rating.formatted(.number.precision(.fractionLength(2)))
+            ),
+            GalleryInfoRow(title: Title.ratingCount, value: String(detail.ratingCount)),
+            GalleryInfoRow(title: Title.myRating, value: detail.userRating == 0 ? nil : detail.userRating.formatted()),
+            GalleryInfoRow(title: Title.favoritedTimes, value: String(detail.favoritedCount)),
+            GalleryInfoRow(title: Title.favorited, value: detail.isFavorited ? Value.yes : Value.no),
+            GalleryInfoRow(title: Title.torrentCount, value: String(detail.torrentCount)),
+        ]
+        let technical = [
+            GalleryInfoRow(title: Title.id, value: detail.gid),
+            GalleryInfoRow(title: Title.token, value: gallery.token),
             GalleryInfoRow(title: Title.galleryURL, value: gallery.galleryURL?.absoluteString),
             GalleryInfoRow(title: Title.coverURL, value: detail.coverURL?.absoluteString),
             GalleryInfoRow(title: Title.archiveURL, value: detail.archiveURL?.absoluteString),
             GalleryInfoRow(title: Title.torrentURL, value: torrentURL.absoluteString),
             GalleryInfoRow(title: Title.parentURL, value: detail.parentURL?.absoluteString),
-            GalleryInfoRow(title: Title.category, value: detail.category.localizedName),
-            GalleryInfoRow(title: Title.uploader, value: detail.uploader),
-            GalleryInfoRow(title: Title.postedDate, value: detail.postedDate.shortDateAndTime),
-            GalleryInfoRow(title: Title.visibility, value: detail.visibility.localizedName),
-            GalleryInfoRow(title: Title.language, value: detail.language.localizedName),
-            GalleryInfoRow(title: Title.pageCount, value: String(detail.pageCount)),
-            GalleryInfoRow(title: Title.fileSize, value: fileSize),
-            GalleryInfoRow(title: Title.favoritedTimes, value: String(detail.favoritedCount)),
-            GalleryInfoRow(title: Title.favorited, value: detail.isFavorited ? Value.yes : Value.no),
-            GalleryInfoRow(title: Title.ratingCount, value: String(detail.ratingCount)),
-            GalleryInfoRow(
-                title: Title.averageRating,
-                value: detail.rating.formatted(.number.precision(.fractionLength(2)))
-            ),
-            GalleryInfoRow(title: Title.myRating, value: detail.userRating == 0 ? nil : detail.userRating.formatted()),
-            GalleryInfoRow(title: Title.torrentCount, value: String(detail.torrentCount)),
         ]
+        return [
+            GalleryInfoSection(id: "overview", rows: overview),
+            GalleryInfoSection(id: "stats", rows: stats),
+            GalleryInfoSection(id: "technical", rows: technical),
+        ]
+    }
+
+    func rows(fileSize: String) -> [GalleryInfoRow] {
+        sections(fileSize: fileSize).flatMap(\.rows)
     }
 }

@@ -11,8 +11,10 @@ struct LedgerListView<Header: View>: View {
     @State private var cache = ListRowCache()
     @State private var layout = LedgerListLayout()
     @State private var prefetcher = ListPrefetcher()
+    @Namespace private var localZoom
     @Environment(SettingsStore.self) private var settings
     @Environment(FilterStore.self) private var filterStore
+    @Environment(\.zoomNamespace) private var zoomNamespace
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -22,7 +24,9 @@ struct LedgerListView<Header: View>: View {
         cache.prepare(ListRowCache.Inputs(
             look: look, tint: tint, typeSize: typeSize, legibilityWeight: legibilityWeight
         ))
-        let style = LedgerRowStyle(showsCover: settings.ledgerShowsCovers, look: look)
+        let style = LedgerRowStyle(
+            showsCover: settings.ledgerShowsCovers, look: look, zoom: zoomNamespace ?? localZoom
+        )
         return content(style: style)
             .modifier(LedgerListChrome(
                 input: input, ownFolder: input.ownFolder(hasHeader: hasHeader),
@@ -120,28 +124,7 @@ private struct LedgerListContent<Header: View>: View {
                         .listRowBackground(Color.clear)
                 }
             case .content:
-                if layout.sections.isEmpty {
-                    ForEach(entries) { entry in row(entry, rank: nil, rows: rows) }
-                } else {
-                    ForEach(layout.sections) { section in
-                        LedgerHeadingRow(title: section.title, look: style.look)
-                            .listRowInsets(Self.headingInsets)
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                        if let baseRank = section.baseRank {
-                            ForEach(LedgerRankedSlice(entries: entries[section.rows], baseRank: baseRank)) { item in
-                                row(item.entry, rank: item.rank, rows: rows)
-                            }
-                        } else {
-                            ForEach(entries[section.rows]) { entry in row(entry, rank: nil, rows: rows) }
-                        }
-                    }
-                }
-                LedgerListFooter(feed: feed, style: style)
-                    .loadsNextPage(of: feed)
-                    .listRowInsets(Self.rowInsets)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
+                contentRows(feed: feed, entries: entries, rows: rows)
             case .empty, .failed, .signedOut:
                 LedgerInlineState(phase: feed.phase, feed: feed, filters: input.filtersAction)
                     .listRowInsets(EdgeInsets())
@@ -155,12 +138,53 @@ private struct LedgerListContent<Header: View>: View {
         .refreshable { [weak source = feed.source, surrounding = feed.surroundingRefresh] in
             await ListFeed.refresh(source: source, surrounding: surrounding)
         }
-        .loadsNextPageAhead(of: feed, with: prefetcher)
+        .onScrollPhaseChange { _, phase in
+            if phase.isScrolling {
+                prefetcher.scrolled { if feed.findText.isEmpty { feed.loadNextPageAhead() } }
+            }
+        }
         .ledgerRowDialogs($dialog, actions: input.actions)
         .onChange(of: style.showsCover) { _, showsCover in
             if !showsCover { prefetcher.stop() }
         }
         .onDisappear { prefetcher.stop() }
+    }
+
+    @ViewBuilder
+    private func contentRows(feed: ListFeed, entries: [GalleryEntry], rows: LedgerRows) -> some View {
+        let isFinding = !feed.findText.isEmpty
+        if isFinding, entries.isEmpty {
+            ListFindEmptyState(query: feed.findText) { feed.findText = "" }
+                .frame(maxWidth: .infinity, minHeight: 320)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+        } else {
+            if layout.sections.isEmpty {
+                ForEach(entries) { entry in row(entry, rank: nil, rows: rows) }
+            } else {
+                ForEach(layout.sections) { section in
+                    LedgerHeadingRow(title: section.title, look: style.look)
+                        .listRowInsets(Self.headingInsets)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                    if let baseRank = section.baseRank {
+                        ForEach(LedgerRankedSlice(entries: entries[section.rows], baseRank: baseRank)) { item in
+                            row(item.entry, rank: item.rank, rows: rows)
+                        }
+                    } else {
+                        ForEach(entries[section.rows]) { entry in row(entry, rank: nil, rows: rows) }
+                    }
+                }
+            }
+            if !isFinding {
+                LedgerListFooter(feed: feed, style: style)
+                    .loadsNextPage(of: feed)
+                    .listRowInsets(Self.rowInsets)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+        }
     }
 
     /// Does not read `actions.favoriteFolder(of:)` here; titles-only favorites delegate observation
@@ -181,7 +205,7 @@ private struct LedgerListContent<Header: View>: View {
         .alignmentGuide(.listRowSeparatorLeading) { _ in rows.textInset }
         .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] + LedgerGalleryRow.trailingInset }
         .listRowBackground(isSelected ? tint.opacity(0.11) : style.look.background)
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+        .swipeActions(edge: .trailing, allowsFullSwipe: rows.kind.swipe != .folder) {
             LedgerSwipeActions(entry: entry, actions: actions, form: rows.kind.swipe) { dialog = $0 }
         }
         .galleryContextMenu(entry, actions: actions, offersMove: rows.kind.marksFolders)
@@ -240,9 +264,17 @@ private struct LedgerListFooter: View {
 
     var body: some View {
         switch feed.footer {
-        case .more, .loading: LedgerSkeletonRow(style: style)
-        case .failed: ListLoadMoreFailedRow { feed.retryNextPage() }
-        case .end: Color.clear.frame(height: Tokens.Spacing.small)
+        case .loading:
+            LedgerSkeletonRow(style: style)
+        case .more:
+            Color.clear.frame(height: Tokens.Spacing.small)
+        case .failed:
+            ListLoadMoreFailedRow { feed.retryNextPage() }
+        case .end:
+            Text(L10n.Localizable.List.end)
+                .font(.footnote)
+                .foregroundStyle(style.look.tertiaryLabel)
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
     }
 }
@@ -256,7 +288,12 @@ private nonisolated enum LedgerGrouping: Equatable {
 }
 
 private nonisolated struct LedgerSection: Identifiable, Equatable {
-    let id: Int
+    enum SectionID: Hashable, Sendable {
+        case day(Date, occurrence: Int)
+        case page(Int)
+    }
+
+    let id: SectionID
     let title: String
     let rows: Range<Int>
     /// 1-based rank of `rows.lowerBound` for `.pages` sections; `nil` for unranked sections.
@@ -315,9 +352,13 @@ private final class LedgerListLayout {
             sections = []
         case .days(let order):
             days.update(with: entries, by: order, calendar: calendar)
+            var seen: [Date: Int] = [:]
             sections = days.sections.map { section in
-                LedgerSection(
-                    id: section.rows.lowerBound, title: cache.dayTitle(for: section.day, calendar: calendar),
+                let occurrence = seen[section.day, default: 0]
+                seen[section.day] = occurrence + 1
+                return LedgerSection(
+                    id: .day(section.day, occurrence: occurrence),
+                    title: cache.dayTitle(for: section.day, calendar: calendar),
                     rows: section.rows, baseRank: nil
                 )
             }
@@ -337,7 +378,7 @@ private final class LedgerListLayout {
             guard start.index < end, end <= entries.count else { return nil }
             let base = RankedPages.firstRank(ofPage: start.page, pageSize: pageSize)
             return LedgerSection(
-                id: start.page, title: L10n.Localizable.List.Page.divider(start.page),
+                id: .page(start.page), title: L10n.Localizable.List.Page.divider(start.page),
                 rows: start.index..<end, baseRank: base
             )
         }

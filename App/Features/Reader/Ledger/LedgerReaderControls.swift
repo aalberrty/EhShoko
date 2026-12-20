@@ -86,6 +86,7 @@ final class LedgerSheetState {
     }
 
     func openRowsDidLayOut(height: CGFloat) {
+        guard isOpen else { return }
         let fitted = min(max(height.rounded(.up), minimumOpenHeight), maximumOpenHeight)
         if abs(fitted - openHeight) >= 1 { openHeight = fitted }
     }

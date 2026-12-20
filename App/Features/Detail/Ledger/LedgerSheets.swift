@@ -24,16 +24,28 @@ struct LedgerGalleryInfosView: View {
                     if let value = row.value { model.copy(value) }
                 } label: {
                     LedgerLabelledCell(label: row.title) {
-                        Text(row.value ?? L10n.Localizable.GalleryInfosView.Value.none)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(row.value == nil ? look.tertiaryLabel : look.label)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(row.value ?? L10n.Localizable.GalleryInfosView.Value.none)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(row.value == nil ? look.tertiaryLabel : look.label)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if row.value != nil {
+                                Image(systemName: "doc.on.doc")
+                                    .font(.caption2)
+                                    .foregroundStyle(look.tertiaryLabel)
+                                    .accessibilityHidden(true)
+                            }
+                        }
                     }
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .disabled(row.value == nil)
+                .accessibilityHint(
+                    row.value == nil ? "" : L10n.Localizable.ReadingView.ContextMenu.Button.copy
+                )
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -65,7 +77,7 @@ struct LedgerArchivesSheet: View {
                         .disabled(!archive.isValid)
                     }
                 } footer: {
-                    ArchiveFunds().font(.subheadline.weight(.semibold)).padding(.top, 8)
+                    ArchiveFunds(isAnimated: true).font(.subheadline.weight(.semibold)).padding(.top, 8)
                 }
                 .listRowBackground(Color.clear)
             }
@@ -99,8 +111,12 @@ struct LedgerArchivesSheet: View {
                 .foregroundStyle(archive.isValid ? look.label : look.tertiaryLabel)
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(archive.fileSize).font(.subheadline).foregroundStyle(look.label)
-                Text(archive.price).font(.caption).foregroundStyle(look.secondaryLabel)
+                Text(archive.fileSize)
+                    .font(.subheadline)
+                    .foregroundStyle(archive.isValid ? look.label : look.tertiaryLabel)
+                Text(archive.price)
+                    .font(.caption)
+                    .foregroundStyle(archive.isValid ? look.secondaryLabel : look.tertiaryLabel)
             }
             .monospacedDigit()
             .lineLimit(1)
@@ -128,11 +144,20 @@ struct LedgerTorrentsSheet: View {
                 .buttonStyle(.plain)
                 .listRowBackground(Color.clear)
                 .swipeActions {
-                    Button(L10n.Localizable.DetailView.ToolbarItem.Button.share, systemImage: "arrow.down.doc.fill") {
+                    Button(L10n.Localizable.DetailView.ToolbarItem.Button.share, systemImage: "square.and.arrow.up") {
                         model.shareFile(of: torrent)
                     }
                     .tint(.accentColor)
                 }
+                .contextMenu {
+                    Button(L10n.Localizable.ReadingView.ContextMenu.Button.copy, systemImage: "doc.on.doc") {
+                        model.copyMagnet(of: torrent)
+                    }
+                    Button(L10n.Localizable.DetailView.ToolbarItem.Button.share, systemImage: "square.and.arrow.up") {
+                        model.shareFile(of: torrent)
+                    }
+                }
+                .accessibilityHint(L10n.Localizable.ReadingView.ContextMenu.Button.copy)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
@@ -168,6 +193,10 @@ private struct LedgerTorrentRow: View {
                 .monospacedDigit()
                 .foregroundStyle(look.secondaryLabel)
                 .lineLimit(1)
+            Image(systemName: "doc.on.doc")
+                .font(.caption)
+                .foregroundStyle(look.tertiaryLabel)
+                .accessibilityHidden(true)
         }
         .padding(.vertical, 4)
         .contentShape(.rect)
@@ -194,6 +223,8 @@ struct LedgerTagDetailSheet: View {
     @Environment(StackRouter.self) private var stack: StackRouter?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.look) private var look
+    @State private var hud: HUDConfiguration?
+    @State private var searchCount = 0
 
     var body: some View {
         let chip = model.tagRows.lazy.flatMap(\.chips).first { $0.detail == detail }
@@ -234,6 +265,15 @@ struct LedgerTagDetailSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .hud($hud)
+        .onChange(of: model.operationErrorCount) { _, count in
+            guard count > 0 else { return }
+            hud = .error(caption: model.operationError?.alertText)
+        }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: searchCount)
+        .sensoryFeedback(trigger: model.feedback) { _, feedback in
+            feedback.map { $0.isSuccess ? .success : .error }
+        }
     }
 
     private var images: some View {
@@ -254,6 +294,7 @@ struct LedgerTagDetailSheet: View {
     @ViewBuilder
     private func actions(_ chip: DetailTagChip) -> some View {
         Button {
+            searchCount += 1
             dismiss()
             stack?.push(.search(keyword: chip.searchKeyword))
         } label: {

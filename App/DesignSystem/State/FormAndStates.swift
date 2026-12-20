@@ -13,16 +13,31 @@ struct LoadingStateView: View {
 }
 
 struct EmptyStateView: View {
+    var title: String?
+    var message = L10n.Localizable.ErrorView.Title.notFound
+    var systemImage = "tray"
+    var actionTitle: String?
+    var action: (() -> Void)?
+
     var body: some View {
-        ErrorStateView(message: L10n.Localizable.ErrorView.Title.notFound, systemImage: "questionmark.circle.fill")
+        ErrorStateView(
+            title: title, message: message, systemImage: systemImage,
+            actionTitle: actionTitle, retry: action
+        )
     }
 }
 
 struct ErrorStateView: View {
+    struct SecondaryAction {
+        let title: String
+        let perform: () -> Void
+    }
+
     var title: String?
     let message: String
     let systemImage: String
-    var retryTitle = L10n.Localizable.ErrorView.Button.retry
+    var actionTitle: String?
+    var secondaryAction: SecondaryAction?
     var retry: (() -> Void)?
 
     @Environment(\.look) private var look
@@ -41,14 +56,21 @@ struct ErrorStateView: View {
                     .accessibilityHidden(title == nil)
             }
         } description: {
-            Text(message).foregroundStyle(look.secondaryLabel)
+            if !message.isEmpty {
+                Text(message).foregroundStyle(look.secondaryLabel)
+            }
         } actions: {
             if let retry {
-                let button = Button(retryTitle, action: retry).buttonBorderShape(.capsule)
+                let button = Button(actionTitle ?? L10n.Localizable.ErrorView.Button.retry, action: retry)
+                    .buttonBorderShape(.capsule)
                 switch actionForm {
                 case .glass: button.glassButtonStyle()
                 case .filled: button.modifier(FilledActionButtonStyle())
                 }
+            }
+            if let secondaryAction {
+                Button(secondaryAction.title, action: secondaryAction.perform)
+                    .buttonStyle(.borderless)
             }
         }
     }
@@ -76,8 +98,13 @@ extension View {
         modifier(LookFormGround(sectionSpacing: sectionSpacing))
     }
 
+    @ViewBuilder
     func lookFormRow(_ text: LookFormRowText = .label) -> some View {
-        modifier(LookFormRow(text: text))
+        switch text {
+        case .label: modifier(LookFormEnabledLabelRow())
+        case .labelDimmedBySystem: modifier(LookFormStaticLabelRow())
+        case .control: modifier(LookFormControlRow())
+        }
     }
 
     func lookFormHeader() -> some View {
@@ -105,23 +132,36 @@ private struct LookFormGround: ViewModifier {
     }
 }
 
-private struct LookFormRow: ViewModifier {
-    let text: LookFormRowText
+private struct LookFormEnabledLabelRow: ViewModifier {
     @Environment(\.look) private var look
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
-        switch text {
-        case .label, .labelDimmedBySystem:
-            content
-                .foregroundStyle(isEnabled || text == .labelDimmedBySystem ? look.label : look.tertiaryLabel)
-                .listRowBackground(look.raised)
-                .listRowSeparatorTint(Look.traitSeparator)
-        case .control:
-            content
-                .listRowBackground(look.raised)
-                .listRowSeparatorTint(Look.traitSeparator)
-        }
+        content
+            .foregroundStyle(isEnabled ? look.label : look.tertiaryLabel)
+            .listRowBackground(look.raised)
+            .listRowSeparatorTint(Look.traitSeparator)
+    }
+}
+
+private struct LookFormStaticLabelRow: ViewModifier {
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(look.label)
+            .listRowBackground(look.raised)
+            .listRowSeparatorTint(Look.traitSeparator)
+    }
+}
+
+private struct LookFormControlRow: ViewModifier {
+    @Environment(\.look) private var look
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(look.raised)
+            .listRowSeparatorTint(Look.traitSeparator)
     }
 }
 
@@ -140,11 +180,14 @@ private struct LookFormHeader: ViewModifier {
 
 /// Shared labeled slider row for settings screens (e.g. zoom scale factors).
 struct LabeledSlider: View {
+    private static let defaultFormatStyle = FloatingPointFormatStyle<Double>.number
+        .precision(.fractionLength(1))
+
     let title: String
     @Binding var value: Double
     let range: ClosedRange<Double>
     var step: Double = 0.5
-    var format: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(1))) + "x" }
+    var format: (Double) -> String = { $0.formatted(Self.defaultFormatStyle) + "x" }
 
     var body: some View {
         let label = format(value)
@@ -161,6 +204,7 @@ struct LabeledSlider: View {
                 Text(verbatim: format(range.upperBound)).font(.callout.weight(.medium))
             }
             .accessibilityValue(label)
+            .sensoryFeedback(.selection, trigger: value)
         }
         .padding(.vertical, Tokens.Spacing.xSmall)
     }

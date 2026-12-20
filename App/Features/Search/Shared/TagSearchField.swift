@@ -220,10 +220,17 @@ final class TagSearchFieldController {
     }
 
     @discardableResult
-    func openCopiedLink() -> Bool {
-        guard let link = model?.openLink() else { return false }
+    func openCopiedLink(onFailure: (() -> Void)? = nil) -> Bool {
+        guard let link = model?.openLink(), let openURL else {
+            if let onFailure {
+                onFailure()
+            } else {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            }
+            return false
+        }
         blur()
-        openURL?(link)
+        openURL(link)
         return true
     }
 }

@@ -148,12 +148,17 @@ struct SelectionRing: View {
     }
 }
 
-struct DesignPictures: View {
+struct DesignPictures: View, Equatable {
     let choices: DesignChoices
     let width: CGFloat
     let height: CGFloat
     var captionWeight = Font.Weight.regular
     @Environment(\.look) private var look
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.choices == rhs.choices && lhs.width == rhs.width
+            && lhs.height == rhs.height && lhs.captionWeight == rhs.captionWeight
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: Tokens.Spacing.medium) {

@@ -102,11 +102,18 @@ struct LedgerGalleryTags: View {
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 LedgerSectionHeading(
-                    title: L10n.Localizable.Gallery.Tags.count(rows.reduce(0) { $0 + $1.chips.count })
+                    title: L10n.Localizable.Gallery.Tags.count(model.totalTagCount)
                 ) {
                     if model.isLoggedIn { voteButton }
                 }
-                .padding(.bottom, 6)
+                .padding(.bottom, isVoting ? 4 : 6)
+                if isVoting {
+                    Text(L10n.Localizable.Gallery.Tags.voteHint)
+                        .font(.caption)
+                        .foregroundStyle(.tint)
+                        .padding(.bottom, 6)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                     LedgerTagRowView(model: model, row: row, rowIndex: index)
                         .equatable()
@@ -135,6 +142,7 @@ struct LedgerGalleryTags: View {
                 }
             }
             .detailTagSearchHaptic(searchHaptic)
+            .sensoryFeedback(.selection, trigger: isVoting)
             .onChange(of: model.isLoggedIn) { _, isLoggedIn in
                 if !isLoggedIn { isVoting = false }
             }
@@ -145,7 +153,7 @@ struct LedgerGalleryTags: View {
         Button {
             withAnimation(.snappy) { isVoting.toggle() }
         } label: {
-            Text(L10n.Localizable.Gallery.Tags.vote)
+            Text(isVoting ? L10n.Localizable.EhSettingView.ToolbarItem.Button.done : L10n.Localizable.Gallery.Tags.vote)
                 .fontWeight(isVoting ? .semibold : .regular)
                 .foregroundStyle(isVoting ? AnyShapeStyle(onTint) : AnyShapeStyle(.tint))
                 .padding(.horizontal, isVoting ? 10 : 0)
@@ -225,18 +233,77 @@ private struct LedgerTagLine: View, Equatable {
     let translations: [String: TagTranslationDisplay]
     let showsImages: Bool
 
+    @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption2) private var smallCapsColumn: CGFloat = 80
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.row == rhs.row && lhs.rowIndex == rhs.rowIndex
+            && lhs.translations == rhs.translations && lhs.showsImages == rhs.showsImages
+    }
+
     var body: some View {
-        TagText(
-            namespace: row.tag.namespace?.localizedName ?? row.tag.rawNamespace,
-            color: (row.tag.namespace ?? .other).markColor,
-            tags: row.chips.enumerated().map { index, chip in
-                TagText.Tag(
-                    chip.content.chipText(translation: translations[chip.translationKey], showsImages: showsImages),
-                    isWeak: chip.content.isWeak,
-                    url: LedgerTagLink.url(row: rowIndex, chip: index)
-                )
+        let name = row.tag.namespace?.localizedName ?? row.tag.rawNamespace
+        let color = (row.tag.namespace ?? .other).markColor
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
+                namespaceLabel(name, color: color, inColumn: false)
+                tagsText
             }
-        )
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.medium) {
+                namespaceLabel(name, color: color, inColumn: true)
+                tagsText
+            }
+        }
+    }
+
+    private func namespaceLabel(_ name: String, color: Color, inColumn: Bool) -> some View {
+        Text(name)
+            .font(.caption2.bold())
+            .tracking(0.8)
+            .textCase(.uppercase)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .frame(width: inColumn ? smallCapsColumn : nil, alignment: .leading)
+    }
+
+    private var tagsText: some View {
+        Text(attributedLine)
+            .font(.subheadline)
+            .lineSpacing(3)
+            .foregroundStyle(look.label)
+            .tint(look.label)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var attributedLine: AttributedString {
+        var line = AttributedString()
+        var separator = AttributedString("\u{00A0}· ")
+        separator.swiftUI.foregroundColor = look.tertiaryLabel
+        for (index, chip) in row.chips.enumerated() {
+            if index > 0 { line += separator }
+            let url = LedgerTagLink.url(row: rowIndex, chip: index)
+            let label = chip.content.chipText(
+                translation: translations[chip.translationKey], showsImages: showsImages
+            )
+            var run = AttributedString(label)
+            run.link = url
+            if chip.content.isWeak {
+                run.swiftUI.foregroundColor = look.secondaryLabel
+                run.swiftUI.underlineStyle = Text.LineStyle(pattern: .dash)
+            }
+            line += run
+            if chip.content.isVotedUp || chip.content.isVotedDown {
+                var mark = AttributedString(chip.content.isVotedUp ? "\u{00A0}↑" : "\u{00A0}↓")
+                mark.swiftUI.foregroundColor = chip.content.isVotedUp ? tint : .red
+                mark.swiftUI.font = .caption.weight(.bold)
+                line += mark
+            }
+        }
+        return line
     }
 }
 

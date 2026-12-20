@@ -1,6 +1,7 @@
 import EhCore
 import EhFeatures
 import SwiftUI
+import Synchronization
 import TipKit
 import UIKit
 
@@ -49,6 +50,15 @@ nonisolated struct FavoriteTip: Tip {
 // MARK: Events
 
 extension FavoriteTip {
+    private nonisolated static let settledCache = Mutex(false)
+
+    /// Cached in-memory flag once the tip is settled so settled users skip mounting `FavoriteTipSourceView`
+    /// and spawning a TipKit observation `Task` on every subsequent gallery open.
+    nonisolated static var hasSettledTip: Bool {
+        get { settledCache.withLock { $0 } }
+        set { settledCache.withLock { $0 = newValue } }
+    }
+
     /// Tells the tip about a favourite that a model reported (`favoriteReport` of the list's
     /// actions model and of the gallery page's model): a one-tap Favourite earns it, a folder
     /// chosen from a menu settles it. Call it where the report is observed, beside the HUD;
@@ -57,8 +67,10 @@ extension FavoriteTip {
     static func record(_ report: FavoriteReport) {
         switch report.kind {
         case .quick:
+            if hasSettledTip { return }
             Task { await donateQuickFavorite() }
         case .chosen:
+            hasSettledTip = true
             Task { await settle() }
         case .moved:
             break
@@ -75,11 +87,15 @@ extension FavoriteTip {
     /// Whether the tip can never show again: read off the main actor, from TipKit's store.
     @concurrent
     static func isSettled() async -> Bool {
-        if case .invalidated = FavoriteTip().status { true } else { false }
+        if hasSettledTip { return true }
+        let settled = if case .invalidated = FavoriteTip().status { true } else { false }
+        if settled { hasSettledTip = true }
+        return settled
     }
 
     @concurrent
     private static func settle() async {
+        hasSettledTip = true
         FavoriteTip().invalidate(reason: .actionPerformed)
     }
 }
@@ -102,7 +118,7 @@ private struct FavoriteTipAnchor: ViewModifier {
     let isAnchor: Bool
 
     func body(content: Content) -> some View {
-        if isAnchor {
+        if isAnchor, !FavoriteTip.hasSettledTip {
             content.modifier(FavoriteTipSource())
         } else {
             content
@@ -227,6 +243,7 @@ private final class FavoriteTipSourceView: UIView {
         case .invalidated:
             // Settled for good, perhaps only now that TipKit has read its store: nothing
             // more to wait for on this screen.
+            FavoriteTip.hasSettledTip = true
             closePopover(animated: true)
         default:
             closePopover(animated: true)

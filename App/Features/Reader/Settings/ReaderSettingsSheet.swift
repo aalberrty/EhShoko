@@ -8,7 +8,6 @@ struct ReaderSettingsSheet: View {
 
     @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private typealias Strings = L10n.Localizable.ReadingSettingView
 
@@ -32,12 +31,14 @@ struct ReaderSettingsSheet: View {
                     }
                 }
                 Section(Strings.Section.Title.appearance) {
-                    Picker(Strings.Title.separatorHeight, selection: $settings.contentDividerHeight) {
-                        ForEach([0, 5, 10, 15, 20], id: \.self) { height in
-                            Text(verbatim: "\(height)pt").tag(Double(height))
+                    if settings.readingDirection == .vertical {
+                        Picker(Strings.Title.separatorHeight, selection: $settings.contentDividerHeight) {
+                            ForEach([0, 5, 10, 15, 20], id: \.self) { height in
+                                Text(height == 0 ? L10n.Localizable.Common.`none` : "\(height)pt")
+                                    .tag(Double(height))
+                            }
                         }
                     }
-                    .disabled(settings.readingDirection != .vertical)
                     LabeledSlider(
                         title: Strings.Title.maximumScaleFactor,
                         value: $settings.maximumScaleFactor, range: 1.5...10
@@ -52,11 +53,18 @@ struct ReaderSettingsSheet: View {
             .navigationTitle(Strings.Title.reading)
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                if verticalSizeClass == .compact {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Image(systemName: "chevron.down") }
-                            .accessibilityLabel(L10n.Localizable.Common.close)
-                    }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L10n.Localizable.EhSettingView.ToolbarItem.Button.done) { dismiss() }
+                }
+            }
+            .onChange(of: settings.maximumScaleFactor) { _, maximum in
+                if settings.doubleTapScaleFactor > maximum {
+                    settings.doubleTapScaleFactor = maximum
+                }
+            }
+            .onChange(of: settings.doubleTapScaleFactor) { _, doubleTap in
+                if doubleTap > settings.maximumScaleFactor {
+                    settings.doubleTapScaleFactor = settings.maximumScaleFactor
                 }
             }
         }

@@ -83,17 +83,24 @@ struct LedgerTitle: View {
 
 private struct LedgerBarTitle: ViewModifier {
     let title: String?
-    let titleHeight: CGFloat
     let isAlwaysVisible: Bool
 
+    @ScaledMetric private var titleHeight: CGFloat
     @State private var isPastTitle = false
     @Environment(\.look) private var look
 
+    init(title: String?, titleHeight: CGFloat, isAlwaysVisible: Bool) {
+        self.title = title
+        self.isAlwaysVisible = isAlwaysVisible
+        _titleHeight = ScaledMetric(wrappedValue: titleHeight, relativeTo: .largeTitle)
+    }
+
     func body(content: Content) -> some View {
         if let title {
+            let threshold = titleHeight
             content
                 .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top > titleHeight
+                    geometry.contentOffset.y + geometry.contentInsets.top > threshold
                 } action: { _, isPast in
                     isPastTitle = isPast
                 }
@@ -117,7 +124,7 @@ private struct LedgerBarTitle: ViewModifier {
     }
 }
 
-struct LedgerLine: View {
+struct LedgerLine: View, Equatable {
     enum Mark: Equatable {
         case symbol(String)
         case folder(Int)
@@ -133,6 +140,11 @@ struct LedgerLine: View {
     @ScaledMetric(relativeTo: .title3) private var markWidth = LedgerLine.markWidth
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.mark == rhs.mark && lhs.title == rhs.title && lhs.value == rhs.value
+            && lhs.isSyntax == rhs.isSyntax && lhs.showsChevron == rhs.showsChevron
+    }
 
     static let markWidth: CGFloat = 24
     static let markSpacing: CGFloat = 13
@@ -160,7 +172,6 @@ struct LedgerLine: View {
                     .monospacedDigit()
                     .foregroundStyle(look.secondaryLabel)
                     .lineLimit(1)
-                    .fixedSize(horizontal: !isSyntax, vertical: false)
                     .layoutPriority(isSyntax ? 1 : 0)
             }
             if showsChevron {
@@ -216,12 +227,16 @@ struct LedgerRowButtonStyle: ButtonStyle {
     }
 }
 
-struct LedgerFolderCell: View {
+struct LedgerFolderCell: View, Equatable {
     let folder: LibraryFolder
     let open: () -> Void
 
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.folder == rhs.folder
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -242,7 +257,7 @@ struct LedgerFolderCell: View {
                 }
             }
             .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 38)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .overlay { shape.strokeBorder(look.separator, lineWidth: 0.5) }
         }
         .buttonStyle(LedgerRowButtonStyle(cornerRadius: 11, ground: look.raised))

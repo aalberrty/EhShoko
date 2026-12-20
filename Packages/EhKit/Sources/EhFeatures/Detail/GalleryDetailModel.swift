@@ -18,6 +18,9 @@ public final class GalleryDetailModel {
     public private(set) var detail: GalleryDetail?
     public private(set) var titles: GalleryTitles
     public private(set) var tagRows: [DetailTagRow] = []
+    public private(set) var isTranslated: Bool
+    public private(set) var parodies: [String]
+    public private(set) var totalTagCount = 0
     public private(set) var previews: [PreviewThumbnail] = []
     public private(set) var comments: [CommentItem] = []
     /// Comments ordered with the uploader's comment first, computed once whenever `comments` changes.
@@ -35,16 +38,23 @@ public final class GalleryDetailModel {
     public var userRating = 0
     public internal(set) var showsRatingControl = false
     public internal(set) var ratingCommitCount = 0
+    public internal(set) var isFavoriteInFlight = false
+    public internal(set) var isRatingInFlight = false
+    public internal(set) var unfavoriteCount = 0
+    public internal(set) var operationError: AppError?
+    public internal(set) var operationErrorCount = 0
     public var destination: DetailDestination?
     public internal(set) var readerOrigin: ReaderOrigin = .readButton
     public internal(set) var feedback: OperationFeedback?
     public private(set) var greetingToAnnounce: Greeting?
     public internal(set) var favoriteReport: FavoriteReport?
     public internal(set) var readingProgress: Int?
+    var optimisticFavorite: Bool?
 
     // MARK: Plumbing
 
     @ObservationIgnored var tags: [GalleryTag] = []
+    @ObservationIgnored var committedUserRating = 0
     @ObservationIgnored private var rawComments: [GalleryComment] = []
     @ObservationIgnored var feedbackCounter = FeedbackCounter()
     @ObservationIgnored var reportCounter = FavoriteReport.Counter()
@@ -56,8 +66,10 @@ public final class GalleryDetailModel {
     @ObservationIgnored private var persisting: Task<Void, Never>?
     @ObservationIgnored private var appliedFetches = 0
     @ObservationIgnored private var openSignpost: PerformanceInterval?
+    static weak var tagDetailOwner: GalleryDetailModel?
 
     @ObservationIgnored @Dependency(\.ehClient) var client
+    @ObservationIgnored @Dependency(\.accountSession) var accountSession
     @ObservationIgnored @Dependency(\.database) var database
     @ObservationIgnored @Dependency(\.settings) var settings
     @ObservationIgnored @Dependency(\.userStore) var userStore
@@ -68,6 +80,8 @@ public final class GalleryDetailModel {
     public init(gallery: Gallery, intent: DetailIntent? = nil) {
         self.gallery = gallery
         titles = GalleryTitles(title: gallery.title)
+        isTranslated = Self.checkTranslated(gallery.tags)
+        parodies = Self.extractParodies(gallery.tags)
         pendingIntent = intent
     }
 
@@ -75,15 +89,40 @@ public final class GalleryDetailModel {
 
     public var uploader: String? { detail?.uploader ?? gallery.uploader }
     public var pageCount: Int { detail?.pageCount ?? gallery.pageCount }
-    public var isMenuEnabled: Bool { detail != nil && !loadingState.isLoading }
+    public var isMenuEnabled: Bool { detail != nil }
     public var canOpenArchives: Bool { isLoggedIn && detail?.archiveURL != nil }
     public var torrentCount: Int { detail?.torrentCount ?? 0 }
-    public var isFavorited: Bool { detail?.isFavorited == true }
+    public var isFavorited: Bool { optimisticFavorite ?? (detail?.isFavorited == true) }
     public var showsAllPreviews: Bool { pageCount > 20 }
     public var similarGalleryKeyword: String? { detail.map(DetailSearchKeyword.similar(to:)) }
+    public var tagTranslationRevision: Int { tagTranslations.revision }
 
     public func translation(for chip: DetailTagChip) -> TagTranslationDisplay? {
         tagTranslations.display(forKey: chip.translationKey)
+    }
+
+    /// Returns the latest loaded tags without registering an `@Observable` dependency on `tagRows`.
+    public func creditTags() -> [GalleryTag] {
+        tags.isEmpty ? gallery.tags : tags
+    }
+
+    public static func tagDetailModel(for detail: TagDetail) -> GalleryDetailModel? {
+        guard let owner = tagDetailOwner,
+              owner.tagRows.contains(where: { $0.chips.contains { $0.detail == detail } })
+        else { return nil }
+        return owner
+    }
+
+    public func refreshAccountState() {
+        let loggedIn = accountSession.isLoggedIn
+        guard loggedIn != isLoggedIn else { return }
+        isLoggedIn = loggedIn
+        guard initialLoad != nil else { return }
+        if loadingState.isLoading {
+            tasks.cancel("fetch")
+            loadingState = .idle
+        }
+        Task { [weak self] in self?.refetch() }
     }
 
     // MARK: Loading
@@ -210,8 +249,7 @@ public final class GalleryDetailModel {
         rawComments = storedComments
         setComments(commentItems ?? [])
         tags = storedTags
-        let rows = DetailTagRow.rows(for: storedTags, details: details)
-        if tagRows != rows { tagRows = rows }
+        updateTagRows(DetailTagRow.rows(for: storedTags, details: details))
     }
 
     private func prepareTagDetails(for tags: [GalleryTag]) async -> [String: TagDetail] {
@@ -234,10 +272,14 @@ public final class GalleryDetailModel {
     // MARK: Assignments & side effects
 
     private func setDetail(_ newValue: GalleryDetail, titles newTitles: GalleryTitles) {
+        if !isFavoriteInFlight { optimisticFavorite = nil }
         if detail != newValue { detail = newValue }
         if titles != newTitles { titles = newTitles }
-        let rating = Int((newValue.userRating * 2).rounded())
-        if userRating != rating { userRating = rating }
+        if !isRatingInFlight {
+            let rating = Int((newValue.userRating * 2).rounded())
+            committedUserRating = rating
+            if userRating != rating { userRating = rating }
+        }
     }
 
     private func setPreviewURLs(_ urls: [Int: URL]) {
@@ -264,8 +306,28 @@ public final class GalleryDetailModel {
         tags = newTags
         let details = await tagTranslations.details(forKeys: DetailTagRow.translationKeys(of: newTags))
         guard tags == newTags else { return }
-        let rows = DetailTagRow.rows(for: newTags, details: details)
+        updateTagRows(DetailTagRow.rows(for: newTags, details: details))
+    }
+
+    private func updateTagRows(_ rows: [DetailTagRow]) {
         if tagRows != rows { tagRows = rows }
+        let source = tags.isEmpty ? gallery.tags : tags
+        let translated = Self.checkTranslated(source)
+        if isTranslated != translated { isTranslated = translated }
+        let newParodies = Self.extractParodies(source)
+        if parodies != newParodies { parodies = newParodies }
+        let count = rows.reduce(0) { $0 + $1.chips.count }
+        if totalTagCount != count { totalTagCount = count }
+    }
+
+    private static func checkTranslated(_ tags: [GalleryTag]) -> Bool {
+        tags.contains { tag in
+            tag.namespace == .language && tag.contents.contains { $0.text == "translated" }
+        }
+    }
+
+    private static func extractParodies(_ tags: [GalleryTag]) -> [String] {
+        tags.first { $0.namespace == .parody }?.contents.map(\.firstLetterCapitalizedText) ?? []
     }
 
     private func persist(_ response: GalleryDetailResponse) -> Task<Void, Never> {

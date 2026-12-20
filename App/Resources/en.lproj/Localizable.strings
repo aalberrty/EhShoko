@@ -13,20 +13,26 @@
 "enum.toplists_type.value.all_time" = "All time";
 
 // MARK: Response
-"website.response.hath_client_not_found" = "This needs an H@H client linked to your account.";
-"website.response.hath_client_not_online" = "Your H@H client seems to be offline. Start it, then try again.";
-"website.response.invalid_resolution" = "This gallery can't be downloaded at the chosen resolution.";
+"website.response.hath_client_not_found" = "No H@H client linked to your account.";
+"website.response.hath_client_not_online" = "H@H client is offline. Start it and try again.";
+"website.response.invalid_resolution" = "Unavailable at this resolution.";
 
 // MARK: HUD
 "hud.title.error" = "Error";
 "hud.title.success" = "Done";
 "hud.title.loading" = "Loading…";
-"hud.title.communicating" = "Contacting the site…";
+"hud.title.communicating" = "Sending…";
 "hud.caption.copied_to_clipboard" = "Copied";
 "hud.caption.saved_to_photo_library" = "Saved to Photos";
+"hud.saved" = "Saved";
+"hud.error.no_link" = "No gallery link on clipboard";
+"hud.error.open_link" = "Couldn't open link";
+"hud.error.image_action" = "Couldn't complete image action";
+"hud.error.hath_failed" = "Couldn't send to H@H";
 
 // MARK: AutoLock
 "local_authorization.reason" = "Unlock EhShoko to continue.";
+"local_authorization.tap_to_unlock" = "Tap to unlock";
 
 // MARK: Common value
 "common.value.stars" = "%@ stars";
@@ -43,6 +49,8 @@
 "common.close" = "Close";
 "common.cancel" = "Cancel";
 "common.back" = "Back";
+"common.add" = "Add";
+"common.none" = "None";
 
 // MARK: TabItem
 "tab_item.title.home" = "Home";
@@ -55,6 +63,7 @@
 "jump_page_view.title.jump_page" = "Go to page";
 "jump_page_view.button.confirm" = "Go";
 "jump_page_view.button.cancel" = "Cancel";
+"jump_page_view.message.range" = "Enter a page from 1 to %d";
 
 // MARK: AlertView
 "loading_view.title.loading" = "Loading…";
@@ -64,31 +73,40 @@
 "error_view.button.drop_database" = "Delete database";
 "error_view.title.try_later" = "Try again in a little while.";
 "error_view.title.network" = "Couldn't connect to the site.";
-"error_view.title.parsing" = "The site returned a page that EhShoko could not read. The site may have changed, or it may be temporarily unavailable.";
+"error_view.title.parsing" = "EhShoko couldn't read the page from the site. The site may have changed or be temporarily unavailable.";
 "error_view.title.unknown" = "Something went wrong.";
 "error_view.title.not_found" = "There's nothing here.";
-"error_view.title.database_corrupted" = "EhShoko's database is damaged.\nPlease report this on GitHub.";
-"error_view.title.ip_banned" = "The site has blocked your IP address for a while because it loaded too many pages too quickly, which looks like automated downloading. The block lifts in %@.";
+"error_view.title.database_corrupted" = "EhShoko's local database can't be opened. Delete it to start fresh, or report the issue on GitHub.";
+"error_view.title.ip_banned" = "Your IP address is temporarily blocked for loading too many pages too quickly. The block lifts in %@.";
 "error_view.title.copyright_claim" = "This gallery was taken down after a copyright claim by %@.";
 "error_view.title.gallery_unavailable" = "This gallery was removed or can't be viewed.";
-"error_view.title.exhentai_access_denied" = "ExHentai didn't accept your sign-in. It may have expired, or this account may not have access to ExHentai. EhShoko uses E-Hentai for now, and tries ExHentai again the next time it opens or you sign in in Settings › Account.";
-"error_view.title.login_required" = "This page needs you to be signed in, and your sign-in is missing or has expired. Sign in again in Settings › Account.";
-"error_view.title.server_error" = "The server answered with error %@ instead of a page. It may be temporarily unavailable.";
+"error_view.title.exhentai_access_denied" = "Your session may have expired, or this account can't access ExHentai. EhShoko will use E-Hentai until you sign in again in Settings.";
+"error_view.title.login_required" = "Your session is missing or has expired. Sign in in Settings to view this page.";
+"error_view.title.server_error" = "The server returned error %@. It may be temporarily unavailable.";
 "error_view.headline.parse_failed" = "Unreadable page";
 "error_view.headline.exhentai_access_denied" = "ExHentai refused the sign-in";
 "error_view.headline.login_required" = "Sign-in required";
 "error_view.headline.server_error" = "Server error";
 "error_view.headline.challenge" = "Browser check needed";
 "error_view.headline.not_on_ehentai" = "Not on E-Hentai";
-"error_view.title.challenge" = "The site asked for a check that only a web page can answer, so this couldn't load. Sign in again on the web page in Settings › Account, then try again.";
+"error_view.headline.database_corrupted" = "Database damaged";
+"error_view.headline.ip_banned" = "IP temporarily blocked";
+"error_view.headline.expunged" = "Gallery unavailable";
+"error_view.headline.copyright_claim" = "Removed for copyright";
+"error_view.headline.networking_failed" = "Connection failed";
+"error_view.headline.not_found" = "Nothing found";
+"error_view.headline.unknown" = "Something went wrong";
+"error_view.headline.login_not_accepted" = "Sign-in not accepted";
+"error_view.title.challenge" = "The site requested a browser check. Sign in on the web page in Settings, then try again.";
 "error_view.title.not_on_ehentai" = "This gallery doesn't exist on E-Hentai. Try opening it with an account that can access ExHentai.";
 
 // MARK: ConfirmationDialog
-"confirmation_dialog.title.drop_database" = "Everything EhShoko has stored will be erased.\nDelete the database?";
+"confirmation_dialog.title.drop_database" = "Local history, reading progress, and saved searches will be erased. Your site account and favorites won't be affected.";
 "confirmation_dialog.title.remove_custom_translations" = "Remove the translations you imported?";
 "confirmation_dialog.title.logout" = "Sign out of your account?";
-"confirmation_dialog.title.delete" = "Delete this? It can't be undone.";
+"confirmation_dialog.title.delete" = "Delete this? This can't be undone.";
 "confirmation_dialog.title.clear" = "Clear everything here? This can't be undone.";
+"confirmation_dialog.title.clear_history" = "Clear browsing history? Downloaded page translations will also be removed. This can't be undone.";
 "confirmation_dialog.title.reset" = "Reset all filters to their defaults?";
 "confirmation_dialog.button.drop_database" = "Delete database";
 "confirmation_dialog.button.remove" = "Remove";
@@ -101,9 +119,9 @@
 
 // MARK: NewDawnView
 "new_dawn_view.title.first" = "A new day";
-"new_dawn_view.title.second" = "Your first visit today earned a reward.";
+"new_dawn_view.title.second" = "First visit today";
 // Greeting
-"struct.greeting.mark.start" = "Today's reward: ";
+"struct.greeting.mark.start" = "You earned ";
 "struct.greeting.mark.separator" = ", ";
 "struct.greeting.mark.and" = " and ";
 "struct.greeting.mark.end" = "";
@@ -145,6 +163,9 @@
 "quick_search_view.title.content" = "Search terms";
 "quick_search_view.title.name" = "Name";
 "quick_search_view.placeholder.optional" = "Optional";
+"quick_search_view.empty.title" = "No saved searches";
+"quick_search_view.empty.body" = "Save frequent tag queries to run them in one tap.";
+"quick_search_view.empty.action" = "New search";
 
 // MARK: SettingView
 "setting_view.title.setting" = "Settings";
@@ -161,19 +182,22 @@
 "account_setting_view.button.account_configuration" = "Site settings";
 "account_setting_view.button.tags_management" = "Edit My Tags";
 "account_setting_view.button.copy_cookies" = "Copy cookies";
+"account_setting_view.cookies.footer" = "Tap a field to paste a cookie value. Changes save automatically.";
 // CookieValue
 "struct.cookie_value.localized_string.expired" = "Expired";
 "struct.cookie_value.localized_string.mystery" = "Not valid";
 "struct.cookie_value.localized_string.none" = "Not set";
+"struct.cookie_value.localized_string.valid" = "Valid";
 
 // MARK: LoginView
 "login_view.title.login" = "Sign in";
 "login_view.title.username" = "Username";
 "login_view.title.password" = "Password";
 "login_view.button.web_login" = "Sign in on the web page";
-"login_view.challenge.title" = "The forum asks for a browser check";
-"login_view.challenge.body" = "The E-Hentai forum now checks each sign-in in a way only a web page can answer. Sign in on the forum's web page instead; EhShoko keeps that sign-in.";
-"login_view.failed.not_accepted" = "The forum didn't accept your sign-in. Check your username and password and try again, or sign in on the web page.";
+"login_view.button.use_cookies" = "Use cookies instead";
+"login_view.challenge.title" = "Browser check required";
+"login_view.challenge.body" = "Sign in on the E-Hentai web page to complete the security check. EhShoko will save your session.";
+"login_view.failed.not_accepted" = "Incorrect username or password, or sign-in wasn't accepted. Check your details or sign in on the web page.";
 "login_view.web.finishing" = "Finishing sign-in…";
 
 // MARK: GeneralSettingView
@@ -196,6 +220,11 @@
 "general_setting_view.section.title.navigation" = "Links";
 "general_setting_view.section.title.security" = "Privacy";
 "general_setting_view.section.title.caches" = "Storage";
+"general_setting_view.confirmation.clear_cache" = "Clear the image cache?";
+"general_setting_view.footer.auto_lock_passcode" = "Set a device passcode in iOS Settings to use Auto-Lock.";
+"general_setting_view.footer.auto_lock_blur" = "App Switcher blur stays active while Auto-Lock is enabled.";
+"general_setting_view.footer.tags_unavailable" = "No built-in tag database for this language. Import a custom JSON file below.";
+"general_setting_view.error.invalid_tags_file" = "Couldn't read that file. Choose a valid EhTagTranslation JSON file.";
 // AutoLockPolicy
 "enum.auto_lock_policy.value.never" = "Never";
 "enum.auto_lock_policy.value.instantly" = "Immediately";
@@ -203,6 +232,10 @@
 // MARK: LogsView
 "logs_view.title.logs" = "Logs";
 "logs_view.title.latest" = "Current";
+"logs_view.button.open_folder" = "Open in Files";
+"logs_view.empty.title" = "No logs yet";
+"logs_view.detail.empty" = "This log is empty";
+"logs_view.detail.load_earlier" = "Load earlier entries";
 
 // MARK: AppearanceSettingView
 "appearance_setting_view.title.theme" = "Theme";
@@ -234,7 +267,6 @@
 
 // MARK: AboutView
 "about_view.title.ehShoko" = "EhShoko";
-"about_view.title.version" = "Version";
 "about_view.section.title.special_thanks" = "Thanks to";
 "about_view.section.title.acknowledgements" = "Open-source software";
 
@@ -268,7 +300,7 @@
 "gallery_infos_view.title.cover_URL" = "Cover link";
 "gallery_infos_view.title.archive_URL" = "Archive link";
 "gallery_infos_view.title.torrent_URL" = "Torrent link";
-"gallery_infos_view.title.parent_URL" = "Parent gallery link";
+"gallery_infos_view.title.parent_URL" = "Parent link";
 "gallery_infos_view.title.category" = "Category";
 "gallery_infos_view.title.uploader" = "Uploader";
 "gallery_infos_view.title.posted_date" = "Posted";
@@ -276,10 +308,10 @@
 "gallery_infos_view.title.language" = "Language";
 "gallery_infos_view.title.page_count" = "Pages";
 "gallery_infos_view.title.file_size" = "Size";
-"gallery_infos_view.title.favorited_times" = "Times favorited";
-"gallery_infos_view.title.favorited" = "In your favorites";
+"gallery_infos_view.title.favorited_times" = "Favorites";
+"gallery_infos_view.title.favorited" = "Favorited";
 "gallery_infos_view.title.rating_count" = "Ratings";
-"gallery_infos_view.title.average_rating" = "Average rating";
+"gallery_infos_view.title.average_rating" = "Avg. rating";
 "gallery_infos_view.title.my_rating" = "Your rating";
 "gallery_infos_view.title.torrent_count" = "Torrents";
 "gallery_infos_view.value.none" = "None";
@@ -310,8 +342,8 @@
 "reading_view.context_menu.button.save" = "Save to Photos";
 "reading_view.context_menu.button.save_original" = "Save original";
 "reading_view.context_menu.button.share" = "Share";
-"reading_view.toolbar_item.title.dual_page_mode" = "Two pages side by side";
-"reading_view.toolbar_item.title.except_the_cover" = "Cover on its own";
+"reading_view.toolbar_item.title.dual_page_mode" = "Two-page spread";
+"reading_view.toolbar_item.title.except_the_cover" = "Separate cover";
 "reading_view.toolbar_item.button.retry_all_failed_images" = "Retry failed pages";
 "reading_view.toolbar_item.button.reload_all_images" = "Reload all pages";
 "reading_view.toolbar_item.button.reading_setting" = "Reader settings";
@@ -320,7 +352,7 @@
 
 // MARK: FiltersView
 "filters_view.title.filters" = "Filters";
-"filters_view.title.advanced_settings" = "Advanced options";
+"filters_view.title.advanced_settings" = "Enable extra filters";
 "filters_view.title.search_gallery_name" = "Search titles";
 "filters_view.title.search_gallery_tags" = "Search tags";
 "filters_view.title.search_gallery_description" = "Search descriptions";
@@ -331,17 +363,18 @@
 "filters_view.title.search_expunged_galleries" = "Include expunged galleries";
 "filters_view.title.set_minimum_rating" = "Limit by rating";
 "filters_view.title.minimum_rating" = "Minimum rating";
-"filters_view.title.set_pages_range" = "Limit by length";
+"filters_view.title.set_pages_range" = "Limit by pages";
 "filters_view.title.disable_language_filter" = "Ignore language filter";
 "filters_view.title.disable_uploader_filter" = "Ignore uploader filter";
 "filters_view.title.disable_tags_filter" = "Ignore tag filter";
-"filters_view.section.title.advanced" = "Advanced";
-"filters_view.section.title.default_filter" = "Your default filters";
+"filters_view.section.title.advanced" = "More options";
+"filters_view.section.title.default_filter" = "Site account filters";
 "filters_view.section.title.narrow_down" = "Narrow down";
 "filters_view.title.pages_separator" = "to";
 "filters_view.title.any" = "Any";
-"filters_view.title.options_on" = "%d on";
-"filters_view.section.footer.separate_filters" = "Lists, Watched and Search each keep their own filters. Changes apply as you make them.";
+"filters_view.title.options_on" = "%d changed";
+"filters_view.section.footer.separate_filters" = "Lists, Watched, and Search each keep their own filters.";
+"filters_view.confirmation.reset_range" = "Reset %@ filters to defaults?";
 // FilterRange
 "enum.filter_range.value.search" = "Search";
 "enum.filter_range.value.global" = "Lists";
@@ -356,25 +389,27 @@
 "eh_setting_view.button.rename" = "Rename";
 "eh_setting_view.button.create_new" = "New profile";
 "eh_setting_view.toolbar_item.button.done" = "Done";
+"eh_setting_view.toolbar_item.button.save" = "Save";
+"eh_setting_view.toolbar_item.button.open_web" = "Open on web";
 
 "eh_setting_view.section.title.image_load_settings" = "Image loading";
 "eh_setting_view.title.load_images_through_the_hath_network" = "Load images through H@H";
 "eh_setting_view.title.hah_region" = "H@H region";
-"eh_setting_view.description.hah_region" = "The site thinks you're in **%1$@** (or using a VPN there), so it loads images from the **%2$@** H@H region. If that's wrong, or you'd rather use another region (with a split-tunnel VPN, for example), choose one below.";
+"eh_setting_view.description.hah_region" = "Detected location: **%1$@** (region: **%2$@**). Choose another if you use a VPN or get slow loads.";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "Any client";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "Clients on the default port only";
 "enum.eh_setting.load_through_hath_setting.value.modern_no" = "No (modern, HTTPS)";
 "enum.eh_setting.load_through_hath_setting.value.legacy_no" = "No (legacy, HTTP)";
 "enum.eh_setting.load_through_hath_setting.description.any_client" = "The recommended choice.";
-"enum.eh_setting.load_through_hath_setting.description.default_port_only" = "May be slower. Choose this if a firewall or proxy blocks outgoing traffic on unusual ports.";
-"enum.eh_setting.load_through_hath_setting.description.modern_no" = "Donors only. You can view fewer pages. Use it only if you have serious problems.";
-"enum.eh_setting.load_through_hath_setting.description.legacy_no" = "Donors only. Current browsers may not support it by default; meant for old browsers.";
+"enum.eh_setting.load_through_hath_setting.description.default_port_only" = "Slower. Use if a firewall or proxy blocks non-standard ports.";
+"enum.eh_setting.load_through_hath_setting.description.modern_no" = "Donors only. Lower page limits; use only if H@H fails.";
+"enum.eh_setting.load_through_hath_setting.description.legacy_no" = "Donors only. Unencrypted HTTP for legacy browsers.";
 
 "eh_setting_view.section.title.image_size_settings" = "Image size";
 "eh_setting_view.title.image_resolution" = "Resolution";
 "eh_setting_view.title.image_size" = "Maximum size";
-"eh_setting_view.description.image_size" = "The site already shrinks images to fit your screen. You can also cap how large an image is shown; the image itself isn't resampled. Use 0 for no limit.";
+"eh_setting_view.description.image_size" = "Caps displayed image dimensions without resampling (0 = no limit).";
 "eh_setting_view.title.horizontal" = "Width";
 "eh_setting_view.title.vertical" = "Height";
 // EhSetting.ImageResolution
@@ -400,7 +435,7 @@
 "eh_setting_view.title.display_mode" = "Layout";
 "eh_setting_view.section.title.show_search_range_indicator" = "Result range";
 "eh_setting_view.title.show_search_range_indicator" = "Show the result range";
-"eh_setting_view.description.gallery_category" = "Choose the categories the frontpage and searches show by default. Dimmed ones are hidden.";
+"eh_setting_view.description.gallery_category" = "Choose default categories for Frontpage and Search. Dimmed categories are hidden.";
 // EhSetting.DisplayMode
 "enum.eh_setting.display_mode.value.compact" = "Compact";
 "enum.eh_setting.display_mode.value.thumbnail" = "Thumbnail";
@@ -420,15 +455,15 @@
 "eh_setting_view.section.title.ratings" = "Ratings";
 "eh_setting_view.title.ratings_color" = "Star colors";
 "eh_setting_view.promt.ratings_color" = "RRGGB";
-"eh_setting_view.description.ratings_color" = "Stars on galleries you've rated are colored: by default red for 2 stars or fewer, green for 2.5 to 4 and blue for 4.5 or 5. To change this, enter five letters, one per star: R (red), G (green), B (blue) or Y (yellow). The default, RRGGB, makes stars 1 and 2 red, 3 and 4 green and 5 blue.";
+"eh_setting_view.description.ratings_color" = "Five letters, one per star: R (red), G (green), B (blue), or Y (yellow). Default is RRGGB.";
 
 "eh_setting_view.section.title.tag_filtering_threshold" = "Tag filter threshold";
 "eh_setting_view.title.tag_filtering_threshold" = "Threshold";
-"eh_setting_view.description.tag_filtering_threshold" = "Tags you add to My Tags with a negative weight count against a gallery. When a gallery's total falls below this number, it's hidden. Enter a value from 0 to -9999.";
+"eh_setting_view.description.tag_filtering_threshold" = "Hide galleries whose total tag weight falls below this number.";
 
 "eh_setting_view.section.title.tag_watching_threshold" = "Tag watch threshold";
 "eh_setting_view.title.tag_watching_threshold" = "Threshold";
-"eh_setting_view.description.tag_watching_threshold" = "A new gallery shows up in Watched when at least one of its watched tags has a positive weight and the weights of its watched tags add up to this number or more. Enter a value from 0 to 9999.";
+"eh_setting_view.description.tag_watching_threshold" = "Show galleries in Watched once their watched tags reach this total weight.";
 
 "eh_setting_view.section.title.filtered_removal_count" = "Filtered count";
 "eh_setting_view.title.show_filtered_removal_count" = "Show filtered count";
@@ -440,7 +475,7 @@
 "enum.eh_setting.excluded_languages_category.value.rewrite" = "Rewrite";
 
 "eh_setting_view.section.title.excluded_uploaders" = "Hidden uploaders";
-"eh_setting_view.description.excluded_uploaders" = "Galleries from the uploaders listed here are hidden from lists and searches, whatever you search for. Enter one username per line.";
+"eh_setting_view.description.excluded_uploaders" = "Hide galleries from these uploaders in all lists and searches. One username per line.";
 "eh_setting_view.description.excluded_uploaders_count" = "**%@ of %@** slots used.";
 
 "eh_setting_view.section.title.search_result_count" = "Results per page";
@@ -464,7 +499,7 @@
 
 "eh_setting_view.section.title.viewport_override" = "Page width";
 "eh_setting_view.title.virtual_width" = "Width";
-"eh_setting_view.description.virtual_width" = "Sets the width the site lays out its pages for on phones and tablets, which your device normally picks from its screen density. At a thumbnail scale of 100%%, 640 to 1400 works well.";
+"eh_setting_view.description.virtual_width" = "Overrides mobile web layout width (0 = automatic; 640–1400 px works well at 100%% scale).";
 
 "eh_setting_view.section.title.gallery_comments" = "Comments";
 "eh_setting_view.title.comments_sort_order" = "Sort comments";
@@ -486,7 +521,7 @@
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "Thumbnail labels";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "Labels";
 
-"eh_setting_view.section.title.original_images" = "Load the original files instead of resampled copies. A resampled copy is still used when you've chosen a width other than Automatic above and the image is wider, or when the original is over 10 MiB (4 MiB in galleries older than a year).";
+"eh_setting_view.section.title.original_images" = "Loads full-quality files when Resolution is Automatic and under 10 MB (4 MB for galleries over a year old).";
 "eh_setting_view.title.use_original_images" = "Use original images";
 
 "eh_setting_view.section.title.multi_page_viewer" = "Multi-page viewer";
@@ -541,7 +576,7 @@
 "shell.continue.page" = "Continue · page %1$d of %2$d";
 "shell.continue.progress" = "Page %1$d of %2$d · %3$d%%";
 "shell.search.prompt" = "Search";
-"shell.search.prompt.favorites" = "Search favorites";
+"shell.search.prompt.favorites" = "Search Favorites";
 "shell.search.prompt.watched" = "Search Watched";
 "shell.search.prompt.link" = "Search or paste a link";
 "shell.bar.accessibility" = "Navigation";
@@ -549,9 +584,9 @@
 "shell.library.favorites" = "Favorites";
 
 // MARK: Selectable designs: first screens
-"start.shelf.popular" = "Popular now";
+"start.shelf.popular" = "Popular";
 "start.shelf.see_all" = "See all";
-"start.shelf.popular_failed" = "Couldn't load Popular";
+"start.shelf.popular_failed" = "Couldn't load";
 "start.ledger.lists" = "Lists";
 "start.ledger.quick_searches" = "Quick searches";
 "start.ledger.favorites_total" = "%@ in all";
@@ -560,11 +595,12 @@
 
 // MARK: Selectable designs: lists
 "list.pages" = "%d pages";
-"list.pages.short" = "%d p";
+"list.page" = "%d page";
+"list.pages.short" = "%dp";
 "list.filter.summary" = "%1$d of %2$d";
 "list.filter.summary.categories" = "%1$d of %2$d categories";
 "list.filter.min_rating" = "★ %d+";
-"list.filter.pages.at_least" = "%d pages or more";
+"list.filter.pages.at_least" = "%d+ pages";
 "list.filter.pages.range" = "%1$d–%2$d pages";
 "list.sorted.favorited" = "Sorted by date favorited";
 "list.sorted.posted" = "Sorted by date posted";
@@ -578,16 +614,20 @@
 "list.page.previous" = "Previous page";
 "list.page.jump" = "Go to page…";
 "list.find" = "Find in this list";
+"list.find.empty" = "No matches for “%@”";
+"list.find.clear" = "Clear filter";
 "list.empty" = "No galleries";
 "list.galleries" = "%d galleries";
 "list.gallery" = "%d gallery";
 "list.empty.ledger" = "Nothing here yet";
+"list.end" = "End of list";
 "list.more.failed" = "Couldn't load more";
-"list.offline.title" = "You're offline";
-"list.offline.body" = "Showing what was already loaded. History and pages you've read still open.";
-"list.offline.short" = "Offline · showing what was loaded";
+"list.offline.title" = "Offline · showing loaded items";
+"list.offline.body" = "Showing loaded items. History and cached pages are still available.";
+"list.offline.short" = "Offline · showing loaded items";
 "list.offline.history" = "Open History";
 "list.cover.missing" = "Cover not saved";
+"list.cover.unavailable" = "Cover unavailable";
 "list.day.today" = "Today";
 "list.day.yesterday" = "Yesterday";
 "list.density.columns" = "%d columns";
@@ -605,15 +645,18 @@
 "list.action.more" = "More";
 "list.action.search_artist" = "Search %@";
 "list.favorited.hud" = "Added to %@";
+"list.favorited.moved.hud" = "Moved to %@";
+"list.favorited.removed.hud" = "Removed from favorites";
+"list.favorited.failed.hud" = "Couldn't update favorites";
 "list.signin.watched.title" = "Sign in to see Watched";
-"list.signin.watched.body" = "Watched collects new galleries that match the tags you follow on your account.";
+"list.signin.watched.body" = "New galleries matching the tags you follow.";
 "list.signin.favorites.title" = "Sign in to see your favorites";
 "list.signin.cookies" = "Use cookies instead";
-"list.signin.note" = "Favorites, rating, comments and ExHentai also need an account. Browsing, search and reading work without one.";
+"list.signin.note" = "Browsing, search, and reading work without an account.";
 "list.search.empty.title" = "No galleries match";
-"list.search.empty.body" = "Nothing matches every term within the current search filters. Loosen one of them:";
+"list.search.empty.body" = "Try relaxing a filter or removing a term:";
 "list.search.empty.filters" = "Search filters: %@";
-"list.search.loosen.rating" = "Drop the ★ %d+ minimum";
+"list.search.loosen.rating" = "Remove ★ %d+ minimum";
 "list.search.loosen.categories" = "Include all %d categories";
 "list.search.loosen.term" = "Search without %@";
 "list.search.empty.note" = "Search keeps its own filters, separate from Lists and Watched.";
@@ -622,8 +665,8 @@
 "gallery.read" = "Read";
 "gallery.continue" = "Continue";
 "gallery.continue.page" = "page %1$d of %2$d";
-"gallery.continue.short" = "%1$d / %2$d";
-"gallery.uploaded_by" = "Uploaded by %1$@ · %2$@";
+"gallery.continue.short" = "%1$d/%2$d";
+"gallery.uploaded_by" = "By %1$@ · %2$@";
 "gallery.figure.rating" = "Rating";
 "gallery.figure.pages" = "Pages";
 "gallery.figure.pages.read" = "%d read";
@@ -650,10 +693,14 @@
 "gallery.tags.count" = "Tags · %d";
 "gallery.all" = "All %d";
 "gallery.tags.vote" = "Vote";
+"gallery.tags.vote_hint" = "Tap a tag to vote";
 "gallery.tags.more" = "+%d";
 "gallery.comments.uploader" = "Uploader";
 "gallery.comments.write" = "Write a comment";
-"gallery.offline" = "Offline · showing the saved page";
+"gallery.comments.empty.title" = "No comments yet";
+"gallery.comments.sign_in" = "Sign in to comment";
+"gallery.offline" = "Offline · saved copy";
+"gallery.saved_copy.refresh_failed" = "Couldn't refresh · saved copy";
 
 // MARK: Selectable designs: reader
 "reader.page.of" = "Page %1$d of %2$d";
@@ -663,10 +710,10 @@
 "reader.settings" = "Settings";
 "reader.page.label" = "Page %d";
 "reader.page.failed" = "This page didn't load";
-"reader.page.reload_failed" = "Reload all %d failed pages";
-"reader.page.loading" = "Loading · %1$@ of %2$@";
+"reader.page.reload_failed" = "Retry all %d failed";
+"reader.page.loading" = "%1$@ of %2$@";
 "reader.page.reason.timed_out" = "The image server timed out.";
-"reader.page.reason.status" = "The image server answered with error %d.";
+"reader.page.reason.status" = "Image server error %d.";
 "reader.page.reason.unreadable" = "The image couldn't be read.";
 "reader.live_text" = "Live Text";
 "reader.action.save" = "Save";
@@ -676,12 +723,12 @@
 "search.scope.favorites" = "Favorites";
 "search.scope.watched" = "Watched";
 "search.suggestions" = "Suggestions";
-"search.titles_for" = "Search titles for “%@”";
+"search.titles_for" = "Search for “%@”";
 "search.group.tags" = "Tags";
 "search.group.saved" = "Saved";
 "search.group.recent" = "Recent";
-"search.link.title" = "Open copied link";
-"search.link.body" = "A link is on the clipboard";
+"search.link.title" = "Link on clipboard";
+"search.link.body" = "Open in EhShoko";
 "search.link.open" = "Open";
 "search.hint" = "Search by title or tag";
 "search.scope.signin" = "Sign in to search here";
@@ -700,7 +747,7 @@
 
 // MARK: Selectable designs: settings
 "settings.account.signed_in" = "Signed in";
-"settings.account.signed_in.credits" = "Signed in · %@ Credits";
+"settings.account.signed_in.credits" = "%@ Credits";
 "settings.account.signed_out" = "Not signed in";
 "settings.account.site" = "Site account settings";
 "settings.account.cookies" = "Cookies";
@@ -709,8 +756,8 @@
 "settings.design.own_mix" = "Your own mix";
 "settings.design.every_page" = "%@ on every page";
 "settings.design.from" = "%1$@ from %2$@";
-"settings.design.changed" = "%1$d pages changed from %2$@";
-"settings.design.pages" = "Pages";
+"settings.design.changed" = "%1$d changes from %2$@";
+"settings.design.pages" = "Layout";
 "settings.design.part.bar" = "Bottom bar";
 "settings.design.part.start" = "First screen";
 "settings.design.part.list" = "Lists";
@@ -732,11 +779,11 @@
 "settings.design.desc.list.shelf" = "Detailed rows";
 "settings.design.desc.list.wall" = "A wall of covers, pinch for density";
 "settings.design.desc.list.ledger" = "Dense rows, or titles only";
-"settings.design.desc.gallery.shelf" = "Figures, action tiles, grouped tags";
+"settings.design.desc.gallery.shelf" = "Stats, action tiles, grouped tags";
 "settings.design.desc.gallery.wall" = "A cover card over its own colors";
 "settings.design.desc.gallery.ledger" = "A fact table, tags as text";
 "settings.design.desc.reader.shelf" = "A top bar and a bottom panel";
-"settings.design.desc.reader.wall" = "One cluster at the bottom";
+"settings.design.desc.reader.wall" = "Single bar at the bottom";
 "settings.design.desc.reader.ledger" = "A control sheet that pulls up";
 "settings.design.desc.search.shelf" = "Scopes on top, the field over the keys";
 "settings.design.desc.search.wall" = "Anchored to the bottom";
@@ -751,29 +798,29 @@
 "settings.design.customise" = "Customize";
 "settings.design.look" = "Look";
 "settings.design.accent" = "Accent color";
-"settings.design.accent.own" = "Look’s own";
+"settings.design.accent.own" = "Preset default";
 "settings.design.accent.custom" = "Custom…";
 "settings.design.lists.header" = "In lists";
-"settings.design.lists.tags_note" = "Ledger’s rows never show tags.";
+"settings.design.lists.tags_note" = "Ledger's rows never show tags.";
 "settings.design.gallery.header" = "On this page";
 "settings.design.caption.bar" = "How you move between lists and reach search, Continue and Settings.";
 "settings.design.caption.start" = "What you see first, before or above the first list.";
 "settings.design.caption.list" = "Every list of galleries: Frontpage, Watched, Toplists, History, favorites folders and search results.";
-"settings.design.caption.gallery" = "A gallery’s page and what opens from it: comments, previews, tag details.";
-"settings.design.caption.reader" = "The reader’s controls. Pages are read the same way in all three.";
+"settings.design.caption.gallery" = "A gallery's page and what opens from it: comments, previews, tag details.";
+"settings.design.caption.reader" = "The reader's controls. Pages are read the same way in all three.";
 "settings.design.caption.search" = "Where you type a search: the field, suggestions, quick and recent searches.";
 "settings.design.caption.library" = "How your favorites folders are shown.";
-"settings.design.caption.look" = "The palette, the typefaces and the accent for the whole app, whatever the pages are.";
+"settings.design.caption.look" = "Colors, fonts, and accent across the whole app.";
 "settings.design.setup" = "Set up step by step";
 "settings.design.setup.title" = "Experience setup";
 "settings.design.setup.step" = "%1$d of %2$d";
 "settings.design.setup.summary" = "Summary";
 "settings.design.setup.start.title" = "Start from a preset";
-"settings.design.setup.start.body" = "Watch how each one behaves. Pick one to change from, or keep what you have.";
+"settings.design.setup.start.body" = "Watch how each preset works. Pick one as a starting point, or keep your current setup.";
 "settings.design.setup.start.keep" = "Keep what I have";
 "settings.design.setup.start.replace" = "Choosing a preset here replaces what you picked in later steps.";
 "settings.design.setup.so_far" = "So far: %@";
-"settings.design.setup.with_colours" = "%1$@ with %2$@’s colors";
+"settings.design.setup.with_colours" = "%1$@ with %2$@'s colors";
 "settings.design.setup.custom_changed" = "Custom · %1$d pages changed from %2$@";
 "settings.design.setup.custom_changed.one" = "Custom · 1 page changed from %@";
 "settings.design.setup.current" = "Current";
@@ -781,10 +828,10 @@
 "settings.design.setup.skip" = "Skip";
 "settings.design.setup.back_to_summary" = "Back to summary";
 "settings.design.setup.apply" = "Apply";
-"settings.design.setup.nothing_yet" = "Nothing has changed yet. Tap a line to go back to that step.";
+"settings.design.setup.nothing_yet" = "Nothing is applied until you tap Apply. Tap any row to edit it.";
 "settings.design.setup.no_changes" = "This is what you already have.";
-"settings.design.setup.differ.one" = "One page differs from %1$@: %2$@.";
-"settings.design.setup.differ.many" = "%1$d pages differ from %2$@: %3$@.";
+"settings.design.setup.differ.one" = "1 area differs from %1$@: %2$@.";
+"settings.design.setup.differ.many" = "%1$d areas differ from %2$@: %3$@.";
 "settings.design.setup.discard.title" = "Discard your changes?";
 "settings.design.setup.discard.confirm" = "Discard";
 "settings.design.setup.discard.keep" = "Keep editing";
@@ -804,20 +851,21 @@
 "settings.design.stage.play" = "Play";
 "settings.design.stage.a11y.shelf" = "Tabs at the bottom with a Continue bar above them. Scrolling tucks the bar away. A cover opens its gallery, and the reader has a bar at the top and a panel at the bottom.";
 "settings.design.stage.a11y.shelf.still" = "Tabs at the bottom with a Continue bar above them. A cover opens its gallery, and the reader has a bar at the top and a panel at the bottom.";
-"settings.design.stage.a11y.wall" = "A wall of covers and one bar at the bottom. Pinching changes the size of the covers, swiping the bar changes the list, and the bar turns into the gallery’s actions. The reader has one bar that scrubs through pages.";
-"settings.design.stage.a11y.ledger" = "An index of lists that leads into dense rows. Swiping a row shows its actions. A gallery reads like a page of text, and the reader’s controls are a sheet that pulls up.";
+"settings.design.stage.a11y.wall" = "A wall of covers and one bar at the bottom. Pinching changes the size of the covers, swiping the bar changes the list, and the bar turns into the gallery's actions. The reader has one bar that scrubs through pages.";
+"settings.design.stage.a11y.ledger" = "An index of lists that leads into dense rows. Swiping a row shows its actions. A gallery reads like a page of text, and the reader's controls are a sheet that pulls up.";
 "offer.title" = "Choose your experience";
-"offer.body" = "EhShoko comes in three. Watch each one, pick it, or mix your own. You can change it any time in Settings.";
+"offer.body" = "EhShoko comes in three designs. Watch each one, pick a preset, or mix your own—you can change it anytime in Settings.";
 "offer.use" = "Use %@";
 "offer.not_now" = "Not now";
-"tip.favorite.title" = "Touch and hold to choose a folder";
-"tip.favorite.message" = "A tap saves to the folder you used last: %@.";
+"tip.favorite.title" = "Hold to choose a folder";
+"tip.favorite.message" = "Tap saves to %@.";
 "reader.end" = "End";
 "reader.closing.kicker" = "The end · %d pages";
-"reader.closing.rating.yours" = "Your rating · average %1$@ from %2$d";
-"reader.closing.rating.none" = "Rate this gallery · average %1$@ from %2$d";
+"reader.closing.kicker.one" = "The end · %d page";
+"reader.closing.rating.yours" = "Rated · %1$@ avg (%2$d)";
+"reader.closing.rating.none" = "Tap or drag to rate · %1$@ (%2$d)";
 "reader.closing.signin" = "Sign in to rate and favorite";
-"reader.closing.failed" = "Couldn’t load";
+"reader.closing.failed" = "Couldn't load";
 "reader.closing.favorited" = "Favorited";
 "reader.closing.comments" = "Comments · %d";
 "reader.closing.gallery" = "Gallery page";
@@ -826,20 +874,20 @@
 
 // MARK: Page translation
 "reader.translate" = "Translate";
-"reader.translate.target" = "简体中文";
+"reader.translate.target" = "Simplified Chinese";
 "reader.translate.original" = "Original";
 "reader.translate.translated" = "Translated";
 "reader.translate.compare" = "Compare";
 "reader.translate.switch" = "Translate to %@";
-"reader.translate.group" = "Translation · on this %@";
-"reader.translate.status.preparing" = "Getting translation ready…";
-"reader.translate.status.preparing.long_wait" = "The first time after an update takes up to a minute.";
+"reader.translate.group" = "Translation";
+"reader.translate.status.preparing" = "Preparing translation…";
+"reader.translate.status.preparing.long_wait" = "First run after an update takes up to a minute.";
 "reader.translate.status.translating" = "Translating page %d…";
-"reader.translate.status.hold" = "Hold Translate to see the original";
+"reader.translate.status.hold" = "Hold to peek original";
 "reader.translate.status.failed" = "Couldn't translate page %d";
-"reader.translate.status.downloading" = "Downloading translation · %1$@ of %2$@";
-"reader.translate.wipe.original" = "原文";
-"reader.translate.wipe.translated" = "译文";
+"reader.translate.status.downloading" = "Downloading · %1$@ / %2$@";
+"reader.translate.wipe.original" = "Original";
+"reader.translate.wipe.translated" = "Translated";
 "reader.translate.a11y.on" = "Translation on";
 "reader.translate.a11y.off" = "Translation off";
 "reader.translate.a11y.cached" = "%d pages already translated";
@@ -847,50 +895,51 @@
 "reader.translate.a11y.wipe" = "Compare original and translation";
 "reader.translate.unavailable" = "Can't translate on this %@";
 "translation.download.title" = "Translate pages on this %@";
-"translation.download.body" = "Japanese is redrawn as 简体中文 right on the page. It needs one download; after that it works offline and nothing leaves your device.";
+"translation.download.body" = "Translates Japanese into Simplified Chinese right on the page. One-time download — works offline on device.";
 "translation.download.start" = "Download %@";
 "translation.download.progress" = "%1$@ of %2$@";
 "translation.download.remaining" = "about %@ left";
 "translation.download.pause" = "Pause";
 "translation.download.resume" = "Resume";
 "translation.download.keep_reading" = "Keep Reading";
-"translation.download.footer" = "Translation starts in this gallery when the download finishes.";
-"translation.download.preparing" = "Preparing the models. This happens again only after an update.";
+"translation.download.footer" = "Translation starts automatically when ready.";
+"translation.download.preparing" = "Only needed once after an update.";
 "translation.download.offline" = "No connection. The download continues when you are back online.";
-"translation.download.failed" = "The download stopped";
-"translation.download.checksum" = "A file did not match its checksum and was removed";
+"translation.download.failed" = "Download failed.";
+"translation.download.checksum" = "A downloaded file was corrupted and removed. Try again.";
 "translation.download.no_space" = "Not enough space: %1$@ needed, %2$@ free";
-"translation.download.no_source" = "Set the model source in Settings first";
+"translation.download.no_source" = "Add a model source in Settings first.";
 "translation.download.open_settings" = "Open Settings";
-"translation.download.nc" = "Some of these models are free for non-commercial use only. Credits are under Models and licenses.";
-"translation.check.reason.chip" = "Its %@ chip is too slow for page translation.";
-"translation.check.reason.missed" = "On a test page, it missed balloons.";
+"translation.download.nc" = "Some models are for non-commercial use only. View credits in Settings › Translation.";
+"translation.check.reason.chip" = "The %@ chip is too slow for on-device page translation.";
+"translation.check.reason.missed" = "Missed speech bubbles on the test page.";
 "translation.check.reason.misread" = "On a test page, it misread the text.";
 "translation.check.reason.untranslated" = "On a test page, text was left untranslated.";
 "translation.check.reason.misplaced" = "On a test page, the translation was drawn in the wrong place.";
-"translation.check.reason.slow" = "It took too long to translate a test page.";
-"translation.check.reason.memory" = "It needed too much memory to translate a test page.";
-"translation.check.reason.interrupted" = "The check stopped before it finished, perhaps for lack of memory.";
+"translation.check.reason.slow" = "Too slow on the test page.";
+"translation.check.reason.memory" = "Used too much memory on the test page.";
+"translation.check.reason.interrupted" = "Check stopped before finishing (likely out of memory).";
 "translation.check.reason.models" = "The models did not load for the check.";
 "translation.check.figure.chip" = "Measured on an iPad with the A12X: %1$@ a page on average, and %2$@ of extra memory.";
-"translation.check.figure.missed" = "Found %1$d of %2$d balloons.";
+"translation.check.figure.missed" = "Detected %1$d of %2$d speech bubbles.";
 "translation.check.figure.misread" = "Read %1$d of %2$d balloons as written.";
 "translation.check.figure.untranslated" = "Translated %1$d of %2$d balloons.";
 "translation.check.figure.misplaced" = "Redrew %1$d of %2$d balloons in place.";
-"translation.check.figure.slow" = "The test page took %1$@ here and %2$@ on %3$@. The limit is %4$d times that.";
-"translation.check.figure.memory" = "The check added %1$@ of memory. The limit is %2$@.";
+"translation.check.figure.slow" = "Took %1$@ on this device (%2$@ on %3$@; limit: %4$d×).";
+"translation.check.figure.memory" = "Used %1$@ of memory (limit: %2$@).";
 "settings.translation" = "Translation";
 "settings.translation.headline" = "Japanese → %1$@, on this %2$@";
 "settings.translation.status.none" = "Not downloaded";
 "settings.translation.status.downloading" = "Downloading · %1$@ of %2$@";
 "settings.translation.status.paused" = "Paused · %1$@ of %2$@";
-"settings.translation.status.preparing" = "Preparing";
+"settings.translation.status.preparing" = "Preparing models…";
 "settings.translation.status.ready" = "Ready · works offline";
-"settings.translation.status.no_source" = "Enter a private model source below first";
+"settings.translation.ready_hint" = "Turn on Translate from the reader controls while reading a gallery.";
+"settings.translation.status.no_source" = "Add a private model source below";
 "settings.translation.status.unavailable" = "Not available on this %@";
-"settings.translation.status.checking" = "Checking that this %@ can translate";
-"settings.translation.status.waiting_heat" = "Waiting for this %@ to cool down";
-"settings.translation.status.waiting_low_power" = "Waiting for Low Power Mode to turn off";
+"settings.translation.status.checking" = "Checking compatibility on this %@…";
+"settings.translation.status.waiting_heat" = "Waiting for this %@ to cool down…";
+"settings.translation.status.waiting_low_power" = "Turn off Low Power Mode to continue.";
 "settings.translation.check.again" = "Check again";
 "settings.translation.models" = "Models";
 "settings.translation.detector" = "Find text";
@@ -901,38 +950,41 @@
 "settings.translation.installed" = "Installed";
 "settings.translation.needs" = "Needs %@";
 "settings.translation.sound_effects" = "Translate drawn sound effects";
-"settings.translation.sound_effects.unavailable" = "%@ does not tell sound effects from other text, so this changes nothing.";
+"settings.translation.sound_effects.unavailable" = "%@ doesn't distinguish sound effects from dialogue.";
 "settings.translation.figure.found_balloon" = "Balloon text found";
-"settings.translation.figure.read_exact" = "Lines read exactly";
-"settings.translation.figure.right" = "Lines translated fully right";
-"settings.translation.figure.time_page" = "Time for a page";
-"settings.translation.figure.time_block" = "Time for a block of text";
-"settings.translation.figure.time_tile" = "Time for a tile of artwork";
+"settings.translation.figure.read_exact" = "Lines read accurately";
+"settings.translation.figure.right" = "Accurate translations";
+"settings.translation.figure.time_page" = "Time per page";
+"settings.translation.figure.time_block" = "Time per text block";
+"settings.translation.figure.time_tile" = "Time per artwork tile";
 "settings.translation.figure.memory" = "Memory";
-"settings.translation.figure.picture" = "Picture matches the reference";
+"settings.translation.figure.picture" = "Matches reference artwork";
 "settings.translation.value.tally" = "%1$d of %2$d";
 "settings.translation.value.seconds" = "%@ s";
 "settings.translation.value.milliseconds" = "%@ ms";
 "settings.translation.value.not_measured" = "Not measured";
 "settings.translation.basis.mac" = "On a Mac";
 "settings.translation.compare.rank" = "Rank %1$d of %2$d";
-"settings.translation.measured.footer" = "Accuracy is from our own test of %1$d pages. Speed and memory were measured on %2$@. Your pages and your device will differ.";
+"settings.translation.measured.footer" = "Accuracy tested on %1$d sample pages; speed and memory measured on %2$@. Real-world results will vary.";
 "settings.translation.storage" = "Storage";
 "settings.translation.storage.models" = "Models on this %@";
 "settings.translation.storage.pages" = "Translated pages";
-"settings.translation.storage.clear_pages" = "Clear Translated Pages";
-"settings.translation.storage.delete_all" = "Delete All Models";
+"settings.translation.storage.clear_pages" = "Clear translated pages";
+"settings.translation.storage.clear_pages.confirm" = "Clear all cached translated pages?";
+"settings.translation.storage.delete_all" = "Delete all models";
 "settings.translation.storage.delete_all.message" = "Translation stops working until the models are downloaded again.";
 "settings.translation.source" = "Private model source";
 "settings.translation.source.address" = "Address";
 "settings.translation.source.address.invalid" = "Not valid";
 "settings.translation.source.token" = "Access token";
 "settings.translation.source.token.kept" = "Saved";
+"settings.translation.source.footer" = "Optional. Only needed for self-hosted or private model sources.";
+"settings.translation.source.remove_token" = "Remove token";
 "settings.translation.licences" = "Models and licenses";
 "settings.translation.credit.author" = "Author";
 "settings.translation.credit.licence" = "License";
 "settings.translation.credit.source" = "Source";
-"settings.translation.credit.changes" = "Changed by this project";
+"settings.translation.credit.changes" = "Modified by EhShoko";
 "settings.translation.credit.nc" = "Non-commercial use only";
-"settings.translation.not_public" = "Not in the public store";
-"settings.translation.not_public.why" = "Its license does not let this project pass it on. It can be chosen with a private source.";
+"settings.translation.not_public" = "Private source only";
+"settings.translation.not_public.why" = "Its license doesn't allow EhShoko to distribute it. Add a private model source to use it.";

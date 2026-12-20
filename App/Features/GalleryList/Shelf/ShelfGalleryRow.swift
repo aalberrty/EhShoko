@@ -6,6 +6,7 @@ struct ShelfRowStyle: Equatable {
     var isRanked: Bool
     var footer: ListRowCache.RowFooterKind
     var tagLimit: Int
+    var usesShortPages = false
     var isSpoken = false
     var height: CGFloat
     var zoom: Namespace.ID
@@ -18,7 +19,8 @@ struct ShelfRowStyle: Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.isRanked == rhs.isRanked && lhs.footer == rhs.footer && lhs.tagLimit == rhs.tagLimit
-            && lhs.isSpoken == rhs.isSpoken && lhs.height == rhs.height && lhs.zoom == rhs.zoom
+            && lhs.usesShortPages == rhs.usesShortPages && lhs.isSpoken == rhs.isSpoken
+            && lhs.height == rhs.height && lhs.zoom == rhs.zoom
             && lhs.cache === rhs.cache && lhs.cacheRevision == rhs.cacheRevision
     }
 }
@@ -73,7 +75,7 @@ struct ShelfGalleryRow: View, Equatable {
                         .lineLimit(1)
                         .padding(.top, ListRowMetrics.creditSpacing)
                 }
-                ShelfRowCapsules(entry: entry, cache: cache)
+                ShelfRowCapsules(entry: entry, usesShortPages: style.usesShortPages, cache: cache)
                     .padding(.top, ListRowMetrics.capsuleSpacing)
                 if style.showsTags, !entry.tags.isEmpty {
                     ShelfRowTagLine(tags: entry.tags.prefix(style.tagLimit), cache: cache)
@@ -136,11 +138,13 @@ private struct ShelfRowCover: View {
 
 private struct ShelfRowCapsules: View {
     let entry: GalleryEntry
+    let usesShortPages: Bool
     let cache: ListRowCache
 
     var body: some View {
         let category = cache.category(entry.gallery.category)
         let look = cache.look
+        let count = entry.gallery.pageCount
         HStack(spacing: 6) {
             Text(category.name)
                 .foregroundStyle(category.color)
@@ -152,9 +156,11 @@ private struct ShelfRowCapsules: View {
                     .shelfRowCapsule(look.fill3)
                     .layoutPriority(1)
             }
-            Text(cache.pages(entry.gallery.pageCount))
+            Text(usesShortPages ? cache.shortPages(count) : cache.pages(count))
                 .foregroundStyle(look.secondaryLabel)
+                .minimumScaleFactor(0.85)
                 .shelfRowCapsule(look.fill3)
+                .layoutPriority(1)
         }
         .font(ShelfRowFonts.capsule)
         .lineLimit(1)
@@ -208,7 +214,18 @@ private struct ShelfRowFooter: View {
                     .foregroundStyle(look.rating)
                 Text(cache.ratingLine(for: entry, isHistory: footer == .history))
             case .favorites:
+                Image(systemName: "star.fill")
+                    .font(.caption2)
+                    .foregroundStyle(look.rating)
+                    .accessibilityHidden(true)
+                Text(entry.ratingText)
+                    .fontWeight(.bold)
+                    .foregroundStyle(look.label)
+                    .fixedSize()
                 if let favorite = entry.favorite {
+                    Text(verbatim: "·")
+                        .foregroundStyle(look.tertiaryLabel)
+                        .accessibilityHidden(true)
                     Circle()
                         .fill(FolderColor.color(forFolder: favorite.folder))
                         .frame(width: 7, height: 7)
@@ -276,8 +293,8 @@ struct ShelfListFilterPill: View {
             .foregroundStyle(.tint)
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
         .accessibilityLabel(L10n.Localizable.FiltersView.Title.filters)
-        .accessibilityValue(summary.shortText)
+        .accessibilityValue(summary.isDefault ? "" : summary.shortText)
     }
 }

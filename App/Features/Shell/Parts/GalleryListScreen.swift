@@ -8,17 +8,27 @@ import SwiftUI
 struct GalleryListScreen<Header: View>: View {
     private let context: ListContext
     private let favorites: FavoritesModel?
+    private let history: HistoryModel?
     private let header: Header
 
     init(context: ListContext, @ViewBuilder header: () -> Header) {
         self.context = context
         favorites = nil
+        history = nil
         self.header = header()
     }
 
     init(context: ListContext, favorites: FavoritesModel, @ViewBuilder header: () -> Header) {
         self.context = context
         self.favorites = favorites
+        history = nil
+        self.header = header()
+    }
+
+    init(context: ListContext, history: HistoryModel, @ViewBuilder header: () -> Header) {
+        self.context = context
+        favorites = nil
+        self.history = history
         self.header = header()
     }
 
@@ -42,7 +52,11 @@ struct GalleryListScreen<Header: View>: View {
     private var list: some View {
         switch context.kind {
         case .place(.history):
-            HistoryListHost(context: context, header: header)
+            if let history {
+                HistoryListHost(context: context, history: history, header: header)
+            } else {
+                OwnedHistoryListHost(context: context, header: header)
+            }
         case .place(.toplists):
             RankedListHost(context: context, header: header)
         case .search(let keyword, let recordsHistory):
@@ -69,6 +83,10 @@ extension GalleryListScreen where Header == EmptyView {
 
     init(context: ListContext, favorites: FavoritesModel) {
         self.init(context: context, favorites: favorites) { EmptyView() }
+    }
+
+    init(context: ListContext, history: HistoryModel) {
+        self.init(context: context, history: history) { EmptyView() }
     }
 }
 
@@ -97,26 +115,42 @@ private struct ListDesignSwitch<Header: View>: View {
 // MARK: - Shared List Host
 
 /// Wraps every list design with sheets, reader cover, feedback HUD, and reselection reloads.
-/// Isolates `ListHeadingControlModifier` so `ListHost.body` never subscribes to `feed.phase` / `entries`.
+/// Isolates `ListHeadingControlModifier` and `ListActionsObserver` so `ListHost.body` never
+/// subscribes to `feed.phase`, `entries`, `actions.favoriteChanges`, or `actions.readingRequest`.
 struct ListHost<Header: View>: View {
     let context: ListContext
     let feed: ListFeed
     let menu: ListMenuControls
     var primary: ListPrimaryControl?
     var filterRange: FilterRange?
-    var performOwn: (ListMenuAction) -> Void = { _ in }
+    var performOwn: (ListMenuAction) -> Void
     let header: Header
 
     @State private var actions = GalleryActionsModel()
     @State private var sheet: ListSheet?
-    @State private var isFinding = false
-    @State private var lastRead: Gallery?
+    @State private var isFinding: Bool
+    @State private var selectionActions = 0
     @Environment(StackRouter.self) private var stack
     @Environment(AppRouter.self) private var appRouter
     @Environment(\.openGallery) private var openGallery
     @Environment(\.chrome) private var chrome
     @Environment(\.refresh) private var surroundingRefresh
     @Environment(\.tabsBarRootReselections) private var rootReselections
+
+    init(
+        context: ListContext, feed: ListFeed, menu: ListMenuControls,
+        primary: ListPrimaryControl? = nil, filterRange: FilterRange? = nil,
+        performOwn: @escaping (ListMenuAction) -> Void = { _ in }, header: Header
+    ) {
+        self.context = context
+        self.feed = feed
+        self.menu = menu
+        self.primary = primary
+        self.filterRange = filterRange
+        self.performOwn = performOwn
+        self.header = header
+        _isFinding = State(initialValue: !feed.findText.isEmpty)
+    }
 
     private enum ListSheet: Identifiable {
         case filters(FilterRange)
@@ -137,43 +171,84 @@ struct ListHost<Header: View>: View {
             context: context, feed: shown, controls: controls, perform: perform, actions: actions
         )
         ListDesignSwitch(input: input, header: header)
-        .modifier(ListHeadingControlModifier(
-            heading: context.heading, barHoldsPrimaryControl: chrome.barHoldsPrimaryControl,
-            primary: primary, feed: shown, perform: perform
-        ))
-        .loadsList(shown)
-        .barControl(controls.barControl) { action in
-            switch action {
-            case .primary: perform(.filters)
-            case .menu(let action): perform(action)
-            }
-        }
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .filters(let range):
-                FiltersSheet(range: range)
-            case .quickSearch:
-                QuickSearchSheet { word in
-                    self.sheet = nil
-                    stack.push(SearchSurfaceModel.route(for: word, in: context.searchScope))
+            .environment(actions)
+            .modifier(ListHeadingControlModifier(
+                heading: context.heading, barHoldsPrimaryControl: chrome.barHoldsPrimaryControl,
+                primary: primary, feed: shown, perform: perform
+            ))
+            .loadsList(shown)
+            .barControl(controls.barControl) { action in
+                switch action {
+                case .primary: perform(.filters)
+                case .menu(let action): perform(action)
                 }
             }
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .filters(let range):
+                    FiltersSheet(range: range)
+                case .quickSearch:
+                    QuickSearchSheet { word in
+                        self.sheet = nil
+                        stack.push(SearchSurfaceModel.route(for: word, in: context.searchScope))
+                    }
+                }
+            }
+            .modifier(ListActionsObserver(
+                actions: actions, feed: shown, openGallery: openGallery, stack: stack, appRouter: appRouter
+            ))
+            .galleryActionsFeedback(actions)
+            .onChange(of: rootReselections) {
+                if !chrome.isSidePane, !chrome.isSheet { feed.reload() }
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: sheet?.id) { _, sheet in sheet != nil }
+            .sensoryFeedback(.selection, trigger: selectionActions)
+    }
+
+    private func perform(_ action: ListMenuAction) {
+        switch action {
+        case .filters:
+            if let filterRange { sheet = .filters(filterRange) }
+        case .quickSearch:
+            sheet = .quickSearch
+        case .find:
+            selectionActions += 1
+            isFinding.toggle()
+            if !isFinding { feed.findText = "" }
+        case .reload:
+            selectionActions += 1
+            feed.reload()
+        case .sort, .period, .nextPage, .previousPage, .jumpToPage:
+            selectionActions += 1
+            performOwn(action)
+        case .clear:
+            performOwn(action)
         }
-        .readerCover(
-            item: readingRequest, source: { .row(gid: $0.gallery.gid) }, onExit: leaveReader,
-            onDismiss: { Task { await feed.refreshReadingProgress() } }
-        )
-        .galleryActionsFeedback(actions)
-        .onChange(of: actions.readingRequest) { _, request in
-            if let request { lastRead = request.gallery }
-        }
-        .onChange(of: actions.favoriteChanges) { _, changes in
-            (feed.source as? GalleryListModel)?.applyFavoriteChanges(changes)
-        }
-        .onChange(of: rootReselections) {
-            if !chrome.isSidePane, !chrome.isSheet { feed.reload() }
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: sheet?.id) { _, sheet in sheet != nil }
+    }
+}
+
+/// Isolated observer for context-menu actions so favoriting or opening the reader never rebuilds `ListHost`.
+private struct ListActionsObserver: ViewModifier {
+    let actions: GalleryActionsModel
+    let feed: ListFeed
+    let openGallery: GalleryOpener
+    let stack: StackRouter
+    let appRouter: AppRouter
+
+    @State private var lastRead: Gallery?
+
+    func body(content: Content) -> some View {
+        content
+            .readerCover(
+                item: readingRequest, source: { .row(gid: $0.gallery.gid) }, onExit: leaveReader,
+                onDismiss: { Task { await feed.refreshReadingProgress() } }
+            )
+            .onChange(of: actions.readingRequest) { _, request in
+                if let request { lastRead = request.gallery }
+            }
+            .onChange(of: actions.favoriteChanges) { _, changes in
+                (feed.source as? GalleryListModel)?.applyFavoriteChanges(changes)
+            }
     }
 
     private var readingRequest: Binding<ReadingRequest?> {
@@ -190,22 +265,6 @@ struct ListHost<Header: View>: View {
             stack.push(.search(keyword: keyword))
         case .signIn:
             appRouter.presentSignIn()
-        }
-    }
-
-    private func perform(_ action: ListMenuAction) {
-        switch action {
-        case .filters:
-            if let filterRange { sheet = .filters(filterRange) }
-        case .quickSearch:
-            sheet = .quickSearch
-        case .find:
-            isFinding.toggle()
-            if !isFinding { feed.findText = "" }
-        case .reload:
-            feed.reload()
-        case .sort, .period, .nextPage, .previousPage, .jumpToPage, .clear:
-            performOwn(action)
         }
     }
 }

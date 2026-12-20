@@ -5,43 +5,7 @@ import SwiftUI
 
 private typealias Action = L10n.Localizable.Gallery.Action
 
-// MARK: - WallGalleryMetrics & WallGallerySections
-
-nonisolated struct WallGalleryMetrics: Equatable, Sendable {
-    let isPane: Bool
-    let backdropHeight: CGFloat
-    let coverSize: CGSize
-    let coverLift: CGFloat
-    let panelGap: CGFloat
-    let panelCorner: CGFloat
-    let margin: CGFloat
-    let showsGrabber: Bool
-
-    init(isPane: Bool, isShort: Bool) {
-        self.isPane = isPane
-        if isPane {
-            backdropHeight = 300
-            coverSize = CGSize(width: 140, height: 200)
-            panelGap = 12
-            panelCorner = 26
-            margin = 18
-        } else {
-            backdropHeight = 400
-            coverSize = CGSize(width: 160, height: 229)
-            panelGap = 19
-            panelCorner = 32
-            margin = 20
-        }
-        coverLift = isShort ? 20 : 36
-        showsGrabber = !isPane
-    }
-
-    static let readableWidth: CGFloat = 640
-    var panelInset: CGFloat { coverSize.height - coverLift + panelGap }
-    var titleFont: Font { isPane ? .title3.bold() : .title2.bold() }
-    func ground(_ look: Look) -> Color { isPane ? look.surface : look.background }
-    func fill(_ look: Look) -> Color { isPane ? look.fill3 : look.surface }
-}
+// MARK: - WallGallerySections
 
 struct WallGallerySections: View {
     let model: GalleryDetailModel
@@ -51,13 +15,14 @@ struct WallGallerySections: View {
 
     var body: some View {
         if let failure = model.loadingState.failed, model.detail == nil || !failure.isRetryable {
-            WallGalleryFailure(error: failure, retry: failure.isRetryable ? { model.refetch() } : nil)
-                .padding(.top, Tokens.Spacing.xxLarge)
+            WallGalleryFailure(
+                error: failure,
+                signIn: failure.needsSignIn ? actions.signIn : nil,
+                retry: failure.isRetryable ? { model.refetch() } : nil
+            )
+            .padding(.top, Tokens.Spacing.xxLarge)
         } else if model.detail != nil {
-            if let failure = model.loadingState.failed {
-                ListOfflineBanner(form: .line(failure.savedPageNotice), retry: model.refetch)
-                    .padding(.top, 14)
-            }
+            GalleryCachedBanner(model: model, topPadding: 14)
             WallGalleryActions(model: model, metrics: metrics, signIn: actions.signIn)
                 .padding(.top, 16)
             WallGalleryTags(model: model, metrics: metrics, search: actions.search)
@@ -136,32 +101,59 @@ struct WallGalleryActions: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let columns = typeSize.isAccessibilitySize ? 3 : 5
-        LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: columns), spacing: 14
-        ) {
-            WallRoundAction(
-                title: Action.rate, systemImage: model.userRating > 0 ? "star.fill" : "star",
-                metrics: metrics, isDimmed: !model.isLoggedIn
-            ) { model.isLoggedIn ? model.toggleRatingControl() : signIn() }
-                .galleryRatingPopover(model)
-            WallRoundAction(
-                title: Action.archive, systemImage: "arrow.down.circle", metrics: metrics,
-                isDimmed: !model.isLoggedIn, isEnabled: !model.isLoggedIn || model.canOpenArchives
-            ) { model.isLoggedIn ? model.showArchives() : signIn() }
-            WallRoundAction(
-                title: Action.torrents, systemImage: "square.and.arrow.down", metrics: metrics,
-                isDimmed: model.torrentCount == 0, isEnabled: model.torrentCount > 0, action: model.showTorrents
+        if typeSize.isAccessibilitySize {
+            Grid(alignment: .top, horizontalSpacing: 0, verticalSpacing: 14) {
+                GridRow { rateTile; archiveTile; torrentsTile }
+                GridRow { commentsTile; infoTile; Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+            }
+        } else {
+            HStack(alignment: .top, spacing: 0) {
+                rateTile; archiveTile; torrentsTile; commentsTile; infoTile
+            }
+        }
+    }
+
+    private var rateTile: some View {
+        WallRoundAction(
+            title: model.formattedUserRating ?? Action.rate,
+            systemImage: model.userRating > 0 ? "star.fill" : "star",
+            metrics: metrics, isDimmed: !model.isLoggedIn
+        ) { model.isLoggedIn ? model.toggleRatingControl() : signIn() }
+            .accessibilityLabel(Action.rate)
+            .accessibilityValue(
+                model.userRating > 0 ? RatingStars.accessibilityValue(for: Double(model.userRating) / 2) : ""
             )
-            .accessibilityValue(model.torrentCount > 0 ? model.torrentCount.formatted() : "")
-            WallRoundAction(title: model.comments.count.formatted(), systemImage: "bubble.left", metrics: metrics) {
-                model.destination = .comments(scrollTo: nil)
-            }
-            .accessibilityLabel(L10n.Localizable.CommentsView.Title.comments)
-            .accessibilityValue(model.comments.count.formatted())
-            WallRoundAction(title: Action.info, systemImage: "info.circle", metrics: metrics) {
-                model.destination = .galleryInfos
-            }
+            .galleryRatingPopover(model)
+    }
+
+    private var archiveTile: some View {
+        WallRoundAction(
+            title: Action.archive, systemImage: "arrow.down.circle", metrics: metrics,
+            isDimmed: !model.isLoggedIn, isEnabled: !model.isLoggedIn || model.canOpenArchives
+        ) { model.isLoggedIn ? model.showArchives() : signIn() }
+    }
+
+    private var torrentsTile: some View {
+        WallRoundAction(
+            title: Action.torrents, systemImage: "square.and.arrow.down", metrics: metrics,
+            badgeCount: model.torrentCount, isDimmed: model.torrentCount == 0,
+            isEnabled: model.torrentCount > 0, action: model.showTorrents
+        )
+        .accessibilityValue(model.torrentCount > 0 ? model.torrentCount.formatted() : "")
+    }
+
+    private var commentsTile: some View {
+        WallRoundAction(
+            title: L10n.Localizable.CommentsView.Title.comments, systemImage: "bubble.left",
+            metrics: metrics, badgeCount: model.comments.count
+        ) { model.destination = .comments(scrollTo: nil) }
+        .accessibilityLabel(L10n.Localizable.CommentsView.Title.comments)
+        .accessibilityValue(model.comments.count.formatted())
+    }
+
+    private var infoTile: some View {
+        WallRoundAction(title: Action.info, systemImage: "info.circle", metrics: metrics) {
+            model.destination = .galleryInfos
         }
     }
 }
@@ -170,6 +162,7 @@ private struct WallRoundAction: View {
     let title: String
     let systemImage: String
     let metrics: WallGalleryMetrics
+    var badgeCount = 0
     var isDimmed = false
     var isEnabled = true
     let action: () -> Void
@@ -187,6 +180,20 @@ private struct WallRoundAction: View {
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: diameter, height: diameter)
                     .background(metrics.fill(look), in: .circle)
+                    .overlay(alignment: .topTrailing) {
+                        if badgeCount > 0 {
+                            Text(badgeCount, format: .number)
+                                .font(.caption2.weight(.semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(look.label)
+                                .padding(.horizontal, 5)
+                                .frame(minWidth: 18, minHeight: 18)
+                                .background(look.raised, in: .capsule)
+                                .overlay { Capsule().strokeBorder(look.separator, lineWidth: 0.5) }
+                                .offset(x: 4, y: -3)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 Text(title)
                     .font(.caption2)
                     .monospacedDigit()
@@ -197,7 +204,7 @@ private struct WallRoundAction: View {
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
         .disabled(!isEnabled)
     }
 }
@@ -211,14 +218,19 @@ struct WallGalleryTags: View {
 
     @Environment(SettingsStore.self) private var settings
     @State private var isExpanded = false
+    @State private var chipCache = WallTagChipCache()
 
     private static let visibleChips = 11
 
     var body: some View {
         let rows = model.tagRows
         if !rows.isEmpty {
-            let total = rows.reduce(0) { $0 + $1.chips.count }
+            let total = model.totalTagCount
             let hidden = isExpanded ? 0 : max(total - Self.visibleChips, 0)
+            let chips = chipCache.chips(
+                for: model, rows: rows, limit: total - hidden, settings: settings,
+                revision: model.tagTranslationRevision
+            )
             VStack(alignment: .leading, spacing: 9) {
                 WallGallerySectionHeading(
                     title: L10n.Localizable.Gallery.tags,
@@ -226,7 +238,7 @@ struct WallGalleryTags: View {
                     action: expand
                 )
                 WallTagCloud(
-                    tags: tags(in: rows, count: total - hidden), hidden: hidden, fillsFaintly: metrics.isPane,
+                    tags: chips, hidden: hidden, fillsFaintly: metrics.isPane,
                     offersDetail: settings.translatesTags, isLoggedIn: model.isLoggedIn,
                     actions: GalleryTagActions(model, search: search), expand: expand
                 )
@@ -236,11 +248,38 @@ struct WallGalleryTags: View {
     }
 
     private func expand() { withAnimation(.snappy) { isExpanded = true } }
+}
 
-    private func tags(in rows: [DetailTagRow], count: Int) -> [GalleryTagChip] {
-        rows.reduce(into: []) { tags, row in
-            tags += model.chips(of: row, limit: count - tags.count, settings: settings)
+private final class WallTagChipCache {
+    private struct Key: Equatable {
+        let rows: [DetailTagRow]
+        let limit: Int
+        let translatesTags: Bool
+        let showsImages: Bool
+        let revision: Int
+    }
+
+    private var key: Key?
+    private var cached: [GalleryTagChip] = []
+
+    func chips(
+        for model: GalleryDetailModel, rows: [DetailTagRow], limit: Int, settings: SettingsStore, revision: Int
+    ) -> [GalleryTagChip] {
+        let next = Key(
+            rows: rows, limit: limit, translatesTags: settings.translatesTags,
+            showsImages: settings.showsImagesInTags, revision: revision
+        )
+        if key == next { return cached }
+        var built: [GalleryTagChip] = []
+        built.reserveCapacity(limit)
+        for row in rows {
+            let remaining = limit - built.count
+            guard remaining > 0 else { break }
+            built += model.chips(of: row, limit: remaining, settings: settings)
         }
+        key = next
+        cached = built
+        return built
     }
 }
 
@@ -254,6 +293,8 @@ private struct WallTagCloud: View, Equatable {
     let expand: () -> Void
 
     @Environment(\.look) private var look
+    @Environment(\.displayScale) private var displayScale
+    @ScaledMetric(relativeTo: .footnote) private var dot: CGFloat = 7
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.tags == rhs.tags && lhs.hidden == rhs.hidden && lhs.fillsFaintly == rhs.fillsFaintly
@@ -265,8 +306,8 @@ private struct WallTagCloud: View, Equatable {
         FlowLayout(spacing: 6) {
             ForEach(tags) { tag in
                 GalleryTagButton(
-                    tag: tag, fill: fill, hasDot: true, offersDetail: offersDetail,
-                    isLoggedIn: isLoggedIn, actions: actions
+                    tag: tag, fill: fill, look: look, displayScale: displayScale, dotSize: dot,
+                    hasDot: true, offersDetail: offersDetail, isLoggedIn: isLoggedIn, actions: actions
                 )
             }
             if hidden > 0 {
@@ -299,10 +340,7 @@ struct WallGalleryPreviews: View {
                     title: L10n.Localizable.Gallery.previews,
                     link: model.showsAllPreviews ? L10n.Localizable.Gallery.all(model.pageCount) : nil
                 ) { model.destination = .previews }
-                WallPreviewStrip(
-                    gid: model.gallery.gid, previews: previews,
-                    current: model.readingProgress ?? 0, margin: metrics.margin
-                ) { model.openReader(page: $0) }
+                WallPreviewStrip(gid: model.gallery.gid, previews: previews, model: model, margin: metrics.margin)
                     .equatable()
                     .padding(.horizontal, -metrics.margin)
             }
@@ -313,15 +351,13 @@ struct WallGalleryPreviews: View {
 private struct WallPreviewStrip: View, Equatable {
     let gid: String
     let previews: [PreviewThumbnail]
-    let current: Int
+    let model: GalleryDetailModel
     let margin: CGFloat
-    let open: (Int) -> Void
 
     static let width: CGFloat = 74
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.gid == rhs.gid && lhs.previews == rhs.previews
-            && lhs.current == rhs.current && lhs.margin == rhs.margin
+        lhs.gid == rhs.gid && lhs.previews == rhs.previews && lhs.model === rhs.model && lhs.margin == rhs.margin
     }
 
     var body: some View {
@@ -329,26 +365,53 @@ private struct WallPreviewStrip: View, Equatable {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Tokens.Spacing.small) {
                     ForEach(previews) { preview in
-                        Button { open(preview.index) } label: {
-                            PreviewThumbnailView(thumbnail: preview)
-                                .frame(width: Self.width, height: Self.width / Tokens.Aspect.preview)
-                                .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                        Button { model.openReader(page: preview.index) } label: {
+                            WallPreviewStripCell(preview: preview, model: model)
                                 .readerSource(.preview(gid: gid, page: preview.index))
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(L10n.Localizable.Reader.Page.label(preview.index))
-                                .accessibilityAddTraits(preview.index == current ? .isSelected : [])
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cardPress)
+                        .id(preview.index)
                     }
                 }
+                .padding(.vertical, 3)
             }
             .scrollIndicators(.hidden)
             .contentMargins(.horizontal, margin, for: .scrollContent)
-            .onChange(of: current, initial: true) { _, page in
-                guard page > 1, previews.contains(where: { $0.index == page }) else { return }
-                proxy.scrollTo(page, anchor: .center)
+            .stripReadingScrollSync(model: model, previews: previews) { target in
+                proxy.scrollTo(target, anchor: .center)
             }
         }
+    }
+}
+
+private struct WallPreviewStripCell: View {
+    let preview: PreviewThumbnail
+    let model: GalleryDetailModel
+
+    var body: some View {
+        let isCurrent = model.readingProgress == preview.index
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        PreviewThumbnailView(thumbnail: preview)
+            .equatable()
+            .frame(width: WallPreviewStrip.width, height: WallPreviewStrip.width / Tokens.Aspect.preview)
+            .clipShape(shape)
+            .overlay(alignment: .bottomLeading) {
+                Text(preview.index, format: .number)
+                    .font(.caption2.bold())
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(.black.opacity(0.6), in: .rect(cornerRadius: 5, style: .continuous))
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .padding(4)
+            }
+            .overlay {
+                if isCurrent { shape.inset(by: -2).strokeBorder(.tint, lineWidth: 2) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.Localizable.Reader.Page.label(preview.index))
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }
 
@@ -391,34 +454,5 @@ struct WallGalleryPlaceholder: View {
         }
         .shimmering()
         .accessibilityHidden(true)
-    }
-}
-
-// MARK: - Wall Failures & WallTagDetailSheet
-
-private struct WallGalleryFailure: View {
-    let error: AppError
-    let retry: (() -> Void)?
-    @Environment(\.look) private var look
-
-    var body: some View {
-        VStack(spacing: Tokens.Spacing.medium) {
-            Image(systemName: error.symbol)
-                .font(.largeTitle)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(look.tertiaryLabel)
-                .accessibilityHidden(true)
-            VStack(spacing: Tokens.Spacing.xSmall) {
-                if let headline = error.headline {
-                    Text(headline).font(.headline).lookTitleDesign().foregroundStyle(look.label)
-                }
-                Text(error.alertText).font(.subheadline).foregroundStyle(look.secondaryLabel)
-            }
-            .multilineTextAlignment(.center)
-            if let retry {
-                WallRetryButton(retry: retry).padding(.top, Tokens.Spacing.xSmall)
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 }

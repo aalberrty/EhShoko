@@ -6,7 +6,8 @@ import SwiftUI
 // MARK: - Open Rows & Reading Group
 
 /// Controls uncovered when pulling Ledger's sheet up: thumbnail strip, translation group,
-/// reading options group, and current-page action pills.
+/// reading options group, failed-pages retry action, and current-page action pills.
+/// Dynamic `@Observable` reads are gated behind `isUncovered` so page turns at `.rest` do zero work.
 struct LedgerOpenRows: View {
     let model: ReaderModel
     let sheet: LedgerSheetState
@@ -14,19 +15,34 @@ struct LedgerOpenRows: View {
     let isUncovered: Bool
 
     @Environment(\.lookTint) private var tint
+    @State private var frozenFailedCount = ReaderFrozenBox(0)
 
     var body: some View {
-        VStack(spacing: 0) {
+        let failedCount: Int
+        if isUncovered {
+            let fresh = model.failedPageCount
+            frozenFailedCount.value = fresh
+            failedCount = fresh
+        } else {
+            failedCount = frozenFailedCount.value
+        }
+        return VStack(spacing: 0) {
             if model.pageCount > 1 {
                 strip
                     .frame(maxWidth: .infinity)
                     .frame(height: LedgerReaderMetrics.stripHeight)
                     .clipped()
             }
-            LedgerTranslationSection(model: model)
-            LedgerReadingGroup(model: model, sheet: sheet)
+            LedgerTranslationSection(model: model, sheet: sheet, isUncovered: isUncovered)
+            LedgerReadingGroup(model: model, sheet: sheet, isUncovered: isUncovered)
                 .padding(.top, LedgerReaderMetrics.groupGap)
-            LedgerPagePills(model: model)
+            if failedCount > 0 {
+                LedgerOpenRetryFailedRow(count: failedCount) {
+                    model.retryAllFailedImages()
+                }
+                .padding(.top, LedgerReaderMetrics.groupGap)
+            }
+            LedgerPagePills(model: model, isUncovered: isUncovered)
                 .padding(.top, LedgerReaderMetrics.groupGap)
         }
         .padding(.horizontal, LedgerReaderMetrics.sideInset)
@@ -50,12 +66,55 @@ struct LedgerOpenRows: View {
     }
 }
 
+private struct LedgerOpenRetryFailedRow: View {
+    let count: Int
+    let retry: () -> Void
+
+    @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
+    @State private var taps = 0
+
+    var body: some View {
+        let title = count == 1
+            ? L10n.Localizable.ReadingView.ToolbarItem.Button.retryAllFailedImages
+            : L10n.Localizable.Reader.Page.reloadFailed(count)
+        Button {
+            taps += 1
+            retry()
+        } label: {
+            HStack(spacing: Tokens.Spacing.small) {
+                Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, Tokens.Spacing.large)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(tint.opacity(0.14), in: .capsule)
+            .overlay { Capsule().strokeBorder(look.separator, lineWidth: 0.5) }
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.cardPress)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+    }
+}
+
 private struct LedgerReadingGroup: View {
+    private struct Snapshot {
+        var liveTextPaused = false
+        var isLiveTextEnabled = false
+    }
+
     let model: ReaderModel
     let sheet: LedgerSheetState
+    let isUncovered: Bool
 
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
+    @State private var frozen = ReaderFrozenBox(Snapshot())
 
     private static let shape = RoundedRectangle(cornerRadius: LedgerReaderMetrics.groupCornerRadius, style: .continuous)
     private static let directions: [ReadingDirection] = [.leftToRight, .rightToLeft, .vertical]
@@ -63,8 +122,22 @@ private struct LedgerReadingGroup: View {
 
     var body: some View {
         @Bindable var settings = settings
-        @Bindable var model = model
-        VStack(spacing: 0) {
+        let shown: Snapshot
+        if isUncovered {
+            let fresh = Snapshot(
+                liveTextPaused: model.translation.isOn && model.translation.displayMode != .original,
+                isLiveTextEnabled: model.isLiveTextEnabled
+            )
+            frozen.value = fresh
+            shown = fresh
+        } else {
+            shown = frozen.value
+        }
+        let liveTextBinding = Binding(
+            get: { shown.isLiveTextEnabled },
+            set: { model.isLiveTextEnabled = $0 }
+        )
+        return VStack(spacing: 0) {
             Picker(L10n.Localizable.ReadingSettingView.Title.direction, selection: $settings.readingDirection) {
                 ForEach(Self.directions) { direction in
                     Text(direction.localizedName).tag(direction)
@@ -75,11 +148,11 @@ private struct LedgerReadingGroup: View {
             .padding(.horizontal, 14)
             .frame(minHeight: LedgerReaderMetrics.directionRowHeight)
 
-            LedgerAutoPlayRow(model: model, sheet: sheet)
+            LedgerAutoPlayRow(model: model, sheet: sheet, isUncovered: isUncovered)
             LedgerSwitchRow(
-                title: L10n.Localizable.Reader.liveText, symbol: "text.viewfinder", isOn: $model.isLiveTextEnabled
+                title: L10n.Localizable.Reader.liveText, symbol: "text.viewfinder", isOn: liveTextBinding
             )
-            .disabled(!ReaderLiveText.isSupported)
+            .disabled(!ReaderLiveText.isSupported || shown.liveTextPaused)
 
             if sheet.isLandscape, settings.readingDirection != .vertical {
                 LedgerSwitchRow(
@@ -151,17 +224,26 @@ private struct LedgerSwitchRow: View {
 private struct LedgerAutoPlayRow: View {
     let model: ReaderModel
     let sheet: LedgerSheetState
+    let isUncovered: Bool
 
     @Environment(\.look) private var look
+    @State private var frozenPolicy = ReaderFrozenBox(ReaderAutoPlayPolicy.off)
     private static let intervals = ReaderAutoPlayPolicy.allCases.filter { $0 != .off }
 
     var body: some View {
-        let policy = model.autoPlay
+        let policy: ReaderAutoPlayPolicy
+        if isUncovered {
+            let fresh = model.autoPlay
+            frozenPolicy.value = fresh
+            policy = fresh
+        } else {
+            policy = frozenPolicy.value
+        }
         let shown = policy == .off ? sheet.autoPlayInterval : policy
-        LedgerGroupRow(title: L10n.Localizable.Reader.autoplay, symbol: "timer") {
+        return LedgerGroupRow(title: L10n.Localizable.Reader.autoplay, symbol: "timer") {
             Menu {
                 Picker(L10n.Localizable.Reader.autoplay, selection: Binding(
-                    get: { model.autoPlay == .off ? sheet.autoPlayInterval : model.autoPlay },
+                    get: { shown },
                     set: { sheet.setAutoPlayInterval($0, of: model) }
                 )) {
                     ForEach(Self.intervals) { choice in
@@ -171,17 +253,22 @@ private struct LedgerAutoPlayRow: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                Text(shown.intervalName)
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(look.secondaryLabel)
-                    .frame(minHeight: LedgerReaderMetrics.rowHeight)
-                    .contentShape(.rect)
+                HStack(spacing: 4) {
+                    Text(shown.intervalName)
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize()
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(look.secondaryLabel)
+                .frame(minHeight: LedgerReaderMetrics.rowHeight)
+                .contentShape(.rect)
             }
             Toggle(L10n.Localizable.Reader.autoplay, isOn: Binding(
-                get: { model.autoPlay != .off },
+                get: { policy != .off },
                 set: { sheet.setAutoPlay($0 ? sheet.autoPlayInterval : .off, of: model) }
             ))
             .labelsHidden()
@@ -192,30 +279,57 @@ private struct LedgerAutoPlayRow: View {
 // MARK: - Page Action Pills
 
 private struct LedgerPagePills: View {
-    let model: ReaderModel
-
-    var body: some View {
-        let hasImage = model.currentPageHasImage
-        ViewThatFits(in: .horizontal) {
-            pills(showsTitles: true, hasImage: hasImage)
-            pills(showsTitles: false, hasImage: hasImage)
-        }
-        .buttonStyle(.plain)
+    private struct Snapshot {
+        var hasImage = false
+        var isAtEnd = false
+        var failedPageCount = 0
     }
 
-    private func pills(showsTitles: Bool, hasImage: Bool) -> some View {
+    let model: ReaderModel
+    let isUncovered: Bool
+
+    @State private var frozen = ReaderFrozenBox(Snapshot())
+    @State private var actionTaps = 0
+
+    var body: some View {
+        let shown: Snapshot
+        if isUncovered {
+            let fresh = Snapshot(
+                hasImage: model.currentPageHasImage, isAtEnd: model.isAtEnd,
+                failedPageCount: model.failedPageCount
+            )
+            frozen.value = fresh
+            shown = fresh
+        } else {
+            shown = frozen.value
+        }
+        let canActOnPage = shown.hasImage && !shown.isAtEnd
+        return ViewThatFits(in: .horizontal) {
+            pills(showsTitles: true, canActOnPage: canActOnPage, shown: shown)
+            pills(showsTitles: false, canActOnPage: canActOnPage, shown: shown)
+        }
+        .buttonStyle(.cardPress)
+        .sensoryFeedback(.impact(weight: .light), trigger: actionTaps)
+    }
+
+    private func pills(showsTitles: Bool, canActOnPage: Bool, shown: Snapshot) -> some View {
         LedgerEqualColumns(spacing: LedgerReaderMetrics.pillSpacing) {
             ForEach([ReaderImageAction.save, .copy, .share], id: \.self) { action in
                 Button {
+                    actionTaps += 1
                     model.perform(action, page: model.currentPage)
                 } label: {
                     let title = action == .save ? L10n.Localizable.Reader.Action.save : action.localizedName
                     LedgerPillLabel(title: title, symbol: action.symbolName, showsTitle: showsTitles)
                 }
                 .ledgerControlName(action.localizedName, symbol: action.symbolName)
-                .disabled(!hasImage)
+                .disabled(!canActOnPage)
             }
-            LedgerReloadPill(model: model, showsTitle: showsTitles)
+            LedgerReloadPill(
+                model: model, showsTitle: showsTitles,
+                isAtEnd: shown.isAtEnd, hasFailedPages: shown.failedPageCount > 0,
+                onAction: { actionTaps += 1 }
+            )
         }
     }
 }
@@ -223,20 +337,28 @@ private struct LedgerPagePills: View {
 private struct LedgerReloadPill: View {
     let model: ReaderModel
     let showsTitle: Bool
+    let isAtEnd: Bool
+    let hasFailedPages: Bool
+    let onAction: () -> Void
     private typealias Strings = L10n.Localizable.ReadingView.ToolbarItem.Button
 
     var body: some View {
         let reload = ReaderImageAction.reload
         Menu {
             Button(Strings.retryAllFailedImages, systemImage: "exclamationmark.arrow.triangle.2.circlepath") {
+                onAction()
                 model.retryAllFailedImages()
             }
-            Button(Strings.reloadAllImages, systemImage: reload.symbolName) {
+            .disabled(!hasFailedPages)
+            Button(Strings.reloadAllImages, systemImage: reload.symbolName, role: .destructive) {
+                onAction()
                 model.reloadAllImages()
             }
         } label: {
             LedgerPillLabel(title: reload.localizedName, symbol: reload.symbolName, showsTitle: showsTitle)
         } primaryAction: {
+            guard !isAtEnd else { return }
+            onAction()
             model.perform(reload, page: model.currentPage)
         }
         .ledgerControlName(reload.localizedName, symbol: reload.symbolName)

@@ -90,12 +90,15 @@ struct SearchSurfaceCover: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                if let scope {
-                    SearchSurfaceOverlay(scope: scope, router: router) { self.scope = nil }
-                        .transition(.opacity)
+                // Scope animation strictly to the overlay so toggling search never animates content underneath.
+                ZStack {
+                    if let scope {
+                        SearchSurfaceOverlay(scope: scope, router: router) { self.scope = nil }
+                            .transition(.opacity)
+                    }
                 }
+                .animation(.smooth(duration: 0.3), value: scope)
             }
-            .animation(.smooth(duration: 0.3), value: scope)
             .onChange(of: router.path) { scope = nil }
     }
 }
@@ -223,6 +226,35 @@ nonisolated struct TagSuggestionRowContent: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Memoizes `[TagSuggestionRowContent]` off-body so typing never rebuilds `AttributedString`s
+/// when the suggestion list has not changed.
+@MainActor
+final class TagSuggestionRowsCache {
+    private var source: [SearchTagSuggestion] = []
+    private var cached: [TagSuggestionRowContent] = []
+
+    func rows(for suggestions: [SearchTagSuggestion]) -> [TagSuggestionRowContent] {
+        if suggestions.isEmpty {
+            if !source.isEmpty {
+                source = []
+                cached = []
+            }
+            return []
+        }
+        if suggestions.count == source.count,
+           Self.sameStorage(source, suggestions) || source == suggestions {
+            return cached
+        }
+        source = suggestions
+        cached = TagSuggestionRowContent.rows(for: suggestions)
+        return cached
+    }
+
+    private static func sameStorage(_ lhs: [SearchTagSuggestion], _ rhs: [SearchTagSuggestion]) -> Bool {
+        lhs.withUnsafeBufferPointer(\.baseAddress) == rhs.withUnsafeBufferPointer(\.baseAddress)
+    }
+}
+
 struct TagSuggestionRow: View, Equatable {
     let row: TagSuggestionRowContent
     let leadWidth: CGFloat
@@ -282,4 +314,82 @@ struct SearchTitlesButton: View {
 nonisolated enum SearchRowSeparator {
     case none, below, last
     static func row(isLast: Bool) -> Self { isLast ? .last : .below }
+}
+
+struct SearchRecentClearButton: View {
+    let model: SearchSurfaceModel
+    @State private var isConfirming = false
+    @State private var clears = 0
+
+    var body: some View {
+        Button(L10n.Localizable.ConfirmationDialog.Button.clear) { isConfirming = true }
+            .confirmationDialog(
+                L10n.Localizable.ConfirmationDialog.Title.clear,
+                isPresented: $isConfirming, titleVisibility: .visible
+            ) {
+                Button(L10n.Localizable.ConfirmationDialog.Button.clear, role: .destructive) {
+                    clears += 1
+                    Task { await model.clearRecentSearches() }
+                }
+            }
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: clears)
+    }
+}
+
+nonisolated struct SearchHighlightedWord: Identifiable, Equatable, Sendable {
+    let word: SearchKeyword
+    let highlightedText: AttributedString?
+    let highlightedName: AttributedString?
+
+    var id: SearchKeyword { word }
+    var keyword: String { word.keyword }
+    var plainName: String? { word.title == word.keyword ? nil : word.title }
+
+    init(saved word: SearchKeyword, typed: String) {
+        self.word = word
+        highlightedText = typed.isEmpty ? nil : Self.bolding(word.keyword, typed)
+        highlightedName = typed.isEmpty || word.title == word.keyword ? nil : Self.bolding(word.title, typed)
+    }
+
+    init(recent keyword: String, typed: String) {
+        word = SearchKeyword(keyword: keyword, title: keyword)
+        highlightedText = typed.isEmpty ? nil : Self.bolding(keyword, typed)
+        highlightedName = nil
+    }
+
+    private static func bolding(_ string: String, _ typed: String) -> AttributedString {
+        var text = AttributedString(string)
+        if let range = text.range(of: typed, options: [.caseInsensitive, .diacriticInsensitive]) {
+            text[range].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return text
+    }
+}
+
+@MainActor
+final class SearchWordGroupsCache {
+    private var savedKey: (typed: String, source: [SearchKeyword]) = ("", [])
+    private var savedRows: [SearchHighlightedWord] = []
+    private var recentKey: (typed: String, limit: Int, source: [String]) = ("", 0, [])
+    private var recentRows: [SearchHighlightedWord] = []
+
+    func saved(from source: [SearchKeyword], typed: String) -> [SearchHighlightedWord] {
+        guard typed != savedKey.typed || source != savedKey.source else { return savedRows }
+        savedKey = (typed, source)
+        let matched = typed.isEmpty ? source : source.filter {
+            $0.keyword.localizedCaseInsensitiveContains(typed) || $0.title.localizedCaseInsensitiveContains(typed)
+        }
+        savedRows = matched.map { SearchHighlightedWord(saved: $0, typed: typed) }
+        return savedRows
+    }
+
+    func recent(from source: [String], typed: String, limit: Int) -> [SearchHighlightedWord] {
+        guard typed != recentKey.typed || limit != recentKey.limit || source != recentKey.source else {
+            return recentRows
+        }
+        recentKey = (typed, limit, source)
+        let matched = typed.isEmpty ? source : source.filter { $0.localizedCaseInsensitiveContains(typed) }
+        recentRows = matched.prefix(limit).map { SearchHighlightedWord(recent: $0, typed: typed) }
+        return recentRows
+    }
 }

@@ -6,16 +6,38 @@ import SwiftUI
 /// Shelf's library: the chosen folder's galleries drawn in place under scrolling folder chips.
 struct ShelfLibraryView: View {
     let model: FavoritesModel
+    @Environment(AccountSession.self) private var accountSession
     @Environment(\.chrome) private var chrome
+    @Environment(\.look) private var look
 
     var body: some View {
         let title = chrome.bar == .tabs
             ? L10n.Localizable.Shell.Tab.library : L10n.Localizable.Shell.Place.favorites
-        let context = ListContext(
-            kind: .folder(model.category), title: title, heading: chrome.bar == .tabs ? .screen : .list
-        )
-        GalleryListScreen(context: context, favorites: model) {
-            ShelfLibraryHeader(model: model)
+        if accountSession.isLoggedIn {
+            let context = ListContext(
+                kind: .folder(model.category), title: title, heading: chrome.bar == .tabs ? .screen : .list
+            )
+            GalleryListScreen(context: context, favorites: model) {
+                ShelfLibraryHeader(model: model)
+            }
+        } else {
+            ListSignInState(kind: .favorites)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { look.background.ignoresSafeArea() }
+                .modifier(ShelfSignedOutTitle(title: title, isShown: chrome.bar != .tabs))
+        }
+    }
+}
+
+private struct ShelfSignedOutTitle: ViewModifier {
+    let title: String
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        if isShown {
+            content.leadingLargeTitle(title)
+        } else {
+            content
         }
     }
 }
@@ -23,13 +45,10 @@ struct ShelfLibraryView: View {
 private struct ShelfLibraryHeader: View {
     let model: FavoritesModel
     @Environment(UserStore.self) private var userStore
-    @Environment(AccountSession.self) private var accountSession
 
     var body: some View {
-        if accountSession.isLoggedIn {
-            ShelfLibraryFolderChips(folders: userStore.shortLibraryFolders, selection: model.category) {
-                model.select(category: $0)
-            }
+        ShelfLibraryFolderChips(folders: userStore.shortLibraryFolders, selection: model.category) {
+            model.select(category: $0)
         }
     }
 }
@@ -61,6 +80,8 @@ private struct ShelfLibraryFolderChips: View {
             }
         }
         .padding(.top, 1)
+        .animation(.snappy(duration: 0.2), value: selection)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -98,10 +119,11 @@ private struct ShelfLibraryChipButton: View, Equatable {
             .padding(.horizontal, 12)
             .frame(minHeight: 34)
             .background(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(look.surface), in: .capsule)
+            .animation(.snappy(duration: 0.2), value: isSelected)
             .padding(.vertical, 5)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

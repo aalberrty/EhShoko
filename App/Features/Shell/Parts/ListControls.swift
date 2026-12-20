@@ -304,10 +304,10 @@ extension HistoryModel: ListFeedSource {
     func feedLoad() async { await observe() }
     func feedLoadNextPage() { loadMore() }
     func feedRefresh() async { await refresh() }
-    func feedRetry() {}
-    func feedRetryNextPage() {}
-    func feedReload() {}
-    func feedRefreshReadingProgress() async {}
+    func feedRetry() { Task { await refresh() } }
+    func feedRetryNextPage() { loadMore() }
+    func feedReload() { Task { await refresh() } }
+    func feedRefreshReadingProgress() async { await refresh() }
 }
 
 // MARK: - Pagination Helpers & Quantized End Watch

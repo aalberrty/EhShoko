@@ -8,6 +8,7 @@ struct ShelfSearchView: View {
     let model: SearchSurfaceModel
 
     @State private var notice: HUDConfiguration?
+    @State private var refusedCount = 0
     @Environment(\.look) private var look
 
     var body: some View {
@@ -18,6 +19,7 @@ struct ShelfSearchView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     ShelfSearchScopes(model: model) {
+                        refusedCount += 1
                         notice = .symbol("person.crop.circle", title: L10n.Localizable.Search.Scope.signin)
                     }
                 }
@@ -36,6 +38,7 @@ struct ShelfSearchView: View {
                 ShelfSearchClearButton(model: model)
             }
             .hud($notice)
+            .sensoryFeedback(.warning, trigger: refusedCount)
     }
 }
 
@@ -130,7 +133,11 @@ private struct ShelfQuickSearches: View {
         let keywords = model.root.quickSearchKeywords
         if !keywords.isEmpty || !isTyping {
             ShelfSearchHeading(title: L10n.Localizable.SearchView.Section.Title.quickSearch) {
-                EditLink(action: model.root.showQuickSearch)
+                if keywords.isEmpty {
+                    Button(L10n.Localizable.Common.add, action: model.root.showQuickSearch)
+                } else {
+                    EditLink(action: model.root.showQuickSearch)
+                }
             }
         }
         if !keywords.isEmpty {
@@ -149,9 +156,7 @@ private struct ShelfRecentSearches: View {
         let keywords = Array(model.root.historyKeywords.prefix(sizeClass == .regular ? 20 : 10))
         if !keywords.isEmpty {
             ShelfSearchHeading(title: L10n.Localizable.Search.Group.recent) {
-                Button(L10n.Localizable.ConfirmationDialog.Button.clear) {
-                    Task { await model.clearRecentSearches() }
-                }
+                SearchRecentClearButton(model: model)
             }
             ForEach(keywords, id: \.self) { keyword in
                 Button { field.search(keyword) } label: { ShelfRecentSearchRow(keyword: keyword) }
@@ -201,17 +206,23 @@ private struct ShelfRecentlySeen: View {
 
 private struct ShelfSearchSuggestions: View {
     let model: SearchSurfaceModel
+    @State private var rowsCache = TagSuggestionRowsCache()
+    @State private var accepts = 0
     @Environment(\.searchFieldController) private var field
     static let leadWidth: CGFloat = 72
 
     var body: some View {
-        let rows = TagSuggestionRowContent.rows(for: model.suggestions.suggestions)
+        let rows = rowsCache.rows(for: model.suggestions.suggestions)
         ShelfSearchHeading(title: L10n.Localizable.Search.suggestions)
+            .sensoryFeedback(.impact(weight: .light), trigger: accepts)
         SearchTitlesButton(model: model)
             .labelStyle(ShelfSearchTitlesLabelStyle())
             .shelfSearchRow(separator: .row(isLast: rows.isEmpty))
         ForEach(rows) { row in
-            Button { field.accept(row.item) } label: {
+            Button {
+                accepts += 1
+                field.accept(row.item)
+            } label: {
                 TagSuggestionRow(row: row, leadWidth: Self.leadWidth).equatable().shelfSuggestionFrame()
             }
             .shelfSearchRow(separator: .row(isLast: row.id == rows.last?.id))

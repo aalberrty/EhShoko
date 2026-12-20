@@ -58,6 +58,14 @@ nonisolated public struct ReaderTranslationDownloadContent: Hashable, Sendable {
     /// Whether bytes are arriving, so the time left is worth estimating.
     public var isTransferring: Bool
 
+    /// Whether progress is indeterminate (preparing models or checking device capability).
+    public var isIndeterminate: Bool {
+        switch detail {
+        case .preparing, .checking: true
+        default: false
+        }
+    }
+
     public init(state: ModelSetState, isConnected: Bool) {
         fraction = nil
         line = nil

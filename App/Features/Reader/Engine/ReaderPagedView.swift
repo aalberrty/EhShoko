@@ -153,13 +153,16 @@ final class ReaderPagedView: UIScrollView, ReaderContentView {
         contentSize = CGSize(width: CGFloat(spreads.slotCount) * size.width, height: size.height)
         contentOffset = CGPoint(x: offsetX(forSpread: currentSpread), y: 0)
         for (index, view) in tiled {
+            let previousSizes = view.pageViews.map(\.frame.size)
             view.frame = frame(forSpread: index)
             view.setViewportSize(view.frame.size)
             layoutPages(in: view)
             let request = decodeRequest(columns: columns(inSpread: index), zoomed: false)
-            view.pageViews.forEach {
-                $0.setDecodeRequest(request)
-                $0.placeTranslationWipe()
+            for (pageView, previousSize) in zip(view.pageViews, previousSizes) {
+                pageView.setDecodeRequest(request)
+                if pageView.frame.size == previousSize {
+                    pageView.placeTranslationWipe()
+                }
             }
         }
         if let trailer, let frame = trailerFrame { trailer.frame = frame }

@@ -27,6 +27,9 @@ final class ReaderPageStatusView: UIView {
     private var mode: Mode?
     private var page = 0
     private var percent = -1
+    private var hasReceivedBytes = false
+    private var bytesLayoutWidth: CGFloat = 0
+    private var bytesFitsSingleLine = false
     private var failureReason: String?
     private var failedPageCount = 0
 
@@ -109,13 +112,15 @@ final class ReaderPageStatusView: UIView {
         guard newMode != mode else { return }
         mode = newMode
         stack.isHidden = newMode == .failed
-        ring.isHidden = newMode != .loading
-        percentLabel.isHidden = newMode != .loading
+        ring.isHidden = true
+        percentLabel.isHidden = true
         bytesLabel.isHidden = true
         if newMode == .loading {
             resetProgress()
+        } else {
+            hasReceivedBytes = false
         }
-        if newMode == .resolving {
+        if newMode == .resolving || newMode == .loading {
             spinner.startAnimating()
         } else {
             spinner.stopAnimating()
@@ -126,6 +131,15 @@ final class ReaderPageStatusView: UIView {
     }
 
     func setProgress(_ progress: ImageLoadProgress) {
+        guard mode == .loading, progress.receivedBytes > 0 else { return }
+        var needsRelayout = false
+        if !hasReceivedBytes {
+            hasReceivedBytes = true
+            spinner.stopAnimating()
+            ring.isHidden = false
+            percentLabel.isHidden = false
+            needsRelayout = true
+        }
         ring.setProgress(CGFloat(progress.fraction), animated: true)
         let newPercent = Int(progress.fraction * 100)
         if newPercent != percent {
@@ -135,20 +149,32 @@ final class ReaderPageStatusView: UIView {
             progress.receivedBytes.formatted(Self.byteStyle),
             progress.expectedBytes.formatted(Self.byteStyle)
         )
-        guard bytes != bytesLabel.text || bytesLabel.isHidden else { return }
-        let wasHidden = bytesLabel.isHidden
-        bytesLabel.text = bytes
-        if wasHidden {
-            bytesLabel.isHidden = mode != .loading
+        if bytes != bytesLabel.text || bytesLabel.isHidden {
+            let wasHidden = bytesLabel.isHidden
+            bytesLabel.text = bytes
+            if wasHidden {
+                bytesLabel.isHidden = false
+                needsRelayout = true
+            } else if bytesNeedsRelayout(for: bytes) {
+                needsRelayout = true
+            }
         }
-        // Re-layout if `bytesLabel` wraps onto another line so 2-line byte counters never clip vertically.
+        if needsRelayout { setNeedsLayout() }
+    }
+
+    private func bytesNeedsRelayout(for bytes: String) -> Bool {
         let available = max(bounds.width - 2 * Self.margin, 0)
-        let neededHeight = available > 0
-            ? bytesLabel.sizeThatFits(CGSize(width: available, height: .greatestFiniteMagnitude)).height
-            : 0
-        if wasHidden || abs(neededHeight - bytesLabel.bounds.height) > 0.5 {
-            setNeedsLayout()
+        guard available > 0 else { return false }
+        // Fast path: when already laid out as 1 line at this width and the string cannot wrap, skip measurement.
+        if bytesFitsSingleLine, abs(available - bytesLayoutWidth) < 0.5,
+           CGFloat(bytes.count) * bytesLabel.font.pointSize < available {
+            return false
         }
+        bytesLabel.preferredMaxLayoutWidth = available
+        let neededHeight = bytesLabel.intrinsicContentSize.height
+        bytesLayoutWidth = available
+        bytesFitsSingleLine = neededHeight <= bytesLabel.font.lineHeight * 1.5
+        return abs(neededHeight - bytesLabel.bounds.height) > 0.5
     }
 
     func setFailureReason(_ text: String?) {
@@ -165,12 +191,17 @@ final class ReaderPageStatusView: UIView {
 
     func pause() {
         mode = nil
+        hasReceivedBytes = false
         spinner.stopAnimating()
     }
 
     private func resetProgress() {
+        hasReceivedBytes = false
+        bytesLayoutWidth = 0
+        bytesFitsSingleLine = false
         ring.setProgress(0, animated: false)
-        setProgressText(percent: 0)
+        percent = -1
+        percentLabel.text = nil
         bytesLabel.text = nil
     }
 
@@ -196,6 +227,8 @@ final class ReaderPageStatusView: UIView {
     }
 
     @objc private func traitsDidChange() {
+        bytesLayoutWidth = 0
+        bytesFitsSingleLine = false
         applyStyle()
         setNeedsLayout()
     }
@@ -240,6 +273,10 @@ final class ReaderPageStatusView: UIView {
         stack.frame = CGRect(
             x: Self.margin, y: max(centerY - height / 2, 0), width: available, height: height
         )
+        if !bytesLabel.isHidden, bytesLabel.bounds.height > 0 {
+            bytesLayoutWidth = available
+            bytesFitsSingleLine = bytesLabel.bounds.height <= bytesLabel.font.lineHeight * 1.5
+        }
     }
 }
 
@@ -256,6 +293,7 @@ final class ReaderPageFailureCard: UIView {
 
     private static let maximumWidth: CGFloat = 300
     private static let padding: CGFloat = 20
+    private static let verticalInset: CGFloat = 12
 
     init(onRetry: @escaping () -> Void, onRetryAllFailed: @escaping () -> Void) {
         super.init(frame: .zero)
@@ -269,10 +307,12 @@ final class ReaderPageFailureCard: UIView {
         symbolView.accessibilityElementsHidden = true
 
         messageLabel.text = L10n.Localizable.Reader.Page.failed
-        for label in [messageLabel, reasonLabel] {
-            label.textAlignment = .center
-            label.numberOfLines = 0
-        }
+        messageLabel.textAlignment = .center
+        messageLabel.numberOfLines = 0
+        reasonLabel.textAlignment = .center
+        reasonLabel.numberOfLines = 3
+        reasonLabel.lineBreakMode = .byTruncatingTail
+        reasonLabel.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
 
         configureButtons(onRetry: onRetry, onRetryAllFailed: onRetryAllFailed)
         configureStack()
@@ -290,13 +330,21 @@ final class ReaderPageFailureCard: UIView {
         retry.imagePadding = 6
         retry.cornerStyle = .capsule
         retryButton.configuration = retry
-        retryButton.addAction(UIAction { _ in onRetry() }, for: .primaryActionTriggered)
+        retryButton.setContentCompressionResistancePriority(.required, for: .vertical)
+        retryButton.addAction(UIAction { _ in
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onRetry()
+        }, for: .primaryActionTriggered)
 
         var retryAll = UIButton.Configuration.plain()
         retryAll.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
         retryAll.titleLineBreakMode = .byWordWrapping
         retryAllButton.configuration = retryAll
-        retryAllButton.addAction(UIAction { _ in onRetryAllFailed() }, for: .primaryActionTriggered)
+        retryAllButton.setContentCompressionResistancePriority(.required, for: .vertical)
+        retryAllButton.addAction(UIAction { _ in
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onRetryAllFailed()
+        }, for: .primaryActionTriggered)
     }
 
     private func configureStack() {
@@ -367,10 +415,12 @@ final class ReaderPageFailureCard: UIView {
             CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
         )
-        frame = CGRect(
-            x: bounds.midX - width / 2, y: max(centerY - size.height / 2, 0),
-            width: width, height: size.height
-        )
+        let inset = min(Self.verticalInset, bounds.height / 8)
+        let maxHeight = max(bounds.height - 2 * inset, 0)
+        let height = maxHeight > 0 ? min(ceil(size.height), maxHeight) : ceil(size.height)
+        let maxY = max(bounds.height - height - inset, inset)
+        let originY = min(max(centerY - height / 2, inset), maxY)
+        frame = CGRect(x: bounds.midX - width / 2, y: originY, width: width, height: height)
     }
 }
 

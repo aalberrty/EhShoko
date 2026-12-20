@@ -12,6 +12,53 @@ extension View {
     ) -> some View {
         modifier(PreviewsScreenModifier(model: model, detail: detail, keepsUnderComments: keepsUnderComments))
     }
+
+    /// Syncs a horizontal preview strip to `readingProgress`, deferring updates while the Reader covers the page.
+    func stripReadingScrollSync(
+        model: GalleryDetailModel, previews: [PreviewThumbnail], onScrollTo: @escaping (Int) -> Void
+    ) -> some View {
+        modifier(StripReadingScrollSync(model: model, previews: previews, onScrollTo: onScrollTo))
+    }
+
+    fileprivate func initialPreviewScroll(
+        opensAt: Int?, math: AdaptivePreviewGridMath, position: Binding<ScrollPosition>, hasOpened: Binding<Bool>
+    ) -> some View {
+        onScrollGeometryChange(for: PreviewLayoutMark.self, of: PreviewLayoutMark.init) { _, mark in
+            guard let opensAt, !hasOpened.wrappedValue, mark.container.height > 0,
+                  mark.contentHeight > mark.container.height
+            else { return }
+            hasOpened.wrappedValue = true
+            guard let offset = math.centeredOffset(forPage: opensAt, mark: mark) else { return }
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { position.wrappedValue.scrollTo(y: offset) }
+        }
+    }
+}
+
+private struct StripReadingScrollSync: ViewModifier {
+    let model: GalleryDetailModel
+    let previews: [PreviewThumbnail]
+    let onScrollTo: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.readingProgress, initial: true) { old, page in
+                guard model.fullScreenDestination == nil else { return }
+                sync(page: page ?? 0, isInitial: old == page)
+            }
+            .onChange(of: model.fullScreenDestination) { old, new in
+                guard old != nil, new == nil else { return }
+                sync(page: model.readingProgress ?? 0, isInitial: false)
+            }
+    }
+
+    private func sync(page: Int, isInitial: Bool) {
+        guard page > 0 else { return }
+        if isInitial, page <= 1 { return }
+        guard let target = previews.last(where: { $0.index <= page })?.index else { return }
+        onScrollTo(target)
+    }
 }
 
 private struct PreviewsScreenModifier: ViewModifier {
@@ -36,6 +83,7 @@ private struct PreviewsScreenModifier: ViewModifier {
             .sensoryFeedback(.impact(weight: .light), trigger: model.readerDestination) { _, destination in
                 destination != nil
             }
+            .sensoryFeedback(.impact(weight: .light), trigger: model.retryCount)
             .environment(\.zoomNamespace, namespace)
     }
 
@@ -102,7 +150,7 @@ nonisolated struct AdaptivePreviewGridMath: Equatable, Sendable {
     }
 }
 
-/// Geometry mark without raw scroll `offset` so Shelf/Ledger preview grids never fire 120 Hz scroll callbacks.
+/// Geometry mark without raw scroll `offset` so preview grids never fire 120 Hz scroll callbacks.
 nonisolated struct PreviewLayoutMark: Equatable, Sendable {
     var topInset: CGFloat = 0
     var bottomInset: CGFloat = 0
@@ -112,24 +160,6 @@ nonisolated struct PreviewLayoutMark: Equatable, Sendable {
     init() {}
 
     init(_ geometry: ScrollGeometry) {
-        topInset = geometry.contentInsets.top
-        bottomInset = geometry.contentInsets.bottom
-        container = geometry.containerSize
-        contentHeight = geometry.contentSize.height
-    }
-}
-
-nonisolated struct PreviewScrollMark: Equatable, Sendable {
-    var offset: CGFloat = 0
-    var topInset: CGFloat = 0
-    var bottomInset: CGFloat = 0
-    var container: CGSize = .zero
-    var contentHeight: CGFloat = 0
-
-    init() {}
-
-    init(_ geometry: ScrollGeometry) {
-        offset = geometry.contentOffset.y
         topInset = geometry.contentInsets.top
         bottomInset = geometry.contentInsets.bottom
         container = geometry.containerSize
@@ -163,7 +193,6 @@ struct ShelfPreviewsScreen: View {
     var body: some View {
         let widths: ClosedRange<CGFloat> = sizeClass == .regular ? 180...220 : 100...120
         let gid = model.gallery.gid
-        let lastRead = detail.readingProgress ?? 0
         let math = AdaptivePreviewGridMath(
             minColumnWidth: widths.lowerBound, maxColumnWidth: widths.upperBound,
             columnSpacing: 10, rowSpacing: Tokens.Spacing.medium,
@@ -176,55 +205,56 @@ struct ShelfPreviewsScreen: View {
                 spacing: Tokens.Spacing.medium
             ) {
                 ForEach(1..<(model.pageCount + 1), id: \.self) { index in
-                    Button {
-                        model.select(index)
-                    } label: {
-                        ShelfPreviewGridCell(
-                            index: index, thumbnail: model.preview(at: index),
-                            failed: model.hasFailed(at: index), isCurrent: index == lastRead
-                        )
-                        .equatable()
-                        .readerSource(.preview(gid: gid, page: index))
-                    }
-                    .buttonStyle(.plain)
-                    .onAppear { model.thumbnailAppeared(index) }
-                    .onDisappear { model.thumbnailDisappeared(index) }
+                    ShelfPreviewGridItem(index: index, gid: gid, model: model, detail: detail)
                 }
             }
             .padding(.horizontal, Tokens.Spacing.large)
             .padding(.vertical, Tokens.Spacing.small)
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: PreviewLayoutMark.self, of: PreviewLayoutMark.init) { _, mark in
-            guard let opensAt, !hasOpened, mark.container.height > 0, mark.contentHeight > mark.container.height
-            else { return }
-            hasOpened = true
-            guard let offset = math.centeredOffset(forPage: opensAt, mark: mark) else { return }
-            var transaction = Transaction(animation: nil)
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { position.scrollTo(y: offset) }
-        }
+        .initialPreviewScroll(opensAt: opensAt, math: math, position: $position, hasOpened: $hasOpened)
         .background(look.background)
         .previewsScreen(model, detail: detail)
     }
 }
 
-private struct ShelfPreviewGridCell: View, Equatable {
+/// Isolates per-cell preview lookup so arriving batches don't rebuild the outer `LazyVGrid`.
+private struct ShelfPreviewGridItem: View {
     let index: Int
-    let thumbnail: PreviewThumbnail?
+    let gid: String
+    let model: PreviewsModel
+    let detail: GalleryDetailModel
+
+    var body: some View {
+        let failed = model.hasFailed(at: index)
+        Button {
+            model.select(index)
+        } label: {
+            ShelfPreviewGridCell(index: index, failed: failed, detail: detail) {
+                PreviewThumbnailView(thumbnail: model.preview(at: index), failed: failed)
+                    .equatable()
+            }
+            .readerSource(.preview(gid: gid, page: index))
+        }
+        .buttonStyle(.cardPress)
+        .onAppear { model.thumbnailAppeared(index) }
+        .onDisappear { model.thumbnailDisappeared(index) }
+    }
+}
+
+/// Isolates `readingProgress` ring & caption styling to a leaf view so background Reader turns skip thumbnail diffs.
+private struct ShelfPreviewGridCell<Thumbnail: View>: View {
+    let index: Int
     let failed: Bool
-    let isCurrent: Bool
+    let detail: GalleryDetailModel
+    @ViewBuilder let thumbnail: () -> Thumbnail
 
     @Environment(\.look) private var look
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.index == rhs.index && lhs.thumbnail == rhs.thumbnail
-            && lhs.failed == rhs.failed && lhs.isCurrent == rhs.isCurrent
-    }
-
     var body: some View {
+        let isCurrent = detail.readingProgress == index
         VStack(spacing: Tokens.Spacing.xSmall) {
-            PreviewThumbnailView(thumbnail: thumbnail, failed: failed)
+            thumbnail()
                 .clipShape(.rect(cornerRadius: 6, style: .continuous))
                 .overlay {
                     if isCurrent {
@@ -238,7 +268,8 @@ private struct ShelfPreviewGridCell: View, Equatable {
                 .monospacedDigit()
                 .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(look.secondaryLabel))
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.Localizable.Reader.Page.label(index))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityHint(failed ? L10n.Localizable.ErrorView.Button.retry : "")
     }
@@ -274,52 +305,65 @@ struct LedgerPreviewsGrid: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 70, maximum: 80), spacing: 12)], spacing: 14) {
                 ForEach(1..<(model.pageCount + 1), id: \.self) { index in
-                    Button {
-                        model.select(index)
-                    } label: {
-                        LedgerPreviewCell(
-                            index: index, thumbnail: model.preview(at: index), failed: model.hasFailed(at: index)
-                        )
-                        .equatable()
-                        .readerSource(.preview(gid: gid, page: index))
-                    }
-                    .buttonStyle(.plain)
-                    .onAppear { model.thumbnailAppeared(index) }
-                    .onDisappear { model.thumbnailDisappeared(index) }
+                    LedgerPreviewGridItem(index: index, gid: gid, model: model, detail: detail)
                 }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: PreviewLayoutMark.self, of: PreviewLayoutMark.init) { _, mark in
-            guard let opensAt, !hasOpened, mark.container.height > 0, mark.contentHeight > mark.container.height
-            else { return }
-            hasOpened = true
-            guard let offset = math.centeredOffset(forPage: opensAt, mark: mark) else { return }
-            var transaction = Transaction(animation: nil)
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { position.scrollTo(y: offset) }
-        }
+        .initialPreviewScroll(opensAt: opensAt, math: math, position: $position, hasOpened: $hasOpened)
         .background { look.background.ignoresSafeArea() }
         .previewsScreen(model, detail: detail, keepsUnderComments: true)
     }
 }
 
-private struct LedgerPreviewCell: View, Equatable {
+private struct LedgerPreviewGridItem: View {
     let index: Int
-    let thumbnail: PreviewThumbnail?
-    let failed: Bool
+    let gid: String
+    let model: PreviewsModel
+    let detail: GalleryDetailModel
 
     var body: some View {
+        let failed = model.hasFailed(at: index)
+        Button {
+            model.select(index)
+        } label: {
+            LedgerPreviewCell(index: index, failed: failed, detail: detail) {
+                LedgerPreviewThumbnail(thumbnail: model.preview(at: index), width: 80, fillsWidth: true, failed: failed)
+                    .equatable()
+            }
+            .readerSource(.preview(gid: gid, page: index))
+        }
+        .buttonStyle(.cardPress)
+        .onAppear { model.thumbnailAppeared(index) }
+        .onDisappear { model.thumbnailDisappeared(index) }
+    }
+}
+
+private struct LedgerPreviewCell<Thumbnail: View>: View {
+    let index: Int
+    let failed: Bool
+    let detail: GalleryDetailModel
+    @ViewBuilder let thumbnail: () -> Thumbnail
+
+    @Environment(\.lookTint) private var tint
+
+    var body: some View {
+        let isCurrent = detail.readingProgress == index
+        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
         VStack(spacing: 5) {
-            LedgerPreviewThumbnail(thumbnail: thumbnail, width: 80, fillsWidth: true, failed: failed)
+            thumbnail()
+                .overlay {
+                    if isCurrent { shape.strokeBorder(.tint, lineWidth: 2) }
+                }
             Text(index, format: .number)
-                .ledgerSmallCaps()
+                .ledgerSmallCaps(isCurrent ? tint : nil)
                 .monospacedDigit()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.Localizable.Reader.Page.label(index))
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityHint(failed ? L10n.Localizable.ErrorView.Button.retry : "")
     }
 }
@@ -355,17 +399,20 @@ struct LedgerPreviewThumbnail: View, Equatable {
             )
         case .image(let url):
             StandalonePreview(url: url, cornerRadius: 0)
-        case nil:
+        case nil where failed:
             Rectangle()
                 .fill(look.fill3)
                 .aspectRatio(Tokens.Aspect.preview, contentMode: .fit)
                 .overlay {
-                    if failed {
-                        Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
-                            .font(.title3)
-                            .foregroundStyle(look.tertiaryLabel)
-                    }
+                    Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
+                        .font(.title3)
+                        .foregroundStyle(look.tertiaryLabel)
                 }
+        case nil:
+            Rectangle()
+                .fill(look.fill3)
+                .aspectRatio(Tokens.Aspect.preview, contentMode: .fit)
+                .shimmering()
         }
     }
 }
@@ -386,9 +433,7 @@ struct LedgerGalleryPreviews: View {
                         .hitAreaOutsetReturned()
                     }
                 }
-                LedgerPreviewStrip(
-                    gid: model.gallery.gid, previews: model.previews, lastRead: model.readingProgress ?? 0
-                ) { model.openReader(page: $0) }
+                LedgerPreviewStrip(gid: model.gallery.gid, previews: model.previews, model: model)
                     .equatable()
             }
         }
@@ -398,26 +443,24 @@ struct LedgerGalleryPreviews: View {
 private struct LedgerPreviewStrip: View, Equatable {
     let gid: String
     let previews: [PreviewThumbnail]
-    let lastRead: Int
-    let open: (Int) -> Void
+    let model: GalleryDetailModel
 
     static let width: CGFloat = 70
     @State private var position: Int?
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.gid == rhs.gid && lhs.previews == rhs.previews && lhs.lastRead == rhs.lastRead
+        lhs.gid == rhs.gid && lhs.previews == rhs.previews && lhs.model === rhs.model
     }
 
     var body: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 8) {
                 ForEach(previews) { preview in
-                    Button { open(preview.index) } label: {
-                        LedgerPreviewThumbnail(thumbnail: preview, width: Self.width)
+                    Button { model.openReader(page: preview.index) } label: {
+                        LedgerPreviewStripCell(preview: preview, model: model)
                             .readerSource(.preview(gid: gid, page: preview.index))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.Localizable.Reader.Page.label(preview.index))
+                    .buttonStyle(.cardPress)
                 }
             }
             .scrollTargetLayout()
@@ -427,10 +470,26 @@ private struct LedgerPreviewStrip: View, Equatable {
         .scrollPosition(id: $position, anchor: .leading)
         .contentMargins(.horizontal, 20, for: .scrollContent)
         .padding(.horizontal, -20)
-        .onChange(of: lastRead, initial: true) { old, page in
-            guard page > 0, let target = previews.last(where: { $0.index <= page })?.index else { return }
-            if old == page, page <= 1 { return }
+        .stripReadingScrollSync(model: model, previews: previews) { target in
             if position != target { position = target }
         }
+    }
+}
+
+private struct LedgerPreviewStripCell: View {
+    let preview: PreviewThumbnail
+    let model: GalleryDetailModel
+
+    var body: some View {
+        let isCurrent = model.readingProgress == preview.index
+        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+        LedgerPreviewThumbnail(thumbnail: preview, width: LedgerPreviewStrip.width)
+            .equatable()
+            .overlay {
+                if isCurrent { shape.strokeBorder(.tint, lineWidth: 2) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.Localizable.Reader.Page.label(preview.index))
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 }

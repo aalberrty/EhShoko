@@ -62,15 +62,17 @@ struct ReaderMenuGroups {
         let actions = model.imageActions(for: page).filter { $0 != excluded }
         return UIMenu(
             title: L10n.Localizable.Reader.Page.label(page), options: .displayInline,
-            children: model.menuElements(for: actions, page: page)
+            children: model.menuElements(for: actions, page: page, isEnabled: !model.isAtEnd)
         )
     }
 
     func options() -> UIMenu {
+        let liveTextPaused = model.translation.isOn && model.translation.displayMode != .original
         var children = [
             action(
                 L10n.Localizable.Reader.liveText, symbol: "text.viewfinder",
-                isEnabled: ReaderLiveText.isSupported, isOn: model.isLiveTextEnabled
+                isEnabled: ReaderLiveText.isSupported && !liveTextPaused,
+                isOn: model.isLiveTextEnabled
             ) { model, _ in model.isLiveTextEnabled.toggle() }
         ]
         if offersDualPage {
@@ -86,13 +88,18 @@ struct ReaderMenuGroups {
     }
 
     var retryFailed: UIAction {
-        action(Strings.Button.retryAllFailedImages, symbol: "exclamationmark.arrow.triangle.2.circlepath") { model, _ in
+        action(
+            Strings.Button.retryAllFailedImages, symbol: "exclamationmark.arrow.triangle.2.circlepath",
+            isEnabled: model.failedPageCount > 0
+        ) { model, _ in
             model.retryAllFailedImages()
         }
     }
 
     var reloadAll: UIAction {
-        action(Strings.Button.reloadAllImages, symbol: "arrow.counterclockwise") { model, _ in model.reloadAllImages() }
+        action(
+            Strings.Button.reloadAllImages, symbol: "arrow.counterclockwise", isDestructive: true
+        ) { model, _ in model.reloadAllImages() }
     }
 
     func group(_ children: [UIMenuElement]) -> UIMenu {
@@ -101,11 +108,14 @@ struct ReaderMenuGroups {
 
     func action(
         _ title: String, symbol: String? = nil, isEnabled: Bool = true, isOn: Bool = false,
-        perform: @escaping (ReaderModel, SettingsStore) -> Void
+        isDestructive: Bool = false, perform: @escaping (ReaderModel, SettingsStore) -> Void
     ) -> UIAction {
-        UIAction(
+        var attributes: UIMenuElement.Attributes = []
+        if !isEnabled { attributes.insert(.disabled) }
+        if isDestructive { attributes.insert(.destructive) }
+        return UIAction(
             title: title, image: symbol.flatMap { UIImage(systemName: $0) },
-            attributes: isEnabled ? [] : .disabled, state: isOn ? .on : .off
+            attributes: attributes, state: isOn ? .on : .off
         ) { [weak model, settings] _ in
             if let model { perform(model, settings) }
         }
@@ -113,9 +123,12 @@ struct ReaderMenuGroups {
 }
 
 extension ReaderModel {
-    func menuElements(for actions: [ReaderImageAction], page: Int) -> [UIMenuElement] {
+    func menuElements(for actions: [ReaderImageAction], page: Int, isEnabled: Bool = true) -> [UIMenuElement] {
         actions.map { action in
-            UIAction(title: action.localizedName, image: UIImage(systemName: action.symbolName)) { [weak self] _ in
+            UIAction(
+                title: action.localizedName, image: UIImage(systemName: action.symbolName),
+                attributes: isEnabled ? [] : .disabled
+            ) { [weak self] _ in
                 self?.perform(action, page: page)
             }
         }
@@ -180,6 +193,10 @@ struct ReaderSliderTrack: View {
             onEditingChanged: { model.sliderEditingChanged($0) },
             onChange: { model.setSliderPage($0) }
         )
+        .onChange(of: isShown) { _, shown in
+            if !shown { model.cancelSliderEditing() }
+        }
+        .onDisappear { model.cancelSliderEditing() }
     }
 }
 
@@ -199,7 +216,7 @@ private struct ReaderUISlider: UIViewRepresentable {
         slider.accessibilityLabel = L10n.Localizable.Gallery.Figure.pages
         slider.semanticContentAttribute = .forceLeftToRight
         let coordinator = context.coordinator
-        slider.addTarget(coordinator, action: #selector(Coordinator.touchDown), for: .touchDown)
+        slider.addTarget(coordinator, action: #selector(Coordinator.touchDown(_:)), for: .touchDown)
         slider.addTarget(coordinator, action: #selector(Coordinator.valueChanged(_:)), for: .valueChanged)
         slider.addTarget(
             coordinator, action: #selector(Coordinator.touchUp),
@@ -231,9 +248,33 @@ private struct ReaderUISlider: UIViewRepresentable {
 
     final class Coordinator: NSObject {
         var slider: ReaderUISlider?
-        @objc func touchDown() { slider?.onEditingChanged(true) }
-        @objc func valueChanged(_ control: UISlider) { slider?.onChange(Int(control.value.rounded())) }
-        @objc func touchUp() { slider?.onEditingChanged(false) }
+        private let feedback = UISelectionFeedbackGenerator()
+        private var lastPage: Int?
+        private var isEditing = false
+
+        @objc func touchDown(_ control: UISlider) {
+            isEditing = true
+            lastPage = Int(control.value.rounded())
+            feedback.prepare()
+            slider?.onEditingChanged(true)
+        }
+
+        @objc func valueChanged(_ control: UISlider) {
+            let page = Int(control.value.rounded())
+            if page != lastPage {
+                lastPage = page
+                feedback.selectionChanged()
+                feedback.prepare()
+            }
+            slider?.onChange(page)
+        }
+
+        @objc func touchUp() {
+            guard isEditing else { return }
+            isEditing = false
+            lastPage = nil
+            slider?.onEditingChanged(false)
+        }
     }
 }
 
@@ -244,7 +285,7 @@ struct ReaderThumbnailStrip: View {
         var pages: [Int] = []
         var current = 1
         var pageCount = 1
-        var urls: [Int: URL] = [:]
+        var previewURLs: [Int: URL] = [:]
     }
 
     let model: ReaderModel
@@ -255,21 +296,22 @@ struct ReaderThumbnailStrip: View {
     let outline: Color
     var outlineOffset: CGFloat = 0
     var othersOpacity: Double = 1
+    var opacityByDistance: [Double]?
     var spacing: CGFloat = Tokens.Spacing.small
     var alignment: VerticalAlignment = .center
     var edgeBorder: Color?
     var isShown = true
 
     @State private var frozen = ReaderFrozenBox(Snapshot())
+    @State private var jumpTrigger = 0
 
     var body: some View {
         let shown: Snapshot
         if isShown {
-            let pages = model.previewStripPages
-            var urls: [Int: URL] = [:]
-            urls.reserveCapacity(pages.count)
-            for page in pages { urls[page] = model.previewURLs[page] }
-            let fresh = Snapshot(pages: pages, current: model.sliderPage, pageCount: model.pageCount, urls: urls)
+            let fresh = Snapshot(
+                pages: model.previewStripPages, current: model.sliderPage,
+                pageCount: model.pageCount, previewURLs: model.previewURLs
+            )
             frozen.value = fresh
             shown = fresh
         } else {
@@ -278,17 +320,44 @@ struct ReaderThumbnailStrip: View {
         return HStack(alignment: alignment, spacing: spacing) {
             ForEach(isReversed ? shown.pages.reversed() : shown.pages, id: \.self) { page in
                 let isCurrent = page == shown.current
+                let isInGallery = page >= 1 && page <= shown.pageCount
                 ReaderThumbnail(
-                    url: shown.urls[page], width: isCurrent ? currentWidth : width,
+                    url: shown.previewURLs[page], width: isCurrent ? currentWidth : width,
                     outline: isCurrent ? outline : nil, outlineOffset: outlineOffset,
-                    opacity: isCurrent ? 1 : othersOpacity,
-                    isInGallery: page >= 1 && page <= shown.pageCount, edgeBorder: edgeBorder
+                    opacity: thumbnailOpacity(for: page, current: shown.current),
+                    isInGallery: isInGallery, edgeBorder: edgeBorder
                 )
                 .equatable()
+                .contentShape(.rect)
+                .allowsHitTesting(isInGallery)
+                .onTapGesture {
+                    guard isInGallery else { return }
+                    selectPage(page)
+                }
             }
         }
+        .sensoryFeedback(.selection, trigger: jumpTrigger)
         .onChange(of: length, initial: true) { _, length in
             model.previewStripLength = length
+        }
+    }
+
+    private func thumbnailOpacity(for page: Int, current: Int) -> Double {
+        if let opacityByDistance {
+            let distance = abs(page - current)
+            return distance < opacityByDistance.count ? opacityByDistance[distance] : 0
+        }
+        return page == current ? 1 : othersOpacity
+    }
+
+    private func selectPage(_ page: Int) {
+        if page == model.sliderPage, model.isAtEnd {
+            jumpTrigger += 1
+            model.sliderEditingChanged(true)
+            model.sliderEditingChanged(false)
+        } else if page != model.sliderPage {
+            jumpTrigger += 1
+            model.setSliderPage(page)
         }
     }
 }
