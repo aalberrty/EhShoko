@@ -103,7 +103,7 @@ extension AppError {
         case .exhentaiAccessDenied: Strings.Headline.exhentaiAccessDenied
         case .challenged: Strings.Headline.challenge
         case .notOnEhentai: Strings.Headline.notOnEhentai
-        case .loginNotAccepted, .ipBanned, .copyrightClaim, .expunged: alertText
+        case .ipBanned, .copyrightClaim, .expunged: alertText
         case .unknown: Strings.Title.unknown
         case .databaseCorrupted, .noUpdates, .webImageFailed: nil
         }

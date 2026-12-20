@@ -104,26 +104,17 @@ struct ChallengeClassifierTests {
     }
 }
 
-/// The sign-in form and the `igneous` fetch against those answers.
+/// A page and the `igneous` fetch against those answers.
 struct ChallengeClientTests {
-    @Test func signInAnsweredByTheChallengeThrowsChallenged() async {
+    @Test func aPageAnsweredByTheChallengeThrowsChallenged() async {
         let harness = ClientHarness(
             reply: .html(SitePages.challenge, status: 403, headers: SitePages.challengeHeaders)
         )
 
         await #expect(throws: AppError.challenged) {
-            try await harness.client.login(username: "user", password: "pass")
+            _ = try await harness.client.favoriteCategories()
         }
-        #expect(!harness.cookies.didLogin)
         #expect(harness.failures.all.map(\.error) == [.challenged])
-    }
-
-    @Test func signInWithoutCookiesIsNotAccepted() async {
-        let harness = ClientHarness(reply: .html("<html>Wrong password</html>"))
-
-        await #expect(throws: AppError.loginNotAccepted) {
-            try await harness.client.login(username: "user", password: "wrong")
-        }
     }
 
     @Test func igneousFromTheWayBackIsStored() async throws {

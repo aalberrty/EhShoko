@@ -24,12 +24,12 @@ struct ExhentaiRefusalReportTests {
         #expect(harness.failures.all.map(\.isExhentaiRefusal) == [true])
     }
 
-    @Test func theSignInFormsChallengeIsNotOne() async {
+    @Test func aChallengeOnEhentaiIsNotOne() async {
         let harness = ClientHarness(
             reply: .html(SitePages.challenge, status: 403, headers: SitePages.challengeHeaders)
         )
 
-        _ = try? await harness.client.login(username: "user", password: "pass")
+        _ = try? await harness.client.favoriteCategories()
 
         #expect(harness.failures.all.map(\.isExhentaiRefusal) == [false])
     }

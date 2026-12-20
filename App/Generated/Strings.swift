@@ -517,7 +517,6 @@ internal enum L10n {
         internal static let exhentaiAccessDenied = L10n.tr("Localizable", "error_view.headline.exhentai_access_denied", fallback: "ExHentai refused the sign-in")
         internal static let expunged = L10n.tr("Localizable", "error_view.headline.expunged", fallback: "Gallery unavailable")
         internal static let ipBanned = L10n.tr("Localizable", "error_view.headline.ip_banned", fallback: "IP temporarily blocked")
-        internal static let loginNotAccepted = L10n.tr("Localizable", "error_view.headline.login_not_accepted", fallback: "Sign-in not accepted")
         internal static let loginRequired = L10n.tr("Localizable", "error_view.headline.login_required", fallback: "Sign-in required")
         internal static let networkingFailed = L10n.tr("Localizable", "error_view.headline.networking_failed", fallback: "Connection failed")
         internal static let notFound = L10n.tr("Localizable", "error_view.headline.not_found", fallback: "Nothing found")
@@ -990,21 +989,16 @@ internal enum L10n {
       internal static let tapToUnlock = L10n.tr("Localizable", "local_authorization.tap_to_unlock", fallback: "Tap to unlock")
     }
     internal enum LoginView {
+      internal static let account = L10n.tr("Localizable", "login_view.account", fallback: "With your E-Hentai forum account")
       internal enum Button {
         internal static let useCookies = L10n.tr("Localizable", "login_view.button.use_cookies", fallback: "Use cookies instead")
         internal static let webLogin = L10n.tr("Localizable", "login_view.button.web_login", fallback: "Sign in on the web page")
       }
-      internal enum Challenge {
-        internal static let body = L10n.tr("Localizable", "login_view.challenge.body", fallback: "Sign in on the E-Hentai web page to complete the security check. EhShoko will save your session.")
-        internal static let title = L10n.tr("Localizable", "login_view.challenge.title", fallback: "Browser check required")
-      }
       internal enum Failed {
-        internal static let notAccepted = L10n.tr("Localizable", "login_view.failed.not_accepted", fallback: "Incorrect username or password, or sign-in wasn't accepted. Check your details or sign in on the web page.")
+        internal static let unfinished = L10n.tr("Localizable", "login_view.failed.unfinished", fallback: "The sign-in didn't finish. Try again.")
       }
       internal enum Title {
         internal static let login = L10n.tr("Localizable", "login_view.title.login", fallback: "Sign in")
-        internal static let password = L10n.tr("Localizable", "login_view.title.password", fallback: "Password")
-        internal static let username = L10n.tr("Localizable", "login_view.title.username", fallback: "Username")
       }
       internal enum Web {
         internal static let finishing = L10n.tr("Localizable", "login_view.web.finishing", fallback: "Finishing sign-in…")

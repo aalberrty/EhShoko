@@ -5,42 +5,6 @@ import Foundation
 import Testing
 
 struct AccountClientTests {
-    private static let loginCookies = "ipb_member_id=4242; path=/; domain=.e-hentai.org, "
-        + "ipb_pass_hash=cafe; path=/; domain=.e-hentai.org"
-
-    @Test func loginStoresCredentialsOnBothHosts() async throws {
-        let harness = ClientHarness(
-            host: .exhentai, reply: .html("<html>Thanks</html>", headers: ["Set-Cookie": Self.loginCookies])
-        )
-
-        try await harness.client.login(username: "user", password: "pass")
-
-        let request = try harness.onlyRequest()
-        #expect(line(request) == "POST https://forums.e-hentai.org/index.php?act=Login&CODE=01")
-        #expect(request.httpBody == harness.builder.login(username: "user", password: "pass").httpBody)
-        #expect(harness.cookies.didLogin)
-        #expect(harness.cookies.memberID(for: .ehentai) == "4242")
-        #expect(harness.cookies.memberID(for: .exhentai) == "4242")
-        #expect(harness.cookies.passHash(for: .exhentai) == "cafe")
-    }
-
-    @Test func rejectedLoginThrowsAndStoresNothing() async throws {
-        let harness = ClientHarness(reply: .html("<html>Username or password incorrect</html>"))
-
-        await #expect(throws: AppError.loginNotAccepted) {
-            try await harness.client.login(username: "user", password: "wrong")
-        }
-        #expect(!harness.cookies.didLogin)
-    }
-
-    @Test func loginThatFailsToConnect() async throws {
-        let harness = ClientHarness(reply: .error(URLError(.notConnectedToInternet)))
-
-        await #expect(throws: AppError.networkingFailed) {
-            try await harness.client.login(username: "user", password: "pass")
-        }
-    }
-
     @Test func fetchIgneousStoresItForExhentaiOnly() async throws {
         let harness = ClientHarness()
         harness.logIn(host: .exhentai)

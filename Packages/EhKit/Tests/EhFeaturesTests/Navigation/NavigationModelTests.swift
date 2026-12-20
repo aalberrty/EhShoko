@@ -403,12 +403,58 @@ import Testing
 
     @Test func settingsOpensAtAGivenPath() {
         let router = AppRouter()
-        router.presentSettings([.settings(.account), .settings(.login)])
+        router.presentSettings([.settings(.general), .settings(.logs)])
 
         #expect(router.isSettingsPresented)
-        #expect(router.settings.path == [.settings(.account), .settings(.login)])
+        #expect(router.settings.path == [.settings(.general), .settings(.logs)])
         // Settings is not a tab: nothing else moves.
         #expect(router.selectedTab == .home)
+    }
+
+    @Test func signInIsASheetOfItsOwn() {
+        let router = AppRouter()
+        router.presentSignIn()
+
+        #expect(router.isSignInPresented)
+        // It rises over where the user is: Settings does not open for it.
+        #expect(!router.isSettingsPresented)
+        #expect(router.selectedTab == .home)
+
+        router.dismissSignIn()
+        #expect(!router.isSignInPresented)
+    }
+
+    @Test func signInOverSettingsLeavesSettingsWhereItWas() {
+        let router = AppRouter()
+        router.presentSettings()
+        router.presentSignIn()
+        router.dismissSignIn()
+
+        #expect(router.isSettingsPresented)
+        #expect(router.settings.path.isEmpty)
+    }
+
+    @Test func signInWithCookiesClosesTheSheetAndThenShowsTheCookies() {
+        let router = AppRouter()
+        router.presentSignIn()
+        router.signInWithCookies()
+
+        // Settings waits until the sheet has left the screen: two sheets cannot change places at once.
+        #expect(!router.isSignInPresented)
+        #expect(!router.isSettingsPresented)
+
+        router.signInDidClose()
+        #expect(router.isSettingsPresented)
+        #expect(router.settings.path == [.settings(.account)])
+    }
+
+    @Test func aSignInSheetThatJustClosesOpensNothing() {
+        let router = AppRouter()
+        router.presentSignIn()
+        router.dismissSignIn()
+        router.signInDidClose()
+
+        #expect(!router.isSettingsPresented)
     }
 
     @Test func settingsRoutesForExperience() {

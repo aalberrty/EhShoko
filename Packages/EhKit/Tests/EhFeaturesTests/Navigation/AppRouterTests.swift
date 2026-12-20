@@ -99,7 +99,7 @@ import Testing
     @Test func stackRouterPushAndPop() {
         let stack = StackRouter()
         stack.push(.settings(.account))
-        stack.push(.settings(.login))
+        stack.push(.settings(.general))
         stack.pop()
         #expect(stack.path == [.settings(.account)])
         stack.popToRoot()
