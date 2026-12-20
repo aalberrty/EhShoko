@@ -8,6 +8,8 @@ nonisolated public struct AccountPictureStore: Sendable {
 
     public static let maximumByteCount = 1_000_000
     private static let filePrefix = "picture-"
+    // Serializes disk mutations so concurrent `save` / `removeAll` calls cannot delete a freshly written avatar.
+    private static let serializer = Serializer()
     public let directory: URL
 
     public init(directory: URL) { self.directory = directory }
@@ -18,15 +20,7 @@ nonisolated public struct AccountPictureStore: Sendable {
 
     @concurrent public func save(_ data: Data, contentType: String) async throws -> String {
         try Self.check(data, contentType: contentType)
-        let name = Self.filePrefix + UUID().uuidString
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        var folder = directory
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
-        try data.write(to: directory.appending(path: name), options: .atomic)
-        removeFiles(except: name)
-        return name
+        return try await Self.serializer.save(data, in: directory)
     }
 
     public func fileURL(named name: String) -> URL? {
@@ -36,7 +30,9 @@ nonisolated public struct AccountPictureStore: Sendable {
         return directory.appending(path: name)
     }
 
-    @concurrent public func removeAll() async { removeFiles(except: nil) }
+    @concurrent public func removeAll() async {
+        await Self.serializer.removeAll(in: directory)
+    }
 
     static func check(_ data: Data, contentType: String) throws {
         let type = contentType.split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
@@ -50,9 +46,29 @@ nonisolated public struct AccountPictureStore: Sendable {
         else { throw Failure.undecodable }
     }
 
-    private func removeFiles(except kept: String?) {
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.lastPathComponent != kept { try? FileManager.default.removeItem(at: file) }
+    private actor Serializer {
+        func save(_ data: Data, in directory: URL) throws -> String {
+            let name = AccountPictureStore.filePrefix + UUID().uuidString
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            var folder = directory
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
+            try data.write(to: directory.appending(path: name), options: .atomic)
+            removeFiles(in: directory, except: name)
+            return name
+        }
+
+        func removeAll(in directory: URL) {
+            removeFiles(in: directory, except: nil)
+        }
+
+        private func removeFiles(in directory: URL, except kept: String?) {
+            let files = (try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: nil
+            )) ?? []
+            for file in files where file.lastPathComponent != kept { try? FileManager.default.removeItem(at: file) }
+        }
     }
 }
 

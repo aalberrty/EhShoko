@@ -37,45 +37,60 @@ public enum CoverPaletteExtractor {
         return CoverPalette(colors: picked.map { RGBColor(red: $0.x, green: $0.y, blue: $0.z) })
     }
 
+    private struct Bucket {
+        var key: UInt16
+        var count: UInt32 = 0
+        var redSum: UInt32 = 0
+        var greenSum: UInt32 = 0
+        var blueSum: UInt32 = 0
+    }
+
     private static func rankedColors(fromRGBA pixels: [UInt8]) -> [SIMD3<Double>] {
         guard pixels.count >= 4 else { return [] }
-        // 8 KB bucket->slot map + dense per-occupied-bucket counts & RGB sums (~12-16 KB vs 160 KB).
-        var slots = [UInt16](repeating: 0, count: 4096)
-        var touched = [UInt16]()
-        var counts = [UInt32]()
-        var rgbSums = [UInt32]()
-        var offset = 0
-        while offset < pixels.count - 3 {
-            if pixels[offset + 3] > 127 {
-                let red = Int(pixels[offset]), green = Int(pixels[offset + 1]), blue = Int(pixels[offset + 2])
-                let bucket = (red >> 4) << 8 | (green >> 4) << 4 | (blue >> 4)
-                let slot: Int
-                if slots[bucket] == 0 {
-                    slot = touched.count
-                    slots[bucket] = UInt16(slot + 1)
-                    touched.append(UInt16(bucket))
-                    counts.append(0)
-                    rgbSums.append(contentsOf: [0, 0, 0])
-                } else {
-                    slot = Int(slots[bucket] - 1)
+        var buckets = [Bucket]()
+        buckets.reserveCapacity(min(pixels.count >> 2, 256))
+        // Stack-allocated 8 KB bucket->slot map + dense value-type buckets (zero per-bucket heap allocations).
+        withUnsafeTemporaryAllocation(of: UInt16.self, capacity: 4096) { slots in
+            slots.initialize(repeating: 0)
+            pixels.withUnsafeBufferPointer { buf in
+                let limit = buf.count - 3
+                var offset = 0
+                while offset < limit {
+                    let alpha = Int(buf[offset + 3])
+                    if alpha > 127 {
+                        var red = Int(buf[offset])
+                        var green = Int(buf[offset + 1])
+                        var blue = Int(buf[offset + 2])
+                        if alpha < 255 {
+                            // `rgbaPixels` draws premultiplied alpha; un-premultiply so translucency doesn't darken.
+                            let half = alpha >> 1
+                            red = min((red * 255 + half) / alpha, 255)
+                            green = min((green * 255 + half) / alpha, 255)
+                            blue = min((blue * 255 + half) / alpha, 255)
+                        }
+                        let key = (red >> 4) << 8 | (green >> 4) << 4 | (blue >> 4)
+                        let slot: Int
+                        if slots[key] == 0 {
+                            slot = buckets.count
+                            slots[key] = UInt16(slot + 1)
+                            buckets.append(Bucket(key: UInt16(key)))
+                        } else {
+                            slot = Int(slots[key] - 1)
+                        }
+                        buckets[slot].count &+= 1
+                        buckets[slot].redSum &+= UInt32(red)
+                        buckets[slot].greenSum &+= UInt32(green)
+                        buckets[slot].blueSum &+= UInt32(blue)
+                    }
+                    offset += 4
                 }
-                counts[slot] &+= 1
-                let base = slot * 3
-                rgbSums[base] &+= UInt32(red)
-                rgbSums[base + 1] &+= UInt32(green)
-                rgbSums[base + 2] &+= UInt32(blue)
             }
-            offset += 4
         }
-        return (0..<touched.count)
-            .sorted { counts[$0] != counts[$1] ? counts[$0] > counts[$1] : touched[$0] < touched[$1] }
-            .map { slot in
-                let inv = 1.0 / (Double(counts[slot]) * 255.0)
-                let base = slot * 3
-                return SIMD3(
-                    Double(rgbSums[base]) * inv, Double(rgbSums[base + 1]) * inv, Double(rgbSums[base + 2]) * inv
-                )
-            }
+        buckets.sort { $0.count != $1.count ? $0.count > $1.count : $0.key < $1.key }
+        return buckets.map { bucket in
+            let inv = 1.0 / (Double(bucket.count) * 255.0)
+            return SIMD3(Double(bucket.redSum) * inv, Double(bucket.greenSum) * inv, Double(bucket.blueSum) * inv)
+        }
     }
 
     static func rgbaPixels(of image: CGImage) -> [UInt8]? {

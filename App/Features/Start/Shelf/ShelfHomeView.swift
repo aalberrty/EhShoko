@@ -17,6 +17,7 @@ struct ShelfHomeView: View {
     private static let top = "ShelfHomeView.top"
 
     var body: some View {
+        let popular = popular
         ScrollViewReader { proxy in
             GalleryListScreen(context: .place(.frontpage, embedsInStart: true)) {
                 ShelfHomeHeader(popular: popular, actions: actions)
@@ -27,7 +28,7 @@ struct ShelfHomeView: View {
                 withAnimation { proxy.scrollTo(Self.top, anchor: .top) }
             }
         }
-        .refreshable { await popular.refresh() }
+        .refreshable { [weak popular] in await popular?.refresh() }
         .hiddenBarTitle(L10n.Localizable.HomeView.Title.home)
         .startAccountButton()
         .onAppear { popular.loadIfNeeded() }

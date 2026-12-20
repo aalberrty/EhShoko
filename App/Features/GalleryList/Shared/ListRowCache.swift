@@ -10,14 +10,15 @@ final class ListRowCache {
         var look: Look
         var tint: Color
         var typeSize: DynamicTypeSize
+        var legibilityWeight: LegibilityWeight?
         var translations: TagTranslationService?
-        var translationCount: Int
+        var translationRevision = 0
         var folderNames: [String] = []
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.look == rhs.look && lhs.tint == rhs.tint && lhs.typeSize == rhs.typeSize
-                && lhs.translations === rhs.translations && lhs.translationCount == rhs.translationCount
-                && lhs.folderNames == rhs.folderNames
+                && lhs.legibilityWeight == rhs.legibilityWeight && lhs.translations === rhs.translations
+                && lhs.translationRevision == rhs.translationRevision && lhs.folderNames == rhs.folderNames
         }
     }
 
@@ -74,8 +75,10 @@ final class ListRowCache {
     var look: Look { inputs?.look ?? .shelf }
     var tint: Color { inputs?.tint ?? .accentColor }
 
+    private static let maxEntryCacheCount = 600
+
     fileprivate var translations: TagTranslationService?
-    fileprivate var translationCount = 0
+    fileprivate var translationRevision = 0
     fileprivate var starStrips: [Image] = []
     fileprivate var categories: [EhModels.Category: CategoryInfo] = [:]
     fileprivate var pageTexts: [Int: String] = [:]
@@ -141,16 +144,29 @@ final class ListRowCache {
             categories.removeAll(keepingCapacity: true)
             ratingLines.removeAll(keepingCapacity: true)
         }
-        if old?.typeSize != next.typeSize {
-            rowMetrics = ListRowMetrics(typeSize: next.typeSize)
-            gridMetrics = ListGridMetrics(typeSize: next.typeSize)
+        if old?.typeSize != next.typeSize || old?.look != next.look
+            || old?.legibilityWeight != next.legibilityWeight {
+            rowMetrics = ListRowMetrics(
+                typeSize: next.typeSize, look: next.look, legibilityWeight: next.legibilityWeight
+            )
+            gridMetrics = ListGridMetrics(
+                typeSize: next.typeSize, look: next.look, legibilityWeight: next.legibilityWeight
+            )
+        }
+        if old?.typeSize != next.typeSize || old?.legibilityWeight != next.legibilityWeight {
             starStrips = []
         }
-        if next.translations !== translations || next.translationCount != translationCount {
+        if next.translations !== translations || next.translationRevision != translationRevision {
             translations = next.translations
-            translationCount = next.translationCount
+            translationRevision = next.translationRevision
             tagTexts.removeAll(keepingCapacity: true)
         }
+    }
+
+    func resetEntries() {
+        ratingLines.removeAll(keepingCapacity: true)
+        factsLines.removeAll(keepingCapacity: true)
+        gridFactsLines.removeAll(keepingCapacity: true)
     }
 }
 
@@ -239,6 +255,7 @@ extension ListRowCache {
         }
         if let ageText { tail += ageText }
         let line = rating + AttributedString(tail)
+        if ratingLines.count >= Self.maxEntryCacheCount { ratingLines.removeAll(keepingCapacity: true) }
         ratingLines[entry.id] = (key, line)
         return line
     }
@@ -263,6 +280,7 @@ extension ListRowCache {
         var line = AttributedString(key.rank.map { L10n.Localizable.List.rank($0) + sep } ?? "")
         line.append(name)
         line.append(AttributedString(sep + rest.joined(separator: sep)))
+        if factsLines.count >= Self.maxEntryCacheCount { factsLines.removeAll(keepingCapacity: true) }
         factsLines[entry.id] = (key, line)
         return line
     }
@@ -286,6 +304,7 @@ extension ListRowCache {
             add(isLarge ? pages(gallery.pageCount) : shortPages(gallery.pageCount))
             add("★ " + entry.ratingText)
         }
+        if gridFactsLines.count >= Self.maxEntryCacheCount { gridFactsLines.removeAll(keepingCapacity: true) }
         gridFactsLines[entry.id] = (key, line)
         return line
     }
@@ -353,14 +372,28 @@ extension ListRowCache {
         return parts.joined(separator: ", ")
     }
 
-    func spokenGridLine(for entry: GalleryEntry, rank: Int?) -> String {
-        var parts = [entry.title.core]
-        if let rank { parts.insert(L10n.Localizable.List.rank(rank), at: 0) }
+    func spokenGridLine(for entry: GalleryEntry, rank: Int?, footer: RowFooterKind) -> String {
+        var parts: [String] = []
+        if let rank { parts.append(L10n.Localizable.List.rank(rank)) }
+        parts.append(entry.title.core)
         if let credit = entry.credit { parts.append(credit) }
         parts.append(categoryName(entry.gallery.category))
-        if let code = entry.languageCode { parts.append(code) }
+        if let code = entry.languageCode { parts.append(languageName(code: code)) }
         parts.append(pages(entry.gallery.pageCount))
-        parts.append("★ " + entry.ratingText)
+        parts.append(spokenRating(entry.ratingText))
+        switch footer {
+        case .posted:
+            break
+        case .history:
+            if let age = entry.openedAge { parts.append(spokenOpened(age)) }
+        case .favorites:
+            if let favorite = entry.favorite {
+                let names = inputs?.folderNames ?? []
+                if names.indices.contains(favorite.folder), !names[favorite.folder].isEmpty {
+                    parts.append(names[favorite.folder])
+                }
+            }
+        }
         return parts.joined(separator: ", ")
     }
 

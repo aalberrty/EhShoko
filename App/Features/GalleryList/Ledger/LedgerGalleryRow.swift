@@ -12,11 +12,14 @@ nonisolated struct LedgerRowStyle: Equatable {
 
 struct LedgerGalleryRow: View, Equatable {
     let entry: GalleryEntry
-    let facts: AttributedString
-    let accessibilityLabel: String
+    let rank: Int?
+    let ageKind: ListRowCache.AgeKind
+    let isSpoken: Bool
     /// Non-nil only for titles-only rows in favorites lists; observed inside a leaf swatch view.
     let folderActions: GalleryActionsModel?
     let style: LedgerRowStyle
+    let cache: ListRowCache
+    let cacheRevision: Int
 
     static let coverSize = CGSize(width: 54, height: 77)
     static let coverLeading: CGFloat = 17
@@ -35,24 +38,29 @@ struct LedgerGalleryRow: View, Equatable {
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.entry == rhs.entry && lhs.facts == rhs.facts && lhs.accessibilityLabel == rhs.accessibilityLabel
-            && lhs.folderActions === rhs.folderActions && lhs.style == rhs.style
+        lhs.entry == rhs.entry && lhs.rank == rhs.rank && lhs.ageKind == rhs.ageKind
+            && lhs.isSpoken == rhs.isSpoken && lhs.folderActions === rhs.folderActions
+            && lhs.style == rhs.style && lhs.cache === rhs.cache && lhs.cacheRevision == rhs.cacheRevision
     }
 
     var body: some View {
         #if DEBUG || HARNESS
         let _ = ListHarnessCells.note(entry.id)
         #endif
+        let facts = cache.factsLine(for: entry, ending: ageKind, rank: rank)
+        let label = isSpoken
+            ? cache.spokenLedgerLine(for: entry, ending: ageKind, rank: rank)
+            : cache.compactLedgerLabel(for: entry, rank: rank)
         Group {
-            if style.showsCover { withCover } else { titlesOnly }
+            if style.showsCover { withCover(facts: facts) } else { titlesOnly(facts: facts) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: accessibilityLabel))
+        .accessibilityLabel(Text(verbatim: label))
     }
 
-    private var withCover: some View {
+    private func withCover(facts: AttributedString) -> some View {
         HStack(alignment: .top, spacing: Self.textSpacing) {
-            CoverImage(url: entry.gallery.coverURL, size: Self.coverSize, cornerRadius: 5)
+            ListCoverImage(url: entry.gallery.coverURL, size: Self.coverSize, cornerRadius: 5, look: style.look)
                 .zoomSource(entry.id)
                 .readerSource(.row(gid: entry.id))
             VStack(alignment: .leading, spacing: 0) {
@@ -66,7 +74,7 @@ struct LedgerGalleryRow: View, Equatable {
                         .padding(.bottom, 1)
                 }
                 title
-                factsLine.padding(.top, 4)
+                factsLine(facts).padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -75,7 +83,7 @@ struct LedgerGalleryRow: View, Equatable {
         .padding(.vertical, 8)
     }
 
-    private var titlesOnly: some View {
+    private func titlesOnly(facts: AttributedString) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Self.squareSpacing) {
             if let folderActions {
                 LedgerFavoriteSquare(entry: entry, actions: folderActions)
@@ -86,7 +94,7 @@ struct LedgerGalleryRow: View, Equatable {
             }
             VStack(alignment: .leading, spacing: 4) {
                 title
-                factsLine
+                factsLine(facts)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .zoomSource(entry.id)
@@ -105,7 +113,7 @@ struct LedgerGalleryRow: View, Equatable {
             .multilineTextAlignment(.leading)
     }
 
-    private var factsLine: some View {
+    private func factsLine(_ facts: AttributedString) -> some View {
         Text(facts)
             .font(Self.factsFont)
             .foregroundStyle(style.look.secondaryLabel)

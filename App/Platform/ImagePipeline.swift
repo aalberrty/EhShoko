@@ -14,24 +14,20 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
     static let shared = ImagePipeline()
     static let prefetchPriority = URLSessionTask.lowPriority
 
-    /// Compatibility facades for harnesses (`ImagePipeline.cache.*`, `ImagePipeline.downloader.*`).
+    /// Compatibility facade for harnesses (`ImagePipeline.cache.*`).
     static let cache = CacheFacade(pipeline: .shared)
-    static let downloader = DownloaderFacade(pipeline: .shared)
 
-    private final class SheetLoad: @unchecked Sendable {
-        var task: Task<CGImage, any Error>?
-        var waiters = 0
-        var finished = 0
-        var cancelled = 0
-    }
+    private struct ReaderDecodeKey: Hashable, Sendable { let url: URL; let targetID: String }
 
     private let coverCache = NSCache<NSURL, UIImage>()
     private let imageCache = NSCache<NSString, UIImage>()
     private let diskCache = DiskImageCache()
     private let session = ImageDownloadSession()
     private let decodeLimiter = ConcurrencyLimiter(limit: 3)
-    private let sheetLoads = Mutex<[URL: SheetLoad]>([:])
+    private let sheetLoads = CoalescedLoads<URL, CGImage>()
+    private let readerLoads = CoalescedLoads<ReaderDecodeKey, UIImage>()
     private let backgroundObserver = Mutex(false)
+    private let evictionInFlight = Mutex(false)
 
     private init() {
         applyMemoryLimits(ImageCacheLimits.standard(physicalMemory: ProcessInfo.processInfo.physicalMemory).memoryBytes)
@@ -52,11 +48,7 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
     static func installURLProtocol(_ protocolClass: AnyClass) { shared.installURLProtocol(protocolClass) }
     #endif
 
-    func clearMemory() {
-        coverCache.removeAllObjects()
-        imageCache.removeAllObjects()
-    }
-
+    func clearMemory() { coverCache.removeAllObjects(); imageCache.removeAllObjects() }
     @concurrent func clearDisk() async { await diskCache.clear() }
     @concurrent func clearAll() async { clearMemory(); await diskCache.clear() }
     @concurrent func diskByteCount() async -> Int { await diskCache.byteCount() }
@@ -72,12 +64,22 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
         for url: URL, target: ImageDecodeTarget, displayScale: CGFloat, keepsInMemory: Bool = true,
         progress: (@MainActor @Sendable (ImageLoadProgress) -> Void)? = nil
     ) async throws -> UIImage {
-        let image = try await decodeWithRetry(url: url, priority: URLSessionTask.defaultPriority, progress: progress) {
-            ImageDecoder.decode($0, target: target, displayScale: displayScale)
+        if let cached = cachedImage(for: url, target: target) { return cached }
+        let loadKey = ReaderDecodeKey(url: url, targetID: target.identifier)
+        let image = try await readerLoads.run(for: loadKey, progress: progress) { [self] _, onProgress in
+            let decoded = try await decodeWithRetry(
+                url: url, priority: URLSessionTask.defaultPriority, progress: onProgress,
+                cachedBeforeDecode: { self.cachedImage(for: url, target: target) }
+            ) { ImageDecoder.decode($0, target: target, displayScale: displayScale) }
+            if keepsInMemory {
+                let key = memoryKey(url, variant: target.identifier)
+                imageCache.setObject(decoded, forKey: key, cost: decoded.estimatedMemoryCost)
+            }
+            return decoded
         }
-        if keepsInMemory {
-            let key = memoryKey(url, variant: target.identifier)
-            imageCache.setObject(image, forKey: key, cost: image.estimatedMemoryCost)
+        let memKey = memoryKey(url, variant: target.identifier)
+        if keepsInMemory, imageCache.object(forKey: memKey) == nil {
+            imageCache.setObject(image, forKey: memKey, cost: image.estimatedMemoryCost)
         }
         return image
     }
@@ -89,9 +91,9 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
     @concurrent
     func loadCover(for url: URL, priority: Float = URLSessionTask.defaultPriority) async throws -> UIImage {
         if let cached = cachedCover(for: url) { return cached }
-        let image = try await decodeWithRetry(url: url, priority: priority, progress: nil) {
-            DownsampleProcessor.cover.decode($0, displayScale: 1)
-        }
+        let image = try await decodeWithRetry(
+            url: url, priority: priority, progress: nil, cachedBeforeDecode: { self.cachedCover(for: url) }
+        ) { DownsampleProcessor.cover.decode($0, displayScale: 1) }
         coverCache.setObject(image, forKey: url as NSURL, cost: image.estimatedMemoryCost)
         return image
     }
@@ -126,23 +128,25 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
     @concurrent
     func image(for url: URL, downsample: DownsampleProcessor, displayScale: CGFloat) async throws -> UIImage {
         if let cached = cachedImage(for: url, downsample: downsample) { return cached }
-        let image = try await decodeWithRetry(url: url, priority: URLSessionTask.defaultPriority, progress: nil) {
-            downsample.decode($0, displayScale: displayScale)
-        }
+        let image = try await decodeWithRetry(
+            url: url, priority: URLSessionTask.defaultPriority, progress: nil,
+            cachedBeforeDecode: { self.cachedImage(for: url, downsample: downsample) }
+        ) { downsample.decode($0, displayScale: displayScale) }
         let key = memoryKey(url, variant: downsample.identifier)
         imageCache.setObject(image, forKey: key, cost: image.estimatedMemoryCost)
         return image
     }
 
     func cachedSprite(sheetURL: URL, rect: CGRect) -> UIImage? {
-        imageCache.object(forKey: spriteKey(sheetURL: sheetURL, rect: rect.integral))
+        guard let cropRect = validSpriteRect(rect) else { return nil }
+        return imageCache.object(forKey: spriteKey(sheetURL: sheetURL, rect: cropRect))
     }
 
     /// Coalesces concurrent tiles of one sheet into one download + decode, stores opaque crops in
     /// `NSCache`, and drops the full sheet immediately (0 MB retained outside `NSCache`).
     @concurrent
     func loadSprite(sheetURL: URL, rect: CGRect, displayScale: CGFloat = 1) async throws -> UIImage {
-        let cropRect = rect.integral
+        guard let cropRect = validSpriteRect(rect) else { throw ImagePipelineError.undecodable }
         let cacheKey = spriteKey(sheetURL: sheetURL, rect: cropRect)
         if let cached = imageCache.object(forKey: cacheKey) { return cached }
         let sheet = try await acquireDecodedSheet(for: sheetURL)
@@ -157,34 +161,39 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
     @concurrent
     func prefetch(_ url: URL) async throws -> CGSize? {
         guard !url.isFileURL else { return ImageDecoder.pixelSize(ofFileAt: url) }
-        let key = url.absoluteString
-        if diskCache.isCached(forKey: key) {
-            await diskCache.waitForStore(forKey: key)
-            return ImageDecoder.pixelSize(ofFileAt: diskCache.fileURL(forKey: key))
+        let hash = diskCache.hashedKey(for: url.absoluteString)
+        if diskCache.isCached(forHashedKey: hash) {
+            await diskCache.waitForStore(forHashedKey: hash)
+            return ImageDecoder.pixelSize(ofFileAt: diskCache.fileURL(forHashedKey: hash))
         }
-        let data = try await downloadAndStore(url, priority: Self.prefetchPriority, progress: nil)
-        await diskCache.waitForStore(forKey: key)
-        return ImageDecoder.pixelSize(of: data)
+        let data = try await session.download(url, priority: Self.prefetchPriority, progress: nil)
+        guard let size = ImageDecoder.pixelSize(of: data) else { return nil }
+        diskCache.store(data, forHashedKey: hash)
+        await diskCache.waitForStore(forHashedKey: hash)
+        return size
     }
 
     @concurrent
     func originalData(for url: URL) async throws -> Data {
         if url.isFileURL { return try Data(contentsOf: url) }
-        if let data = await storedOriginalData(for: url) { return data }
-        return try await downloadAndStore(url, priority: URLSessionTask.defaultPriority, progress: nil)
+        let hash = diskCache.hashedKey(for: url.absoluteString)
+        if let data = diskCache.read(forHashedKey: hash) { return data }
+        let data = try await session.download(url, priority: URLSessionTask.defaultPriority, progress: nil)
+        if ImageDecoder.pixelSize(of: data) != nil { diskCache.store(data, forHashedKey: hash) }
+        return data
     }
 
     @concurrent
     func storedOriginalData(for url: URL) async -> Data? {
         if url.isFileURL { return try? Data(contentsOf: url, options: .mappedIfSafe) }
-        return diskCache.read(forKey: url.absoluteString)
+        return diskCache.read(forHashedKey: diskCache.hashedKey(for: url.absoluteString))
     }
 
     @concurrent func cachedData(for url: URL) async -> Data? { await storedOriginalData(for: url) }
 
     func storeData(_ data: Data, for url: URL) {
         guard !url.isFileURL else { return }
-        diskCache.store(data, forKey: url.absoluteString)
+        diskCache.store(data, forHashedKey: diskCache.hashedKey(for: url.absoluteString))
     }
 
     // MARK: Static Forwarders
@@ -206,129 +215,123 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
     @concurrent static func prefetch(_ url: URL) async throws -> CGSize? { try await shared.prefetch(url) }
     @concurrent static func originalData(for url: URL) async throws -> Data { try await shared.originalData(for: url) }
     @concurrent
-    static func storedOriginalData(for url: URL) async -> Data? {
-        await shared.storedOriginalData(for: url)
-    }
+    static func storedOriginalData(for url: URL) async -> Data? { await shared.storedOriginalData(for: url) }
 
     // MARK: Internals
 
-    fileprivate func currentSessionConfiguration() -> URLSessionConfiguration { session.currentConfiguration() }
-    fileprivate func applySessionConfiguration(_ config: URLSessionConfiguration) { session.applyConfiguration(config) }
-
     private func applyMemoryLimits(_ totalBytes: Int) {
+        // NSCache treats totalCostLimit == 0 as unlimited; clamp to >= 1 byte and clear when <= 0.
+        if totalBytes <= 0 { clearMemory() }
         let clamped = max(totalBytes, 0)
-        let coverLimit = min(clamped / 4, 64 * 1024 * 1024)
+        let coverLimit = max(min(clamped / 4, 64 * 1024 * 1024), 1)
         coverCache.totalCostLimit = coverLimit
-        imageCache.totalCostLimit = max(clamped - coverLimit, 0)
+        imageCache.totalCostLimit = max(clamped - coverLimit, 1)
     }
 
     private func installBackgroundEvictionIfNeeded() {
-        let shouldInstall = backgroundObserver.withLock { installed -> Bool in
-            guard !installed else { return false }
-            installed = true
-            return true
-        }
+        let shouldInstall = backgroundObserver.withLock { if $0 { return false }; $0 = true; return true }
         guard shouldInstall else { return }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil
         ) { [weak self] _ in
             guard let self else { return }
-            Task.detached(priority: .utility) { await self.diskCache.evictIfNeeded() }
+            Task { @MainActor in self.scheduleBackgroundEviction() }
+        }
+    }
+
+    @MainActor
+    private func scheduleBackgroundEviction() {
+        guard evictionInFlight.withLock({ if $0 { return false }; $0 = true; return true }) else { return }
+        let taskGuard = BackgroundTaskGuard(name: "ImageDiskEviction")
+        Task.detached(priority: .utility) { [self] in
+            await self.diskCache.evictIfNeeded()
+            self.evictionInFlight.withLock { $0 = false }
+            await taskGuard.end()
         }
     }
 
     private func memoryKey(_ url: URL, variant: String) -> NSString { "\(url.absoluteString)@\(variant)" as NSString }
 
-    private func spriteKey(sheetURL: URL, rect: CGRect) -> NSString {
-        "\(sheetURL.absoluteString)@s(\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height)))"
-            as NSString
+    private func validSpriteRect(_ rect: CGRect) -> CGRect? {
+        guard isFiniteRect(rect), rect.width > 0, rect.height > 0 else { return nil }
+        return rect.integral
     }
 
-    @concurrent
-    private func downloadAndStore(
-        _ url: URL, priority: Float, progress: (@MainActor @Sendable (ImageLoadProgress) -> Void)?
-    ) async throws -> Data {
-        let data = try await session.download(url, priority: priority, progress: progress)
-        diskCache.store(data, forKey: url.absoluteString)
-        return data
+    private func isFiniteRect(_ rect: CGRect) -> Bool {
+        !rect.isNull && !rect.isInfinite && rect.minX.isFinite && rect.minY.isFinite
+            && rect.width.isFinite && rect.height.isFinite
+    }
+
+    private func spriteKey(sheetURL: URL, rect: CGRect) -> NSString {
+        guard isFiniteRect(rect) else { return "\(sheetURL.absoluteString)@s(invalid)" as NSString }
+        let coords = "\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))"
+        return "\(sheetURL.absoluteString)@s(\(coords))" as NSString
     }
 
     @concurrent
     private func decodeWithRetry<T: Sendable>(
         url: URL, priority: Float, progress: (@MainActor @Sendable (ImageLoadProgress) -> Void)?,
-        work: @Sendable (Data) -> T?
+        cachedBeforeDecode: (@Sendable () -> T?)? = nil, work: @Sendable (Data) -> T?
     ) async throws -> T {
-        let key = url.absoluteString
         let isRemote = !url.isFileURL
+        let hash = isRemote ? diskCache.hashedKey(for: url.absoluteString) : ""
         var downloaded: Data?
-        if isRemote, !diskCache.isCached(forKey: key) {
-            downloaded = try await downloadAndStore(url, priority: priority, progress: progress)
+        if isRemote, !diskCache.isCached(forHashedKey: hash) {
+            downloaded = try await session.download(url, priority: priority, progress: progress)
         }
-        var result = try await decodeSlot(data: downloaded, url: url, work: work)
-        if result == nil, isRemote, downloaded == nil {
-            diskCache.remove(forKey: key)
-            let fresh = try await downloadAndStore(url, priority: priority, progress: progress)
-            result = try await decodeSlot(data: fresh, url: url, work: work)
+        var outcome = try await decodeSlot(
+            data: downloaded, url: url, hashedKey: hash, cachedBeforeDecode: cachedBeforeDecode, work: work
+        )
+        if outcome == nil, isRemote, downloaded == nil {
+            diskCache.remove(forHashedKey: hash)
+            let fresh = try await session.download(url, priority: priority, progress: progress)
+            downloaded = fresh
+            outcome = try await decodeSlot(
+                data: fresh, url: url, hashedKey: hash, cachedBeforeDecode: cachedBeforeDecode, work: work
+            )
         }
-        guard let value = result else {
-            if isRemote { diskCache.remove(forKey: key) }
+        guard let outcome else {
+            if isRemote, downloaded == nil { diskCache.remove(forHashedKey: hash) }
             throw ImagePipelineError.undecodable
         }
-        return value
+        // Only persist downloaded bytes after decode verifies them, preventing corrupt cache entries.
+        if outcome.decoded, let downloaded, isRemote { diskCache.store(downloaded, forHashedKey: hash) }
+        return outcome.value
     }
 
     @concurrent
-    private func decodeSlot<T: Sendable>(data: Data?, url: URL, work: @Sendable (Data) -> T?) async throws -> T? {
-        try await decodeLimiter.acquire()
-        var output: T?
-        let bytes = data ?? (url.isFileURL
-            ? (try? Data(contentsOf: url, options: .mappedIfSafe))
-            : diskCache.read(forKey: url.absoluteString))
-        if !Task.isCancelled, let bytes { output = work(bytes) }
-        await decodeLimiter.release()
-        try Task.checkCancellation()
-        return output
+    private func decodeSlot<T: Sendable>(
+        data: Data?, url: URL, hashedKey: String,
+        cachedBeforeDecode: (@Sendable () -> T?)?, work: @Sendable (Data) -> T?
+    ) async throws -> (value: T, decoded: Bool)? {
+        try await decodeLimiter.withSlot {
+            try Task.checkCancellation()
+            if let cached = cachedBeforeDecode?() { return (cached, false) }
+            let bytes = data ?? (url.isFileURL
+                ? (try? Data(contentsOf: url, options: .mappedIfSafe))
+                : diskCache.read(forHashedKey: hashedKey))
+            try Task.checkCancellation()
+            guard let bytes, let value = work(bytes) else {
+                try Task.checkCancellation()
+                return nil
+            }
+            try Task.checkCancellation()
+            return (value, true)
+        }
     }
 
     @concurrent
     private func acquireDecodedSheet(for sheetURL: URL) async throws -> CGImage {
-        let load = sheetLoads.withLock { map -> SheetLoad in
-            if let existing = map[sheetURL] { existing.waiters += 1; return existing }
-            let created = SheetLoad()
-            created.waiters = 1
-            created.task = Task { [self] in
-                try await self.decodeWithRetry(url: sheetURL, priority: URLSessionTask.defaultPriority, progress: nil) {
-                    ImageDecoding.source(from: $0)
-                        .flatMap(ImageDecoding.fullImage(from:))
-                        .flatMap { ImageDecoding.render($0) }
-                }
+        try await sheetLoads.run(for: sheetURL) { [self] _, _ in
+            // Decode sheet once via ImageIO; each tile renders its own crop in `loadSprite`.
+            try await decodeWithRetry(url: sheetURL, priority: URLSessionTask.defaultPriority, progress: nil) {
+                ImageDecoding.source(from: $0).flatMap(ImageDecoding.decodedFullImage(from:))
             }
-            map[sheetURL] = created
-            return created
-        }
-        defer {
-            sheetLoads.withLock { map in
-                load.finished += 1
-                if map[sheetURL] === load, load.finished >= load.waiters { map[sheetURL] = nil }
-            }
-        }
-        guard let task = load.task else { throw ImagePipelineError.undecodable }
-        return try await withTaskCancellationHandler {
-            try await task.value
-        } onCancel: {
-            let taskToCancel = sheetLoads.withLock { map -> Task<CGImage, any Error>? in
-                guard map[sheetURL] === load else { return nil }
-                load.cancelled += 1
-                guard load.cancelled >= load.waiters else { return nil }
-                map[sheetURL] = nil
-                return load.task
-            }
-            taskToCancel?.cancel()
         }
     }
 }
 
-// MARK: - Facades & CoverLoads
+// MARK: - Facades, CoalescedLoads & CoverLoads
 
 nonisolated extension ImagePipeline {
     nonisolated struct CacheFacade: Sendable {
@@ -340,41 +343,132 @@ nonisolated extension ImagePipeline {
         }
         func clearCache() async { await pipeline.clearAll() }
         func clearDiskCache(completion: (@Sendable () -> Void)? = nil) {
-            Task.detached(priority: .utility) {
-                await pipeline.clearDisk()
-                completion?()
-            }
-        }
-    }
-
-    nonisolated final class DownloaderFacade: Sendable {
-        let pipeline: ImagePipeline
-        init(pipeline: ImagePipeline) { self.pipeline = pipeline }
-        var sessionConfiguration: URLSessionConfiguration {
-            get { pipeline.currentSessionConfiguration() }
-            set { pipeline.applySessionConfiguration(newValue) }
+            Task.detached(priority: .utility) { await pipeline.clearDisk(); completion?() }
         }
     }
 }
 
-/// Coalesces concurrent cover loads and shares exact in-flight tasks with `prefetchCovers(_:)`.
 @MainActor
-final class CoverLoads {
-    enum Outcome {
-        case image(UIImage)
-        case failed
-        case cancelled
+private final class BackgroundTaskGuard {
+    private var id = UIBackgroundTaskIdentifier.invalid
+    init(name: String) { id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in self?.end() } }
+    func end() { guard id != .invalid else { return }; UIApplication.shared.endBackgroundTask(id); id = .invalid }
+}
+
+/// Per-waiter coalescing map backed by `Mutex`: cancelling one waiter immediately resumes that waiter,
+/// cancels the shared task only when the last waiter leaves, and supports priority promotion.
+private nonisolated final class CoalescedLoads<Key: Hashable & Sendable, Value: Sendable>: Sendable {
+    typealias ProgressHandler = @MainActor @Sendable (ImageLoadProgress) -> Void
+    private typealias Continuation = CheckedContinuation<Value, any Error>
+
+    private struct Waiter { let continuation: Continuation; let progress: ProgressHandler? }
+    private enum Slot { case pending, active(key: Key, waiter: Waiter) }
+    private enum Registration { case cancelled, joined(progress: ImageLoadProgress?, promoted: Float?), started }
+
+    private final class Load: @unchecked Sendable {
+        var task: Task<Void, Never>?, priority: Float, waiterIDs: [Int], lastProgress: ImageLoadProgress?
+        init(priority: Float, waiterIDs: [Int]) { self.priority = priority; self.waiterIDs = waiterIDs }
     }
+
+    private struct State { var nextWaiterID = 0, slots: [Int: Slot] = [:], loads: [Key: Load] = [:] }
+    private let state = Mutex(State())
+
+    func run(
+        for key: Key, priority: Float = URLSessionTask.defaultPriority, progress: ProgressHandler? = nil,
+        onPromote: (@Sendable (Float) -> Void)? = nil,
+        work: @escaping @Sendable (@Sendable () -> Float, @escaping ProgressHandler) async throws -> Value
+    ) async throws -> Value {
+        try Task.checkCancellation()
+        let waiterID = state.withLock { store -> Int in
+            store.nextWaiterID += 1; store.slots[store.nextWaiterID] = .pending; return store.nextWaiterID
+        }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let reg = state.withLock { store -> Registration in
+                    guard store.slots[waiterID] != nil, !Task.isCancelled else {
+                        store.slots.removeValue(forKey: waiterID); return .cancelled
+                    }
+                    let waiter = Waiter(continuation: continuation, progress: progress)
+                    if let existing = store.loads[key] {
+                        existing.waiterIDs.append(waiterID)
+                        store.slots[waiterID] = .active(key: key, waiter: waiter)
+                        let promoted = priority > existing.priority ? priority : nil
+                        if let promoted { existing.priority = promoted }
+                        return .joined(progress: existing.lastProgress, promoted: promoted)
+                    }
+                    let load = Load(priority: priority, waiterIDs: [waiterID])
+                    store.loads[key] = load
+                    store.slots[waiterID] = .active(key: key, waiter: waiter)
+                    load.task = Task.detached { [self] in
+                        let outcome: Result<Value, any Error>
+                        do {
+                            let getPriority: @Sendable () -> Float = { self.state.withLock { _ in load.priority } }
+                            let onProg: ProgressHandler = { @MainActor prog in self.report(prog, key: key, load: load) }
+                            outcome = .success(try await work(getPriority, onProg))
+                        } catch { outcome = .failure(error) }
+                        self.finish(key: key, load: load, result: outcome)
+                    }
+                    return .started
+                }
+                switch reg {
+                case .cancelled: continuation.resume(throwing: CancellationError())
+                case .joined(let latest, let promoted):
+                    if let promoted { onPromote?(promoted) }
+                    if let progress, let latest { Task { @MainActor in progress(latest) } }
+                case .started: break
+                }
+            }
+        } onCancel: { cancelWaiter(id: waiterID) }
+    }
+
+    @MainActor
+    private func report(_ progress: ImageLoadProgress, key: Key, load: Load) {
+        let handlers = state.withLock { store -> [ProgressHandler] in
+            guard store.loads[key] === load else { return [] }
+            load.lastProgress = progress
+            return load.waiterIDs.compactMap { id in
+                guard case .active(_, let waiter) = store.slots[id] else { return nil }
+                return waiter.progress
+            }
+        }
+        handlers.forEach { $0(progress) }
+    }
+
+    private func finish(key: Key, load: Load, result: Result<Value, any Error>) {
+        let waiters = state.withLock { store -> [Continuation] in
+            guard store.loads[key] === load else { return [] }
+            store.loads.removeValue(forKey: key)
+            return load.waiterIDs.compactMap { id in
+                guard case .active(_, let waiter) = store.slots.removeValue(forKey: id) else { return nil }
+                return waiter.continuation
+            }
+        }
+        waiters.forEach { $0.resume(with: result) }
+    }
+
+    private func cancelWaiter(id waiterID: Int) {
+        let (continuation, task) = state.withLock { store -> (Continuation?, Task<Void, Never>?) in
+            guard case .active(let key, let waiter) = store.slots.removeValue(forKey: waiterID) else {
+                return (nil, nil)
+            }
+            var cancelTask: Task<Void, Never>?
+            if let load = store.loads[key] {
+                load.waiterIDs.removeAll { $0 == waiterID }
+                if load.waiterIDs.isEmpty { store.loads.removeValue(forKey: key); cancelTask = load.task }
+            }
+            return (waiter.continuation, cancelTask)
+        }
+        continuation?.resume(throwing: CancellationError())
+        task?.cancel()
+    }
+}
+
+/// Coalesces concurrent cover loads off `@MainActor` and shares in-flight tasks with `prefetchCovers(_:)`.
+nonisolated final class CoverLoads: Sendable {
+    enum Outcome: Sendable { case image(UIImage), failed, cancelled }
 
     static let shared = CoverLoads()
-
-    private final class Load {
-        var task: Task<UIImage?, Never>?
-        var waiters = 0
-        var cancelled = 0
-    }
-
-    private var loads: [URL: Load] = [:]
+    private let loads = CoalescedLoads<URL, UIImage>()
 
     private init() {}
 
@@ -383,42 +477,16 @@ final class CoverLoads {
     }
 
     func load(_ url: URL, priority: Float = URLSessionTask.defaultPriority) async -> Outcome {
-        if let cached = ImagePipeline.shared.cachedCover(for: url) { return .image(cached) }
-        let load: Load
-        if let existing = loads[url] {
-            load = existing
-            if priority > ImagePipeline.prefetchPriority {
-                ImagePipeline.shared.promoteDownload(for: url, to: priority)
-            }
-        } else {
-            load = start(url, priority: priority)
-        }
-        load.waiters += 1
-        let image = await withTaskCancellationHandler {
-            await load.task?.value
-        } onCancel: {
-            Task { @MainActor in self.waiterCancelled(url, load) }
-        }
         if Task.isCancelled { return .cancelled }
-        return image.map(Outcome.image) ?? .failed
-    }
-
-    private func start(_ url: URL, priority: Float) -> Load {
-        let load = Load()
-        loads[url] = load
-        load.task = Task {
-            let image = try? await ImagePipeline.shared.loadCover(for: url, priority: priority)
-            if loads[url] === load { loads[url] = nil }
-            return image
-        }
-        return load
-    }
-
-    private func waiterCancelled(_ url: URL, _ load: Load) {
-        guard loads[url] === load else { return }
-        load.cancelled += 1
-        guard load.cancelled >= load.waiters else { return }
-        loads[url] = nil
-        load.task?.cancel()
+        if let cached = ImagePipeline.shared.cachedCover(for: url) { return .image(cached) }
+        do {
+            return .image(try await loads.run(
+                for: url, priority: priority,
+                onPromote: { ImagePipeline.shared.promoteDownload(for: url, to: $0) }
+            ) { currentPriority, _ in
+                try await ImagePipeline.shared.loadCover(for: url, priority: currentPriority())
+            })
+        } catch is CancellationError { return .cancelled }
+        catch { return .failed }
     }
 }

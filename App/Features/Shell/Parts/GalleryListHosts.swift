@@ -168,7 +168,7 @@ struct FolderListHost<Header: View>: View {
                 header: header
             )
         } else {
-            Color.clear.onAppear { _ = favorites.list(for: folder) }
+            Color.clear.task(id: folder) { _ = favorites.list(for: folder) }
         }
     }
 }

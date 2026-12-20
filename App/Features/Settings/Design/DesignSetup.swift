@@ -82,6 +82,7 @@ struct DesignSetupScreen: View {
     @State private var model: DesignSetupModel
     @State private var direction = Direction.forward
     @State private var pendingMove: Move?
+    @State private var pendingTick = 0
     @State private var asksToDiscard = false
     @State private var choices = 0
     @State private var applied = 0
@@ -140,7 +141,7 @@ struct DesignSetupScreen: View {
         }
         .sensoryFeedback(.selection, trigger: choices)
         .sensoryFeedback(.success, trigger: applied)
-        .onChange(of: direction) {
+        .onChange(of: pendingTick) {
             if let pending = pendingMove {
                 pendingMove = nil
                 perform(pending)
@@ -149,12 +150,14 @@ struct DesignSetupScreen: View {
         .onChange(of: applied) { dismiss() }
     }
 
-    /// When reversing travel direction, update `direction` first so SwiftUI attaches the new `.push`
-    /// edge to the outgoing step before `onChange(of: direction)` mutates `model.step`.
+    /// When reversing travel direction (or while a reversal is queued), update `direction` first so
+    /// SwiftUI attaches the new `.push` edge before `onChange(of: pendingTick)` mutates `model.step`.
+    /// Using a monotonic tick prevents rapid opposing taps from dropping when `direction` flips back.
     private func move(_ move: Move) {
-        guard move.direction == direction else {
-            pendingMove = move
+        guard pendingMove == nil, move.direction == direction else {
             direction = move.direction
+            pendingMove = move
+            pendingTick += 1
             return
         }
         perform(move)

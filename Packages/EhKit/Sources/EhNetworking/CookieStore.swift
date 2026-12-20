@@ -83,13 +83,15 @@ public struct CookieStore: Sendable {
     }
 
     private func cookieValue(named name: String, in cookies: [HTTPCookie], now: Date = .now) -> CookieValue {
+        // Prioritize `.valid` over `.mystery` over `.expired` so duplicate cookies never shadow
+        // a usable credential or disagree with `hasLogin`.
         var value = CookieValue.empty
         for cookie in cookies {
             guard let expiresDate = cookie.expiresDate, cookie.name == name, !cookie.value.isEmpty else { continue }
             if expiresDate <= now {
-                value = CookieValue(rawValue: "", status: .expired)
+                if value.status == .notFound { value = CookieValue(rawValue: "", status: .expired) }
             } else if cookie.value == CookieValueConstant.mystery {
-                value = CookieValue(rawValue: cookie.value, status: .mystery)
+                if value.status != .valid { value = CookieValue(rawValue: cookie.value, status: .mystery) }
             } else {
                 value = CookieValue(rawValue: cookie.value, status: .valid)
             }
@@ -98,12 +100,19 @@ public struct CookieStore: Sendable {
     }
 
     private func setOrEditCookie(for url: URL, name: String, value: String, existing cookies: [HTTPCookie]) {
+        let now = Date.now
         var replacement: HTTPCookie?
         var found = false
         for cookie in cookies where cookie.name == name {
             found = true
             var properties = cookie.properties ?? [:]
             properties[.value] = value
+            // Refresh expired or session-only cookies so edits become persisted and readable.
+            if cookie.expiresDate.map({ $0 <= now }) ?? true {
+                properties[.expires] = Date(timeIntervalSinceNow: Self.oneYear)
+                properties.removeValue(forKey: .discard)
+                properties.removeValue(forKey: .maximumAge)
+            }
             replacement = HTTPCookie(properties: properties)
             storage.deleteCookie(cookie)
         }
@@ -236,10 +245,9 @@ extension CookieStore {
     }
 
     public func setCredentials(response: HTTPURLResponse) {
-        for field in setCookieFields(of: response) {
+        for pair in setCookieFields(of: response) {
             for name in CookieName.credentials {
-                guard let range = field.range(of: "\(name)=") else { continue }
-                let value = String(field[range.upperBound...])
+                guard let value = cookiePairValue(in: pair, named: name) else { continue }
                 if name != CookieName.igneous { setCookie(for: Self.ehentaiURL, name: name, value: value) }
                 setCookie(for: Self.exhentaiURL, name: name, value: value)
             }
@@ -248,11 +256,19 @@ extension CookieStore {
 
     public func setSkipServer(response: HTTPURLResponse, host: GalleryHost) {
         let name = CookieName.skipServer
-        for field in setCookieFields(of: response) {
-            if let range = field.range(of: "\(name)=") {
-                setCookie(for: host.url, name: name, value: String(field[range.upperBound...]), path: "/s/")
+        for pair in setCookieFields(of: response) {
+            if let value = cookiePairValue(in: pair, named: name) {
+                setCookie(for: host.url, name: name, value: value, path: "/s/")
             }
         }
+    }
+
+    private func cookiePairValue(in pair: String, named name: String) -> String? {
+        let prefix = "\(name)="
+        guard pair.hasPrefix(prefix) else { return nil }
+        let value = String(pair.dropFirst(prefix.count))
+        guard !value.isEmpty, value.caseInsensitiveCompare("deleted") != .orderedSame else { return nil }
+        return value
     }
 
     private func hasLogin(for url: URL, requiresIgneous: Bool) -> Bool {
@@ -270,8 +286,39 @@ extension CookieStore {
         return (!requiresIgneous || igneous != nil) && memberID != nil && passHash != nil
     }
 
+    /// Extracts live `name=value` pairs from a folded `Set-Cookie` header, ignoring `Max-Age<=0` deletions.
     private func setCookieFields(of response: HTTPURLResponse) -> [String] {
         guard let header = response.value(forHTTPHeaderField: "Set-Cookie") else { return [] }
-        return header.components(separatedBy: ", ").flatMap { $0.components(separatedBy: "; ") }
+        return splitSetCookieHeader(header).compactMap { entry -> String? in
+            let parts = entry.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard let first = parts.first, !first.isEmpty else { return nil }
+            let isExpired = parts.dropFirst().contains { attr in
+                guard attr.count >= 8, attr.prefix(8).caseInsensitiveCompare("max-age=") == .orderedSame else {
+                    return false
+                }
+                return (Int(attr.dropFirst(8).trimmingCharacters(in: .whitespaces)) ?? 1) <= 0
+            }
+            return isExpired ? nil : first
+        }
+    }
+
+    /// Splits a comma-joined `Set-Cookie` header without breaking on commas inside `expires=Day, ...`.
+    private func splitSetCookieHeader(_ header: String) -> [String] {
+        var entries = [String]()
+        var start = header.startIndex
+        var cursor = start
+        while cursor < header.endIndex {
+            if header[cursor] == "," {
+                let afterComma = header.index(after: cursor)
+                let nextSep = header[afterComma...].firstIndex(where: { $0 == ";" || $0 == "," }) ?? header.endIndex
+                if header[afterComma..<nextSep].contains("=") {
+                    entries.append(String(header[start..<cursor]))
+                    start = afterComma
+                }
+            }
+            cursor = header.index(after: cursor)
+        }
+        entries.append(String(header[start..<header.endIndex]))
+        return entries
     }
 }

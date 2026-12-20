@@ -46,7 +46,13 @@ nonisolated struct CommandBarPlaces: Equatable, Sendable {
         hasLeadingColumn && entry == .list(.frontpage) && place == .start ? .start : entry
     }
 
-    func field(top: Route?, place: Place) -> CommandBarField {
+    func field(top: Route?, place: Place, isSignedIn: Bool = true) -> CommandBarField {
+        let resolved = rawField(top: top, place: place)
+        guard !isSignedIn, resolved.scope != .everywhere else { return resolved }
+        return CommandBarField(scope: .everywhere, prompt: .everywhere, keyword: resolved.keyword)
+    }
+
+    private func rawField(top: Route?, place: Place) -> CommandBarField {
         switch top {
         case .typedSearch(let keyword), .search(let keyword):
             return CommandBarField(scope: .everywhere, prompt: .everywhere, keyword: keyword)

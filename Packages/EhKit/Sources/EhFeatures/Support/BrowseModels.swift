@@ -122,7 +122,6 @@ public final class FavoritesModel {
     public private(set) var list: GalleryListModel
 
     private var lists: [Int: GalleryListModel]
-    @ObservationIgnored @Dependency(\.ehClient) private var client
 
     public init() {
         let list = GalleryListModel(source: .favorites(category: -1, keyword: "", sortOrder: nil))
@@ -166,7 +165,8 @@ public final class FavoritesModel {
     }
 
     private func makeList(category: Int) -> GalleryListModel {
-        withDependencies(from: self) {
+        // Propagate dependencies from the initial list (which holds `@Dependency` properties).
+        withDependencies(from: _list) {
             GalleryListModel(source: .favorites(category: category, keyword: "", sortOrder: nil))
         }
     }

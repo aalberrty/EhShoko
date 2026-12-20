@@ -5,6 +5,7 @@ import EhModels
 import EhNetworking
 import Foundation
 import Observation
+import Synchronization
 
 // MARK: - Prepared comments
 
@@ -20,10 +21,21 @@ public nonisolated struct CommentItem: Identifiable, Equatable, Sendable {
 
     static let uploaderCommentID = "0"
 
-    /// Immutable `NSDataDetector` (subclass of `NSRegularExpression`) is thread-safe for concurrent matching.
-    static let sharedLinkDetector: NSDataDetector? = try? NSDataDetector(
-        types: NSTextCheckingResult.CheckingType.link.rawValue
-    )
+    // `NSDataDetector` wraps a `DDScannerRef` with internal locking; pooling avoids cross-thread contention.
+    private static let detectorPool = Mutex<[NSDataDetector]>([])
+    private static let maxPooledDetectors = 4
+
+    private static func checkoutDetector() -> NSDataDetector? {
+        if let cached = detectorPool.withLock({ $0.popLast() }) { return cached }
+        return try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    }
+
+    private static func returnDetector(_ detector: NSDataDetector?) {
+        guard let detector else { return }
+        detectorPool.withLock { pool in
+            if pool.count < maxPooledDetectors { pool.append(detector) }
+        }
+    }
 
     public init(comment: GalleryComment, detector: NSDataDetector?) {
         self.comment = comment
@@ -40,7 +52,8 @@ public nonisolated struct CommentItem: Identifiable, Equatable, Sendable {
 
     @concurrent
     public static func make(from comments: [GalleryComment]) async -> [CommentItem] {
-        let detector = sharedLinkDetector
+        let detector = checkoutDetector()
+        defer { returnDetector(detector) }
         return comments.map { CommentItem(comment: $0, detector: detector) }
     }
 }
@@ -123,6 +136,7 @@ public final class CommentsModel {
     }
 
     @ObservationIgnored private var pendingScrollTarget: String?
+    @ObservationIgnored private var linkGeneration = 0
     @ObservationIgnored private let tasks = ModelTasks()
 
     @ObservationIgnored @Dependency(\.ehClient) private var client
@@ -197,15 +211,20 @@ public final class CommentsModel {
         let redirection = LinkRedirection(settings: settings)
         let url = redirection.redirect(link)
         let analysis = EhURL.analyze(url)
+        linkGeneration += 1
+        let generation = linkGeneration
         tasks.run("link") { [weak self, database, client] in
             if let stored = try? await database.gallery(gid: gid) {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.linkGeneration == generation else { return }
+                self?.linkState = nil
                 self?.open(redirection.redirect(stored), analysis: analysis, on: stack)
                 return
             }
+            guard !Task.isCancelled, self?.linkGeneration == generation else { return }
             self?.linkState = .resolving
             let outcome = await Outcome.of { try await client.gallery(from: url) }
-            guard let self else { return }
+            // Monotonic generation prevents a cancelled older link from clearing a newer link's `.resolving` HUD.
+            guard let self, linkGeneration == generation else { return }
             switch outcome {
             case .success(let gallery):
                 linkState = nil

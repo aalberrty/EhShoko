@@ -7,22 +7,27 @@ import SwiftUI
 
 struct ShelfGalleryFigures: View {
     let detail: GalleryDetail
-    let readingProgress: Int?
+    let model: GalleryDetailModel
     let isTranslated: Bool
 
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private enum Item {
+        case figure(ShelfFigure)
+        case pages
+    }
+
     var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(spacing: 0) {
-                    row([rating, pages, language])
+                    row([.figure(rating), .pages, .figure(language)])
                     Rectangle().fill(look.separator).frame(height: 0.5)
-                    row([size, favorited])
+                    row([.figure(size), .figure(favorited)])
                 }
             } else {
-                row([rating, pages, language, size, favorited])
+                row([.figure(rating), .pages, .figure(language), .figure(size), .figure(favorited)])
             }
         }
         .padding(.horizontal, Tokens.Spacing.small)
@@ -30,13 +35,18 @@ struct ShelfGalleryFigures: View {
         .overlay(alignment: .bottom) { Rectangle().fill(look.separator).frame(height: 0.5) }
     }
 
-    private func row(_ figures: [ShelfFigure]) -> some View {
+    private func row(_ items: [Item]) -> some View {
         HStack(spacing: 0) {
-            ForEach(Array(figures.enumerated()), id: \.offset) { index, figure in
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 if index > 0 {
                     Rectangle().fill(look.separator).frame(width: 0.5).padding(.vertical, 16)
                 }
-                ShelfFigureView(figure: figure)
+                switch item {
+                case .figure(let figure):
+                    ShelfFigureView(figure: figure)
+                case .pages:
+                    ShelfPagesFigureView(pageCount: detail.pageCount, model: model)
+                }
             }
         }
         .frame(minHeight: 66)
@@ -47,14 +57,6 @@ struct ShelfGalleryFigures: View {
             title: L10n.Localizable.Gallery.Figure.rating,
             value: Double(detail.rating).formatted(.number.precision(.fractionLength(2))),
             caption: .stars(Double(detail.rating))
-        )
-    }
-
-    private var pages: ShelfFigure {
-        let progress = readingProgress ?? 0
-        return ShelfFigure(
-            title: L10n.Localizable.Gallery.Figure.pages, value: detail.pageCount.formatted(),
-            caption: progress > 0 ? .text(L10n.Localizable.Gallery.Figure.Pages.read(progress)) : nil
         )
     }
 
@@ -80,6 +82,20 @@ struct ShelfGalleryFigures: View {
             title: Figure.favorited, value: detail.favoritedCount.formatted(),
             caption: .text(detail.favoritedCount == 1 ? Figure.person : Figure.people)
         )
+    }
+}
+
+/// Leaf observer for `model.readingProgress` so Reader page turns never rebuild `ShelfGalleryMain`.
+private struct ShelfPagesFigureView: View {
+    let pageCount: Int
+    let model: GalleryDetailModel
+
+    var body: some View {
+        let progress = model.readingProgress ?? 0
+        ShelfFigureView(figure: ShelfFigure(
+            title: L10n.Localizable.Gallery.Figure.pages, value: pageCount.formatted(),
+            caption: progress > 0 ? .text(L10n.Localizable.Gallery.Figure.Pages.read(progress)) : nil
+        ))
     }
 }
 
@@ -258,13 +274,12 @@ private struct ShelfActionLabel: View {
 struct ShelfGalleryTags: View {
     let model: GalleryDetailModel
 
-    @Environment(SettingsStore.self) private var settings
     @Environment(StackRouter.self) private var stack: StackRouter?
     @State private var expanded: Set<String> = []
     @State private var expandsAll = false
-    @State private var searchCount = 0
+    @State private var searchHaptic = DetailTagSearchHaptic()
 
-    private static let visibleChips = 6
+    fileprivate static let visibleChips = 6
 
     var body: some View {
         let rows = model.tagRows
@@ -272,7 +287,7 @@ struct ShelfGalleryTags: View {
             let total = rows.reduce(0) { $0 + $1.chips.count }
             let hasHidden = rows.contains { $0.chips.count > visibleChips(of: $0) }
             let actions = GalleryTagActions(model) { keyword in
-                searchCount += 1
+                searchHaptic.fire()
                 stack?.push(.search(keyword: keyword))
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -282,24 +297,50 @@ struct ShelfGalleryTags: View {
                 ) { withAnimation(.snappy) { expandsAll = true } }
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(rows) { row in
-                        let visible = visibleChips(of: row)
-                        ShelfTagGroup(
-                            name: row.tag.namespace?.localizedName ?? row.tag.rawNamespace,
-                            tags: model.chips(of: row, limit: visible, settings: settings),
-                            hidden: row.chips.count - visible,
-                            offersDetail: settings.translatesTags, isLoggedIn: model.isLoggedIn, actions: actions
+                        ShelfTagRowView(
+                            model: model, row: row,
+                            isExpanded: expandsAll || expanded.contains(row.id),
+                            actions: actions
                         ) { withAnimation(.snappy) { _ = expanded.insert(row.id) } }
                             .equatable()
                     }
                 }
                 .padding(.top, 4)
             }
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: searchCount)
+            .detailTagSearchHaptic(searchHaptic)
         }
     }
 
     private func visibleChips(of row: DetailTagRow) -> Int {
         expandsAll || expanded.contains(row.id) ? row.chips.count : min(row.chips.count, Self.visibleChips)
+    }
+}
+
+/// Isolates per-row tag translation lookups and `SettingsStore` / login reads so expanding one row
+/// or tapping a tag never recomputes chips for untouched rows.
+private struct ShelfTagRowView: View, Equatable {
+    let model: GalleryDetailModel
+    let row: DetailTagRow
+    let isExpanded: Bool
+    let actions: GalleryTagActions
+    let expand: () -> Void
+
+    @Environment(SettingsStore.self) private var settings
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.model === rhs.model && lhs.row == rhs.row && lhs.isExpanded == rhs.isExpanded
+    }
+
+    var body: some View {
+        let visible = isExpanded ? row.chips.count : min(row.chips.count, ShelfGalleryTags.visibleChips)
+        ShelfTagGroup(
+            name: row.tag.namespace?.localizedName ?? row.tag.rawNamespace,
+            tags: model.chips(of: row, limit: visible, settings: settings),
+            hidden: row.chips.count - visible,
+            offersDetail: settings.translatesTags, isLoggedIn: model.isLoggedIn, actions: actions,
+            expand: expand
+        )
+        .equatable()
     }
 }
 

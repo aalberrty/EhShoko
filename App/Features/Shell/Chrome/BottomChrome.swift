@@ -56,11 +56,23 @@ struct BottomChrome<Content: View, Bar: View>: View {
             .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.bottom > 0 } action: { hasBottomSafeArea = $0 }
             .overlay(alignment: .bottom) { chrome }
             .ignoresSafeArea(.keyboard, edges: .bottom)
-            .task { await keyboardShows() }
-            .task { await keyboardHides() }
+            // Only subscribe to keyboard notifications when this host actually renders chrome,
+            // avoiding 5-tab notification fan-out on idle tabs.
+            .task(id: watchesKeyboard) {
+                guard watchesKeyboard else {
+                    isKeyboardUp = false
+                    return
+                }
+                await keyboardShows()
+            }
+            .task(id: watchesKeyboard) {
+                guard watchesKeyboard else { return }
+                await keyboardHides()
+            }
     }
 
     private var shown: ChromeShown { Self.shown(for: top, hasBar: hasBar) }
+    private var watchesKeyboard: Bool { hasBar || shown != .hidden }
 
     private static func shown(for entry: ChromeEntry?, hasBar: Bool) -> ChromeShown {
         guard let entry else { return hasBar ? .bar : .hidden }
@@ -109,7 +121,7 @@ struct BottomChrome<Content: View, Bar: View>: View {
         .opacity(isKeyboardUp || isHidden ? 0 : 1)
         .animation(.smooth(duration: 0.3), value: isHidden)
         .allowsHitTesting(shown != .hidden && !isKeyboardUp && !isHidden)
-        .accessibilityHidden(isHidden || shown == .hidden)
+        .accessibilityHidden(isHidden || isKeyboardUp || shown == .hidden)
     }
 
     private func keyboardShows() async {

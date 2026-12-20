@@ -75,16 +75,9 @@ nonisolated struct StagePlayback: Equatable, Sendable {
         StageScene(style: style, time: time, opacity: opacity, tabBarTucks: tabBarTucks)
     }
 
-    mutating func stop(at date: Date) {
-        if held == nil { held = time(at: date) }
-    }
-
+    mutating func stop(at date: Date) { if held == nil { held = time(at: date) } }
     mutating func touch(at date: Date) { lastTouch = time(at: date) }
-
-    mutating func rewind() {
-        held = 0
-        lastTouch = 0
-    }
+    mutating func rewind() { held = 0; lastTouch = 0 }
 
     mutating func run(at date: Date) {
         guard let held else { return }
@@ -93,17 +86,13 @@ nonisolated struct StagePlayback: Equatable, Sendable {
     }
 
     mutating func show(_ style: DesignStyle, takesTurns: Bool, at date: Date) {
-        first = style
-        self.takesTurns = takesTurns
-        setTime(0, at: date)
+        first = style; self.takesTurns = takesTurns; setTime(0, at: date)
     }
 
     mutating func takeTurns(at date: Date) {
         let now = time(at: date)
         let (style, began) = turn(at: now)
-        first = style
-        takesTurns = true
-        setTime(now - began, at: date)
+        first = style; takesTurns = true; setTime(now - began, at: date)
     }
 
     private mutating func setTime(_ time: TimeInterval, at date: Date) {
@@ -112,14 +101,8 @@ nonisolated struct StagePlayback: Equatable, Sendable {
     }
 }
 
-nonisolated struct StageFrame: Equatable, Sendable {
-    var scenes: [StageScene]
-}
-
-nonisolated struct StageBeat: Equatable, Sendable {
-    let style: DesignStyle
-    let beat: Int
-}
+nonisolated struct StageFrame: Equatable, Sendable { var scenes: [StageScene] }
+nonisolated struct StageBeat: Equatable, Sendable { let style: DesignStyle; let beat: Int }
 
 nonisolated struct StageScene: Equatable, Sendable {
     let style: DesignStyle
@@ -127,6 +110,73 @@ nonisolated struct StageScene: Equatable, Sendable {
     let opacity: Double
     let tabBarTucks: Bool
     var storyboard: Storyboard { Storyboard.forStyle(style, tabBarTucks: tabBarTucks) }
+}
+
+/// Resolved, pose-evaluated stage frame so `StageSnapshotCanvas.equatable()` skips redundant 30 fps
+/// CoreGraphics redraws during static storyboard hold intervals.
+nonisolated struct StageSnapshot: Equatable, Sendable {
+    struct LayerDraw: Equatable, Sendable {
+        let drawing: StageDrawing
+        let height: CGFloat
+        let fillsGround: Bool
+        let transformOrigin: CGPoint
+        let pose: LayerPose
+    }
+
+    struct SceneDraw: Equatable, Sendable {
+        let style: DesignStyle
+        let opacity: Double
+        let layers: [LayerDraw]
+        let fingertips: [LayerPose]
+    }
+
+    private static let nominalStage = CGRect(x: 0, y: 0, width: SchematicRenderer.gridWidth, height: 160)
+
+    let backgroundStyle: DesignStyle?
+    let scenes: [SceneDraw]
+
+    init(_ frame: StageFrame) {
+        backgroundStyle = frame.scenes.first?.style
+        scenes = frame.scenes.compactMap { Self.resolve($0) }
+    }
+
+    private static func resolve(_ scene: StageScene) -> SceneDraw? {
+        guard scene.opacity > 0.001 else { return nil }
+        let board = scene.storyboard
+        let poses = board.layers.map { $0.track.pose(at: scene.time) }
+        // Skip layers completely occluded beneath the topmost opaque occluding layer.
+        let lowestVisible = poses.indices.reversed().first { index in
+            let layer = board.layers[index]
+            return layer.occludesBelow && poses[index].opacity >= 0.999
+                && frame(height: layer.height, origin: layer.transformOrigin, pose: poses[index]).contains(nominalStage)
+        } ?? 0
+        let layers = (lowestVisible..<board.layers.count).compactMap { index -> LayerDraw? in
+            let layer = board.layers[index], pose = poses[index]
+            guard pose.opacity > 0.001, pose.scale > 0.001,
+                  frame(height: layer.height, origin: layer.transformOrigin, pose: pose).intersects(nominalStage)
+            else { return nil }
+            return LayerDraw(
+                drawing: layer.drawing, height: layer.height, fillsGround: layer.fillsGround,
+                transformOrigin: layer.transformOrigin, pose: pose
+            )
+        }
+        let fingertips = board.fingertips.compactMap { tip -> LayerPose? in
+            guard tip.isShown(at: scene.time) else { return nil }
+            let pose = tip.track.pose(at: scene.time)
+            return pose.opacity > 0.001 ? pose : nil
+        }
+        return SceneDraw(
+            style: scene.style, opacity: scene.opacity >= 0.999 ? 1 : scene.opacity,
+            layers: layers, fingertips: fingertips
+        )
+    }
+
+    static func frame(height: CGFloat, origin: CGPoint, pose: LayerPose) -> CGRect {
+        CGRect(
+            x: origin.x + pose.x - origin.x * pose.scale, y: origin.y + pose.y - origin.y * pose.scale,
+            width: SchematicRenderer.gridWidth * pose.scale, height: height * pose.scale
+        )
+    }
 }
 
 /// Maps continuous swipe/tap page positions to discrete storyboard stills for Reduce Motion mode.
@@ -246,15 +296,15 @@ nonisolated enum StageRenderer {
     /// Created in a `nonisolated` context so the closure is not main-actor isolated and can run off
     /// the main thread inside `Canvas(rendersAsynchronously: true)`.
     static func renderer(
-        _ frame: StageFrame, palettes: StagePalettes
+        _ snapshot: StageSnapshot, palettes: StagePalettes
     ) -> @Sendable (inout GraphicsContext, CGSize) -> Void {
-        { graphicsContext, size in render(frame, palettes: palettes, into: graphicsContext, size: size) }
+        { graphicsContext, size in render(snapshot, palettes: palettes, into: graphicsContext, size: size) }
     }
 
     static func render(
-        _ frame: StageFrame, palettes: StagePalettes, into graphicsContext: GraphicsContext, size: CGSize
+        _ snapshot: StageSnapshot, palettes: StagePalettes, into graphicsContext: GraphicsContext, size: CGSize
     ) {
-        guard size.width > 0, size.height > 0, let bottom = frame.scenes.first else { return }
+        guard size.width > 0, size.height > 0, let backgroundStyle = snapshot.backgroundStyle else { return }
         let interval = signposter.beginInterval("StageDraw")
         defer { signposter.endInterval("StageDraw", interval) }
         let unit = size.width / SchematicRenderer.gridWidth
@@ -267,9 +317,9 @@ nonisolated enum StageRenderer {
             context.scaleBy(x: unit, y: unit)
             context.saveGState()
             SchematicCanvas.clipRoundedRect(stage, radius: radius, in: context)
-            context.setFillColor(palettes[bottom.style].ground)
+            context.setFillColor(palettes[backgroundStyle].ground)
             context.fill(stage)
-            for scene in frame.scenes where scene.opacity > 0.001 {
+            for scene in snapshot.scenes {
                 let isOpaque = scene.opacity >= 0.999
                 if !isOpaque {
                     context.saveGState()
@@ -287,28 +337,21 @@ nonisolated enum StageRenderer {
             }
             context.restoreGState()
             SchematicCanvas.addRoundedRect(stage.insetBy(dx: 0.25 / unit, dy: 0.25 / unit), radius: radius, in: context)
-            context.setStrokeColor(palettes[bottom.style].separator)
+            context.setStrokeColor(palettes[backgroundStyle].separator)
             context.setLineWidth(0.5 / unit)
             context.strokePath()
         }
     }
 
     private static func draw(
-        _ scene: StageScene, palette: SchematicPalette, stage: CGRect,
+        _ scene: StageSnapshot.SceneDraw, palette: SchematicPalette, stage: CGRect,
         unit: CGFloat, pixelsPerUnit: CGFloat, in context: CGContext
     ) {
-        let board = scene.storyboard
-        let poses = board.layers.map { $0.track.pose(at: scene.time) }
-        // Skip layers completely occluded beneath the topmost opaque ground-filling layer.
-        let lowestVisible = poses.indices.reversed().first { index in
-            let layer = board.layers[index]
-            return layer.fillsGround && poses[index].opacity >= 0.999 && frame(of: layer, poses[index]).contains(stage)
-        } ?? 0
-        for index in lowestVisible..<board.layers.count {
-            let layer = board.layers[index]
-            let pose = poses[index]
-            guard pose.opacity > 0.001, pose.scale > 0.001, frame(of: layer, pose).intersects(stage),
-                  let image = cachedImage(for: layer, palette: palette, unit: unit, pixelsPerUnit: pixelsPerUnit)
+        for layer in scene.layers {
+            let pose = layer.pose
+            guard StageSnapshot.frame(height: layer.height, origin: layer.transformOrigin, pose: pose)
+                .intersects(stage),
+                let image = cachedImage(for: layer, palette: palette, unit: unit, pixelsPerUnit: pixelsPerUnit)
             else { continue }
             let origin = layer.transformOrigin
             let drawWidth = CGFloat(image.width) / pixelsPerUnit
@@ -324,13 +367,11 @@ nonisolated enum StageRenderer {
             context.draw(image, in: CGRect(x: 0, y: 0, width: drawWidth, height: drawHeight))
             context.restoreGState()
         }
-        for tip in board.fingertips where tip.isShown(at: scene.time) {
-            StagePieces.fingertip(tip.track.pose(at: scene.time), in: context)
-        }
+        for tipPose in scene.fingertips { StagePieces.fingertip(tipPose, in: context) }
     }
 
     private static func cachedImage(
-        for layer: StageLayer, palette: SchematicPalette, unit: CGFloat, pixelsPerUnit: CGFloat
+        for layer: StageSnapshot.LayerDraw, palette: SchematicPalette, unit: CGFloat, pixelsPerUnit: CGFloat
     ) -> CGImage? {
         let pixelWidth = Int((SchematicRenderer.gridWidth * pixelsPerUnit).rounded(.up))
         let pixelHeight = Int((layer.height * pixelsPerUnit).rounded(.up))
@@ -379,15 +420,14 @@ nonisolated enum StageRenderer {
             cache.images[key] = image
         }
     }
+}
 
-    private static func frame(of layer: StageLayer, _ pose: LayerPose) -> CGRect {
-        let origin = layer.transformOrigin
-        return CGRect(
-            x: origin.x + pose.x - origin.x * pose.scale,
-            y: origin.y + pose.y - origin.y * pose.scale,
-            width: SchematicRenderer.gridWidth * pose.scale,
-            height: layer.height * pose.scale
-        )
+private struct StageSnapshotCanvas: View, Equatable {
+    let snapshot: StageSnapshot
+    let palettes: StagePalettes
+
+    var body: some View {
+        Canvas(rendersAsynchronously: true, renderer: StageRenderer.renderer(snapshot, palettes: palettes))
     }
 }
 
@@ -397,8 +437,8 @@ struct StageCanvas: View, Equatable {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !playback.isRunning)) { timeline in
-            let frame = playback.frame(at: playback.time(at: timeline.date))
-            Canvas(rendersAsynchronously: true, renderer: StageRenderer.renderer(frame, palettes: palettes))
+            let snapshot = StageSnapshot(playback.frame(at: playback.time(at: timeline.date)))
+            StageSnapshotCanvas(snapshot: snapshot, palettes: palettes).equatable()
         }
     }
 }
@@ -408,14 +448,11 @@ struct StageStill: View, Animatable {
     let playback: StagePlayback
     let palettes: StagePalettes
 
-    var animatableData: Double {
-        get { position }
-        set { position = newValue }
-    }
+    var animatableData: Double { get { position } set { position = newValue } }
 
     var body: some View {
-        let frame = StagePager.frame(at: position, of: playback)
-        Canvas(rendersAsynchronously: true, renderer: StageRenderer.renderer(frame, palettes: palettes))
+        let snapshot = StageSnapshot(StagePager.frame(at: position, of: playback))
+        StageSnapshotCanvas(snapshot: snapshot, palettes: palettes).equatable()
     }
 }
 

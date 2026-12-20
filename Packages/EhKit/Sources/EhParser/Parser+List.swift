@@ -6,14 +6,7 @@ private enum SiteImageURL {
     static let torrentDownloadInvalid = "https://ehgt.org/g/td.png"
 }
 
-// MARK: Pure-Integer UTC Date & Rating Stars
-
-enum DateFormat {
-    static let publish = "yyyy-MM-dd HH:mm"
-    static let torrent = "yyyy-MM-dd HH:mm"
-    static let comment = "dd MMMM yyyy, HH:mm"
-    static let github = "yyyy-MM-dd'T'HH:mm:ss'Z'"
-}
+// MARK: Date & Rating Stars
 
 extension Parser {
     /// Parses a site timestamp (UTC, English) using pure-integer civil-date math.
@@ -34,11 +27,12 @@ extension Parser {
 
     static func parseStars(in slice: HTMLSlice) throws -> (rating: Float, isUserRating: Bool) {
         var found: (Float, Bool)?
-        slice.forEachTag(named: "div") { tag in
-            guard found == nil, let cls = tag.attr("class"), cls.containsASCII("ir"),
+        slice.scanTags { tag, _ in
+            guard tag.name.equalsLowerASCII("div"), let cls = tag.attr("class"), cls.containsASCII("ir"),
                   let style = tag.attr("style"), !style.isEmpty
-            else { return }
+            else { return true }
             found = parseStarStyle(style, isUserRating: !cls.equalsASCII("ir"))
+            return found == nil
         }
         guard let result = found else { throw AppError.parseFailed }
         return result
@@ -48,83 +42,6 @@ extension Parser {
         guard var rating = starOffsets.first(where: { style.containsASCII($0.0) })?.1 else { return nil }
         if style.containsASCII("-21px") { rating -= 0.5 }
         return (rating, isUserRating)
-    }
-}
-
-enum DateParse {
-    private static let months: [String: Int] = [
-        "January": 1, "February": 2, "March": 3, "April": 4, "May": 5, "June": 6,
-        "July": 7, "August": 8, "September": 9, "October": 10, "November": 11, "December": 12
-    ]
-
-    static func publishDate(_ slice: HTMLSlice) -> Date? {
-        let trimmed = slice.trimmedASCII()
-        let base = trimmed.start
-        guard trimmed.count == 16,
-              trimmed[base + 4] == 0x2D && trimmed[base + 7] == 0x2D
-                  && trimmed[base + 10] == 0x20 && trimmed[base + 13] == 0x3A,
-              let year = trimmed.digits(base, 4), let month = trimmed.digits(base + 5, 2),
-              let day = trimmed.digits(base + 8, 2), let hour = trimmed.digits(base + 11, 2),
-              let minute = trimmed.digits(base + 14, 2)
-        else { return nil }
-        return utcEpoch(year: year, month: month, day: day, hour: hour, minute: minute)
-    }
-
-    static func publishDate(_ time: String) -> Date? {
-        var copy = time
-        return copy.withUTF8 { publishDate(HTMLSlice(raw: UnsafeRawBufferPointer($0), start: 0, end: $0.count)) }
-    }
-
-    static func commentDate(_ time: String) -> Date? {
-        let parts = time.split(separator: " ", omittingEmptySubsequences: true)
-        guard parts.count == 4, parts[2].hasSuffix(","),
-              let day = Int(parts[0]), let month = months[String(parts[1])],
-              let year = Int(parts[2].dropLast())
-        else { return nil }
-        let clock = parts[3].split(separator: ":")
-        guard clock.count == 2, let hour = Int(clock[0]), let minute = Int(clock[1]) else { return nil }
-        return utcEpoch(year: year, month: month, day: day, hour: hour, minute: minute)
-    }
-
-    static func githubDate(_ time: String) -> Date? {
-        var copy = time
-        return copy.withUTF8 { buf in
-            let slice = HTMLSlice(raw: UnsafeRawBufferPointer(buf), start: 0, end: buf.count)
-            guard slice.count == 20, hasISO8601Marks(slice),
-                  let year = slice.digits(0, 4), let month = slice.digits(5, 2),
-                  let day = slice.digits(8, 2), let hour = slice.digits(11, 2),
-                  let minute = slice.digits(14, 2), let second = slice.digits(17, 2)
-            else { return nil }
-            return utcEpoch(year: year, month: month, day: day, hour: hour, minute: minute, second: second)
-        }
-    }
-
-    private static func hasISO8601Marks(_ slice: HTMLSlice) -> Bool {
-        slice[4] == 0x2D && slice[7] == 0x2D && slice[10] == 0x54
-            && slice[13] == 0x3A && slice[16] == 0x3A && slice[19] == 0x5A
-    }
-
-    /// Howard Hinnant's `days_from_civil` converting UTC civil date/time to Unix epoch.
-    static func utcEpoch(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int = 0) -> Date? {
-        guard (1...12).contains(month), (0...23).contains(hour),
-              (0...59).contains(minute), (0...59).contains(second),
-              (1...daysInMonth(year: year, month: month)).contains(day)
-        else { return nil }
-        let adjYear = month <= 2 ? year - 1 : year
-        let era = (adjYear >= 0 ? adjYear : adjYear - 399) / 400
-        let yoe = adjYear - era * 400
-        let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
-        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-        let secs = (era * 146_097 + doe - 719_468) * 86_400 + hour * 3600 + minute * 60 + second
-        return Date(timeIntervalSince1970: TimeInterval(secs))
-    }
-
-    private static func daysInMonth(year: Int, month: Int) -> Int {
-        switch month {
-        case 2: (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 29 : 28
-        case 4, 6, 9, 11: 30
-        default: 31
-        }
     }
 }
 
@@ -146,10 +63,18 @@ extension Parser {
     public static func parseFavoriteMarks(doc: HTMLDocument) -> [String: FavoriteMark] {
         doc.withHTML { root in
             var marks = [String: FavoriteMark]()
+            var sawPostedInRow = false
             root.forEachElement(named: "tr") { row in
-                ListParser.collectFavoriteMarks(in: row.inner, hasRow: true, into: &marks)
+                ListParser.collectFavoriteMarks(
+                    in: row.inner, hasRow: true, sawPosted: &sawPostedInRow, into: &marks
+                )
             }
-            ListParser.collectFavoriteMarks(in: root, hasRow: false, into: &marks)
+            // Table modes carry every `posted_<gid>` inside `<tr>`; only Thumbnail mode needs a root scan.
+            if !sawPostedInRow {
+                ListParser.collectFavoriteMarks(
+                    in: root, hasRow: false, sawPosted: &sawPostedInRow, into: &marks
+                )
+            }
             return marks
         }
     }
@@ -174,12 +99,11 @@ extension Parser {
         doc.withHTML { root in
             guard let ido = root.elem("div", cls: "ido") else { return nil }
             var found: FavoritesSortOrder?
-            ido.inner.forEachElement(named: "a") { link in
-                guard found == nil else { return }
+            ido.inner.scanElements(named: "a") { link in
                 switch link.inner.textContent() {
-                case "Use Posted": found = .favoritedTime
-                case "Use Favorited": found = .lastUpdateTime
-                default: break
+                case "Use Posted": found = .favoritedTime; return false
+                case "Use Favorited": found = .lastUpdateTime; return false
+                default: return true
                 }
             }
             return found
@@ -260,7 +184,7 @@ enum ListParser {
             named: "select", where: { $0.attr("onchange")?.containsASCII("inline_set=dm_") == true }
         ) else { return nil }
         return select.inner.firstElement(
-            named: "option", where: { $0.attr("selected")?.equalsLowerASCII("selected") == true }
+            named: "option", where: { $0.hasAttr("selected") }
         )?.inner.textContent()
     }
 
@@ -311,6 +235,8 @@ enum ListParser {
         {
             rating = parsed.rating
         }
+        // Expunged galleries wrap the timestamp in `<s>2023-09-08 00:35</s>`, so posted divs still
+        // need closing and `textContent()` even when their inner slice starts with `<` (`0x3C`).
         let isPostedDiv = tag.attr("onclick")?.isEmpty == false || tag.attr("id")?.hasPrefixASCII("posted_") == true
         if !isPostedDiv && (tag.openEnd >= slice.end || slice[tag.openEnd] == 0x3C) { return }
         let elem = slice.closeElement(tag)
@@ -408,12 +334,17 @@ enum ListParser {
         return uploader
     }
 
-    static let favoriteFolderColors = ["000", "f00", "fa0", "dd0", "080", "9f4", "4bf", "00f", "508", "e8e"]
+    private static let favoriteFolderPacked: [UInt32] = [
+        0x303030, 0x663030, 0x666130, 0x646430, 0x303830, 0x396634, 0x346266, 0x303066, 0x353038, 0x653865
+    ]
 
-    static func collectFavoriteMarks(in slice: HTMLSlice, hasRow: Bool, into marks: inout [String: FavoriteMark]) {
+    static func collectFavoriteMarks(
+        in slice: HTMLSlice, hasRow: Bool, sawPosted: inout Bool, into marks: inout [String: FavoriteMark]
+    ) {
         slice.forEachTag(named: "div") { tag in
-            guard let idSlice = tag.attr("id"), idSlice.hasPrefixASCII("posted_"),
-                  let style = tag.attrDecoded("style"), let folder = parseFavoriteFolder(style: style)
+            guard let idSlice = tag.attr("id"), idSlice.hasPrefixASCII("posted_") else { return }
+            sawPosted = true
+            guard let styleSlice = tag.attr("style"), let folder = parseFavoriteFolder(styleSlice: styleSlice)
             else { return }
             let gid = idSlice.sub(idSlice.start + 7, idSlice.end).rawString()
             guard !gid.isEmpty, marks[gid] == nil else { return }
@@ -422,15 +353,34 @@ enum ListParser {
     }
 
     static func parseFavoriteFolder(style: String) -> Int? {
-        guard let range = style.range(of: "border-color:#") else { return nil }
-        var hex = style[range.upperBound...].prefix(while: \.isHexDigit).lowercased()
-        if hex.count == 6 {
-            let chars = Array(hex)
-            let pairs = stride(from: 0, to: 6, by: 2).map { (chars[$0], chars[$0 + 1]) }
-            guard pairs.allSatisfy({ $0.0 == $0.1 }) else { return nil }
-            hex = String(pairs.map(\.0))
+        var copy = style
+        return copy.withUTF8 {
+            parseFavoriteFolder(styleSlice: HTMLSlice(raw: UnsafeRawBufferPointer($0), start: 0, end: $0.count))
         }
-        return favoriteFolderColors.firstIndex(of: hex)
+    }
+
+    static func parseFavoriteFolder(styleSlice: HTMLSlice) -> Int? {
+        guard let marker = styleSlice.indexOfASCII("border-color:#") else { return nil }
+        let hexStart = marker + 14
+        var hexEnd = hexStart
+        while hexEnd < styleSlice.end && hexDigitValue(styleSlice[hexEnd]) != nil { hexEnd += 1 }
+        let len = hexEnd - hexStart
+        let (red, green, blue): (UInt8, UInt8, UInt8)
+        if len == 3 {
+            (red, green, blue) = (
+                asciiLower(styleSlice[hexStart]), asciiLower(styleSlice[hexStart + 1]),
+                asciiLower(styleSlice[hexStart + 2])
+            )
+        } else if len == 6 {
+            let (redHi, redLo) = (asciiLower(styleSlice[hexStart]), asciiLower(styleSlice[hexStart + 1]))
+            let (grnHi, grnLo) = (asciiLower(styleSlice[hexStart + 2]), asciiLower(styleSlice[hexStart + 3]))
+            let (bluHi, bluLo) = (asciiLower(styleSlice[hexStart + 4]), asciiLower(styleSlice[hexStart + 5]))
+            guard redHi == redLo, grnHi == grnLo, bluHi == bluLo else { return nil }
+            (red, green, blue) = (redHi, grnHi, bluHi)
+        } else {
+            return nil
+        }
+        return favoriteFolderPacked.firstIndex(of: (UInt32(red) << 16) | (UInt32(green) << 8) | UInt32(blue))
     }
 
     static func parseFavoritedDate(in row: HTMLSlice) -> Date? {

@@ -164,7 +164,7 @@ struct LedgerLine: View {
                     .layoutPriority(isSyntax ? 1 : 0)
             }
             if showsChevron {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(look.tertiaryLabel)
                     .accessibilityHidden(true)

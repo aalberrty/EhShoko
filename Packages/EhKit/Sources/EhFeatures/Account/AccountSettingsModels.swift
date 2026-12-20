@@ -130,6 +130,10 @@ import Observation
 
     public var setting: EhSetting?
     public private(set) var selectedProfile: EhProfile?
+    public private(set) var capableLoadThroughHathSettings: [EhSetting.LoadThroughHathSetting] = []
+    public private(set) var capableImageResolutions: [EhSetting.ImageResolution] = []
+    public private(set) var capableSearchResultCounts: [EhSetting.SearchResultCount] = []
+    public private(set) var capableThumbnailConfigRowCounts: [EhSetting.ThumbnailRowCount] = []
     public var editingProfileName = ""
     public private(set) var loadingState: LoadingState = .idle
     public private(set) var submittingState: LoadingState = .idle
@@ -167,6 +171,7 @@ import Observation
 
     public func submit() async {
         guard let setting else { return }
+        syncSelectedProfile()
         await perform { try await $0.submitEhSetting(setting) }
     }
 
@@ -200,6 +205,13 @@ import Observation
         destination = .webView(galleryHost.url.appending(path: "uconfig.php"))
     }
 
+    /// Re-aligns the `sp` cookie with the active profile (e.g. after a child link triggered `restoreAppProfile`).
+    public func syncSelectedProfile() {
+        if let value = selectedProfile?.value {
+            session.selectProfile(value)
+        }
+    }
+
     public func restoreAppProfile() {
         if let value = setting?.appProfile?.value {
             session.selectProfile(value)
@@ -229,5 +241,9 @@ import Observation
         self.setting = setting
         selectedProfile = profile
         editingProfileName = profile?.name ?? ""
+        capableLoadThroughHathSettings = setting.capableLoadThroughHathSettings
+        capableImageResolutions = setting.capableImageResolutions
+        capableSearchResultCounts = setting.capableSearchResultCounts
+        capableThumbnailConfigRowCounts = setting.capableThumbnailConfigRowCounts
     }
 }

@@ -96,6 +96,7 @@ struct PresetStage: View {
         }
         .onChange(of: selection) { _, value in selectionChanged(to: value) }
         .task(id: playback) { await stopWhenIdle() }
+        .task { await watchLowPowerMode() }
     }
 
     private func beat(at date: Date) -> StageBeat {
@@ -197,6 +198,14 @@ struct PresetStage: View {
         guard !Task.isCancelled else { return }
         isStopped = true
         playback.rewind()
+    }
+
+    private func watchLowPowerMode() async {
+        let changes = NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange)
+        for await isLowPower in changes.map({ _ in ProcessInfo.processInfo.isLowPowerModeEnabled }) {
+            if !isLowPower { playback.touch(at: .now) }
+            isStopped = isLowPower
+        }
     }
 }
 

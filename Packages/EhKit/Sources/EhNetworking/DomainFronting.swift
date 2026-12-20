@@ -25,9 +25,17 @@ enum DomainResolver {
         return pool[index % pool.count]
     }
 
-    static func rotate(domain: String) {
-        guard let known = ResolvableDomain(rawValue: domain), known.ipPool.count > 1 else { return }
-        selected.withLock { map in map[known] = ((map[known] ?? 0) + 1) % known.ipPool.count }
+    static func rotate(domain: String, failedAddress: String) {
+        guard let known = ResolvableDomain(rawValue: domain) else { return }
+        let pool = known.ipPool
+        guard pool.count > 1 else { return }
+        // Compare-and-swap on the failed IP so concurrent failures on the same address rotate once
+        // instead of stepping through every backup IP and wrapping back onto the bad one.
+        selected.withLock { map in
+            let current = map[known] ?? 0
+            guard pool[current % pool.count] == failedAddress else { return }
+            map[known] = (current + 1) % pool.count
+        }
     }
 }
 
@@ -89,7 +97,7 @@ extension URLRequest {
 
     func frontedParts(
         resolve: (String) -> String?, cookieStorage: HTTPCookieStorage
-    ) -> (domain: String, domainURL: URL, request: URLRequest)? {
+    ) -> (domain: String, address: String, domainURL: URL, request: URLRequest)? {
         let key = hostKey
         let headerHost = key.flatMap { allHTTPHeaderFields?[$0] }
         guard let url, let domain = headerHost ?? url.host, let address = resolve(domain),
@@ -117,7 +125,7 @@ extension URLRequest {
         }
         request.httpShouldHandleCookies = false
         if let body = bodyData() { request.httpBody = body }
-        return (domain, targetDomainURL, request)
+        return (domain, address, targetDomainURL, request)
     }
 
     func bodyData() -> Data? {
@@ -146,6 +154,9 @@ func dfRedirectURL(location: String, relativeTo url: URL) -> URL? {
 }
 
 extension HTTPURLResponse {
+    /// Rewrites the fixed-IP response URL back to the fronted domain while keeping `expectedContentLength`
+    /// intact — `URLSession` transparently decompresses gzip/deflate bodies but leaves the compressed
+    /// `Content-Length` header in `allHeaderFields`, which would otherwise mislead Foundation on rebuild.
     func readdressed(to url: URL) -> HTTPURLResponse {
         var fields: [String: String] = [:]
         fields.reserveCapacity(allHeaderFields.count)
@@ -193,7 +204,7 @@ final class DFLoader: Sendable {
 
     private let resolve: Resolve
     private let canFront: @Sendable (String) -> Bool
-    private let onFailure: @Sendable (String) -> Void
+    private let onFailure: @Sendable (String, String) -> Void
     private let cookieStorage: HTTPCookieStorage
     private let evaluateTrust: EvaluateTrust
     private let sessions = Mutex<[String: DFHostSession]>([:])
@@ -204,11 +215,11 @@ final class DFLoader: Sendable {
         evaluateTrust: @escaping EvaluateTrust = DFTrust.evaluate
     ) {
         if let resolve {
-            self.resolve = resolve; canFront = { resolve($0) != nil }; onFailure = { _ in }
+            self.resolve = resolve; canFront = { resolve($0) != nil }; onFailure = { _, _ in }
         } else {
             self.resolve = DomainResolver.resolve(domain:)
             canFront = DomainResolver.isKnown(domain:)
-            onFailure = DomainResolver.rotate(domain:)
+            onFailure = DomainResolver.rotate(domain:failedAddress:)
         }
         self.cookieStorage = cookieStorage
         self.evaluateTrust = evaluateTrust
@@ -221,9 +232,13 @@ final class DFLoader: Sendable {
             onEvent(.failed(URLError(.unsupportedURL)))
             return DFLoad {}
         }
-        let domain = parts.domain, notifyFailure = onFailure
+        let domain = parts.domain, failedAddress = parts.address, notifyFailure = onFailure
         return session(for: domain).start(parts.request, for: parts.domainURL) { event in
-            if case .failed(let error) = event, error.code != .cancelled { notifyFailure(domain) }
+            if case .failed(let error) = event,
+               error.code != .cancelled, error.code != .notConnectedToInternet
+            {
+                notifyFailure(domain, failedAddress)
+            }
             onEvent(event)
         }
     }
@@ -322,9 +337,36 @@ private final class DFSessionDelegate: NSObject, URLSessionDataDelegate, Sendabl
               forget(task) != nil
         else { return }
         task.cancel()
-        var redirect = URLRequest(url: target)
-        redirect.httpMethod = "GET"
+        let redirect = Self.buildRedirectRequest(
+            from: task.originalRequest, origin: load.url, target: target, statusCode: response.statusCode
+        )
         load.onEvent(.redirected(to: redirect, response: response.readdressed(to: load.url)))
+    }
+
+    private static func buildRedirectRequest(
+        from original: URLRequest?, origin: URL, target: URL, statusCode: Int
+    ) -> URLRequest {
+        let preserveBody = statusCode == 307 || statusCode == 308
+        let sameOrigin = isSameOrigin(origin, target)
+        var redirect = URLRequest(url: target)
+        redirect.httpMethod = preserveBody ? (original?.httpMethod ?? "GET") : "GET"
+        if preserveBody { redirect.httpBody = original?.httpBody }
+        for (field, value) in original?.allHTTPHeaderFields ?? [:] {
+            let lower = field.lowercased()
+            // Always drop Host and Cookie so the next hop computes them for `target`.
+            if lower == "host" || lower == "cookie" { continue }
+            if !sameOrigin && (lower == "authorization" || lower == "proxy-authorization") { continue }
+            if !preserveBody && (lower == "content-type" || lower == "content-length") { continue }
+            redirect.setValue(value, forHTTPHeaderField: field)
+        }
+        return redirect
+    }
+
+    private static func isSameOrigin(_ lhs: URL, _ rhs: URL) -> Bool {
+        let lhsScheme = lhs.scheme?.lowercased(), rhsScheme = rhs.scheme?.lowercased()
+        let lhsPort = lhs.port ?? (lhsScheme == "https" ? 443 : 80)
+        let rhsPort = rhs.port ?? (rhsScheme == "https" ? 443 : 80)
+        return lhsScheme == rhsScheme && lhs.host?.lowercased() == rhs.host?.lowercased() && lhsPort == rhsPort
     }
 
     func urlSession(

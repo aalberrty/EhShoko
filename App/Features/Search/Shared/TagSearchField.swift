@@ -34,6 +34,7 @@ struct TagSearchField<Accessory: View>: UIViewRepresentable {
         field.delegate = coordinator
         field.addTarget(coordinator, action: #selector(TagSearchFieldCoordinator.editingChanged), for: .editingChanged)
         coordinator.field = field
+        coordinator.controller = controller
         coordinator.apply(model)
         if let accessory {
             field.inputAccessoryView = TagSearchAccessoryView(
@@ -122,7 +123,7 @@ nonisolated enum SearchTokenStyle: Equatable, Sendable {
         case .tint:
             return UIColor { traits in
                 let resolved = tint.resolvedColor(with: traits)
-                return resolved.contrastWithWhite >= 2 ? resolved : .systemGray
+                return resolved.contrastWithWhite >= 2 ? resolved : UIColor.systemGray.resolvedColor(with: traits)
             }
         }
     }
@@ -169,6 +170,13 @@ final class TagSearchFieldController {
             wantsFocus = false
             coordinator.focus()
         }
+    }
+
+    /// Clears `coordinator` and returns `true` only if `coordinator` is still the active field.
+    func unregister(_ coordinator: TagSearchFieldCoordinator) -> Bool {
+        guard self.coordinator === coordinator else { return false }
+        self.coordinator = nil
+        return true
     }
 
     func focus() {

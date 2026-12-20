@@ -36,6 +36,11 @@ struct SceneWindowBridge: UIViewRepresentable {
         )
     }
 
+    static func dismantleUIView(_ view: AnchorView, coordinator: Coordinator) {
+        view.onMoveToWindow = nil
+        coordinator.tearDown()
+    }
+
     final class AnchorView: UIView {
         var onMoveToWindow: ((UIWindow?) -> Void)?
 
@@ -71,8 +76,18 @@ struct SceneWindowBridge: UIViewRepresentable {
 
         func attach(to window: UIWindow?) {
             guard let window, window !== hostWindow else { return }
+            hostWindow?.accessibilityElementsHidden = false
             hostWindow = window
             apply()
+        }
+
+        func tearDown() {
+            pendingHide?.cancel()
+            pendingHide = nil
+            clearOverlayWindow()
+            hostWindow?.accessibilityElementsHidden = false
+            hostWindow = nil
+            snapshot.clear()
         }
 
         func update(
@@ -95,6 +110,11 @@ struct SceneWindowBridge: UIViewRepresentable {
 
         private func apply() {
             guard let hostWindow, let scene = hostWindow.windowScene else { return }
+            if let existing = overlayWindow, existing.windowScene !== scene {
+                pendingHide?.cancel()
+                pendingHide = nil
+                clearOverlayWindow()
+            }
             for window in [hostWindow, overlayWindow].compactMap(\.self) {
                 if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
                 if window.tintColor != tint { window.tintColor = tint }
@@ -113,6 +133,9 @@ struct SceneWindowBridge: UIViewRepresentable {
         private func showOverlay(in scene: UIWindowScene, over host: UIWindow) {
             pendingHide?.cancel()
             pendingHide = nil
+            if let existing = overlayWindow, existing.windowScene !== scene {
+                clearOverlayWindow()
+            }
             let window = overlayWindow ?? makeOverlayWindow(in: scene)
             guard window.isHidden else { return }
             snapshot.capture(host)
@@ -124,11 +147,19 @@ struct SceneWindowBridge: UIViewRepresentable {
             guard let window = overlayWindow, !window.isHidden, pendingHide == nil else { return }
             pendingHide = Task { [weak self] in
                 guard (try? await Task.sleep(for: Self.hideDelay)) != nil, let self else { return }
+                guard !Task.isCancelled, !showsOverlay else { return }
                 window.isHidden = true
                 hostWindow?.accessibilityElementsHidden = false
                 snapshot.clear()
                 pendingHide = nil
             }
+        }
+
+        private func clearOverlayWindow() {
+            overlayWindow?.isHidden = true
+            overlayWindow?.rootViewController = nil
+            overlayWindow = nil
+            overlayController = nil
         }
 
         private func makeOverlayWindow(in scene: UIWindowScene) -> UIWindow {
@@ -194,6 +225,7 @@ struct PrivacyOverlayView: View {
             if let view = snapshot.view {
                 look.background
                 SnapshotView(view: view)
+                    .id(ObjectIdentifier(view))
                     .blur(radius: lock.blurRadius)
                     .allowsHitTesting(lock.blurRadius < 1)
                     .accessibilityHidden(lock.blurRadius >= 1)

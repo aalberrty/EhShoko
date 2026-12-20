@@ -61,18 +61,42 @@ private struct ScoredHit {
 
 /// Contiguous Struct-of-Arrays tag index with per-namespace slices, 64-bit Bloom masks and top-K min-heap ranking.
 final class TagSuggestionIndex: Sendable {
+    private static let namespaceCount = 12
+    private static let allNamespaces: [TagNamespace] = [
+        .reclass, .language, .parody, .character, .group, .artist,
+        .male, .female, .mixed, .cosplayer, .other, .temp
+    ]
+
     private let namespaces: [TagNamespace]
     private let keys: FieldBuffer
     private let values: FieldBuffer
     private let fastFlags: [UInt8]
     private let charMask: [UInt64]
-    private let namespaceRanges: [TagNamespace: Range<Int>]
+    private let namespaceRanges: [Range<Int>]
 
-    init(rows: [(namespace: TagNamespace, tag: String, displayValue: String)]) {
+    convenience init(rows: [(namespace: TagNamespace, tag: String, displayValue: String)]) {
+        self.init(rows: rows) {}
+    }
+
+    static func build(
+        from rows: [(namespace: TagNamespace, tag: String, displayValue: String)]
+    ) throws -> TagSuggestionIndex {
+        try TagSuggestionIndex(rows: rows) {
+            if Task.isCancelled { throw CancellationError() }
+        }
+    }
+
+    private init(
+        rows: [(namespace: TagNamespace, tag: String, displayValue: String)],
+        onCheckpoint: () throws -> Void
+    ) rethrows {
         let count = rows.count
+        var buckets = [[(tag: String, displayValue: String)]](repeating: [], count: Self.namespaceCount)
         var keyBytesTotal = 0
         var valBytesTotal = 0
-        for row in rows {
+        for (idx, row) in rows.enumerated() {
+            if (idx & 0xFFF) == 0 { try onCheckpoint() }
+            buckets[TagIndexScan.namespaceIndex(row.namespace)].append((row.tag, row.displayValue))
             keyBytesTotal += row.tag.utf8.count
             valBytesTotal += row.displayValue.utf8.count
         }
@@ -81,89 +105,112 @@ final class TagSuggestionIndex: Sendable {
         var values = FieldBuffer(count: count, byteCapacity: valBytesTotal)
         var fastFlags = [UInt8](); fastFlags.reserveCapacity(count)
         var charMask = [UInt64](); charMask.reserveCapacity(count)
-        var ranges = [TagNamespace: Range<Int>]()
-
-        var currentNS: TagNamespace?
-        var spanStart = 0
-        for (idx, row) in rows.enumerated() {
-            if currentNS != row.namespace {
-                if let prev = currentNS { ranges[prev] = spanStart..<idx }
-                currentNS = row.namespace
-                spanStart = idx
+        var ranges = [Range<Int>](repeating: 0..<0, count: Self.namespaceCount)
+        var written = 0
+        for nsIndex in 0..<Self.namespaceCount {
+            try onCheckpoint()
+            let namespace = Self.allNamespaces[nsIndex]
+            var bucket = buckets[nsIndex]
+            buckets[nsIndex] = []
+            // Sort by UTF-8 tag bytes so namespace-only listings and ties are deterministic regardless of SQL order.
+            bucket.sort { $0.tag.utf8.lexicographicallyPrecedes($1.tag.utf8) }
+            let spanStart = written
+            for row in bucket {
+                if (written & 0xFFF) == 0 { try onCheckpoint() }
+                namespaces.append(namespace)
+                var mask: UInt64 = 0
+                let keyFast = keys.append(row.tag, mask: &mask)
+                let valFast = values.append(row.displayValue, mask: &mask)
+                fastFlags.append((keyFast ? 1 : 0) | (valFast ? 2 : 0))
+                charMask.append((keyFast && valFast) ? mask : ~0)
+                written += 1
             }
-            namespaces.append(row.namespace)
-            var mask: UInt64 = 0
-            let keyFast = keys.append(row.tag, mask: &mask)
-            let valFast = values.append(row.displayValue, mask: &mask)
-            fastFlags.append((keyFast ? 1 : 0) | (valFast ? 2 : 0))
-            charMask.append((keyFast && valFast) ? mask : ~0)
+            ranges[nsIndex] = spanStart..<written
         }
-        if let prev = currentNS { ranges[prev] = spanStart..<count }
         keys.finish(); values.finish()
         self.namespaces = namespaces; self.keys = keys; self.values = values
         self.fastFlags = fastFlags; self.charMask = charMask; self.namespaceRanges = ranges
     }
 
     func suggestions(for text: String, limit: Int = TagSuggestionEngine.candidateLimit) -> [TagSuggestion] {
-        guard !namespaces.isEmpty, limit > 0 else { return [] }
+        search(for: text, limit: limit).items
+    }
+
+    func search(for text: String, limit: Int) -> (items: [TagSuggestion], totalMatches: Int) {
+        guard !namespaces.isEmpty, limit > 0 else { return ([], 0) }
         let keywords = TagSuggestionEngine.keywords(of: TagSuggestionEngine.normalizedSearchText(text))
-        guard !keywords.isEmpty else { return [] }
+        guard !keywords.isEmpty else { return ([], 0) }
         var seen = keywords.count > 1 ? Set<Int>() : nil
         var result = [TagSuggestion]()
+        var totalMatches = 0
         for keyword in keywords {
-            guard !Task.isCancelled else { return [] }
+            guard !Task.isCancelled else { return ([], 0) }
+            let remaining = max(limit - result.count, 0)
             let (namespace, term) = TagSuggestionEngine.namespaceAndTerm(of: keyword)
             if let namespace, term.isEmpty {
-                appendNamespaceOnly(namespace, keyword: keyword, limit: limit, seen: &seen, into: &result)
+                totalMatches += appendNamespaceOnly(
+                    namespace, keyword: keyword, remaining: remaining, seen: &seen, into: &result
+                )
             } else if let query = SearchQuery(
-                term: term, originalKeyword: keyword, matchesNamespace: namespace != nil, limit: limit
+                term: term, originalKeyword: keyword, matchesNamespace: namespace != nil, limit: remaining
             ) {
-                appendRanked(query, namespace: namespace, seen: &seen, into: &result)
+                totalMatches += appendRanked(query, namespace: namespace, seen: &seen, into: &result)
             }
         }
-        return result
+        return (result, totalMatches)
     }
 
     private func appendNamespaceOnly(
-        _ namespace: TagNamespace, keyword: String, limit: Int,
+        _ namespace: TagNamespace, keyword: String, remaining: Int,
         seen: inout Set<Int>?, into result: inout [TagSuggestion]
-    ) {
-        guard let range = namespaceRanges[namespace] else { return }
-        var added = 0
-        for idx in range {
-            if seen != nil, seen?.insert(idx).inserted == false { continue }
+    ) -> Int {
+        let range = namespaceRanges[TagIndexScan.namespaceIndex(namespace)]
+        guard !range.isEmpty else { return 0 }
+        func appendEntry(_ idx: Int) {
             let tag = TagTranslation(namespace: namespace, key: keys.strings[idx], value: values.strings[idx])
             result.append(TagSuggestion(
                 tag: tag, weight: 0, keyRange: nil, valueRange: nil,
                 originalKeyword: keyword, matchesNamespace: true
             ))
-            added += 1
-            if added >= limit { break }
         }
+        if seen == nil {
+            let take = min(remaining, range.count)
+            result.reserveCapacity(result.count + take)
+            for idx in range.lowerBound..<(range.lowerBound + take) { appendEntry(idx) }
+            return range.count
+        }
+        var added = 0
+        var matched = 0
+        for idx in range {
+            guard seen?.insert(idx).inserted == true else { continue }
+            matched += 1
+            guard added < remaining else { continue }
+            appendEntry(idx)
+            added += 1
+        }
+        return matched
     }
 
     private func appendRanked(
         _ query: SearchQuery, namespace: TagNamespace?, seen: inout Set<Int>?, into result: inout [TagSuggestion]
-    ) {
-        let range: Range<Int>
-        if let namespace {
-            guard let nsRange = namespaceRanges[namespace] else { return }
-            range = nsRange
-        } else {
-            range = 0..<namespaces.count
+    ) -> Int {
+        let range = namespace.map { namespaceRanges[TagIndexScan.namespaceIndex($0)] } ?? (0..<namespaces.count)
+        guard !range.isEmpty else { return 0 }
+        var (hits, matched) = scanMatches(in: range, query: query, seen: &seen)
+        if !hits.isEmpty {
+            hits.sort { $0.weight != $1.weight ? $0.weight > $1.weight : $0.index < $1.index }
+            result.reserveCapacity(result.count + hits.count)
+            for hit in hits { result.append(makeSuggestion(hit: hit, query: query)) }
         }
-        var hits = scanMatches(in: range, query: query, seen: seen)
-        hits.sort { $0.weight != $1.weight ? $0.weight > $1.weight : $0.index < $1.index }
-        result.reserveCapacity(result.count + hits.count)
-        for hit in hits {
-            if seen != nil { seen?.insert(hit.index) }
-            result.append(makeSuggestion(hit: hit, query: query))
-        }
+        return matched
     }
 
-    private func scanMatches(in range: Range<Int>, query: SearchQuery, seen: Set<Int>?) -> [ScoredHit] {
+    private func scanMatches(
+        in range: Range<Int>, query: SearchQuery, seen: inout Set<Int>?
+    ) -> (hits: [ScoredHit], matched: Int) {
         var heap = [ScoredHit]()
         heap.reserveCapacity(min(query.limit, range.count))
+        var matched = 0
         query.needleBytes.withUnsafeBufferPointer { needle in
             charMask.withUnsafeBufferPointer { masks in
                 fastFlags.withUnsafeBufferPointer { flags in
@@ -175,19 +222,25 @@ final class TagSuggestionIndex: Sendable {
                                         if (masks[idx] & query.needleMask) != query.needleMask { continue }
                                         if let seen, seen.contains(idx) { continue }
                                         let flag = flags[idx]
-                                        let keyHit = matchField(
+                                        // Defer reading `strings[idx]` to the slow path (zero ARC churn on fast hits).
+                                        let keyHit = Self.matchField(
                                             idx: idx, fast: query.needleIsFast && (flag & 1) != 0,
-                                            needle: needle, hay: (kBytes, kOff, keys.strings[idx]), term: query.term
+                                            needle: needle, bytes: kBytes, offsets: kOff,
+                                            strings: keys.strings, term: query.term
                                         )
-                                        let valHit = matchField(
+                                        let valHit = Self.matchField(
                                             idx: idx, fast: query.needleIsFast && (flag & 2) != 0,
-                                            needle: needle, hay: (vBytes, vOff, values.strings[idx]), term: query.term
+                                            needle: needle, bytes: vBytes, offsets: vOff,
+                                            strings: values.strings, term: query.term
                                         )
                                         if keyHit == -2 && valHit == -2 { continue }
                                         let weight = scoreHit(
                                             idx: idx, keyHit: keyHit, valHit: valHit, termFactor: query.termFactor
                                         )
-                                        if weight > 0 {
+                                        guard weight > 0 else { continue }
+                                        matched += 1
+                                        if seen != nil { seen?.insert(idx) }
+                                        if query.limit > 0 {
                                             TagIndexScan.pushTopK(
                                                 ScoredHit(
                                                     index: idx, weight: weight,
@@ -204,25 +257,30 @@ final class TagSuggestionIndex: Sendable {
                 }
             }
         }
-        return heap
+        return (heap, matched)
     }
 
     @inline(__always)
-    private func matchField(
+    private static func matchField(
         idx: Int, fast: Bool, needle: UnsafeBufferPointer<UInt8>,
-        hay: (bytes: UnsafeBufferPointer<UInt8>, offsets: UnsafeBufferPointer<Int32>, text: String), term: String
+        bytes: UnsafeBufferPointer<UInt8>, offsets: UnsafeBufferPointer<Int32>,
+        strings: borrowing [String], term: String
     ) -> Int {
         if fast {
-            let span = Int(hay.offsets[idx])..<Int(hay.offsets[idx + 1])
-            return TagIndexScan.findBytes(needle: needle, in: hay.bytes, range: span)
+            return TagIndexScan.findBytes(needle: needle, in: bytes, range: Int(offsets[idx])..<Int(offsets[idx + 1]))
         }
-        guard let found = hay.text.range(of: term, options: .caseInsensitive) else { return -2 }
-        return found.lowerBound == hay.text.startIndex ? 0 : -1
+        return matchSlow(strings[idx], term: term)
+    }
+
+    @inline(never)
+    private static func matchSlow(_ text: String, term: String) -> Int {
+        guard let found = text.range(of: term, options: .caseInsensitive) else { return -2 }
+        return found.lowerBound == text.startIndex ? 0 : -1
     }
 
     @inline(__always)
     private func scoreHit(idx: Int, keyHit: Int, valHit: Int, termFactor: Float) -> Float {
-        let factor = namespaces[idx].weight * termFactor
+        let factor = TagIndexScan.weight(of: namespaces[idx]) * termFactor
         var weight: Float = 0
         if keyHit != -2, keys.charCounts[idx] > 0 {
             weight += factor / Float(keys.charCounts[idx]) * (keyHit == 0 ? 2.0 : 1.0)
@@ -259,37 +317,67 @@ final class TagSuggestionIndex: Sendable {
 }
 
 private enum TagIndexScan {
+    private static let weights: [Float] = [1, 2, 3.3, 2.8, 2.2, 2.5, 8.5, 9, 8, 2.4, 10, 0.1]
+
+    @inline(__always)
+    static func namespaceIndex(_ namespace: TagNamespace) -> Int {
+        switch namespace {
+        case .reclass: 0; case .language: 1; case .parody: 2; case .character: 3
+        case .group: 4; case .artist: 5; case .male: 6; case .female: 7
+        case .mixed: 8; case .cosplayer: 9; case .other: 10; case .temp: 11
+        }
+    }
+
+    @inline(__always)
+    static func weight(of namespace: TagNamespace) -> Float {
+        weights[namespaceIndex(namespace)]
+    }
+
     static func appendFolded(
         _ text: String, into bytes: inout [UInt8], mask: inout UInt64
     ) -> (charCount: UInt16, isFast: Bool) {
-        let utf8 = text.utf8
         var isFast = true
         var charCount = 0
-        var cursor = utf8.startIndex
-        while cursor < utf8.endIndex {
-            let byte = utf8[cursor]
+        let scanned = text.utf8.withContiguousStorageIfAvailable { buf -> Bool in
+            appendFoldedBuffer(buf, into: &bytes, mask: &mask, charCount: &charCount, isFast: &isFast)
+            return true
+        } ?? false
+        if !scanned {
+            Array(text.utf8).withUnsafeBufferPointer { buf in
+                appendFoldedBuffer(buf, into: &bytes, mask: &mask, charCount: &charCount, isFast: &isFast)
+            }
+        }
+        return (UInt16(min(isFast ? charCount : text.count, Int(UInt16.max))), isFast)
+    }
+
+    @inline(__always)
+    private static func appendFoldedBuffer(
+        _ buf: UnsafeBufferPointer<UInt8>, into bytes: inout [UInt8], mask: inout UInt64,
+        charCount: inout Int, isFast: inout Bool
+    ) {
+        var idx = 0
+        let count = buf.count
+        while idx < count {
+            let byte = buf[idx]
             if byte < 0x80 {
                 if byte == 0x0D { isFast = false }
                 let folded = (byte >= 0x41 && byte <= 0x5A) ? (byte | 0x20) : byte
                 bytes.append(folded)
                 mask |= asciiBit(folded)
                 charCount += 1
-                cursor = utf8.index(after: cursor)
-            } else if byte >= 0xE4 && byte <= 0xE9 {
-                let idx1 = utf8.index(after: cursor)
-                let idx2 = utf8.index(after: idx1)
-                let byte1 = utf8[idx1], byte2 = utf8[idx2]
+                idx += 1
+            } else if byte >= 0xE4 && byte <= 0xE9 && idx + 2 < count {
+                let byte1 = buf[idx + 1], byte2 = buf[idx + 2]
                 bytes.append(byte); bytes.append(byte1); bytes.append(byte2)
                 mask |= cjkBits(byte, byte1, byte2)
                 charCount += 1
-                cursor = utf8.index(after: idx2)
+                idx += 3
             } else {
                 isFast = false
                 bytes.append(byte)
-                cursor = utf8.index(after: cursor)
+                idx += 1
             }
         }
-        return (UInt16(min(isFast ? charCount : text.count, Int(UInt16.max))), isFast)
     }
 
     @inline(__always)

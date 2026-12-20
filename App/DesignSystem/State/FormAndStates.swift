@@ -38,6 +38,7 @@ struct ErrorStateView: View {
                 Image(systemName: systemImage)
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(look.tertiaryLabel)
+                    .accessibilityHidden(title == nil)
             }
         } description: {
             Text(message).foregroundStyle(look.secondaryLabel)
@@ -151,6 +152,7 @@ struct LabeledSlider: View {
             LabeledContent(title) {
                 Text(verbatim: label).foregroundStyle(.tint).monospacedDigit()
             }
+            .accessibilityHidden(true)
             Slider(value: $value, in: range, step: step) {
                 Text(title)
             } minimumValueLabel: {

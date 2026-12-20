@@ -29,7 +29,11 @@ public nonisolated struct DaySections: Equatable, Sendable {
     public private(set) var sections: [Section] = []
     private var firstID: String?
     private var lastID: String?
+    private var firstDate: Date?
+    private var lastDate: Date?
     private var calendar: Calendar?
+    private var timeZone: TimeZone?
+    private var todayStart: Date?
     private var order: Order?
 
     public init() {}
@@ -77,16 +81,27 @@ public nonisolated struct DaySections: Equatable, Sendable {
     }
 
     public mutating func update(with entries: [GalleryEntry], by order: Order, calendar: Calendar) {
-        let grew = self.calendar == calendar && self.order == order && entries.count >= count && count > 0
-            && entries.first?.id == firstID && entries[count - 1].id == lastID
+        let currentTimeZone = calendar.timeZone
+        let currentToday = calendar.startOfDay(for: .now)
+        let newFirstDate = entries.first.map { order.date(of: $0.gallery) }
+        let prefixEndDate = count > 0 && entries.count >= count ? order.date(of: entries[count - 1].gallery) : nil
+        // Track first/last dates plus live timeZone/day so in-place date updates and midnight/TZ changes regroup.
+        let grew = self.calendar == calendar && self.timeZone == currentTimeZone && self.todayStart == currentToday
+            && self.order == order && entries.count >= count && count > 0
+            && entries.first?.id == firstID && newFirstDate == firstDate
+            && entries[count - 1].id == lastID && prefixEndDate == lastDate
         if grew {
             append(entries[count...].lazy.map { order.date(of: $0.gallery) }, calendar: calendar)
         } else {
             self = Self.group(entries.lazy.map { order.date(of: $0.gallery) }, calendar: calendar)
         }
         self.order = order
+        self.timeZone = currentTimeZone
+        self.todayStart = currentToday
         firstID = entries.first?.id
         lastID = entries.last?.id
+        firstDate = newFirstDate
+        lastDate = entries.last.map { order.date(of: $0.gallery) }
     }
 }
 
@@ -347,7 +362,8 @@ nonisolated public struct WallGridMap: Sendable, Equatable {
             section = offset
         }
         let entries = spans.entries(inPage: section)
-        guard entries > 0 else { return section > 0 ? spans.starts[section] - 1 : nil }
+        // Multiple leading empty sections have `starts[section] == 0`; avoid returning `-1`.
+        guard entries > 0 else { return spans.starts[section] > 0 ? spans.starts[section] - 1 : nil }
         let rows = ListPageSpans.rows(entries, columns: layout.columns)
         let row = min(max(Int(((y - top - spans.tops[section]) / layout.pitch).rounded()), 0), rows - 1)
         return spans.starts[section] + row * layout.columns

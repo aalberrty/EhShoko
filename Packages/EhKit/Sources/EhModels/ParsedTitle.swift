@@ -200,7 +200,7 @@ private struct TitleScanner {
     }
     private func matchingOpener(for closeIndex: String.Index, opener: UInt8, limit: String.Index) -> String.Index? {
         let closer = utf8[closeIndex]
-        var depth = 0, cursor = closeIndex
+        var depth = 0, parenDepth = 0, cursor = closeIndex
         while true {
             let byte = utf8[cursor]
             if byte == closer {
@@ -208,11 +208,21 @@ private struct TitleScanner {
                 if depth > 1 && closer != 0x29 { return nil }
             } else if byte == opener {
                 depth -= 1
-                if depth == 0 { return cursor }
-            } else if isBracket(byte), closer == 0x29 || (byte != 0x28 && byte != 0x29) { return nil }
+                if depth == 0 { return parenDepth == 0 ? cursor : nil }
+            } else if !stepBackwardBracket(byte, closer: closer, parenDepth: &parenDepth) {
+                return nil
+            }
             if cursor == limit { return nil }
             cursor = utf8.index(before: cursor)
         }
+    }
+    private func stepBackwardBracket(_ byte: UInt8, closer: UInt8, parenDepth: inout Int) -> Bool {
+        if closer != 0x29, byte == 0x28 || byte == 0x29 {
+            // Scanning backward: `)` opens an inner paren group, `(` closes it.
+            parenDepth += byte == 0x29 ? 1 : -1
+            return parenDepth >= 0
+        }
+        return !isBracket(byte)
     }
     private func absorbCoreParentheses(_ groups: [Group], coreEnd: inout String.Index) -> Int {
         var firstIdx = 0
@@ -227,7 +237,7 @@ private struct TitleScanner {
         return firstIdx
     }
     private func applyCredit(_ content: Substring, to result: inout ParsedTitle) -> Bool {
-        if content.utf8.last == 0x29, let open = content.utf8.lastIndex(of: 0x28) {
+        if let open = matchingTrailingParen(in: content) {
             let circle = UTF8Scan.trim(content[..<open], newlines: false)
             result.circle = circle.isEmpty ? nil : String(circle)
             let inner = content[content.utf8.index(after: open)..<content.utf8.index(before: content.endIndex)]
@@ -240,6 +250,21 @@ private struct TitleScanner {
             result.artists = Self.names(in: content)
         }
         return result.circle != nil || !result.artists.isEmpty
+    }
+    /// Matches the `(` paired with a trailing `)` by paren depth (handles `[Circle (Artist (Alias))]`).
+    private func matchingTrailingParen(in content: Substring) -> String.Index? {
+        let bytes = content.utf8
+        guard bytes.last == 0x29 else { return nil }
+        var depth = 0, cursor = bytes.index(before: bytes.endIndex)
+        while true {
+            let byte = bytes[cursor]
+            if byte == 0x29 { depth += 1 } else if byte == 0x28 {
+                depth -= 1
+                if depth == 0 { return cursor }
+            }
+            if cursor == bytes.startIndex { return nil }
+            cursor = bytes.index(before: cursor)
+        }
     }
     private static func names(in slice: Substring) -> [String] {
         var result: [String] = []

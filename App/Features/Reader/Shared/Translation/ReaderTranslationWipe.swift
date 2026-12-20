@@ -20,6 +20,8 @@ struct ReaderTranslationWipe: View {
                     .transition(.opacity)
             }
         }
+        // Keep compare wipe in physical screen coordinates so RTL never inverts it against UIKit scissor bounds.
+        .environment(\.layoutDirection, .leftToRight)
         .animation(.smooth(duration: 0.2), value: isComparing)
     }
 }

@@ -166,7 +166,7 @@ final class ReaderPageResolver {
     func retryAllFailed() {
         for (page, status) in statuses {
             guard case .failed = status else { continue }
-            statuses[page] = images[page] == nil ? .unresolved : .resolved
+            statuses[page] = images[page] == nil ? .unresolved : .refetching
             onEvent?(.updated(page: page))
         }
         schedulePump()
@@ -372,11 +372,18 @@ extension ReaderPageResolver {
         case .success(.image(let image, let identifier)):
             imageDidLoad(image, skipServerIdentifier: identifier)
         case .failure(let error):
-            if let error = error as? AppError { fail(job, with: error) }
+            if let error = error as? AppError {
+                fail(job, with: error)
+            } else if !(error is CancellationError) {
+                // Transition unexpected errors to `.failed(.unknown)` so `pump()` never spins retrying them.
+                fail(job, with: .unknown)
+            }
         }
     }
 
     func adopt(_ listed: PreviewPage, previewPage: Int) {
+        // Skip when our own `.links` job is in flight; `finish` will process the same `PreviewPage`.
+        guard running[.links(previewPage: previewPage)] == nil else { return }
         take(listed, previewPage: previewPage)
         schedulePump()
     }

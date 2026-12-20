@@ -49,6 +49,7 @@ final class ReaderPageStatusView: UIView {
             label.isHidden = true
         }
         bytesLabel.numberOfLines = 0
+        bytesLabel.setContentCompressionResistancePriority(.required, for: .vertical)
 
         configureIndicatorStack()
         applyStyle()
@@ -92,6 +93,12 @@ final class ReaderPageStatusView: UIView {
         addSubview(stack)
     }
 
+    override var isHidden: Bool {
+        didSet {
+            if !isHidden, oldValue { setNeedsLayout() }
+        }
+    }
+
     func setPageNumber(_ page: Int) {
         self.page = page
         kickerLabel.show(page: page, traits: traitCollection)
@@ -129,9 +136,17 @@ final class ReaderPageStatusView: UIView {
             progress.expectedBytes.formatted(Self.byteStyle)
         )
         guard bytes != bytesLabel.text || bytesLabel.isHidden else { return }
+        let wasHidden = bytesLabel.isHidden
         bytesLabel.text = bytes
-        if bytesLabel.isHidden {
+        if wasHidden {
             bytesLabel.isHidden = mode != .loading
+        }
+        // Re-layout if `bytesLabel` wraps onto another line so 2-line byte counters never clip vertically.
+        let available = max(bounds.width - 2 * Self.margin, 0)
+        let neededHeight = available > 0
+            ? bytesLabel.sizeThatFits(CGSize(width: available, height: .greatestFiniteMagnitude)).height
+            : 0
+        if wasHidden || abs(neededHeight - bytesLabel.bounds.height) > 0.5 {
             setNeedsLayout()
         }
     }
@@ -207,6 +222,8 @@ final class ReaderPageStatusView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // Skip AutoLayout measurement when hidden or paused (avoids 72 passes per Ledger sheet animation).
+        guard !isHidden, mode != nil else { return }
         let centerY = min(bounds.midY, Self.maximumCenterY)
         if mode == .failed {
             failureCard?.place(in: bounds, centerY: centerY)
@@ -214,12 +231,14 @@ final class ReaderPageStatusView: UIView {
         }
         let available = max(bounds.width - 2 * Self.margin, 0)
         guard available > 0 else { return }
+        bytesLabel.preferredMaxLayoutWidth = available
         let fitted = stack.systemLayoutSizeFitting(
             CGSize(width: available, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
         )
+        let height = ceil(fitted.height)
         stack.frame = CGRect(
-            x: Self.margin, y: max(centerY - fitted.height / 2, 0), width: available, height: fitted.height
+            x: Self.margin, y: max(centerY - height / 2, 0), width: available, height: height
         )
     }
 }

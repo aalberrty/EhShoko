@@ -132,6 +132,31 @@ import Testing
         #expect(!harness.model.showsTranslationOptions)
     }
 
+    @Test func enablingLoadsStoredCustomTranslationsWithoutCallingOnAppear() async throws {
+        let harness = try await makeHarness(translations: Self.english)
+        let file = try writeDatabaseFile(["female": ["big breasts": "Custom"]])
+        defer { try? FileManager.default.removeItem(at: file) }
+        await harness.model.importCustomTranslations(from: file)
+
+        // Reopen with the same DB and defaults while `enablesTagsExtension` starts off.
+        let reopenedService = TagTranslationService(
+            database: AppDatabaseProvider(harness.database), remote: harness.service.remote,
+            defaults: harness.service.defaults.defaults, preferredLanguages: { ["de-DE"] }
+        )
+        let reopenedSettings = SettingsStore.ephemeral()
+        let reopened = withDependencies {
+            $0.tagTranslationService = reopenedService
+            $0.settings = reopenedSettings
+        } operation: { TagTranslationSettingsModel() }
+
+        #expect(!reopenedService.isLoaded)
+        await reopened.setEnablesTagsExtension(true)
+
+        #expect(reopenedService.isLoaded)
+        #expect(reopened.showsTranslationOptions)
+        #expect(reopenedService.display(forKey: "femalebig breasts")?.displayValue == "Custom")
+    }
+
     @Test func anInvalidOrMissingFileFails() async throws {
         let harness = try await makeHarness(translations: Self.english)
         let directory = try TestDatabase.makeTemporaryDirectory()

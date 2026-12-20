@@ -81,14 +81,16 @@ final class ReaderEngineViewController: UIViewController {
         if !hasTrailer { discardTrailer() }
         let dataSource = dataSource
         registry.reset(pageCount: pageCount) { dataSource?.aspectRatio(at: $0) }
-        if pageCount > 0, currentPage > pageCount {
-            contentDidChangeCurrentPage(pageCount)
-        }
         prefetcher.reset()
         failedPageCount = dataSource?.failedPageCount ?? 0
+        translation.failedPages = []
+        translation.pagesOnScreen = []
         trailer?.removeFromSuperview()
         content?.removeFromSuperview()
         content = nil
+        if pageCount > 0, currentPage > pageCount {
+            contentDidChangeCurrentPage(pageCount)
+        }
         updateContent()
     }
 
@@ -100,7 +102,7 @@ final class ReaderEngineViewController: UIViewController {
         if let pageView = content?.pageView(forPage: page) {
             let shown = pageContent(for: page)
             pageView.setContent(shown)
-            if shown.isResolutionFailure, content?.visiblePages?.contains(page) == true {
+            if shown.isResolutionFailure, page == currentPage {
                 firstPageDidSettle()
             }
         }
@@ -156,13 +158,22 @@ final class ReaderEngineViewController: UIViewController {
         content?.drainPools()
     }
 
+    private var dualPageViewportSize: CGSize {
+        // Check the unshrunken window bounds so opening Ledger's sheet on portrait phones
+        // (which shrinks `viewportSize.height`) never flips into dual-page mode or busts cache.
+        if let windowSize = view.window?.bounds.size, windowSize.width > 0, windowSize.height > 0 {
+            return windowSize
+        }
+        return viewportSize
+    }
+
     private func updateContent() {
         guard isViewLoaded, viewportSize.width > 0, viewportSize.height > 0 else { return }
         if configuration.direction.isPaged {
             let paged = (content as? ReaderPagedView) ?? install(ReaderPagedView(configuration: configuration))
             paged.apply(configuration)
             let spreads = ReaderSpreadLayout(
-                pageCount: pageCount, isDualPage: configuration.usesDualPage(in: viewportSize),
+                pageCount: pageCount, isDualPage: configuration.usesDualPage(in: dualPageViewportSize),
                 exceptCover: configuration.exceptCover, hasTrailer: hasTrailer
             )
             paged.setLayout(
@@ -276,7 +287,7 @@ extension ReaderEngineViewController: ReaderContentHost {
         pageView.delegate = self
         pageView.setFailedPageCount(failedPageCount)
         let shown = pageContent(for: page)
-        if shown.isFailure { hasSettledFirstPage = true }
+        if shown.isFailure, page == currentPage { hasSettledFirstPage = true }
         pageView.configure(
             page: page, content: shown, request: request, isLiveTextEnabled: configuration.isLiveTextEnabled
         )
@@ -309,7 +320,7 @@ extension ReaderEngineViewController: ReaderPageViewDelegate {
             delegate?.readerDidLoadImage(page: page, pixelSize: pixelSize)
             updateFailedPageCount()
         }
-        firstPageDidSettle()
+        if page == currentPage { firstPageDidSettle() }
     }
 
     func pageView(_ pageView: ReaderPageView, didFailToLoadImageFor reason: ReaderImageFailure?) {
@@ -320,7 +331,7 @@ extension ReaderEngineViewController: ReaderPageViewDelegate {
         }
         delegate?.readerDidFailToLoadImage(page: page)
         updateFailedPageCount()
-        if content?.visiblePages?.contains(page) == true { firstPageDidSettle() }
+        if page == currentPage { firstPageDidSettle() }
     }
 
     func pageViewDidRequestRetry(_ pageView: ReaderPageView) {

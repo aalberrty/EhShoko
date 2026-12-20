@@ -12,6 +12,7 @@ struct TabsShell: View {
     /// Owned strictly by `TabsShell` and passed directly (never via `EnvironmentValues`, which
     /// outlives a destroyed `TabView` when switching bars and would leak `TabsBar*` objects).
     @State private var library = TabsBarLibrarySwitch()
+    @Environment(AccountSession.self) private var accountSession
     @Environment(SettingsStore.self) private var settings
 
     var body: some View {
@@ -42,7 +43,7 @@ struct TabsShell: View {
             }
             Tab(value: AppTab.search, role: .search) {
                 StackHost(router: router.search) {
-                    SearchSurface(scope: searchScope)
+                    SearchSurface(scope: accountSession.isLoggedIn ? searchScope : .everywhere)
                 }
                 .modifier(TabsBarStack(tab: .search))
                 .environment(\.tabsBarHoldsSearchSurface, true)
@@ -54,6 +55,9 @@ struct TabsShell: View {
         .modifier(TabsBarSidePane(router: router))
         .environment(\.tabsBarKeepsLegacyAccessory, true)
         .environment(\.showLibraryHistory, TabsBarHistoryOpener(router: router, library: library))
+        .onChange(of: accountSession.isLoggedIn) { _, isLoggedIn in
+            if !isLoggedIn { searchScope = .everywhere }
+        }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: model.tabReselectionFeedback)
     }
 
@@ -71,7 +75,8 @@ struct TabsShell: View {
     }
 
     private func scope(from tab: AppTab) -> SearchScope {
-        switch tab {
+        guard accountSession.isLoggedIn else { return .everywhere }
+        return switch tab {
         case .library: library.segment == .favorites ? .favorites : .everywhere
         case .watched: .watched
         case .home, .top, .search: .everywhere

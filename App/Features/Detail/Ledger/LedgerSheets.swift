@@ -49,6 +49,7 @@ struct LedgerArchivesSheet: View {
     let gallery: Gallery
     let archiveURL: URL
     @Environment(\.look) private var look
+    @Environment(\.onTint) private var onTint
 
     var body: some View {
         // Ledger sheets always include a Close button (`AccessibilityWalks.swift:109`).
@@ -77,6 +78,7 @@ struct LedgerArchivesSheet: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .foregroundStyle(onTint)
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .disabled(model.selection == nil)

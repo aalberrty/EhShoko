@@ -169,7 +169,7 @@ struct ListFeed {
 
     let source: any ListFeedSource
     let signIn: ListSignInState.Kind?
-    private var surroundingRefresh: RefreshAction?
+    private(set) var surroundingRefresh: RefreshAction?
 
     init(_ source: any ListFeedSource, signIn: ListSignInState.Kind? = nil) {
         self.source = source
@@ -194,8 +194,13 @@ struct ListFeed {
     }
 
     func refresh() async {
-        guard let surroundingRefresh else { return await source.feedRefresh() }
-        async let surroundings: Void = surroundingRefresh()
+        await Self.refresh(source: source, surrounding: surroundingRefresh)
+    }
+
+    static func refresh(source: (any ListFeedSource)?, surrounding: RefreshAction?) async {
+        guard let source else { return }
+        guard let surrounding else { return await source.feedRefresh() }
+        async let surroundings: Void = surrounding()
         await source.feedRefresh()
         await surroundings
     }
@@ -368,5 +373,9 @@ final class ListEndWatch {
 
     func isReached(_ geometry: ScrollGeometry) -> Bool {
         isReached(Self.sample(geometry))
+    }
+
+    func reset() {
+        asked = 0
     }
 }

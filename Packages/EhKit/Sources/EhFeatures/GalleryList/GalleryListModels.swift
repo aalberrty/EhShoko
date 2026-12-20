@@ -237,7 +237,6 @@ public final class ToplistsModel {
     public var isJumpPagePresented = false
     public var jumpPageText = ""
 
-    @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored private var lists: [ToplistsType: GalleryListModel]
 
     public init() {
@@ -249,7 +248,8 @@ public final class ToplistsModel {
     public func select(_ type: ToplistsType) {
         guard type != self.type else { return }
         self.type = type
-        let list = lists[type] ?? withDependencies(from: self) { GalleryListModel(source: .toplists(type)) }
+        // Propagate dependencies from the initial list (which holds `@Dependency` properties).
+        let list = lists[type] ?? withDependencies(from: _list) { GalleryListModel(source: .toplists(type)) }
         lists[type] = list
         list.titleFilter = titleFilter
         self.list = list

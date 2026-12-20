@@ -26,11 +26,9 @@ struct WallPreviewsWall: View {
         _model = State(initialValue: PreviewsModel(detail))
         let lastRead = detail.readingProgress ?? 0
         opensAt = lastRead > 1 ? lastRead : nil
-        _position = State(
-            initialValue: lastRead > 1
-                ? ScrollPosition(id: lastRead, anchor: .center)
-                : ScrollPosition(idType: Int.self)
-        )
+        // Always start with an unpositioned `ScrollPosition` and jump in O(1) math once layout
+        // settles, avoiding SwiftUI's O(N) ID scan across lazy grid items.
+        _position = State(initialValue: ScrollPosition(idType: Int.self))
     }
 
     var body: some View {
@@ -57,7 +55,6 @@ struct WallPreviewsWall: View {
                     .onDisappear { model.thumbnailDisappeared(index) }
                 }
             }
-            .scrollTargetLayout()
             .padding(.horizontal, WallPreviewsLayout.margin)
             .padding(.vertical, WallPreviewsLayout.rowSpacing)
             .background { ScrollViewPinch { step(dense: $0 < 0) } }
@@ -84,13 +81,16 @@ struct WallPreviewsWall: View {
         else { return }
         scroll.hasOpened = true
         guard mark.offset + mark.topInset < 1 else { return }
+        let page = min(max(opensAt, 1), max(model.pageCount, 1))
         let layout = WallPreviewsLayout(isDense: isDense, width: mark.container.width, numberHeight: numberHeight)
         let rowHeight = layout.pitch - WallPreviewsLayout.rowSpacing
-        let rowTop = WallPreviewsLayout.rowSpacing + CGFloat((opensAt - 1) / layout.columns) * layout.pitch
+        let rowTop = WallPreviewsLayout.rowSpacing + CGFloat((page - 1) / layout.columns) * layout.pitch
         let visible = mark.container.height - mark.topInset - mark.bottomInset
         let centered = rowTop + rowHeight / 2 - mark.topInset - visible / 2
-        let offset = min(centered, mark.contentHeight - mark.container.height + mark.bottomInset)
-        guard offset > -mark.topInset + 1 else { return }
+        let minOffset = -mark.topInset
+        let maxOffset = max(mark.contentHeight - mark.container.height + mark.bottomInset, minOffset)
+        let offset = min(max(centered, minOffset), maxOffset)
+        guard offset > minOffset + 1 else { return }
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) { position.scrollTo(y: offset) }
@@ -121,7 +121,12 @@ struct WallPreviewsWall: View {
         let new = WallPreviewsLayout(isDense: dense, width: width, numberHeight: numberHeight)
         let row = Int((max(scroll.mark.offset + scroll.mark.topInset, 0) / old.pitch).rounded())
         let anchor = min(row * old.columns, max(model.pageCount - 1, 0))
-        let offset = CGFloat(anchor / new.columns) * new.pitch - scroll.mark.topInset
+        let newRows = max((model.pageCount + new.columns - 1) / new.columns, 1)
+        let newContentHeight = CGFloat(newRows) * new.pitch + WallPreviewsLayout.rowSpacing
+        let minOffset = -scroll.mark.topInset
+        let maxOffset = max(newContentHeight - scroll.mark.container.height + scroll.mark.bottomInset, minOffset)
+        let rawOffset = CGFloat(anchor / new.columns) * new.pitch - scroll.mark.topInset
+        let offset = min(max(rawOffset, minOffset), maxOffset)
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) {

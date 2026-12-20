@@ -167,12 +167,23 @@ private final class FavoriteTipSourceView: UIView {
         nil
     }
 
+    deinit {
+        observation?.cancel()
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
             stop()
         } else if observation == nil {
-            observation = Task { [weak self] in await self?.follow() }
+            let tip = tip
+            // Run `follow` statically so suspending on `statusUpdates` never strongly retains `self`.
+            observation = Task { [weak self] in
+                await Self.follow(tip: tip) { status in
+                    self?.handle(status)
+                }
+                self?.observation = nil
+            }
         }
     }
 
@@ -186,8 +197,11 @@ private final class FavoriteTipSourceView: UIView {
         // The screen's own hit test may come back here; it must not find this view then.
         isForwardingTouch = true
         defer { isForwardingTouch = false }
-        // After this touch has been delivered, not while UIKit is still looking for its view.
-        Task { [weak self] in self?.closePopover(animated: true) }
+        // Guard against iPad pointer hover and synthetic probes dismissing the tip before a real touch.
+        if event?.type == .touches {
+            // After this touch has been delivered, not while UIKit is still looking for its view.
+            Task { [weak self] in self?.closePopover(animated: true) }
+        }
         return screen.hitTest(convert(point, to: screen), with: event)
     }
 
@@ -197,21 +211,25 @@ private final class FavoriteTipSourceView: UIView {
         closePopover(animated: false)
     }
 
-    private func follow() async {
+    private static func follow(tip: FavoriteTip, onStatus: (Tips.Status) -> Void) async {
         if await FavoriteTip.isSettled() { return }
         for await status in tip.statusUpdates {
             if Task.isCancelled { return }
-            switch status {
-            case .available:
-                present()
-            case .invalidated:
-                // Settled for good, perhaps only now that TipKit has read its store: nothing
-                // more to wait for on this screen.
-                closePopover(animated: true)
-                return
-            default:
-                closePopover(animated: true)
-            }
+            onStatus(status)
+            if case .invalidated = status { return }
+        }
+    }
+
+    private func handle(_ status: Tips.Status) {
+        switch status {
+        case .available:
+            present()
+        case .invalidated:
+            // Settled for good, perhaps only now that TipKit has read its store: nothing
+            // more to wait for on this screen.
+            closePopover(animated: true)
+        default:
+            closePopover(animated: true)
         }
     }
 

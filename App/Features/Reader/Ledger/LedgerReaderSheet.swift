@@ -35,6 +35,7 @@ struct LedgerReaderSheet: View {
                 }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDisabled(stage == .rest)
         .modifier(LedgerSheetTopObserver(sheet: sheet, isEnabled: horizontalSizeClass == .regular))
         .task {
             try? await Task.sleep(for: LedgerReaderMetrics.openRowsDelay)

@@ -247,22 +247,25 @@ private struct ScreenSubtitle: ViewModifier {
     let subtitle: String?
 
     func body(content: Content) -> some View {
+        let nonEmpty = subtitle.flatMap { $0.isEmpty ? nil : $0 }
         if #available(iOS 26, *) {
-            content.navigationTitle(title).navigationSubtitle(subtitle ?? "")
-        } else if let subtitle {
+            content.navigationTitle(title).navigationSubtitle(nonEmpty ?? "")
+        } else {
+            // Keep a single structural branch around `content` so toggling `subtitle`
+            // never destroys view identity or scroll state on iOS 18.
             content.navigationTitle(title).toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        Text(title).font(.headline)
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                if let nonEmpty {
+                    ToolbarItem(placement: .principal) {
+                        VStack(spacing: 0) {
+                            Text(title).font(.headline)
+                            Text(nonEmpty).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isHeader)
                     }
-                    .lineLimit(1)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
                 }
             }
-        } else {
-            content.navigationTitle(title)
         }
     }
 }

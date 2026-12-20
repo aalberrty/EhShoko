@@ -263,14 +263,21 @@ private struct FiltersPagesRow: View {
     var body: some View {
         LabeledContent {
             HStack(spacing: 6) {
-                FiltersBoundField(text: $model.filter.pageLowerBound)
-                    .focused(focusedBound, equals: .lower)
-                    .submitLabel(.next)
+                FiltersBoundField(
+                    text: $model.filter.pageLowerBound,
+                    accessibilityLabel: L10n.Localizable.Gallery.Figure.pages
+                )
+                .focused(focusedBound, equals: .lower)
+                .submitLabel(.next)
                 Text(L10n.Localizable.FiltersView.Title.pagesSeparator)
                     .foregroundStyle(look.secondaryLabel)
-                FiltersBoundField(text: $model.filter.pageUpperBound)
-                    .focused(focusedBound, equals: .upper)
-                    .submitLabel(.done)
+                    .accessibilityHidden(true)
+                FiltersBoundField(
+                    text: $model.filter.pageUpperBound,
+                    accessibilityLabel: "\(L10n.Localizable.Gallery.Figure.pages), \(L10n.Localizable.Reader.end)"
+                )
+                .focused(focusedBound, equals: .upper)
+                .submitLabel(.done)
             }
         } label: {
             Text(L10n.Localizable.Gallery.Figure.pages)
@@ -281,6 +288,7 @@ private struct FiltersPagesRow: View {
 
 private struct FiltersBoundField: View {
     @Binding var text: String
+    let accessibilityLabel: String
 
     @Environment(\.look) private var look
     @Environment(\.isEnabled) private var isEnabled
@@ -291,6 +299,7 @@ private struct FiltersBoundField: View {
         TextField(text: $text) {
             Text(L10n.Localizable.FiltersView.Title.any)
         }
+        .accessibilityLabel(accessibilityLabel)
         .font(.callout.weight(.semibold).monospacedDigit())
         .foregroundStyle(isEnabled ? look.label : look.tertiaryLabel)
         .keyboardType(.numbersAndPunctuation)

@@ -83,7 +83,7 @@ nonisolated struct AdaptivePreviewGridMath: Equatable, Sendable {
     let verticalPadding: CGFloat
     let labelExtraHeight: CGFloat
 
-    func centeredOffset(forPage page: Int, mark: PreviewScrollMark) -> CGFloat? {
+    func centeredOffset(forPage page: Int, mark: PreviewLayoutMark) -> CGFloat? {
         guard mark.container.width > 0, mark.container.height > 0,
               mark.contentHeight > mark.container.height
         else { return nil }
@@ -95,9 +95,27 @@ nonisolated struct AdaptivePreviewGridMath: Equatable, Sendable {
         let rowTop = verticalPadding + CGFloat(max(page - 1, 0) / columns) * pitch
         let visible = mark.container.height - mark.topInset - mark.bottomInset
         let centered = rowTop + rowHeight / 2 - mark.topInset - visible / 2
-        let maximum = mark.contentHeight - mark.container.height + mark.bottomInset
-        let offset = min(centered, maximum)
-        return offset > -mark.topInset + 1 ? offset : nil
+        let minOffset = -mark.topInset
+        let maxOffset = max(mark.contentHeight - mark.container.height + mark.bottomInset, minOffset)
+        let offset = min(max(centered, minOffset), maxOffset)
+        return offset > minOffset + 1 ? offset : nil
+    }
+}
+
+/// Geometry mark without raw scroll `offset` so Shelf/Ledger preview grids never fire 120 Hz scroll callbacks.
+nonisolated struct PreviewLayoutMark: Equatable, Sendable {
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
+    var container: CGSize = .zero
+    var contentHeight: CGFloat = 0
+
+    init() {}
+
+    init(_ geometry: ScrollGeometry) {
+        topInset = geometry.contentInsets.top
+        bottomInset = geometry.contentInsets.bottom
+        container = geometry.containerSize
+        contentHeight = geometry.contentSize.height
     }
 }
 
@@ -173,15 +191,15 @@ struct ShelfPreviewsScreen: View {
                     .onDisappear { model.thumbnailDisappeared(index) }
                 }
             }
-            .padding(.horizontal)
+            .padding(.horizontal, Tokens.Spacing.large)
             .padding(.vertical, Tokens.Spacing.small)
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: PreviewScrollMark.self, of: PreviewScrollMark.init) { _, mark in
-            guard let opensAt, !hasOpened, let offset = math.centeredOffset(forPage: opensAt, mark: mark) else {
-                return
-            }
+        .onScrollGeometryChange(for: PreviewLayoutMark.self, of: PreviewLayoutMark.init) { _, mark in
+            guard let opensAt, !hasOpened, mark.container.height > 0, mark.contentHeight > mark.container.height
+            else { return }
             hasOpened = true
+            guard let offset = math.centeredOffset(forPage: opensAt, mark: mark) else { return }
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
             withTransaction(transaction) { position.scrollTo(y: offset) }
@@ -274,11 +292,11 @@ struct LedgerPreviewsGrid: View {
             .padding(.vertical, 12)
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: PreviewScrollMark.self, of: PreviewScrollMark.init) { _, mark in
-            guard let opensAt, !hasOpened, let offset = math.centeredOffset(forPage: opensAt, mark: mark) else {
-                return
-            }
+        .onScrollGeometryChange(for: PreviewLayoutMark.self, of: PreviewLayoutMark.init) { _, mark in
+            guard let opensAt, !hasOpened, mark.container.height > 0, mark.contentHeight > mark.container.height
+            else { return }
             hasOpened = true
+            guard let offset = math.centeredOffset(forPage: opensAt, mark: mark) else { return }
             var transaction = Transaction(animation: nil)
             transaction.disablesAnimations = true
             withTransaction(transaction) { position.scrollTo(y: offset) }
@@ -409,9 +427,10 @@ private struct LedgerPreviewStrip: View, Equatable {
         .scrollPosition(id: $position, anchor: .leading)
         .contentMargins(.horizontal, 20, for: .scrollContent)
         .padding(.horizontal, -20)
-        .onChange(of: lastRead, initial: true) {
-            guard position == nil, lastRead > 1, let last = previews.last?.index else { return }
-            position = min(lastRead, last)
+        .onChange(of: lastRead, initial: true) { old, page in
+            guard page > 0, let target = previews.last(where: { $0.index <= page })?.index else { return }
+            if old == page, page <= 1 { return }
+            if position != target { position = target }
         }
     }
 }

@@ -93,14 +93,16 @@ struct LoginScreen: View {
     private func run(_ work: @escaping () async -> Void) { loginTask?.cancel(); loginTask = Task { await work() } }
 }
 
-/// Draws both animated login waves in one 30fps `Canvas` without `.drawingGroup()`.
+/// Draws both animated login waves as two continuous fills in one 30fps `Canvas` without `.drawingGroup()`.
 private struct LoginWaves: View {
     @Environment(\.look) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
         let fill = look.fill, fill2 = look.fill2
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+        let isPaused = reduceMotion || isLowPowerMode
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: isPaused)) { timeline in
             Canvas { context, size in
                 let offset = timeline.date.timeIntervalSinceReferenceDate.remainder(dividingBy: 4) * size.width / 4
                 Self.drawWave(in: context, size: size, amplitude: 100, offset: -offset, color: fill2)
@@ -108,26 +110,38 @@ private struct LoginWaves: View {
             }
         }
         .ignoresSafeArea().accessibilityHidden(true)
+        .task {
+            let changes = NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange)
+            for await enabled in changes.map({ _ in ProcessInfo.processInfo.isLowPowerModeEnabled }) {
+                isLowPowerMode = enabled
+            }
+        }
     }
 
     nonisolated private static func drawWave(
         in context: GraphicsContext, size: CGSize, amplitude: CGFloat, offset: CGFloat, color: Color
     ) {
-        let midY = size.height / 2
+        let width = size.width
+        guard width > 0, size.height > 0 else { return }
+        // Start in (-width, 0] so two joined periods cover [0, width] continuously with no tile seam.
+        var startX = offset.truncatingRemainder(dividingBy: width)
+        if startX > 0 { startX -= width }
+        let midY = size.height * 0.8
+        let bottomY = max(size.height, midY + abs(amplitude))
         let path = Path { path in
-            path.move(to: CGPoint(x: 0, y: midY))
-            path.addCurve(
-                to: CGPoint(x: size.width, y: midY),
-                control1: CGPoint(x: size.width * 0.4, y: midY + amplitude),
-                control2: CGPoint(x: size.width * 0.65, y: midY - amplitude)
-            )
-            path.addLine(to: CGPoint(x: size.width, y: size.height))
-            path.addLine(to: CGPoint(x: 0, y: size.height))
+            path.move(to: CGPoint(x: startX, y: midY))
+            for period in 0..<2 {
+                let x = startX + CGFloat(period) * width
+                path.addCurve(
+                    to: CGPoint(x: x + width, y: midY),
+                    control1: CGPoint(x: x + width * 0.4, y: midY + amplitude),
+                    control2: CGPoint(x: x + width * 0.65, y: midY - amplitude)
+                )
+            }
+            path.addLine(to: CGPoint(x: startX + width * 2, y: bottomY))
+            path.addLine(to: CGPoint(x: startX, y: bottomY))
+            path.closeSubpath()
         }
-        for shift in [-size.width, 0, size.width] {
-            var shifted = context
-            shifted.translateBy(x: offset + shift, y: size.height * 0.3)
-            shifted.fill(path, with: .color(color))
-        }
+        context.fill(path, with: .color(color))
     }
 }

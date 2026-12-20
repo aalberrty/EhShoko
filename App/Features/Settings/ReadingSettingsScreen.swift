@@ -33,28 +33,17 @@ struct ReadingSettingsScreen: View {
                     ForEach([0, 5, 10, 15, 20], id: \.self) { Text(verbatim: "\($0)pt").tag(Double($0)) }
                 }
                 .disabled(settings.readingDirection != .vertical)
-                scaleSlider(Strings.Title.maximumScaleFactor, $settings.maximumScaleFactor, 1.5...10)
-                scaleSlider(Strings.Title.doubleTapScaleFactor, $settings.doubleTapScaleFactor, 1.5...5)
+                LabeledSlider(
+                    title: Strings.Title.maximumScaleFactor, value: $settings.maximumScaleFactor, range: 1.5...10
+                )
+                LabeledSlider(
+                    title: Strings.Title.doubleTapScaleFactor, value: $settings.doubleTapScaleFactor, range: 1.5...5
+                )
             } header: { Text(Strings.Section.Title.appearance).settingsSectionHeader() }
             .settingsRow()
         }
         .pickerStyle(.menu)
         .settingsFormStyle()
         .navigationTitle(Strings.Title.reading)
-    }
-
-    private func scaleSlider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>) -> some View {
-        let format = { (val: Double) in val.formatted(.number.precision(.fractionLength(1))) + "x" }
-        let label = format(value.wrappedValue)
-        return VStack(alignment: .leading) {
-            LabeledContent(title) { Text(label).foregroundStyle(.tint).monospacedDigit() }
-            Slider(value: value, in: range, step: 0.5) { Text(title) } minimumValueLabel: {
-                Text(format(range.lowerBound)).font(.callout.weight(.medium))
-            } maximumValueLabel: {
-                Text(format(range.upperBound)).font(.callout.weight(.medium))
-            }
-            .accessibilityValue(label)
-        }
-        .padding(.vertical, Tokens.Spacing.xSmall)
     }
 }

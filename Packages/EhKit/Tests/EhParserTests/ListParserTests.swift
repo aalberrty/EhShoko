@@ -202,4 +202,13 @@ struct ListPagingParserTests {
     @Test func favoritesFixtureHasNoSortOrderToggle() throws {
         #expect(Parser.parseFavoritesSortOrder(doc: try parserFixture(ListFixture.favoritesCompactList.path)) == nil)
     }
+
+    @Test func commentDateRejectsOverflowAndSignedYearsWithoutTrapping() {
+        #expect(DateParse.commentDate("28 August 999999999999999999, 07:32") == nil)
+        #expect(DateParse.commentDate("28 August 10000, 07:32") == nil)
+        #expect(DateParse.commentDate("28 August -2022, 07:32") == nil)
+        #expect(DateParse.commentDate("28 August +2022, 07:32") == nil)
+        #expect(DateParse.utcEpoch(year: 999_999_999_999, month: 1, day: 1, hour: 0, minute: 0) == nil)
+        #expect(DateParse.commentDate("28 August 2022, 07:32") == utcDate(2022, 8, 28, 7, 32))
+    }
 }

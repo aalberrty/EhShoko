@@ -1,3 +1,8 @@
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 import Foundation
 
 extension Identifiable where Self: RawRepresentable {
@@ -46,6 +51,8 @@ public struct TagTranslation: Codable, Sendable, Hashable {
         let term = key.contains(" ") ? "\"\(key)$\"" : "\(key)$"
         return "\(prefix):\(term)"
     }
+    private static let zeroWeightID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+
     /// Scores against `keyword`, favouring short values and prefix matches via an ASCII/CJK UTF-8 fast path.
     public func getSuggestion(keyword: String, originalKeyword: String, matchesNamespace: Bool) -> TagSuggestion {
         let keyRange = Self.fastCaseInsensitiveRange(of: keyword, in: key)
@@ -61,6 +68,7 @@ public struct TagTranslation: Codable, Sendable, Hashable {
             }
         }
         return TagSuggestion(
+            id: weight > 0 ? UUID() : Self.zeroWeightID,
             tag: self, weight: weight, keyRange: keyRange, valueRange: valueRange,
             originalKeyword: originalKeyword, matchesNamespace: matchesNamespace
         )
@@ -68,16 +76,16 @@ public struct TagTranslation: Codable, Sendable, Hashable {
 
     private enum FastMatch { case found(Int), notFound, fallback }
     private static func fastCharCount(_ text: String) -> Int {
-        text.utf8.contains { $0 >= 0x80 || $0 == 0x0D } ? text.count : text.utf8.count
+        text.utf8.contains { $0 < 0x20 || $0 > 0x7E } ? text.count : text.utf8.count
     }
-    /// Pure-Swift UTF-8 search when both strings contain only ASCII (no CR) and CJK Unified Ideographs
-    /// (`U+4000...U+9FFF`, zero case mappings or combining marks); falls back to Foundation otherwise.
+    /// Single-pass UTF-8 validation and search when both strings contain only printable ASCII
+    /// (`0x20...0x7E`) and CJK Unified Ideographs (`U+4000...U+9FFF`); falls back to Foundation otherwise.
     private static func fastCaseInsensitiveRange(of needle: String, in haystack: String) -> Range<String.Index>? {
         guard !needle.isEmpty else { return nil }
         let outcome: FastMatch = haystack.utf8.withContiguousStorageIfAvailable { hBuf in
             needle.utf8.withContiguousStorageIfAvailable { nBuf -> FastMatch in
-                guard isFastFoldSafe(nBuf), isFastFoldSafe(hBuf) else { return .fallback }
-                return findASCIIFolded(needle: nBuf, in: hBuf).map(FastMatch.found) ?? .notFound
+                guard isFastFoldSafe(nBuf) else { return .fallback }
+                return scanASCIIFolded(needle: nBuf, in: hBuf)
             } ?? .fallback
         } ?? .fallback
         switch outcome {
@@ -92,22 +100,35 @@ public struct TagTranslation: Codable, Sendable, Hashable {
         var idx = 0
         while idx < buffer.count {
             let byte = buffer[idx]
-            if byte < 0x80 && byte != 0x0D { idx += 1 } else if byte >= 0xE4 && byte <= 0xE9 { idx += 3 } else {
+            if byte >= 0x20 && byte <= 0x7E { idx += 1 } else if byte >= 0xE4 && byte <= 0xE9 { idx += 3 } else {
                 return false
             }
         }
         return true
     }
-    private static func findASCIIFolded(
+    /// Fuses fast-fold safety validation and ASCII-folded search over `haystack` into one pass.
+    private static func scanASCIIFolded(
         needle: UnsafeBufferPointer<UInt8>, in haystack: UnsafeBufferPointer<UInt8>
-    ) -> Int? {
+    ) -> FastMatch {
         let nCount = needle.count
-        guard nCount > 0, nCount <= haystack.count else { return nil }
+        let lastStart = haystack.count - nCount
         let first = foldASCII(needle[0])
-        for idx in 0...(haystack.count - nCount) where foldASCII(haystack[idx]) == first {
-            if matchesAt(idx, needle: needle, haystack: haystack) { return idx }
+        var found: Int?
+        var idx = 0
+        while idx < haystack.count {
+            let byte = haystack[idx]
+            let step: Int
+            if byte >= 0x20 && byte <= 0x7E { step = 1 } else if byte >= 0xE4 && byte <= 0xE9 { step = 3 } else {
+                return .fallback
+            }
+            if found == nil, idx <= lastStart, foldASCII(byte) == first,
+               matchesAt(idx, needle: needle, haystack: haystack)
+            {
+                found = idx
+            }
+            idx += step
         }
-        return nil
+        return found.map(FastMatch.found) ?? .notFound
     }
     private static func matchesAt(
         _ base: Int, needle: UnsafeBufferPointer<UInt8>, haystack: UnsafeBufferPointer<UInt8>
@@ -328,7 +349,8 @@ extension String {
             if byte >= 0x80 { hasNonASCII = true }
         }
         if hasNonASCII, unicodeScalars.contains(where: { $0.properties.isWhitespace }) { return false }
-        return Self.hasValidHost(in: bytes, from: hostStart) && URL(string: self) != nil
+        return Self.hasValidHost(in: bytes, from: hostStart)
+            && URL(string: self, encodingInvalidCharacters: false) != nil
     }
     private static func httpAuthorityStart(in bytes: UTF8View) -> UTF8View.Index? {
         guard bytes.count >= 10 else { return nil }
@@ -351,6 +373,8 @@ extension String {
         guard hostStart < authorityEnd else { return false }
         if bytes[hostStart] == 0x5B {
             guard let close = bytes[hostStart..<authorityEnd].firstIndex(of: 0x5D) else { return false }
+            let ipStart = bytes.index(after: hostStart)
+            guard isValidIPv6(bytes[ipStart..<close]) else { return false }
             let afterClose = bytes.index(after: close)
             return afterClose == authorityEnd || isValidPort(bytes, from: afterClose, to: authorityEnd)
         }
@@ -359,23 +383,50 @@ extension String {
         }
         return isValidDomain(bytes[hostStart..<authorityEnd])
     }
+    private static func isValidIPv6(_ host: UTF8View.SubSequence) -> Bool {
+        guard !host.isEmpty, host.count <= 45, !host.contains(0) else { return false }
+        var addr = in6_addr()
+        var buffer = [CChar]()
+        buffer.reserveCapacity(host.count + 1)
+        for byte in host { buffer.append(CChar(bitPattern: byte)) }
+        buffer.append(0)
+        return buffer.withUnsafeBufferPointer { ptr in
+            guard let base = ptr.baseAddress else { return false }
+            return inet_pton(AF_INET6, base, &addr) == 1
+        }
+    }
     private static func isValidPort(_ bytes: UTF8View, from colon: UTF8View.Index, to end: UTF8View.Index) -> Bool {
         let portStart = bytes.index(after: colon)
-        return bytes[colon] == 0x3A && portStart < end && bytes[portStart..<end].allSatisfy { $0 >= 0x30 && $0 <= 0x39 }
+        guard bytes[colon] == 0x3A, portStart < end, bytes.distance(from: portStart, to: end) <= 5 else { return false }
+        var port = 0
+        for byte in bytes[portStart..<end] {
+            guard byte >= 0x30 && byte <= 0x39 else { return false }
+            port = port * 10 + Int(byte - 0x30)
+        }
+        return (1...65535).contains(port)
     }
     private static func isValidDomain(_ host: UTF8View.SubSequence) -> Bool {
-        guard !host.isEmpty, host.first != 0x2E, host.last != 0x2E else { return false }
-        var hasDot = false, prevDot = false
-        for byte in host {
-            if byte == 0x2E {
-                if prevDot { return false }
-                (hasDot, prevDot) = (true, true)
+        var hasDot = false, labelStart = host.startIndex, idx = host.startIndex
+        while idx < host.endIndex {
+            if host[idx] == 0x2E {
+                guard isValidDomainLabel(host[labelStart..<idx]) else { return false }
+                hasDot = true
+                idx = host.index(after: idx)
+                labelStart = idx
             } else {
-                prevDot = false
-                guard isDomainByte(byte) else { return false }
+                idx = host.index(after: idx)
             }
         }
-        return hasDot
+        return hasDot && isValidDomainLabel(host[labelStart..<host.endIndex])
+    }
+    private static func isValidDomainLabel(_ label: UTF8View.SubSequence) -> Bool {
+        guard let first = label.first, let last = label.last, first != 0x2D, last != 0x2D else { return false }
+        var hasAlnum = false
+        for byte in label {
+            guard isDomainByte(byte) else { return false }
+            if byte != 0x2D && byte != 0x5F { hasAlnum = true }
+        }
+        return hasAlnum
     }
     private static func isDomainByte(_ byte: UInt8) -> Bool {
         byte >= 0x80 || (byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x5A)

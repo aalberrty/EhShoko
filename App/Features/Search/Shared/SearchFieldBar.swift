@@ -1,3 +1,4 @@
+import EhCore
 import EhFeatures
 import EhModels
 import SwiftUI
@@ -87,12 +88,19 @@ struct SearchFieldCircleButton: View {
 struct SearchFiltersButton: View {
     let model: SearchSurfaceModel
 
+    @Environment(FilterStore.self) private var filterStore
+
     var body: some View {
+        let summary = model.scope.filterRange.map { FilterSummary(filterStore[$0]) }
+        let narrowing = summary.flatMap { $0.isDefault ? nil : $0.longText }
         SearchFieldCircleButton(
-            systemImage: "line.3.horizontal.decrease", title: L10n.Localizable.ToolbarItem.Button.filters
+            systemImage: "line.3.horizontal.decrease",
+            title: L10n.Localizable.ToolbarItem.Button.filters,
+            showsDot: narrowing != nil
         ) {
             model.root.showFilters()
         }
+        .accessibilityValue(narrowing ?? "")
         .disabled(model.scope.filterRange == nil)
     }
 }

@@ -7,14 +7,12 @@ extension Parser {
     /// Parses the site settings page (`uconfig.php`).
     public static func parseEhSetting(doc: HTMLDocument) throws -> EhSetting {
         try doc.withHTML { root in
-            guard let profileOuter = root.elem("div", id: "profile_outer") else { throw AppError.parseFailed }
-            var settingsFormElem: HTMLElement?
-            root.forEachElement(named: "form") { formElem in
-                if formElem.attr("method")?.equalsLowerASCII("post") == true, formElem.attr("id") == nil {
-                    settingsFormElem = formElem
-                }
-            }
-            guard let settingsFormElem else { throw AppError.parseFailed }
+            guard let profileOuter = root.elem("div", id: "profile_outer"),
+                  let settingsFormElem = root.firstElement(
+                      named: "form",
+                      where: { $0.attr("method")?.equalsLowerASCII("post") == true && $0.attr("id") == nil }
+                  )
+            else { throw AppError.parseFailed }
             let form = SettingsForm(slice: settingsFormElem.inner)
             var setting = EhSetting()
             try setting.readProfiles(from: SettingsForm(slice: profileOuter.inner))
@@ -112,10 +110,10 @@ private extension EhSetting {
         let sizes: [String: ThumbnailSize] = ["0": .auto, "1": .normal, "2": .small]
         let buttons = form.inputs("ts")
         capableThumbnailConfigSizes = buttons
-            .filter { $0.attr("disabled")?.equalsLowerASCII("disabled") != true }
+            .filter { !$0.hasAttr("disabled") }
             .compactMap { $0.attrDecoded("value").flatMap { sizes[$0] } }
         guard !capableThumbnailConfigSizes.isEmpty,
-              let size = buttons.first(where: { $0.attr("checked")?.equalsLowerASCII("checked") == true })?
+              let size = buttons.first(where: { $0.hasAttr("checked") })?
                   .attrDecoded("value").flatMap({ sizes[$0] })
         else { throw AppError.parseFailed }
         thumbnailConfigSize = size
@@ -154,7 +152,7 @@ private struct SettingsForm {
         try required(inputs(name).first).attrDecoded("value").flatMap(Float.init) ?? defaultValue
     }
     func isChecked(_ name: String) -> Bool? {
-        inputs(name).first.map { $0.attr("checked")?.equalsLowerASCII("checked") == true }
+        inputs(name).first.map { $0.hasAttr("checked") }
     }
     func isChosen(_ value: Int, for name: String) -> Bool? {
         let buttons = inputs(name)
@@ -165,7 +163,7 @@ private struct SettingsForm {
     }
     func highestChoice<Choice: RawRepresentable<Int>>(_ name: String) throws -> Choice {
         let values = inputs(name)
-            .filter { $0.attr("disabled")?.equalsLowerASCII("disabled") != true }
+            .filter { !$0.hasAttr("disabled") }
             .map { $0.attrDecoded("value").flatMap(Int.init) ?? 0 }
         return try required(Choice(rawValue: values.max() ?? 0))
     }
@@ -175,12 +173,12 @@ private struct SettingsForm {
         var result = [(text: String, value: String, isSelected: Bool)]()
         select.inner.forEachElement(named: "option") { opt in
             guard let value = opt.attrDecoded("value") else { return }
-            result.append((opt.inner.textContent(), value, opt.attr("selected")?.equalsLowerASCII("selected") == true))
+            result.append((opt.inner.textContent(), value, opt.hasAttr("selected")))
         }
         return result
     }
     private func checkedValue(of buttons: [HTMLTag]) -> Int? {
-        buttons.last { $0.attr("checked")?.equalsLowerASCII("checked") == true }?.attrDecoded("value").flatMap(Int.init)
+        buttons.last { $0.hasAttr("checked") }?.attrDecoded("value").flatMap(Int.init)
     }
 }
 
@@ -225,22 +223,25 @@ extension Parser {
         }
     }
 
-    /// The ten folders listed above a favourites page (`div.fp`), with names and counts.
+    /// The ten folders listed above a favourites page (`div.fp` / `div.fp.fps`), with names and counts.
     public static func parseFavoriteFolders(doc: HTMLDocument) -> [FavoriteFolder] {
         doc.withHTML { root in
             var folders = [FavoriteFolder]()
             var position = 0
-            root.eachElem("div", cls: "fp") { block in
-                defer { position += 1 }
+            // Match word "fp" so the active selected folder (`class="fp fps"` on `favorites.php?favcat=N`)
+            // is included, while "Show All Favorites" (no child divs) is skipped before advancing `position`.
+            root.forEachElement(named: "div", where: { $0.attr("class")?.containsWordASCII("fp") == true }) { block in
                 var cells = [HTMLElement]()
                 block.inner.forEachDirectChild(named: "div") { cells.append($0) }
                 guard let first = cells.first, let last = cells.last,
                       let count = Int(first.inner.textContent().filter(\.isWholeNumber))
                 else { return }
+                let fallbackIndex = position
+                position += 1
                 let idx = block.attrDecoded("onclick").flatMap { onclick -> Int? in
                     guard let range = onclick.range(of: "favcat=") else { return nil }
                     return Int(onclick[range.upperBound...].prefix(while: \.isWholeNumber))
-                } ?? position
+                } ?? fallbackIndex
                 let name = last.inner.textContent().trimmingCharacters(in: .whitespacesAndNewlines)
                 guard (0...9).contains(idx), !folders.contains(where: { $0.index == idx }) else { return }
                 folders.append(FavoriteFolder(index: idx, name: name.isEmpty ? "Favorites \(idx)" : name, count: count))
@@ -274,32 +275,35 @@ extension Parser {
     public static func parseGreeting(doc: HTMLDocument, now: Date = Date()) throws -> Greeting {
         try doc.withHTML { root in
             guard let pane = root.elem("div", id: "eventpane") else { throw AppError.parseFailed }
-            var greeting = Greeting()
-            var handled = false
-            try pane.inner.forEachElement(named: "p") { para in
-                let text = para.inner.textContent()
-                guard !handled, text.contains("You gain") else { return }
-                handled = true
-                var values = [String]()
-                para.inner.forEachElement(named: "strong") { values.append($0.inner.textContent()) }
-                let types = gainedTypes(text: text, gainedValues: values)
-                let ints = values.compactMap {
-                    Int($0.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " ", with: ""))
-                }
-                guard ints.count == types.count else { throw AppError.parseFailed }
-                for (idx, kind) in types.enumerated() {
-                    switch kind {
-                    case "EXP": greeting.gainedEXP = ints[idx]
-                    case "Credits": greeting.gainedCredits = ints[idx]
-                    case "GP": greeting.gainedGP = ints[idx]
-                    case "Hath": greeting.gainedHath = ints[idx]
-                    default: break
-                    }
+            return try parseGreeting(in: pane.inner, now: now)
+        }
+    }
+
+    static func parseGreeting(in pane: HTMLSlice, now: Date = Date()) throws -> Greeting {
+        var greeting = Greeting()
+        try pane.scanElements(named: "p") { para in
+            let text = para.inner.textContent()
+            guard text.contains("You gain") else { return true }
+            var values = [String]()
+            para.inner.forEachElement(named: "strong") { values.append($0.inner.textContent()) }
+            let types = gainedTypes(text: text, gainedValues: values)
+            let ints = values.compactMap {
+                Int($0.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: " ", with: ""))
+            }
+            guard ints.count == types.count else { throw AppError.parseFailed }
+            for (idx, kind) in types.enumerated() {
+                switch kind {
+                case "EXP": greeting.gainedEXP = ints[idx]
+                case "Credits": greeting.gainedCredits = ints[idx]
+                case "GP": greeting.gainedGP = ints[idx]
+                case "Hath": greeting.gainedHath = ints[idx]
+                default: break
                 }
             }
-            greeting.updateTime = now
-            return greeting
+            return false
         }
+        greeting.updateTime = now
+        return greeting
     }
 
     private static func gainedTypes(text: String, gainedValues: [String]) -> [String] {
@@ -336,20 +340,19 @@ extension Parser {
     private static func parseHathArchive(in cell: HTMLSlice) -> GalleryArchive.HathArchive? {
         var resolution: ArchiveResolution?
         var (fileSize, gpPrice): (String?, String?) = (nil, nil)
-        var done = false
-        cell.forEachElement(named: "p") { para in
-            guard !done else { return }
+        cell.scanElements(named: "p") { para in
             let text = para.inner.textContent()
-            if let res = ArchiveResolution(rawValue: text) { resolution = res }
-            if text.contains("N/A") {
-                fileSize = "N/A"
-                gpPrice = "N/A"
-                if resolution != nil { done = true }
+            if let res = ArchiveResolution(rawValue: text) {
+                resolution = res
+            } else if text.contains("N/A") {
+                fileSize = "N/A"; gpPrice = "N/A"
+                if resolution != nil { return false }
             } else if text.contains("KiB") || text.contains("MiB") || text.contains("GiB") {
                 fileSize = text
             } else {
                 gpPrice = text
             }
+            return true
         }
         guard let resolution, let fileSize, let gpPrice else { return nil }
         return GalleryArchive.HathArchive(resolution: resolution, fileSize: fileSize, gpPrice: gpPrice)
@@ -366,13 +369,16 @@ extension Parser {
     public static func parseCurrentFunds(doc: HTMLDocument) throws -> (String, String) {
         let found: (String, String)? = doc.withHTML { root in
             var funds: (String, String)?
-            root.forEachElement(named: "p") { para in
+            root.scanElements(named: "p") { para in
                 let text = para.inner.textContent()
-                guard let rangeA = text.range(of: "GP"), let cred = text.between("[?]", and: "Credits") else { return }
+                guard let rangeA = text.range(of: "GP"), let cred = text.between("[?]", and: "Credits") else {
+                    return true
+                }
                 let gpVal = text[..<rangeA.lowerBound]
                     .trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "")
                 let credVal = cred.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "")
                 funds = (gpVal, credVal)
+                return false
             }
             return funds
         }

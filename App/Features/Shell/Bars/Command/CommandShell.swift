@@ -31,6 +31,7 @@ struct CommandBar: View {
     @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.25))) private var pull: CGFloat = 0
     @State private var steps = 0
 
+    @Environment(AccountSession.self) private var accountSession
     @Environment(SettingsStore.self) private var settings
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var heightClass
@@ -45,7 +46,7 @@ struct CommandBar: View {
         )
         let top = router.home.path.last
         let place = places.shown(router.place)
-        let field = places.field(top: top, place: router.place)
+        let field = places.field(top: top, place: router.place, isSignedIn: accountSession.isLoggedIn)
         let showsMenu = places.showsMenu(isAtRoot: top == nil)
         HStack(spacing: ActionDock.spacing) {
             if showsMenu {

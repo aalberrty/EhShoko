@@ -60,9 +60,14 @@ struct WallReaderScrubCapsule: View {
             @unknown default: break
             }
         }
-        .gesture(WallReaderScrubGesture(isEnabled: scale.canScrub) { touch in
+        .gesture(WallReaderScrubGesture(isEnabled: scale.canScrub && isShown) { touch in
             handle(touch, scale: scale)
         })
+        .onChange(of: isShown) { _, shown in
+            guard !shown, scrub != nil else { return }
+            scrub = nil
+            model.cancelSliderEditing()
+        }
         .glassSurface(in: .capsule, isInteractive: true)
     }
 
@@ -83,6 +88,7 @@ struct WallReaderScrubCapsule: View {
             scrub = nil
             if current.didChoose { model.sliderEditingChanged(false) } else { model.cancelSliderEditing() }
         case .cancelled:
+            guard scrub != nil else { return }
             scrub = nil
             model.cancelSliderEditing()
         }
@@ -205,6 +211,8 @@ private struct WallReaderRuler: View {
                     isScrubbing: isScrubbing, isShown: isShown
                 )
             }
+            // Keep ruler geometry in physical screen coordinates so RTL never inverts drag or `isReversed`.
+            .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -220,7 +228,8 @@ private struct WallReaderTicksLayer: View, Equatable {
     }
 }
 
-/// Isolated needle subview; suppresses invisible spring animation when controls are hidden.
+/// Isolated needle subview; suppresses invisible spring animation when hidden and strips
+/// inherited reveal transactions on re-appearance so the needle snaps directly to the current page.
 private struct WallReaderNeedle: View {
     let fraction: CGFloat
     let travel: CGFloat
@@ -229,8 +238,10 @@ private struct WallReaderNeedle: View {
     let isShown: Bool
 
     @Environment(\.lookTint) private var tint
+    @State private var animatesChanges = false
 
     var body: some View {
+        let shouldAnimate = isShown && animatesChanges && !isScrubbing
         RoundedRectangle(cornerRadius: WallReaderRuler.needleSize.width / 2, style: .continuous)
             .fill(tint)
             .frame(width: WallReaderRuler.needleSize.width, height: WallReaderRuler.needleSize.height)
@@ -240,7 +251,12 @@ private struct WallReaderNeedle: View {
                 in: .rect(cornerRadius: WallReaderRuler.halo + WallReaderRuler.needleSize.width / 2, style: .continuous)
             )
             .offset(x: (isReversed ? -fraction : fraction) * travel)
-            .animation(isScrubbing || !isShown ? nil : .snappy(duration: 0.25), value: fraction)
+            .transaction { transaction in
+                if !shouldAnimate { transaction.animation = nil }
+            }
+            .animation(shouldAnimate ? .snappy(duration: 0.25) : nil, value: fraction)
+            .onAppear { animatesChanges = isShown }
+            .onChange(of: isShown) { _, shown in animatesChanges = shown }
     }
 }
 

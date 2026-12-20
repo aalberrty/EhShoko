@@ -14,6 +14,7 @@ struct ShelfRowStyle: Equatable {
 
     var showsTags: Bool { tagLimit > 0 }
     var cover: CGSize { isRanked ? ShelfGalleryRow.rankedCover : ShelfGalleryRow.cover }
+    var look: Look { cache.look }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.isRanked == rhs.isRanked && lhs.footer == rhs.footer && lhs.tagLimit == rhs.tagLimit
@@ -28,6 +29,7 @@ struct ShelfRowStyle: Equatable {
 struct ShelfGalleryRow: View, Equatable {
     let entry: GalleryEntry
     var rank: Int?
+    var isSelected = false
     let style: ShelfRowStyle
 
     static let cover = CGSize(width: 88, height: 126)
@@ -48,6 +50,8 @@ struct ShelfGalleryRow: View, Equatable {
         let _ = ListHarnessCells.note(entry.id)
         #endif
         let cache = style.cache
+        let insets = ShelfListLayout.insets(isRanked: style.isRanked)
+        let separatorLeading = insets.leading + Self.textInset(isRanked: style.isRanked)
         let label = style.isSpoken
             ? cache.spokenRowLine(for: entry, rank: rank, footer: style.footer)
             : cache.compactRowLabel(for: entry)
@@ -56,7 +60,7 @@ struct ShelfGalleryRow: View, Equatable {
                 ShelfRowRank(rank: rank, cache: cache)
                     .padding(.trailing, Self.rankSpacing - Self.coverSpacing)
             }
-            ShelfRowCover(entry: entry, size: style.cover, zoom: style.zoom)
+            ShelfRowCover(entry: entry, size: style.cover, zoom: style.zoom, look: style.look)
             VStack(alignment: .leading, spacing: 0) {
                 Text(entry.title.core)
                     .font(cache.rowTitleFont)
@@ -81,9 +85,15 @@ struct ShelfGalleryRow: View, Equatable {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: style.height, alignment: .top)
+        .padding(insets)
+        .background(isSelected ? cache.tint.opacity(0.11) : Color.clear)
+        .overlay(alignment: .bottomTrailing) {
+            cache.look.separator.frame(height: 0.5).padding(.leading, separatorLeading).accessibilityHidden(true)
+        }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: label))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -115,9 +125,10 @@ private struct ShelfRowCover: View {
     let entry: GalleryEntry
     let size: CGSize
     let zoom: Namespace.ID
+    let look: Look
 
     var body: some View {
-        CoverImage(url: entry.gallery.coverURL, size: size, cornerRadius: ShelfGalleryRow.coverRadius)
+        ListCoverImage(url: entry.gallery.coverURL, size: size, cornerRadius: ShelfGalleryRow.coverRadius, look: look)
             .matchedTransitionSource(id: ReaderSourceID.row(gid: entry.id), in: zoom)
             .matchedTransitionSource(id: AnyHashable(entry.id), in: zoom)
     }
@@ -163,6 +174,7 @@ private struct ShelfRowTagLine: View {
     let cache: ListRowCache
 
     private static let onLight = Color.black.opacity(0.72)
+    private static let chipPadding = EdgeInsets(top: 2, leading: 7, bottom: 2, trailing: 7)
 
     var body: some View {
         let look = cache.look
@@ -171,8 +183,7 @@ private struct ShelfRowTagLine: View {
             ForEach(tags) { tag in
                 Text(cache.tagText(tag))
                     .foregroundStyle(tag.watchedColor.map { $0.isLight ? Self.onLight : .white } ?? look.secondaryLabel)
-                    .padding(.horizontal, 7)
-                    .frame(height: chipHeight)
+                    .padding(Self.chipPadding)
                     .background(tag.watchedColor?.color ?? look.fill3, in: .rect(cornerRadius: 6, style: .continuous))
             }
         }

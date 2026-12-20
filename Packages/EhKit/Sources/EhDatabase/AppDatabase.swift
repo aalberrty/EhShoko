@@ -34,6 +34,7 @@ public final class AppDatabase: Sendable {
         var configuration = Configuration()
         configuration.label = "EhShoko.AppDatabase"
         configuration.qos = .userInitiated
+        configuration.busyMode = .timeout(5)
         configuration.prepareDatabase { db in
             if onDisk {
                 if !db.configuration.readonly {
@@ -41,10 +42,11 @@ public final class AppDatabase: Sendable {
                 }
                 try db.execute(sql: "PRAGMA mmap_size = 67108864")
             }
+            // Keep per-connection page cache modest (4 MB writer, 2 MB reader) across pool connections.
+            let cacheSize = db.configuration.readonly ? -2000 : -4000
             try db.execute(sql: """
-                PRAGMA cache_size = -16000;
+                PRAGMA cache_size = \(cacheSize);
                 PRAGMA temp_store = MEMORY;
-                PRAGMA busy_timeout = 5000;
                 """)
         }
         return configuration
@@ -66,7 +68,8 @@ public final class AppDatabase: Sendable {
             defer { try? db.execute(sql: "PRAGMA secure_delete = OFF") }
             for table in tables { try db.execute(sql: "DELETE FROM \(table)") }
         }
-        try await writer.writeWithoutTransaction { db in
+        // Barrier waits for concurrent ValueObservation readers so WAL truncation cannot be blocked.
+        try await writer.barrierWriteWithoutTransaction { db in
             try db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
         }
     }
@@ -145,29 +148,32 @@ enum Schema {
     }
 }
 
-/// Reused JSON column codec. Columns are read leniently so stale rows return `nil`.
+/// JSON column codec. Columns are read leniently so stale rows return `nil`.
+/// Decoders are passed per query closure to avoid global lock contention across concurrent reads.
 enum JSONColumn {
     private static let encoder = Mutex(JSONEncoder())
-    private static let decoder = Mutex(JSONDecoder())
     private static let visibilityYesJSON = #"{"yes":{}}"#
 
     static func encode<Value: Encodable & Sendable>(_ value: Value) throws -> String {
         String(decoding: try encoder.withLock { try $0.encode(value) }, as: UTF8.self)
     }
 
-    static func decode<Value: Decodable & Sendable>(_ type: Value.Type, from text: String?) -> Value? {
+    static func decode<Value: Decodable>(
+        _ type: Value.Type, from text: String?, using decoder: JSONDecoder? = nil
+    ) -> Value? {
         guard let text else { return nil }
-        let data = Data(text.utf8)
-        return decoder.withLock { try? $0.decode(type, from: data) }
+        return try? (decoder ?? JSONDecoder()).decode(type, from: Data(text.utf8))
     }
 
     static func encodeArray<Element: Encodable & Sendable>(_ values: [Element]) throws -> String {
         values.isEmpty ? "[]" : try encode(values)
     }
 
-    static func decodeArray<Element: Decodable & Sendable>(_ type: [Element].Type, from text: String?) -> [Element]? {
+    static func decodeArray<Element: Decodable>(
+        _ type: [Element].Type, from text: String?, using decoder: JSONDecoder? = nil
+    ) -> [Element]? {
         guard let text else { return nil }
-        return text == "[]" ? [] : decode(type, from: text)
+        return text == "[]" ? [] : decode(type, from: text, using: decoder)
     }
 
     static func encodeVisibility(_ visibility: GalleryVisibility) throws -> String {
@@ -175,9 +181,9 @@ enum JSONColumn {
         return try encode(visibility)
     }
 
-    static func decodeVisibility(from text: String?) -> GalleryVisibility {
+    static func decodeVisibility(from text: String?, using decoder: JSONDecoder? = nil) -> GalleryVisibility {
         guard let text else { return .yes }
-        return text == visibilityYesJSON ? .yes : (decode(GalleryVisibility.self, from: text) ?? .yes)
+        return text == visibilityYesJSON ? .yes : (decode(GalleryVisibility.self, from: text, using: decoder) ?? .yes)
     }
 }
 

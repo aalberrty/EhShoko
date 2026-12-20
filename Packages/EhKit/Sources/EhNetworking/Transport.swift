@@ -156,8 +156,8 @@ public final class URLSessionTransport: HTTPTransport {
         if Task.isCancelled { throw URLError(.cancelled) }
         let (session, isFronted) = sessionForCurrentMode()
         var outgoing = request
-        if !isFronted, let host = outgoing.url?.host()?.lowercased(),
-           host == "e-hentai.org" || host == "ehgt.org" {
+        if !isFronted, let host = outgoing.url?.host()?.lowercased(), host == "e-hentai.org" {
+            // Only Cloudflare-backed `e-hentai.org` speaks HTTP/3; LeaseWeb `ehgt.org` does not.
             outgoing.assumesHTTP3Capable = true
         }
         let data: Data
@@ -202,7 +202,12 @@ public final class URLSessionTransport: HTTPTransport {
 /// concurrent identical `GET` requests with per-caller cancellation isolation.
 public final class HeadStartTransport: HTTPTransport {
     private typealias Waiter = CheckedContinuation<HTTPResponse, any Error>
-    private struct Ahead { var task: Task<HTTPResponse, any Error>; var since: ContinuousClock.Instant }
+    private struct Ahead {
+        let id: UInt64
+        var task: Task<HTTPResponse, any Error>
+        var since: ContinuousClock.Instant
+        var failed = false
+    }
     private struct Flight {
         let id: UInt64
         var task: Task<Void, Never>?
@@ -211,7 +216,8 @@ public final class HeadStartTransport: HTTPTransport {
     }
     private struct State {
         var ahead: [URLRequest: Ahead] = [:]
-        var inFlight: [URLRequest: Flight] = [:]
+        var inFlightKeys: [URLRequest: UInt64] = [:]
+        var flights: [UInt64: Flight] = [:]
         var early: [UInt64: Result<HTTPResponse, any Error>] = [:]
         var nextID: UInt64 = 0
         mutating func token() -> UInt64 { nextID &+= 1; return nextID }
@@ -230,16 +236,48 @@ public final class HeadStartTransport: HTTPTransport {
         self.base = base; self.lifetime = lifetime
     }
 
+    deinit {
+        let tasks = state.withLock { state -> [Task<HTTPResponse, any Error>] in
+            let pending = Array(state.ahead.values.map(\.task))
+            state.ahead.removeAll()
+            return pending
+        }
+        for task in tasks { task.cancel() }
+    }
+
+    /// Cancels prefetched head-start tasks and detaches active in-flight keys so new callers
+    /// do not coalesce onto pre-invalidation requests (e.g. across login or host switches).
+    public func invalidate() {
+        let dropped = state.withLock { state -> [Task<HTTPResponse, any Error>] in
+            let tasks = Array(state.ahead.values.map(\.task))
+            state.ahead.removeAll()
+            state.inFlightKeys.removeAll()
+            return tasks
+        }
+        for task in dropped { task.cancel() }
+    }
+
     func sendAhead(_ requests: [URLRequest]) {
         let now = ContinuousClock.now
         let dropped = state.withLock { state -> [Task<HTTPResponse, any Error>] in
             var next: [URLRequest: Ahead] = [:]
             for request in requests where next[request] == nil {
-                if let existing = state.ahead.removeValue(forKey: request),
-                   existing.since.duration(to: now) < lifetime {
+                if let existing = state.ahead[request],
+                   !existing.failed, existing.since.duration(to: now) < lifetime
+                {
+                    state.ahead.removeValue(forKey: request)
                     next[request] = existing
                 } else {
-                    next[request] = Ahead(task: Task { [base] in try await base.send(request) }, since: now)
+                    let aheadID = state.token()
+                    let task = Task { [weak self, base] in
+                        do {
+                            return try await base.send(request)
+                        } catch {
+                            self?.markAheadFailed(request: request, id: aheadID)
+                            throw error
+                        }
+                    }
+                    next[request] = Ahead(id: aheadID, task: task, since: now)
                 }
             }
             let unused = Array(state.ahead.values.map(\.task))
@@ -247,6 +285,12 @@ public final class HeadStartTransport: HTTPTransport {
             return unused
         }
         for task in dropped { task.cancel() }
+    }
+
+    private func markAheadFailed(request: URLRequest, id: UInt64) {
+        state.withLock { state in
+            if state.ahead[request]?.id == id { state.ahead[request]?.failed = true }
+        }
     }
 
     public func send(_ request: URLRequest) async throws -> HTTPResponse {
@@ -273,11 +317,11 @@ public final class HeadStartTransport: HTTPTransport {
     private func resolveAction(for request: URLRequest, isGET: Bool) -> (Action, Task<HTTPResponse, any Error>?) {
         let now = ContinuousClock.now
         return state.withLock { state in
-            if isGET, var existing = state.inFlight[request] {
+            if isGET, let existingID = state.inFlightKeys[request], var existing = state.flights[existingID] {
                 let token = state.token()
                 existing.joined.insert(token)
-                state.inFlight[request] = existing
-                return (.join(flightID: existing.id, token: token), nil)
+                state.flights[existingID] = existing
+                return (.join(flightID: existingID, token: token), nil)
             }
             var adopted, expired: Task<HTTPResponse, any Error>?
             if let entry = state.ahead.removeValue(forKey: request) {
@@ -285,7 +329,8 @@ public final class HeadStartTransport: HTTPTransport {
             }
             guard isGET else { return (.direct(adopted: adopted), expired) }
             let flightID = state.token(), token = state.token()
-            state.inFlight[request] = Flight(id: flightID, joined: [token])
+            state.inFlightKeys[request] = flightID
+            state.flights[flightID] = Flight(id: flightID, joined: [token])
             return (.launch(flightID: flightID, token: token, adopted: adopted), expired)
         }
     }
@@ -309,17 +354,16 @@ public final class HeadStartTransport: HTTPTransport {
                 outcome = .failure(error)
             }
             let waiters = state.withLock { state -> [Waiter] in
-                guard state.inFlight[request]?.id == flightID,
-                      let flight = state.inFlight.removeValue(forKey: request)
-                else { return [] }
+                guard let flight = state.flights.removeValue(forKey: flightID) else { return [] }
+                if state.inFlightKeys[request] == flightID { state.inFlightKeys.removeValue(forKey: request) }
                 for token in flight.joined where flight.waiters[token] == nil { state.early[token] = outcome }
                 return Array(flight.waiters.values)
             }
             for waiter in waiters { waiter.resume(with: outcome) }
         }
         let cancelledEarly = state.withLock { state -> Bool in
-            guard state.inFlight[request]?.id == flightID else { return true }
-            state.inFlight[request]?.task = driver
+            guard state.flights[flightID] != nil else { return true }
+            state.flights[flightID]?.task = driver
             return false
         }
         if cancelledEarly { driver.cancel() }
@@ -330,8 +374,8 @@ public final class HeadStartTransport: HTTPTransport {
             try await withCheckedThrowingContinuation { continuation in
                 let immediate: Result<HTTPResponse, any Error>? = state.withLock { state in
                     if let result = state.early.removeValue(forKey: token) { return result }
-                    guard state.inFlight[request]?.id == flightID else { return .failure(URLError(.cancelled)) }
-                    state.inFlight[request]?.waiters[token] = continuation
+                    guard state.flights[flightID] != nil else { return .failure(URLError(.cancelled)) }
+                    state.flights[flightID]?.waiters[token] = continuation
                     return nil
                 }
                 if let immediate { continuation.resume(with: immediate) }
@@ -342,17 +386,18 @@ public final class HeadStartTransport: HTTPTransport {
                     state.early[token] = .failure(URLError(.cancelled))
                     return (nil, nil)
                 }
-                guard var flight = state.inFlight[request], flight.id == flightID else { return (nil, nil) }
+                guard var flight = state.flights[flightID] else { return (nil, nil) }
                 let existing = flight.waiters.removeValue(forKey: token)
                 if existing == nil, flight.joined.contains(token) {
                     state.early[token] = .failure(URLError(.cancelled))
                 }
                 flight.joined.remove(token)
                 if flight.joined.isEmpty {
-                    state.inFlight.removeValue(forKey: request)
+                    state.flights.removeValue(forKey: flightID)
+                    if state.inFlightKeys[request] == flightID { state.inFlightKeys.removeValue(forKey: request) }
                     return (existing, flight.task)
                 }
-                state.inFlight[request] = flight
+                state.flights[flightID] = flight
                 return (existing, nil)
             }
             waiter?.resume(throwing: URLError(.cancelled))

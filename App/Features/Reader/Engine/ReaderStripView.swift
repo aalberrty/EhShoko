@@ -2,7 +2,7 @@ import EhFeatures
 import UIKit
 
 /// Continuous vertical reading strip backed by `ReaderStripLayout` (Fenwick tree).
-final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentView {
+final class ReaderStripView: UIScrollView, ReaderContentView {
     weak var host: ReaderContentHost?
 
     private var configuration: ReaderConfiguration
@@ -169,6 +169,11 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
         setNeedsLayout()
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { syncOnScreenPages() }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard !isAdjusting, viewportSize.width > 0 else { return }
@@ -203,8 +208,17 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
             shownPages = shown
             changed = true
         }
-        if changed { host?.contentDidChangeVisiblePages() }
+        if changed {
+            syncOnScreenPages()
+            host?.contentDidChangeVisiblePages()
+        }
         placeTrailer(fromY: top - margin, toY: top + height + margin)
+    }
+
+    private func syncOnScreenPages() {
+        for (page, view) in tiled {
+            view.setIsOnScreen(shownPages?.contains(page) == true)
+        }
     }
 
     private func addPageView(for page: Int, request: ReaderDecodeRequest) {
@@ -304,17 +318,31 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
     private func setDecodesForZoom(_ zoomed: Bool) {
         guard zoomed != decodesForZoom else { return }
         decodesForZoom = zoomed
-        guard zoomed else { return }
+        // Always push updated request on zoom-out too so pages restore `zoom: 1, keepsInMemory: true`
+        // and cancel any superseded 2x zoom upgrade tasks.
         let request = decodeRequest
         tiled.values.forEach { $0.setDecodeRequest(request) }
     }
 
-    // MARK: UIScrollViewDelegate & Gestures
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === pinchGestureRecognizer, !ReaderGeometry.isZoomed(zoomScale),
+           isOnTrailer(gestureRecognizer.location(in: container)) {
+            return false
+        }
+        return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+}
 
+// MARK: - UIScrollViewDelegate
+
+extension ReaderStripView: UIScrollViewDelegate {
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { container }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         centerContainer()
+        if decodesForZoom, !ReaderGeometry.isZoomed(zoomScale) {
+            setDecodesForZoom(false)
+        }
         host?.contentDidMove()
     }
 
@@ -337,13 +365,5 @@ final class ReaderStripView: UIScrollView, UIScrollViewDelegate, ReaderContentVi
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         if !decelerate { setNeedsLayout() }
-    }
-
-    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if gestureRecognizer === pinchGestureRecognizer, !ReaderGeometry.isZoomed(zoomScale),
-           isOnTrailer(gestureRecognizer.location(in: container)) {
-            return false
-        }
-        return super.gestureRecognizerShouldBegin(gestureRecognizer)
     }
 }

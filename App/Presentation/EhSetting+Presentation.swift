@@ -118,6 +118,8 @@ extension EhSetting.ThumbnailRowCount {
     var localizedName: String {
         switch self {
         case .four: "4"
+        // Upstream `tr=1` historically meant 10 rows (so the enum case stayed `.ten`),
+        // but E-Hentai now maps `tr=1` to 8 rows on the site.
         case .ten: "8"
         case .twenty: "20"
         case .forty: "40"

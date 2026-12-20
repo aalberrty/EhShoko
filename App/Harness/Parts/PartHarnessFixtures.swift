@@ -86,12 +86,18 @@ final class PartHarnessFixtures: ListFixtureProvider {
     private var lists: [ListKind: PartHarnessList] = [:]
 
     var gallery: Gallery? { entries.first?.gallery }
-    func startOver() { lists = [:] }
+
+    func startOver() {
+        lists = [:]
+        ListHarnessCells.begin(entries.map(\.id))
+    }
 
     func prepare() async {
         guard entries.isEmpty else { return }
         ListHarnessURLProtocol.install()
         entries = await Self.makeEntries(count: PartHarnessScroll.atLaunch?.galleryCount ?? 120)
+        // Register entry order before the shell mounts so `measure.sh shell` tracks cell rebuilds/lookahead.
+        ListHarnessCells.begin(entries.map(\.id))
     }
 
     @concurrent
@@ -176,7 +182,7 @@ enum PartHarnessDependencies {
 
     static func seed(with entries: [GalleryEntry]) async {
         guard isInstalled else { return }
-        PartHarnessAccount.atLaunch.prepare()
+        await PartHarnessAccount.atLaunch.prepare()
         @Dependency(\.database) var database
         let now = Date()
         for (index, entry) in entries.prefix(40).enumerated().reversed() {

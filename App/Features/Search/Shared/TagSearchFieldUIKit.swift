@@ -62,7 +62,11 @@ final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
     }
 
     func fieldWillGo() {
-        model?.cancel()
+        // Only cancel suggestion lookups if this dismantling field is still active; a newly
+        // mounted field registers before the old one dismantles.
+        if controller?.unregister(self) ?? true {
+            model?.cancel()
+        }
         field = nil
     }
 
@@ -191,7 +195,12 @@ final class TagSearchFieldCoordinator: NSObject, UISearchTextFieldDelegate {
 // MARK: - UIKit Views & Token Presentation
 
 final class TagSearchTextField: UISearchTextField {
-    var wantsFocus = false
+    var wantsFocus = false {
+        didSet {
+            if !wantsFocus { hasRetriedFocus = false }
+        }
+    }
+    private var hasRetriedFocus = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -222,12 +231,22 @@ final class TagSearchTextField: UISearchTextField {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        takeFocusIfWanted()
+        hasRetriedFocus = false
+        takeFocusIfWanted(allowRetry: true)
     }
 
-    func takeFocusIfWanted() {
+    func takeFocusIfWanted(allowRetry: Bool = false) {
         guard wantsFocus, window != nil else { return }
-        if isFirstResponder || becomeFirstResponder() { wantsFocus = false }
+        if isFirstResponder || becomeFirstResponder() {
+            wantsFocus = false
+            return
+        }
+        guard allowRetry, !hasRetriedFocus else { return }
+        hasRetriedFocus = true
+        // During sheet/overlay transitions UIKit can refuse first responder on the first turn.
+        DispatchQueue.main.async { [weak self] in
+            self?.takeFocusIfWanted(allowRetry: false)
+        }
     }
 
     override var accessibilityValue: String? {
@@ -246,27 +265,33 @@ final class TagSearchTextField: UISearchTextField {
 /// releases its `UIHostingController` explicitly in `dismantleUIView`.
 final class TagSearchAccessoryView: UIView {
     private(set) var host: UIViewController?
+    private var heightConstraint: NSLayoutConstraint?
 
-    static var height: CGFloat {
-        min(UIFontMetrics(forTextStyle: .body).scaledValue(for: 48), 60)
+    static func height(compatibleWith traits: UITraitCollection? = nil) -> CGFloat {
+        min(UIFontMetrics(forTextStyle: .body).scaledValue(for: 48, compatibleWith: traits), 60)
     }
 
     init(host: UIViewController) {
         self.host = host
-        let height = Self.height
+        let height = Self.height()
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: height))
         backgroundColor = KeyboardBand.color
         host.view.backgroundColor = .clear
         host.view.maximumContentSizeCategory = .accessibilityMedium
         host.view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(host.view)
+        let constraint = heightAnchor.constraint(equalToConstant: height)
+        heightConstraint = constraint
         NSLayoutConstraint.activate([
             host.view.leadingAnchor.constraint(equalTo: leadingAnchor),
             host.view.trailingAnchor.constraint(equalTo: trailingAnchor),
             host.view.topAnchor.constraint(equalTo: topAnchor),
             host.view.bottomAnchor.constraint(equalTo: bottomAnchor),
-            heightAnchor.constraint(equalToConstant: height),
+            constraint,
         ])
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
+            self.updateHeight()
+        }
     }
 
     @available(*, unavailable)
@@ -275,6 +300,14 @@ final class TagSearchAccessoryView: UIView {
     func releaseHost() {
         host?.view.removeFromSuperview()
         host = nil
+    }
+
+    private func updateHeight() {
+        let next = Self.height(compatibleWith: traitCollection)
+        guard heightConstraint?.constant != next else { return }
+        heightConstraint?.constant = next
+        frame.size.height = next
+        invalidateIntrinsicContentSize()
     }
 }
 

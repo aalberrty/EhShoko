@@ -131,9 +131,9 @@ private struct LedgerGallerySections: View {
             }
             LedgerGalleryFacts(
                 values: LedgerGalleryFacts.Values(
-                    detail: model.detail, readingProgress: model.readingProgress, tags: model.tagRows.map(\.tag)
+                    detail: model.detail, tags: model.tagRows.map(\.tag)
                 ),
-                rating: rating, searchUploader: searchUploader
+                model: model, searchUploader: searchUploader
             )
             .equatable()
             .id(LedgerGalleryView.factsID)
@@ -143,16 +143,6 @@ private struct LedgerGallerySections: View {
             LedgerGalleryPreviews(model: model)
                 .padding(.top, 22)
         }
-    }
-
-    private var rating: LedgerGalleryFacts.Rating? {
-        guard model.isLoggedIn else { return nil }
-        return LedgerGalleryFacts.Rating(
-            isPresented: model.showsRatingControl, halfStars: model.userRating,
-            present: { if !model.showsRatingControl { model.toggleRatingControl() } },
-            dismiss: { if model.showsRatingControl { model.toggleRatingControl() } },
-            commit: { model.rate($0) }
-        )
     }
 }
 
@@ -273,38 +263,27 @@ private struct LedgerGalleryBanner: View {
 struct LedgerGalleryFacts: View, Equatable {
     struct Values: Equatable {
         let detail: GalleryDetail
-        let pagesRead: Int
         let isTranslated: Bool
         let parodies: [String]
 
         @MainActor
-        init?(detail: GalleryDetail?, readingProgress: Int?, tags: [GalleryTag]) {
+        init?(detail: GalleryDetail?, tags: [GalleryTag]) {
             guard let detail else { return nil }
             self.detail = detail
-            pagesRead = readingProgress ?? 0
             isTranslated = tags.sayTranslated
             parodies = tags.first { $0.namespace == .parody }?.contents.map(\.firstLetterCapitalizedText) ?? []
         }
     }
 
-    struct Rating {
-        var isPresented: Bool
-        var halfStars: Int
-        let present: () -> Void
-        let dismiss: () -> Void
-        let commit: (Int) -> Void
-    }
-
     let values: Values?
-    let rating: Rating?
+    let model: GalleryDetailModel
     let searchUploader: (String) -> Void
 
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.values == rhs.values && lhs.rating?.isPresented == rhs.rating?.isPresented
-            && lhs.rating?.halfStars == rhs.rating?.halfStars
+        lhs.values == rhs.values && lhs.model === rhs.model
     }
 
     static func size(of detail: GalleryDetail) -> String {
@@ -324,20 +303,7 @@ struct LedgerGalleryFacts: View, Equatable {
         if let values {
             switch fact {
             case .rating:
-                let item = LedgerLabelledCell(label: Figure.rating) { ratingValue(values.detail) }
-                if let rating {
-                    Button(action: rating.present) { item.contentShape(.rect) }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(Action.rate)
-                        .popover(
-                            isPresented: Binding(
-                                get: { rating.isPresented },
-                                set: { if !$0 { rating.dismiss() } }
-                            )
-                        ) {
-                            LedgerRatingPopover(halfStars: rating.halfStars, commit: rating.commit)
-                        }
-                } else { item }
+                LedgerRatingFactCell(detail: values.detail, model: model)
             case .uploader:
                 let uploader = values.detail.uploader
                 Button { searchUploader(uploader) } label: {
@@ -380,10 +346,7 @@ struct LedgerGalleryFacts: View, Equatable {
         case .favorited:
             value(detail.favoritedCount.formatted(), detail: detail.favoritedCount == 1 ? Figure.person : Figure.people)
         case .pages:
-            value(
-                detail.pageCount.formatted(),
-                detail: values.pagesRead > 0 ? "· " + Figure.Pages.read(values.pagesRead) : nil
-            )
+            LedgerPagesFactValue(pageCount: detail.pageCount, model: model)
         case .size:
             value(Self.size(of: detail))
         case .language:
@@ -407,7 +370,59 @@ struct LedgerGalleryFacts: View, Equatable {
         }
     }
 
-    private func ratingValue(_ detail: GalleryDetail) -> some View {
+    private func value(_ main: String, detail: String? = nil) -> some View {
+        let second = Text(detail.map { " " + $0 } ?? "").fontWeight(.regular).foregroundStyle(look.secondaryLabel)
+        return Text("\(Text(main).foregroundStyle(look.label))\(second)")
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(2)
+    }
+}
+
+/// Leaf observer for `model.readingProgress` so Reader page turns never rebuild `LedgerGallerySections`.
+private struct LedgerPagesFactValue: View {
+    let pageCount: Int
+    let model: GalleryDetailModel
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let pagesRead = model.readingProgress ?? 0
+        let detail = pagesRead > 0 ? " · " + Figure.Pages.read(pagesRead) : ""
+        let second = Text(detail).fontWeight(.regular).foregroundStyle(look.secondaryLabel)
+        Text("\(Text(pageCount.formatted()).foregroundStyle(look.label))\(second)")
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(2)
+    }
+}
+
+private struct LedgerRatingFactCell: View {
+    let detail: GalleryDetail
+    let model: GalleryDetailModel
+    @Environment(\.look) private var look
+
+    var body: some View {
+        let item = LedgerLabelledCell(label: Figure.rating) { ratingValue }
+        if model.isLoggedIn {
+            Button {
+                if !model.showsRatingControl { model.toggleRatingControl() }
+            } label: {
+                item.contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Action.rate)
+            .popover(
+                isPresented: Binding(
+                    get: { model.showsRatingControl },
+                    set: { if !$0, model.showsRatingControl { model.toggleRatingControl() } }
+                )
+            ) {
+                LedgerRatingPopover(model: model)
+            }
+        } else {
+            item
+        }
+    }
+
+    private var ratingValue: some View {
         let star = Text(Image(systemName: "star.fill")).foregroundStyle(look.rating)
         let average = Double(detail.rating).formatted(.number.precision(.fractionLength(2)))
         let count = detail.ratingCount
@@ -421,34 +436,22 @@ struct LedgerGalleryFacts: View, Equatable {
             .minimumScaleFactor(0.8)
             .accessibilityLabel(average + votesText)
     }
-
-    private func value(_ main: String, detail: String? = nil) -> some View {
-        let second = Text(detail.map { " " + $0 } ?? "").fontWeight(.regular).foregroundStyle(look.secondaryLabel)
-        return Text("\(Text(main).foregroundStyle(look.label))\(second)")
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(2)
-    }
 }
 
 private struct LedgerRatingPopover: View {
-    let commit: (Int) -> Void
-    @State private var halfStars: Int
+    @Bindable var model: GalleryDetailModel
     @Environment(\.look) private var look
-
-    init(halfStars: Int, commit: @escaping (Int) -> Void) {
-        _halfStars = State(initialValue: halfStars)
-        self.commit = commit
-    }
 
     var body: some View {
         VStack(spacing: 10) {
             Text(Action.rate).ledgerSmallCaps()
-            RatingControl(rating: $halfStars, onCommit: commit)
+            RatingControl(rating: $model.userRating) { model.rate($0) }
                 .font(.title)
                 .foregroundStyle(look.rating)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: model.ratingCommitCount)
         .presentationCompactAdaptation(.popover)
     }
 }

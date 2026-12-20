@@ -259,6 +259,7 @@ struct SearchSurface: View {
     @State private var model: SearchSurfaceModel
     @State private var field = TagSearchFieldController()
     @State private var designDrawsClose = false
+    @Environment(AccountSession.self) private var accountSession
     @Environment(SettingsStore.self) private var settings
     @Environment(StackRouter.self) private var stack
     @Environment(\.searchSurfacePresentation) private var presentation
@@ -272,10 +273,12 @@ struct SearchSurface: View {
         self.scope = scope
         self.keyword = keyword
         #if DEBUG || HARNESS
-        _model = State(initialValue: SearchSampleSuggestions.model(scope: scope))
+        let model = SearchSampleSuggestions.model(scope: scope)
         #else
-        _model = State(initialValue: SearchSurfaceModel(scope: scope))
+        let model = SearchSurfaceModel(scope: scope)
         #endif
+        if !model.isAvailable(scope) { model.scope = .everywhere }
+        _model = State(initialValue: model)
     }
 
     var body: some View {
@@ -290,7 +293,15 @@ struct SearchSurface: View {
                 }
             }
             .modifier(SearchSurfaceSheets(root: model.root, scope: model.scope, controller: field))
-            .onChange(of: scope) { _, scope in model.scope = scope }
+            .onChange(of: scope) { _, scope in
+                model.scope = model.isAvailable(scope) ? scope : .everywhere
+            }
+            .onChange(of: accountSession.isLoggedIn) { _, _ in
+                if !model.isAvailable(model.scope) { model.scope = .everywhere }
+            }
+            .onChange(of: model.scope) { _, current in
+                if !model.isAvailable(current) { model.scope = .everywhere }
+            }
             .onAppear(perform: appear)
             .onDisappear { model.cancel() }
             .task { await model.observe() }
@@ -307,6 +318,7 @@ struct SearchSurface: View {
     }
 
     private func appear() {
+        if !model.isAvailable(model.scope) { model.scope = .everywhere }
         field.attach(model: model, stack: stack, presentation: presentation, openURL: openURL)
         if let keyword, model.isEmpty { field.use(keyword) }
         if presentation.canClose { field.focus() }

@@ -117,6 +117,20 @@ import Testing
         #expect(detail.links.isEmpty)
     }
 
+    @Test func codeSpansKeepTildesAndSchemesUnescaped() throws {
+        let detail = try #require(made(
+            description: "示例`https://a.example/b`和`a~b`以及a~b",
+            links: nil
+        ))
+        #expect(detail.description == "示例 https://a.example/b 和 a~b 以及a~b")
+    }
+
+    @Test func plainParagraphRejectsFormFeedVerticalTabAndWWW() {
+        #expect(TagMarkdown.plainParagraphText("abc\u{0B}") == nil)
+        #expect(TagMarkdown.plainParagraphText("abc\u{0C}") == nil)
+        #expect(TagMarkdown.plainParagraphText("visit www.example.com") == nil)
+    }
+
     @Test(arguments: [nil, "", "![图](https://ehgt.org/a.jpg)"])
     func noDetailWithoutDescriptionText(description: String?) {
         #expect(made(description: description, links: "[a](https://a.b/)") == nil)

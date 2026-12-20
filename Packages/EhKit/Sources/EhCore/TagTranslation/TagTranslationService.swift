@@ -93,6 +93,8 @@ public final class TagTranslationService {
     public internal(set) var translations: [String: TagTranslationDisplay] = [:]
     public internal(set) var loadingState: TagTranslationLoadingState = .idle
     public internal(set) var isLoaded = false
+    /// Monotonically bumped on every `translations` mutation so caches invalidate even on same-count swaps.
+    public private(set) var revision = 0
 
     public internal(set) var metadata: TagTranslationMetadata {
         get { access(keyPath: \.metadata); return storedMetadata }
@@ -140,16 +142,17 @@ public final class TagTranslationService {
     }
 
     public func load() async {
+        if isLoaded { return }
         if let loadTask { return await loadTask.value }
         let task = Task { await reloadTranslations() }
         loadTask = task
         await task.value
+        if loadTask == task { loadTask = nil }
     }
 
     func reloadTranslations() async {
         do {
-            translations = try await database().tagTranslationLookup()
-            invalidateSuggestionIndex()
+            applyTranslations(try await database().tagTranslationLookup())
             isLoaded = true
         } catch {
             logger.error("Failed to load tag translations: \(error)", category: Self.logCategory)
@@ -157,8 +160,12 @@ public final class TagTranslationService {
     }
 
     public func suggestions(for text: String) async -> [TagSuggestion] {
-        guard !translations.isEmpty, let index = try? await suggestionIndex() else { return [] }
-        return await Self.computeSuggestions(for: text, in: index)
+        await suggestions(for: text, limit: TagSuggestionEngine.candidateLimit).items
+    }
+
+    public func suggestions(for text: String, limit: Int) async -> (items: [TagSuggestion], totalMatches: Int) {
+        guard !translations.isEmpty, let index = try? await suggestionIndex() else { return ([], 0) }
+        return await Self.computeSuggestions(for: text, limit: limit, in: index)
     }
 
     private func suggestionIndex() async throws -> TagSuggestionIndex {
@@ -166,7 +173,9 @@ public final class TagTranslationService {
         let task = suggestionIndexTask ?? {
             let provider = databaseProvider
             let created = Task.detached(priority: .userInitiated) {
-                TagSuggestionIndex(rows: try await provider.value.allTagSuggestionRows())
+                let rows = try await provider.value.allTagSuggestionRows()
+                try Task.checkCancellation()
+                return try TagSuggestionIndex.build(from: rows)
             }
             suggestionIndexTask = created
             return created
@@ -179,6 +188,12 @@ public final class TagTranslationService {
             if suggestionIndexTask == task { suggestionIndexTask = nil }
             throw error
         }
+    }
+
+    private func applyTranslations(_ table: [String: TagTranslationDisplay]) {
+        translations = table
+        revision += 1
+        invalidateSuggestionIndex()
     }
 
     private func invalidateSuggestionIndex() {
@@ -203,7 +218,7 @@ public final class TagTranslationService {
         do {
             if metadata.language != language {
                 try await withDatabaseError { try await database().deleteAllTagTranslations() }
-                translations = [:]; invalidateSuggestionIndex()
+                applyTranslations([:])
                 setMetadata(TagTranslationMetadata(language: language))
             }
             let storedDate = metadata.updatedDate
@@ -217,7 +232,7 @@ public final class TagTranslationService {
             )
             try Task.checkCancellation()
             try await withDatabaseError { try await database().replaceTagTranslations(prepared.rows) }
-            translations = prepared.table; invalidateSuggestionIndex()
+            applyTranslations(prepared.table)
             setMetadata(TagTranslationMetadata(language: language, updatedDate: latestDate))
             loadingState = .idle
         } catch {
@@ -234,7 +249,7 @@ public final class TagTranslationService {
                 let decoded = try await Self.decodeDatabaseFile(data)
                 let prepared = await Self.prepare(decoded, traditionalChineseFor: nil)
                 try await withDatabaseError { try await database().replaceTagTranslations(prepared.rows) }
-                translations = prepared.table; invalidateSuggestionIndex()
+                applyTranslations(prepared.table)
                 setMetadata(TagTranslationMetadata(hasCustomTranslations: true))
                 loadingState = .idle
             } catch {
@@ -249,7 +264,7 @@ public final class TagTranslationService {
             guard metadata.hasCustomTranslations else { return }
             do {
                 try await database().deleteAllTagTranslations()
-                translations = [:]; invalidateSuggestionIndex()
+                applyTranslations([:])
                 setMetadata(TagTranslationMetadata(
                     language: metadata.language, updatedDate: metadata.updatedDate, hasCustomTranslations: false
                 ))
@@ -294,8 +309,10 @@ public final class TagTranslationService {
 
     @concurrent
     private nonisolated static func computeSuggestions(
-        for text: String, in index: TagSuggestionIndex
-    ) async -> [TagSuggestion] { index.suggestions(for: text) }
+        for text: String, limit: Int, in index: TagSuggestionIndex
+    ) async -> (items: [TagSuggestion], totalMatches: Int) {
+        index.search(for: text, limit: limit)
+    }
 
     func setMetadata(_ newValue: TagTranslationMetadata) {
         metadata = newValue

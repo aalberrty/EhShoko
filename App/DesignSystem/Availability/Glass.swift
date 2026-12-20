@@ -62,7 +62,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
                     }
                     if let tint { shape.fill(tint) }
                 }
-                .overlay { shape.stroke(.quaternary, lineWidth: 1) }
+                .overlay { shape.stroke(.quaternary, lineWidth: 1).allowsHitTesting(false) }
         }
     }
 }

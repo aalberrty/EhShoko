@@ -76,9 +76,12 @@ public enum TagTranslationPreparation {
         }
         guard !batchStrings.isEmpty else { return values }
         let transformed = converter.convert(batchStrings.joined(separator: "\n"))
-        let parts = transformed.split(separator: "\n", omittingEmptySubsequences: false)
+        // Split on raw UTF-8 LF so an entry ending in `\r` does not merge with `\n` into one Character.
+        let parts = transformed.utf8.split(separator: 0x0A, omittingEmptySubsequences: false)
         if parts.count == batchIndices.count {
-            for (slot, targetIdx) in batchIndices.enumerated() { values[targetIdx] = String(parts[slot]) }
+            for (slot, targetIdx) in batchIndices.enumerated() {
+                values[targetIdx] = String(decoding: parts[slot], as: UTF8.self)
+            }
         } else {
             for targetIdx in batchIndices { values[targetIdx] = converter.convert(values[targetIdx]) }
         }
@@ -141,7 +144,11 @@ struct TraditionalChineseConverter: Sendable {
             ("酸奶", "優格"), ("方便麵", "泡麵"), ("創可貼", "OK繃"), ("衛生巾", "衛生棉"),
             ("連衣裙", "洋裝"), ("圖標", "圖示"), ("界面", "介面"), ("菜單", "選單"),
             ("賬號", "帳號"), ("賬戶", "帳戶"), ("宇航員", "太空人"), ("宇宙飛船", "太空船"),
-            ("人工智能", "人工智慧")
+            ("人工智能", "人工智慧"), ("信息", "資訊"), ("數據", "資料"), ("程序", "程式"),
+            ("算法", "演算法"), ("打印", "列印"), ("數碼", "數位"), ("高清", "高畫質"),
+            ("緩存", "快取"), ("兼容", "相容"), ("芝士", "起司"), ("冰激凌", "冰淇淋"),
+            ("地鐵", "捷運"), ("寬帶", "寬頻"), ("顯卡", "顯示卡"), ("主板", "主機板"),
+            ("字節", "位元組")
         ]
         var table = [Unicode.Scalar: [(tail: [Unicode.Scalar], replacement: String)]]()
         for (source, target) in pairs {
@@ -156,9 +163,10 @@ struct TraditionalChineseConverter: Sendable {
     let variant: Variant
 
     init(preferredLanguage: String) {
-        if preferredLanguage.contains("HK") {
+        let subtags = preferredLanguage.uppercased().split { $0 == "-" || $0 == "_" }
+        if subtags.contains("HK") || subtags.contains("MO") {
             variant = .hongKong
-        } else if preferredLanguage.contains("TW") {
+        } else if subtags.contains("TW") {
             variant = .taiwan
         } else {
             variant = .plain
@@ -232,8 +240,7 @@ struct TagMarkdown {
     private(set) var links = [URL]()
 
     init(_ markdown: String, includeCode: Bool = false) {
-        let escaped = markdown.replacingOccurrences(of: "~", with: "\\~")
-            .replacingOccurrences(of: "://", with: ":\\//")
+        let escaped = Self.escapeOutsideCodeSpans(markdown)
         guard let parsed = try? AttributedString(markdown: escaped) else { return }
         var idx = parsed.runs.startIndex
         while idx < parsed.runs.endIndex {
@@ -241,6 +248,58 @@ struct TagMarkdown {
             consume(runAt: idx, next: nextIdx, in: parsed, includeCode: includeCode)
             idx = nextIdx
         }
+    }
+
+    /// Escapes `~` and `://` outside CommonMark backtick code spans so GFM strikethrough/autolinks
+    /// stay plain text without injecting literal backslashes into code spans.
+    private static func escapeOutsideCodeSpans(_ markdown: String) -> String {
+        guard markdown.utf8.contains(0x7E) || markdown.contains("://") else { return markdown }
+        let bytes = Array(markdown.utf8)
+        let count = bytes.count
+        var out = [UInt8]()
+        out.reserveCapacity(count + 8)
+        var idx = 0
+        while idx < count {
+            let byte = bytes[idx]
+            if byte == 0x5C, idx + 1 < count {
+                out.append(byte); out.append(bytes[idx + 1]); idx += 2
+            } else if byte == 0x60 {
+                let tickEnd = runEnd(of: 0x60, from: idx, in: bytes)
+                let tickCount = tickEnd - idx
+                if let closeEnd = closingCodeSpanEnd(ticks: tickCount, from: tickEnd, in: bytes) {
+                    out.append(contentsOf: bytes[idx..<closeEnd]); idx = closeEnd
+                } else {
+                    out.append(contentsOf: bytes[idx..<tickEnd]); idx = tickEnd
+                }
+            } else if byte == 0x7E {
+                out.append(0x5C); out.append(0x7E); idx += 1
+            } else if byte == 0x3A, idx + 2 < count, bytes[idx + 1] == 0x2F, bytes[idx + 2] == 0x2F {
+                out.append(0x3A); out.append(0x5C); out.append(0x2F); out.append(0x2F); idx += 3
+            } else {
+                out.append(byte); idx += 1
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
+    }
+
+    private static func runEnd(of target: UInt8, from start: Int, in bytes: [UInt8]) -> Int {
+        var pos = start
+        while pos < bytes.count, bytes[pos] == target { pos += 1 }
+        return pos
+    }
+
+    private static func closingCodeSpanEnd(ticks: Int, from start: Int, in bytes: [UInt8]) -> Int? {
+        var pos = start
+        while pos < bytes.count {
+            if bytes[pos] == 0x60 {
+                let end = runEnd(of: 0x60, from: pos, in: bytes)
+                if end - pos == ticks { return end }
+                pos = end
+            } else {
+                pos += 1
+            }
+        }
+        return nil
     }
 
     private mutating func consume(
@@ -285,12 +344,15 @@ struct TagMarkdown {
     static func plainParagraphText(_ value: String) -> String? {
         var start: String.UTF8View.Index?
         var end = value.utf8.startIndex
+        var wRun = 0
         for index in value.utf8.indices {
             let byte = value.utf8[index]
+            if byte == 0x2E, wRun >= 3 { return nil }
+            wRun = (byte | 0x20) == 0x77 ? wRun + 1 : 0
             switch byte {
-            case 0x0A, 0x0D, 0x5C, 0x60, 0x26, 0x5F, 0x2A, 0x5B, 0x5D, 0x3C, 0x21, 0x09, 0x00:
+            case 0x0A, 0x0D, 0x0B, 0x0C, 0x5C, 0x60, 0x26, 0x5F, 0x2A, 0x5B, 0x5D, 0x3C, 0x21, 0x09, 0x00:
                 return nil
-            case 0x20, 0x0B, 0x0C:
+            case 0x20:
                 continue
             default:
                 if start == nil {
@@ -303,7 +365,6 @@ struct TagMarkdown {
             }
         }
         guard let start else { return value.isEmpty ? "" : nil }
-        guard value.utf8[value.utf8.startIndex..<start].allSatisfy({ $0 == 0x20 }) else { return nil }
         return String(value[start..<end])
     }
 }

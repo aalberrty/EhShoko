@@ -10,28 +10,21 @@ import UIKit
 
 // MARK: - Image Configuration & Domain Fronting
 
-/// Lightweight compatibility entry points; `ImagePipeline` creates its `URLSession` lazily on first miss.
-nonisolated enum ImageDownloaderConfiguration {
-    static func configure() {}
-    static func setDomainFronting(_ enabled: Bool) { ImagePipeline.shared.setDomainFronting(enabled) }
-}
-
 nonisolated enum ImageCacheConfiguration {
     static func apply(_ limits: ImageCacheLimits) async { ImagePipeline.shared.applyLimits(limits) }
 }
 
 extension DomainFrontingClient {
     /// Switches the app's HTTP transport and `ImagePipeline` together.
-    nonisolated static let appWide: DomainFrontingClient = {
-        let transport = DomainFrontingClient.liveValue
-        return DomainFrontingClient(
-            isEnabled: { transport.isEnabled() },
-            setEnabled: { enabled in
-                transport.setEnabled(enabled)
-                ImagePipeline.shared.setDomainFronting(enabled)
-            }
-        )
-    }()
+    /// Defers `liveValue` until first call so cold launch does not eagerly initialize
+    /// `URLSession` or read `HTTPCookieStorage.shared` from disk before frame 0.
+    nonisolated static let appWide = DomainFrontingClient(
+        isEnabled: { DomainFrontingClient.liveValue.isEnabled() },
+        setEnabled: { enabled in
+            DomainFrontingClient.liveValue.setEnabled(enabled)
+            ImagePipeline.shared.setDomainFronting(enabled)
+        }
+    )
 }
 
 // MARK: - Live Platform Dependency Clients
@@ -95,7 +88,10 @@ extension ClipboardClient: @retroactive DependencyKey {
         changeCount: { UIPasteboard.general.changeCount },
         url: {
             let pasteboard = UIPasteboard.general
-            return pasteboard.hasURLs ? pasteboard.url : pasteboard.string.flatMap(URL.init(string:))
+            if pasteboard.hasURLs, let url = pasteboard.url { return url }
+            guard let raw = pasteboard.string?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty
+            else { return nil }
+            return URL(string: raw)
         },
         copyText: { UIPasteboard.general.string = $0 },
         copyImage: { data in await copyImageData(data) },

@@ -270,6 +270,7 @@ private struct ListFindBar: View {
                 }
                 .buttonStyle(.plain)
                 .glassSurface(in: .circle, isInteractive: true)
+                .accessibilityLabel(L10n.Localizable.Common.close)
             }
         }
         .padding(.horizontal, Tokens.Spacing.large)

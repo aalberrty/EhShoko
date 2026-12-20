@@ -115,6 +115,8 @@ public final class TagTranslationSettingsModel {
         settings.enablesTagsExtension = isOn
         guard isOn else { return }
         fileReadFailed = false
+        // Load stored translations even when custom translations or an unsupported locale skips `fetchUpdates()`.
+        if !service.isLoaded { await service.load() }
         await service.fetchUpdates()
     }
 

@@ -8,12 +8,12 @@ import SwiftUI
 /// Continue bar in the tab accessory (iOS 26.1+) or legacy floating capsule (iOS 18 / 26.0).
 struct TabsBarAccessory: View {
     @Environment(ContinueModel.self) private var continueModel
-    @Environment(AppRouter.self) private var appRouter
+    @Environment(\.openContinueReader) private var openContinueReader
 
     var body: some View {
         if let item = continueModel.first {
             Button {
-                appRouter.reading = ReadingRequest(gallery: item.gallery, page: item.page)
+                openContinueReader(item, from: .bar)
             } label: {
                 TabAccessoryPlacementReader { isCompact in
                     TabsBarAccessoryLabel(item: item, isCompact: isCompact)
@@ -254,6 +254,7 @@ private struct TabsBarCapsuleRoom: ViewModifier {
 
     /// Compensates for iOS 26.0 retaining the hidden-bar safe area after popping back from a gallery.
     private var lift: CGFloat {
+        guard TabAccessoryKind.isIOS26_0, !edge.isKeyboardUp, screenInset > 0 else { return 0 }
         let missing = edge.inset - screenInset
         return missing > 2 ? missing : 0
     }

@@ -95,7 +95,7 @@ struct LedgerGalleryTags: View {
     @Environment(\.onTint) private var onTint
     @State private var isVoting = false
     @State private var menuChip: DetailTagChip?
-    @State private var searchCount = 0
+    @State private var searchHaptic = DetailTagSearchHaptic()
 
     var body: some View {
         let rows = model.tagRows
@@ -108,14 +108,8 @@ struct LedgerGalleryTags: View {
                 }
                 .padding(.bottom, 6)
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    LedgerRule()
-                    LedgerTagLine(
-                        row: row, rowIndex: index, translations: translations(of: row),
-                        showsImages: settings.showsImagesInTags
-                    )
-                    .equatable()
-                    .padding(.vertical, 8)
-                    .contextMenu { detailMenu(for: row) }
+                    LedgerTagRowView(model: model, row: row, rowIndex: index)
+                        .equatable()
                 }
             }
             .environment(\.openURL, OpenURLAction { url in
@@ -123,7 +117,7 @@ struct LedgerGalleryTags: View {
                 if isVoting {
                     menuChip = chip
                 } else {
-                    searchCount += 1
+                    searchHaptic.fire()
                     stack?.push(.search(keyword: chip.searchKeyword))
                 }
                 return .handled
@@ -140,7 +134,7 @@ struct LedgerGalleryTags: View {
                     Button(MenuTitles.detail) { model.showTagDetail(detail) }
                 }
             }
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: searchCount)
+            .detailTagSearchHaptic(searchHaptic)
             .onChange(of: model.isLoggedIn) { _, isLoggedIn in
                 if !isLoggedIn { isVoting = false }
             }
@@ -164,15 +158,50 @@ struct LedgerGalleryTags: View {
         .accessibilityAddTraits(isVoting ? .isSelected : [])
     }
 
+    private func chipText(_ chip: DetailTagChip) -> String {
+        let translation = settings.translatesTags ? model.translation(for: chip) : nil
+        return chip.content.chipText(translation: translation, showsImages: false)
+    }
+}
+
+/// Isolates per-row tag translation lookups so vote-mode toggles and tag taps skip untouched rows.
+private struct LedgerTagRowView: View, Equatable {
+    let model: GalleryDetailModel
+    let row: DetailTagRow
+    let rowIndex: Int
+
+    @Environment(SettingsStore.self) private var settings
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.model === rhs.model && lhs.row == rhs.row && lhs.rowIndex == rhs.rowIndex
+    }
+
+    var body: some View {
+        let translations = translations(of: row)
+        LedgerRule()
+        LedgerTagLine(
+            row: row, rowIndex: rowIndex, translations: translations,
+            showsImages: settings.showsImagesInTags
+        )
+        .equatable()
+        .padding(.vertical, 8)
+        .contextMenu { detailMenu(translations: translations) }
+    }
+
     @ViewBuilder
-    private func detailMenu(for row: DetailTagRow) -> some View {
+    private func detailMenu(translations: [String: TagTranslationDisplay]) -> some View {
         if settings.translatesTags {
             let chips = row.chips.filter { $0.detail != nil }
             if !chips.isEmpty {
                 Section(MenuTitles.detail) {
                     ForEach(chips) { chip in
                         if let detail = chip.detail {
-                            Button(chipText(chip), systemImage: "doc.richtext") {
+                            Button(
+                                chip.content.chipText(
+                                    translation: translations[chip.translationKey], showsImages: false
+                                ),
+                                systemImage: "doc.richtext"
+                            ) {
                                 model.showTagDetail(detail)
                             }
                         }
@@ -187,11 +216,6 @@ struct LedgerGalleryTags: View {
         return row.chips.reduce(into: [:]) { result, chip in
             result[chip.translationKey] = model.translation(for: chip)
         }
-    }
-
-    private func chipText(_ chip: DetailTagChip) -> String {
-        let translation = settings.translatesTags ? model.translation(for: chip) : nil
-        return chip.content.chipText(translation: translation, showsImages: false)
     }
 }
 

@@ -15,7 +15,7 @@ struct AccountWebView: View {
 
     var body: some View {
         NavigationStack {
-            WKWebViewContainer(url: url, session: session)
+            WKWebViewContainer(url: url, session: session, onLoginFinished: onLoginFinished)
                 .ignoresSafeArea(edges: .bottom)
                 .overlay {
                     if session.coversPage {
@@ -29,10 +29,6 @@ struct AccountWebView: View {
                     ToolbarItem(placement: .principal) { if session.isLoading { ProgressView() } }
                 }
                 .navigationTitle(session.title).navigationBarTitleDisplayMode(.inline)
-        }
-        .onChange(of: session.isLoading) { _, isLoading in
-            guard !isLoading, let currentURL = session.url, let onLoginFinished else { return }
-            session.loadDidEnd(at: currentURL, finish: onLoginFinished)
         }
         .onDisappear { session.close(finish: onLoginFinished) }
     }
@@ -56,6 +52,8 @@ private final class AccountWebSession {
     @ObservationIgnored private var profileTask: Task<Void, Never>?
     @ObservationIgnored private var pendingLoad: CheckedContinuation<URL, any Error>?
 
+    private static let finishingTimeout = Duration.seconds(8)
+
     var coversPage: Bool {
         switch phase {
         case .forum: false
@@ -68,15 +66,23 @@ private final class AccountWebSession {
         loadTask?.cancel()
         observations.forEach { $0.invalidate() }
         self.webView = webView
+        // Omit `.initial` so `makeUIView` never mutates `@Observable` state during a SwiftUI view update.
         observations = [
-            webView.observe(\.isLoading, options: [.initial, .new]) { [weak self] view, _ in
-                MainActor.assumeIsolated { self?.isLoading = view.isLoading }
+            webView.observe(\.isLoading, options: [.new]) { [weak self] view, _ in
+                MainActor.assumeIsolated {
+                    if self?.isLoading != view.isLoading { self?.isLoading = view.isLoading }
+                }
             },
-            webView.observe(\.title, options: [.initial, .new]) { [weak self] view, _ in
-                MainActor.assumeIsolated { self?.title = view.title ?? "" }
+            webView.observe(\.title, options: [.new]) { [weak self] view, _ in
+                MainActor.assumeIsolated {
+                    let next = view.title ?? ""
+                    if self?.title != next { self?.title = next }
+                }
             },
-            webView.observe(\.url, options: [.initial, .new]) { [weak self] view, _ in
-                MainActor.assumeIsolated { self?.url = view.url }
+            webView.observe(\.url, options: [.new]) { [weak self] view, _ in
+                MainActor.assumeIsolated {
+                    if self?.url != view.url { self?.url = view.url }
+                }
             }
         ]
         loadTask = Task { [weak webView, dataStore] in
@@ -98,6 +104,19 @@ private final class AccountWebSession {
         case .finishing:
             if WebSignIn.endsAfterLoad(at: loadedURL) { Task { self.hand(await self.allCookies(), to: finish) } }
         case .done: break
+        }
+    }
+
+    func loadDidFail(_ error: any Error, finish: @escaping ([WebCookie]) -> Void) {
+        let nsError = error as NSError
+        guard !(nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled) else { return }
+        switch phase {
+        case .forum, .done: break
+        case .profile:
+            resumeLoad(.failure(error))
+        case .finishing:
+            // ExHentai navigation failed; complete login with the E-Hentai cookies already captured.
+            Task { self.hand(await self.allCookies(), to: finish) }
         }
     }
 
@@ -150,9 +169,14 @@ private final class AccountWebSession {
         phase = .finishing
         webView?.load(URLRequest(url: WebSignIn.exhentaiURL))
         watchTask = Task { [weak self] in
+            let deadline = ContinuousClock.now + Self.finishingTimeout
             while !Task.isCancelled, let self, self.phase == .finishing {
                 let cookies = await self.allCookies()
-                if WebSignIn.hasExhentaiCookie(cookies) { self.hand(cookies, to: finish); return }
+                guard !Task.isCancelled else { return }
+                if WebSignIn.hasExhentaiCookie(cookies) || ContinuousClock.now >= deadline {
+                    self.hand(cookies, to: finish)
+                    return
+                }
                 try? await Task.sleep(for: .milliseconds(500))
             }
         }
@@ -188,18 +212,57 @@ private final class AccountWebSession {
 private struct WKWebViewContainer: UIViewRepresentable {
     let url: URL
     let session: AccountWebSession
+    let onLoginFinished: (([WebCookie]) -> Void)?
+
+    func makeCoordinator() -> Coordinator { Coordinator(session: session, onLoginFinished: onLoginFinished) }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = session.dataStore
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.allowsBackForwardNavigationGestures = true
+        webView.navigationDelegate = context.coordinator
         session.start(webView: webView, url: url)
         return webView
     }
 
-    func updateUIView(_ webView: WKWebView, context: Context) {}
-    static func dismantleUIView(_ webView: WKWebView, coordinator: ()) { webView.stopLoading() }
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.onLoginFinished = onLoginFinished
+    }
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+    }
+
+    /// Drives login state transitions directly from WebKit navigation callbacks so fast `isLoading`
+    /// coalescing or ExHentai load failures can never strand the `.finishing` overlay.
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        let session: AccountWebSession
+        var onLoginFinished: (([WebCookie]) -> Void)?
+
+        init(session: AccountWebSession, onLoginFinished: (([WebCookie]) -> Void)?) {
+            self.session = session
+            self.onLoginFinished = onLoginFinished
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard let currentURL = webView.url, let onLoginFinished else { return }
+            session.loadDidEnd(at: currentURL, finish: onLoginFinished)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+            guard let onLoginFinished else { return }
+            session.loadDidFail(error, finish: onLoginFinished)
+        }
+
+        func webView(
+            _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error
+        ) {
+            guard let onLoginFinished else { return }
+            session.loadDidFail(error, finish: onLoginFinished)
+        }
+    }
 }
 
 private extension WKWebView {

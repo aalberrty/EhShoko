@@ -26,12 +26,12 @@ struct WallStartView: View {
 
 private struct WallContinueBanner: View {
     @Environment(ContinueModel.self) private var continueModel
-    @Environment(AppRouter.self) private var appRouter
+    @Environment(\.openContinueReader) private var openContinueReader
 
     var body: some View {
         if let item = continueModel.first {
             Button {
-                appRouter.reading = ReadingRequest(gallery: item.gallery, page: item.page)
+                openContinueReader(item, from: .card)
             } label: {
                 WallContinueBannerContent(item: item)
             }

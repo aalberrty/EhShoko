@@ -124,13 +124,14 @@ struct SiteAccountSection: View {
         @Bindable var settings = settings
         Section {
             if model.isTagsManagementAvailable {
-                HStack {
-                    Button { model.presentTagsManagement() } label: {
+                Button { model.presentTagsManagement() } label: {
+                    HStack {
                         Text(L10n.Localizable.AccountSettingView.Button.tagsManagement).foregroundStyle(look.label)
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                     }
-                    Spacer()
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    .contentShape(.rect)
                 }
             }
             Toggle(L10n.Localizable.AccountSettingView.Title.showsNewDawnGreeting, isOn: $settings.showsNewDawnGreeting)
@@ -182,15 +183,20 @@ private struct CookieRow: View {
 
     var body: some View {
         let isValid = cookie.value.status == .valid
-        let placeholder: String = switch cookie.value.status {
-        case .valid: cookie.value.rawValue
+        let statusText: String = switch cookie.value.status {
+        case .valid: L10n.Localizable.Settings.Translation.Source.Token.kept
         case .notFound: L10n.Localizable.Struct.CookieValue.LocalizedString.none
         case .expired: L10n.Localizable.Struct.CookieValue.LocalizedString.expired
         case .mystery: L10n.Localizable.Struct.CookieValue.LocalizedString.mystery
         }
+        let placeholder = isValid ? cookie.value.rawValue : statusText
+        // Include status in the field's accessibility label when the prompt isn't already voicing it.
+        let fieldLabel = cookie.editingText.isEmpty && cookie.value.status == .notFound
+            ? cookie.key : "\(cookie.key), \(statusText)"
         LabeledContent {
             HStack(spacing: Tokens.Spacing.small) {
-                TextField(text: $cookie.editingText, prompt: Text(placeholder)) { Text(verbatim: cookie.key) }
+                TextField(text: $cookie.editingText, prompt: Text(placeholder)) { Text(verbatim: fieldLabel) }
+                    .accessibilityLabel(Text(verbatim: fieldLabel))
                     .multilineTextAlignment(.trailing).textInputAutocapitalization(.never)
                     .autocorrectionDisabled().submitLabel(.done).focused($isFocused)
                     .onSubmit(commit).onChange(of: isFocused) { _, focused in if !focused { commit() } }

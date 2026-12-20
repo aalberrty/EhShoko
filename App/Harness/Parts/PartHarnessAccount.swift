@@ -65,11 +65,11 @@ nonisolated struct PartHarnessAccount: Sendable {
     }
 
     @MainActor
-    func prepare() {
+    func prepare() async {
         @Dependency(\.userStore) var userStore
         @Dependency(\.accountSession) var session
         if isSignedIn { userStore.updateFavoriteFolders(Self.folders) }
-        if isSignedIn, hasProfile { Task { await Self.saveProfile() } }
+        if isSignedIn, hasProfile { await Self.saveProfile() }
         session.cookiesDidChange()
     }
 

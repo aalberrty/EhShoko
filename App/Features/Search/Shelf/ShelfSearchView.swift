@@ -306,7 +306,11 @@ private struct ShelfSearchScopeControl: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView control: UISegmentedControl, context: Context) -> CGSize? {
         let fitting = control.intrinsicContentSize
-        let width = max(fitting.width, min(proposal.width ?? fitting.width, Self.maximumWidth))
+        let width: CGFloat = if let proposed = proposal.width {
+            max(0, min(proposed, Self.maximumWidth))
+        } else {
+            min(fitting.width, Self.maximumWidth)
+        }
         return CGSize(width: width, height: fitting.height)
     }
 

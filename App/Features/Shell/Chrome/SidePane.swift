@@ -20,12 +20,14 @@ struct SidePane: ViewModifier {
     @State private var tracker = SidePaneTracker()
     @State private var output = SidePaneOutput()
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.chrome) private var chrome
 
     func body(content: Content) -> some View {
         // Read `output` synchronously so SwiftUI registers a dependency on geometry changes.
         let _ = output
-        let live = computeOutput()
+        let isRightToLeft = layoutDirection == .rightToLeft
+        let live = computeOutput(isRightToLeft: isRightToLeft)
         let isOpen = router.sideGallery != nil && live.opensInPane
         // While closed, hold columnWidth constant so `SidePaneInspector` never updates on resize.
         let columnWidth = isOpen ? live.paneWidth : design.sidePaneWidth(in: 0)
@@ -35,15 +37,15 @@ struct SidePane: ViewModifier {
             width: isOpen ? live.paneWidth : 0,
             coversContent: live.coversContent
         )
-        let _ = tracker.configure(column: isOpen ? live.paneWidth : 0) {
-            let next = computeOutput()
+        let _ = tracker.configure(column: isOpen ? live.paneWidth : 0, isRightToLeft: isRightToLeft) {
+            let next = computeOutput(isRightToLeft: isRightToLeft)
             if next != live || next != output { output = next }
         }
         return content
             .environment(\.sidePane, state)
             .environment(\.sidePaneTracker, tracker)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: {
-                tracker.setContentEnd($0)
+            .onGeometryChange(for: ClosedRange<CGFloat>.self) { $0.horizontalSpan } action: {
+                tracker.setContent($0)
             }
             .onChange(of: isOpen) { _, open in
                 if !open { tracker.setPane(nil) }
@@ -63,7 +65,7 @@ struct SidePane: ViewModifier {
             }
     }
 
-    private func computeOutput() -> SidePaneOutput {
+    private func computeOutput(isRightToLeft: Bool) -> SidePaneOutput {
         let roomWidth = tracker.room.width
         // Gate opening on `roomWidth > 0` (via `minimumContainerWidth`) so a freshly built container
         // never presents an inspector during its first layout pass (which UIKit asserts on).
@@ -71,7 +73,7 @@ struct SidePane: ViewModifier {
         let opensInPane = placement == .sidePane && hasRoom
         let isOpen = router.sideGallery != nil && opensInPane
         let paneWidth = isOpen ? design.sidePaneWidth(in: roomWidth) : 0
-        let coversContent = tracker.coversContent(isOpen: isOpen)
+        let coversContent = tracker.coversContent(isOpen: isOpen, isRightToLeft: isRightToLeft)
         let needsEviction = roomWidth > 0 && router.sideGallery != nil && !opensInPane
         return SidePaneOutput(
             opensInPane: opensInPane, paneWidth: paneWidth,
@@ -93,14 +95,27 @@ final class SidePaneTracker {
     private var container: ClosedRange<CGFloat>?
     private var stack: ClosedRange<CGFloat>?
     private var pane: ClosedRange<CGFloat>?
-    private var contentEnd: CGFloat = 0
+    private var content: ClosedRange<CGFloat>?
     private var currentColumn: CGFloat = 0
+    private var isRightToLeft = false
+    private var recomputePending = false
     private var onOutputCheck: (() -> Void)?
     private(set) var room = SidePaneRoom()
 
-    func configure(column: CGFloat, onOutputCheck: @escaping () -> Void) {
-        currentColumn = column
+    func configure(column: CGFloat, isRightToLeft: Bool, onOutputCheck: @escaping () -> Void) {
         self.onOutputCheck = onOutputCheck
+        let changed = currentColumn != column || self.isRightToLeft != isRightToLeft
+        currentColumn = column
+        self.isRightToLeft = isRightToLeft
+        // Defer recomputation past the active `body` pass so `onOutputCheck` never mutates `@State` re-entrantly.
+        if changed, !recomputePending {
+            recomputePending = true
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.recomputePending = false
+                self.recomputeRoom()
+            }
+        }
     }
 
     func setContainer(_ span: ClosedRange<CGFloat>) {
@@ -115,9 +130,13 @@ final class SidePaneTracker {
         recomputeRoom()
     }
 
-    func setContentEnd(_ end: CGFloat) {
-        guard abs(contentEnd - end) > 0.5 else { return }
-        contentEnd = end
+    func setContent(_ span: ClosedRange<CGFloat>) {
+        if let content,
+           abs(content.lowerBound - span.lowerBound) <= 0.5,
+           abs(content.upperBound - span.upperBound) <= 0.5 {
+            return
+        }
+        content = span
         onOutputCheck?()
     }
 
@@ -127,18 +146,33 @@ final class SidePaneTracker {
         onOutputCheck?()
     }
 
-    func coversContent(isOpen: Bool) -> Bool {
-        guard isOpen, let pane else { return false }
+    func coversContent(isOpen: Bool, isRightToLeft: Bool) -> Bool {
+        guard isOpen, let pane, let content else { return false }
+        if isRightToLeft {
+            let contentStart = content.lowerBound
+            return pane.upperBound > contentStart + 1 && pane.lowerBound >= contentStart - 1
+        }
+        let contentEnd = content.upperBound
         return pane.lowerBound < contentEnd - 1 && pane.upperBound <= contentEnd + 1
     }
 
     private func recomputeRoom() {
         guard let container, let stack else { return }
         let previous = room.width
-        room.measured(container: container, stack: stack, column: currentColumn)
+        // Normalize RTL spans by reflecting around `container` so `SidePaneRoom` always sees
+        // the side pane at the upper bound.
+        let normalizedStack = isRightToLeft ? Self.mirror(stack, in: container) : stack
+        room.measured(container: container, stack: normalizedStack, column: currentColumn)
         if room.width != previous {
             onOutputCheck?()
         }
+    }
+
+    private static func mirror(
+        _ span: ClosedRange<CGFloat>, in container: ClosedRange<CGFloat>
+    ) -> ClosedRange<CGFloat> {
+        let sum = container.lowerBound + container.upperBound
+        return (sum - span.upperBound)...(sum - span.lowerBound)
     }
 }
 
@@ -182,6 +216,7 @@ private struct SidePaneInspector: ViewModifier {
 struct UnderSidePane: ViewModifier {
     let router: StackRouter
 
+    @State private var latestSpan = SpanBox()
     @Environment(\.sidePane) private var pane
     @Environment(\.sidePaneTracker) private var tracker
 
@@ -193,9 +228,19 @@ struct UnderSidePane: ViewModifier {
             .environment(\.sidePaneWidth, holdsPane ? pane.width : 0)
             .environment(\.isUnderSidePane, holdsPane && pane.coversContent)
             .onGeometryChange(for: ClosedRange<CGFloat>.self) { $0.horizontalSpan } action: { span in
+                latestSpan.span = span
                 if holdsPane { tracker?.setStack(span) }
             }
+            // Push the cached span when this stack becomes the active tab so `SidePaneRoom` updates
+            // even if `onGeometryChange` does not re-fire on tab switch.
+            .onChange(of: holdsPane) { _, active in
+                if active, let span = latestSpan.span { tracker?.setStack(span) }
+            }
     }
+}
+
+private final class SpanBox {
+    var span: ClosedRange<CGFloat>?
 }
 
 private struct SidePaneStack: View {

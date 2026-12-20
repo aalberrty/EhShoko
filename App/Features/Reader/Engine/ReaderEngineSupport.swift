@@ -14,6 +14,7 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
     var onMove: (() -> Void)?
 
     private let container = UIView()
+    private var reportedZoomed = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -46,6 +47,7 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
         spreadIndex = -1
         onZoomChange = nil
         onMove = nil
+        reportedZoomed = false
         views.forEach { $0.removeFromSuperview() }
         resetZoom()
         return views
@@ -67,9 +69,14 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
     }
 
     func resetZoom() {
-        guard zoomScale != 1 || contentOffset != .zero else { return }
+        let wasZoomed = isZoomed || reportedZoomed
+        guard zoomScale != 1 || contentOffset != .zero else {
+            if wasZoomed { reportZoomChange(false) }
+            return
+        }
         setZoomScale(1, animated: false)
         contentOffset = .zero
+        if wasZoomed { reportZoomChange(false) }
     }
 
     func toggleZoom(at point: CGPoint, configuration: ReaderConfiguration) {
@@ -83,9 +90,7 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
             viewportSize: bounds.size
         )
         zoom(to: rect, animated: true)
-        if ReaderGeometry.isZoomed(scale) {
-            onZoomChange?(true)
-        }
+        reportZoomChange(ReaderGeometry.isZoomed(scale))
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
@@ -98,6 +103,7 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
             x: max(size.width, bounds.width) / 2,
             y: max(size.height, bounds.height) / 2
         )
+        if reportedZoomed, !isZoomed { reportZoomChange(false) }
         onMove?()
     }
 
@@ -106,7 +112,13 @@ final class ReaderSpreadView: UIScrollView, UIScrollViewDelegate {
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
-        onZoomChange?(ReaderGeometry.isZoomed(scale))
+        reportZoomChange(ReaderGeometry.isZoomed(scale))
+    }
+
+    private func reportZoomChange(_ zoomed: Bool) {
+        guard zoomed != reportedZoomed else { return }
+        reportedZoomed = zoomed
+        onZoomChange?(zoomed)
     }
 }
 
@@ -136,6 +148,10 @@ final class ReaderLiveText {
         interaction.preferredInteractionTypes = []
         imageView.addInteraction(interaction)
         imageView.isUserInteractionEnabled = true
+    }
+
+    deinit {
+        task?.cancel()
     }
 
     func analyze(_ image: UIImage) {

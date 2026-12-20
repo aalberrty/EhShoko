@@ -61,14 +61,19 @@ extension AppDatabase {
     }
     public func gallery(gid: String) async throws -> Gallery? {
         try await writer.read { db in
-            try Row.fetchOne(db, sql: "SELECT * FROM gallery WHERE gid = ?", arguments: [gid]).map(Self.gallery(from:))
+            try Row.fetchOne(db, sql: "SELECT * FROM gallery WHERE gid = ?", arguments: [gid])
+                .map { Self.gallery(from: $0) }
         }
     }
     public func observeHistory(limit: Int? = nil) -> some AsyncSequence<[Gallery], any Error> & Sendable {
         ValueObservation.tracking { db in
             let sql = "SELECT * FROM gallery ORDER BY lastOpenDate DESC" + (limit != nil ? " LIMIT ?" : "")
             let arguments = limit.map { StatementArguments([$0]) } ?? StatementArguments()
-            return try Row.fetchAll(db, sql: sql, arguments: arguments).map(Self.gallery(from:))
+            let decoder = JSONDecoder()
+            var galleries = [Gallery]()
+            let cursor = try Row.fetchCursor(db, sql: sql, arguments: arguments)
+            while let row = try cursor.next() { galleries.append(Self.gallery(from: row, decoder: decoder)) }
+            return galleries
         }.values(in: writer, scheduling: .task)
     }
 
@@ -78,28 +83,37 @@ extension AppDatabase {
         let keyword = titleFilter.lowercased()
         let likePattern = (!keyword.isEmpty && keyword.allSatisfy(\.isASCII))
             ? "%\(Self.escapeLikePattern(keyword))%" : nil
+        let fetchLimit = limit < Int.max ? limit + 1 : Int.max
         return ValueObservation.tracking { db in
-            let rows: [Row]
+            let cursor: RowCursor
             if keyword.isEmpty {
                 let sql = "SELECT * FROM gallery ORDER BY lastOpenDate DESC LIMIT ?"
-                rows = try Row.fetchAll(db, sql: sql, arguments: [limit + 1])
+                cursor = try Row.fetchCursor(db, sql: sql, arguments: [fetchLimit])
             } else if let likePattern {
                 let sql = "SELECT * FROM gallery WHERE title LIKE ? ESCAPE '\\' ORDER BY lastOpenDate DESC LIMIT ?"
-                rows = try Row.fetchAll(db, sql: sql, arguments: [likePattern, limit + 1])
+                cursor = try Row.fetchCursor(db, sql: sql, arguments: [likePattern, fetchLimit])
             } else {
                 let request: SQLRequest<Row> = """
                     SELECT * FROM gallery WHERE instr(\(Column("title").lowercased), \(keyword)) > 0
-                    ORDER BY lastOpenDate DESC LIMIT \(limit + 1)
+                    ORDER BY lastOpenDate DESC LIMIT \(fetchLimit)
                     """
-                rows = try request.fetchAll(db)
+                cursor = try request.fetchCursor(db)
             }
-            let isEmpty = !rows.isEmpty ? false : (
+            let decoder = JSONDecoder()
+            var galleries = [Gallery]()
+            var hasMore = false
+            while let row = try cursor.next() {
+                if galleries.count < limit {
+                    galleries.append(Self.gallery(from: row, decoder: decoder))
+                } else {
+                    hasMore = true
+                    break
+                }
+            }
+            let isEmpty = (!galleries.isEmpty || hasMore) ? false : (
                 keyword.isEmpty ? true : try Int.fetchOne(db, sql: "SELECT 1 FROM gallery LIMIT 1") == nil
             )
-            return HistoryPage(
-                galleries: rows.prefix(limit).map(Self.gallery(from:)), hasMore: rows.count > limit,
-                isHistoryEmpty: isEmpty
-            )
+            return HistoryPage(galleries: galleries, hasMore: hasMore, isHistoryEmpty: isEmpty)
         }.values(in: writer, scheduling: .task)
     }
 
@@ -123,11 +137,11 @@ extension AppDatabase {
         ])
     }
 
-    static func gallery(from row: Row) -> Gallery {
+    static func gallery(from row: Row, decoder: JSONDecoder? = nil) -> Gallery {
         let rating: Double = row[3], rawCategory: String = row[4]
         return Gallery(
             gid: row[0], token: row[1], title: row[2], rating: Float(rating),
-            tags: JSONColumn.decodeArray([GalleryTag].self, from: row[10]) ?? [],
+            tags: JSONColumn.decodeArray([GalleryTag].self, from: row[10], using: decoder) ?? [],
             category: Category(rawValue: rawCategory) ?? .private, uploader: row[5], pageCount: row[6],
             postedDate: row[7], coverURL: row.url(at: 8), galleryURL: row.url(at: 9), lastOpenDate: row[11]
         )
@@ -170,10 +184,12 @@ extension AppDatabase {
         try await writer.read { db in
             let sql = "SELECT readingProgress, previewConfig, tags, comments FROM galleryState WHERE gid = ?"
             guard let row = try Row.fetchOne(db, sql: sql, arguments: [gid]) else { return nil }
+            let decoder = JSONDecoder()
             return GalleryState(
-                gid: gid, tags: JSONColumn.decodeArray([GalleryTag].self, from: row[2]) ?? [],
-                readingProgress: row[0], previewConfig: JSONColumn.decode(PreviewConfig.self, from: row[1]),
-                comments: JSONColumn.decodeArray([GalleryComment].self, from: row[3]) ?? []
+                gid: gid, tags: JSONColumn.decodeArray([GalleryTag].self, from: row[2], using: decoder) ?? [],
+                readingProgress: row[0],
+                previewConfig: JSONColumn.decode(PreviewConfig.self, from: row[1], using: decoder),
+                comments: JSONColumn.decodeArray([GalleryComment].self, from: row[3], using: decoder) ?? []
             )
         }
     }
@@ -231,7 +247,7 @@ extension AppDatabase {
     }
     static func upsert(_ pages: [GalleryPage], in db: Database) throws {
         guard !pages.isEmpty else { return }
-        let statement = try db.makeStatement(sql: """
+        let statement = try db.cachedStatement(sql: """
             INSERT INTO galleryPage VALUES (?,?,?,?,?,?,?,?)
             ON CONFLICT (gid, pageIndex) DO UPDATE SET
                 pageURL = coalesce(excluded.pageURL, pageURL), imageURL = coalesce(excluded.imageURL, imageURL),
@@ -240,22 +256,26 @@ extension AppDatabase {
                 imageWidth = coalesce(excluded.imageWidth, imageWidth),
                 imageHeight = coalesce(excluded.imageHeight, imageHeight)
             """)
+        var args = Array(repeating: DatabaseValue.null, count: 8)
         for page in pages {
-            let args: [DatabaseValue] = [
-                page.gid.databaseValue, page.index.databaseValue,
-                page.pageURL?.absoluteString.databaseValue ?? .null,
-                page.imageURL?.absoluteString.databaseValue ?? .null,
-                page.originalImageURL?.absoluteString.databaseValue ?? .null,
-                page.previewURL?.absoluteString.databaseValue ?? .null,
-                page.imageWidth?.databaseValue ?? .null, page.imageHeight?.databaseValue ?? .null
-            ]
+            args[0] = page.gid.databaseValue
+            args[1] = page.index.databaseValue
+            args[2] = page.pageURL?.absoluteString.databaseValue ?? .null
+            args[3] = page.imageURL?.absoluteString.databaseValue ?? .null
+            args[4] = page.originalImageURL?.absoluteString.databaseValue ?? .null
+            args[5] = page.previewURL?.absoluteString.databaseValue ?? .null
+            args[6] = page.imageWidth?.databaseValue ?? .null
+            args[7] = page.imageHeight?.databaseValue ?? .null
             try statement.execute(arguments: StatementArguments(args))
         }
     }
     public func pages(gid: String) async throws -> [GalleryPage] {
         try await writer.read { db in
             let sql = "SELECT * FROM galleryPage WHERE gid = ? ORDER BY pageIndex"
-            return try Row.fetchAll(db, sql: sql, arguments: [gid]).map(GalleryPage.init(row:))
+            var results = [GalleryPage]()
+            let cursor = try Row.fetchCursor(db, sql: sql, arguments: [gid])
+            while let row = try cursor.next() { results.append(GalleryPage(row: row)) }
+            return results
         }
     }
     public func previewURLs(gid: String) async throws -> [Int: URL] {
@@ -288,9 +308,15 @@ extension AppDatabase {
             .removeDuplicates().values(in: writer, scheduling: .task)
     }
     static func readingList(limit: Int, in db: Database) throws -> [ReadingListItem] {
-        try Row.fetchAll(db, sql: readingListSQL, arguments: [limit]).map {
-            ReadingListItem(gallery: gallery(from: $0), page: $0[12], pageCount: $0[13])
+        let decoder = JSONDecoder()
+        var items = [ReadingListItem]()
+        let cursor = try Row.fetchCursor(db, sql: readingListSQL, arguments: [limit])
+        while let row = try cursor.next() {
+            items.append(ReadingListItem(
+                gallery: gallery(from: row, decoder: decoder), page: row[12], pageCount: row[13]
+            ))
         }
+        return items
     }
     static let readingListSQL = """
         SELECT g.*, s.readingProgress AS progress, coalesce(nullif(d.pageCount, 0), g.pageCount) AS totalPages

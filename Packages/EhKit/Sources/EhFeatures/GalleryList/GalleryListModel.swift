@@ -19,7 +19,7 @@ public final class GalleryListModel {
     public private(set) var source: GalleryListSource
     public internal(set) var entries: [GalleryEntry] = [] {
         didSet {
-            if !titleFilter.isEmpty {
+            if !suppressesFilterRebuild, !titleFilter.isEmpty {
                 filteredEntries = GalleryListPaging.filtered(entries, byTitle: titleFilter)
             }
         }
@@ -45,6 +45,8 @@ public final class GalleryListModel {
     @ObservationIgnored private var needsLoad = true
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var entryIDs = Set<String>()
+    @ObservationIgnored private var droppedFavoriteIDs = Set<String>()
+    @ObservationIgnored private var suppressesFilterRebuild = false
     @ObservationIgnored private let tasks = ModelTasks()
     @ObservationIgnored private var firstPageLoad: Task<Void, Never>?
     @ObservationIgnored private var nextPageLoad: Task<Void, Never>?
@@ -182,6 +184,7 @@ public final class GalleryListModel {
         firstRequest = request
         loadedSite = siteInUse
         loadingState = .loading
+        tasks.cancel(TaskKey.storedPage)
         cancelNextPage()
         let fetch = pageFetch(from: request)
         let stored = request == .first ? storedPage() : nil
@@ -206,15 +209,14 @@ public final class GalleryListModel {
 
     private func showStored(_ result: PageResult, token: Int, signpost: PerformanceInterval) {
         guard token == generation, entries.isEmpty, needsLoad else { return }
-        let state = loadingState
-        replace(with: result)
-        loadingState = state
+        replace(with: result, updateLoadingState: false)
         signpost.event("Stored")
     }
 
     private func finishFirstPage(_ outcome: Outcome<PageResult>, token: Int, previous: LoadingState) {
         guard token == generation else { return }
         firstPageLoad = nil
+        tasks.cancel(TaskKey.storedPage)
         switch outcome {
         case .success(let result):
             replace(with: result)
@@ -276,25 +278,36 @@ public final class GalleryListModel {
         }
     }
 
-    private func replace(with result: PageResult) {
+    private func replace(with result: PageResult, updateLoadingState: Bool = true) {
         let unique = GalleryListPaging.deduplicated(result.entries, excluding: [])
+        droppedFavoriteIDs = []
         entryIDs = Set(unique.map(\.id))
         entries = unique
         pageStarts = source.paging == .numbered && !unique.isEmpty
             ? [PageStart(page: result.page.pageNumber.current + 1, index: 0)] : []
         apply(result)
         footerState = .idle
-        loadingState = unique.isEmpty ? .failed(.notFound) : .idle
+        if updateLoadingState {
+            loadingState = unique.isEmpty ? .failed(.notFound) : .idle
+        }
     }
 
     private func append(_ result: PageResult) {
-        let unique = GalleryListPaging.deduplicated(result.entries, excluding: entryIDs)
+        let excluded = droppedFavoriteIDs.isEmpty ? entryIDs : entryIDs.union(droppedFavoriteIDs)
+        let unique = GalleryListPaging.deduplicated(result.entries, excluding: excluded)
         entryIDs.formUnion(unique.map(\.id))
         if !unique.isEmpty {
             if source.paging == .numbered {
                 pageStarts.append(PageStart(page: result.page.pageNumber.current + 1, index: entries.count))
             }
+            // Filter only the appended slice instead of rescanning all `entries` on every page (avoids O(N^2)).
+            suppressesFilterRebuild = true
             entries.append(contentsOf: unique)
+            suppressesFilterRebuild = false
+            if !titleFilter.isEmpty {
+                let matched = GalleryListPaging.filtered(unique, byTitle: titleFilter)
+                if !matched.isEmpty { filteredEntries.append(contentsOf: matched) }
+            }
         }
         apply(result)
     }
@@ -315,9 +328,11 @@ public final class GalleryListModel {
     private func startOver(from request: PageRequest) {
         generation += 1
         tasks.cancel(TaskKey.firstPage)
+        tasks.cancel(TaskKey.storedPage)
         firstPageLoad = nil
         cancelNextPage()
         entryIDs = []
+        droppedFavoriteIDs = []
         entries = []
         pageStarts = []
         pageNumber = PageNumber()
@@ -364,14 +379,21 @@ extension GalleryListModel {
     }
 
     public func applyFavoriteChanges(_ changes: [String: FavoriteChange]) {
-        guard case .favorites(let folder, _, _) = source, !changes.isEmpty else { return }
+        guard case .favorites(let folder, _, _) = source else { return }
         let dropped = Set(changes.compactMap { gid, change in Self.leaves(folder, by: change) ? gid : nil })
-        guard entries.contains(where: { dropped.contains($0.id) }) else { return }
+        droppedFavoriteIDs = dropped
+        guard !dropped.isEmpty, entries.contains(where: { dropped.contains($0.id) }) else { return }
         pageStarts = pageStarts.map { start in
             let above = entries[..<min(start.index, entries.count)].count(where: { dropped.contains($0.id) })
             return PageStart(page: start.page, index: start.index - above)
         }
+        entryIDs.subtract(dropped)
+        suppressesFilterRebuild = true
         entries.removeAll { dropped.contains($0.id) }
+        suppressesFilterRebuild = false
+        if !titleFilter.isEmpty {
+            filteredEntries.removeAll { dropped.contains($0.id) }
+        }
         if entries.isEmpty { reload() }
     }
 

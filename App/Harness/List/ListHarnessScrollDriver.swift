@@ -8,19 +8,13 @@ nonisolated struct HarnessScrollMetrics: Sendable {
     var duration: Double = 0
     var distance: Double = 0
     var frameDuration: Double = 0
-    var hitchTime: Double = 0
-    var worstHitch: Double = 0
     var mainThreadCPU: Double = 0
     var frames = 0
-    var hitches = 0
-    var longHitches = 0
     var cellBodies = 0
     var cellsAgain = 0
     var cellsAhead = 0
     var coversServed = 0
     var reachedEnd = false
-
-    var hitchRatio: Double { duration > 0 ? hitchTime * 1_000 / duration : 0 }
 }
 
 /// Shared clock snapshot, display-link setup, and `HarnessScroll` signpost lifecycle.
@@ -87,7 +81,6 @@ final class ListHarnessScroller: NSObject {
     private var speed = 0.0
     private var startOffset: CGFloat = 0
     private var previousTimestamp: CFTimeInterval = 0
-    private var previousDuration: CFTimeInterval = 0
     private var startTime: CFTimeInterval?
     private var endReachedAt: CFTimeInterval?
     private var result = Result()
@@ -122,7 +115,7 @@ final class ListHarnessScroller: NSObject {
         }
         let now = link.timestamp
         if let startTime {
-            noteFrame(at: now, scrollView: scrollView)
+            result.frames += 1
             if now - startTime > ListHarnessOptions.maximumDuration {
                 finish()
                 return
@@ -132,22 +125,8 @@ final class ListHarnessScroller: NSObject {
             signpost = HarnessScrollMark.beginSignpost()
         }
         previousTimestamp = now
-        previousDuration = link.targetTimestamp - link.timestamp
-        result.frameDuration = previousDuration
+        result.frameDuration = link.targetTimestamp - link.timestamp
         advance(scrollView, to: now)
-    }
-
-    private func noteFrame(at now: CFTimeInterval, scrollView: UIScrollView) {
-        result.frames += 1
-        let late = (now - previousTimestamp) - previousDuration
-        guard previousDuration > 0, late > previousDuration * 0.5 else { return }
-        result.hitches += 1
-        result.hitchTime += late
-        result.worstHitch = max(result.worstHitch, late)
-        let pastFirstScreen = scrollView.contentOffset.y - startOffset > scrollView.bounds.height
-        if pastFirstScreen, now - previousTimestamp >= previousDuration * 3 {
-            result.longHitches += 1
-        }
     }
 
     private func advance(_ scrollView: UIScrollView, to now: CFTimeInterval) {

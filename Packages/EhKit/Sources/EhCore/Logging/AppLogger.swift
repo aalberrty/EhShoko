@@ -239,14 +239,22 @@ struct LogRecord: Sendable {
         out.append(0x0A)
     }
 
+    // Bounds keep `time_t` conversion safe from trapping and keep 4-digit years valid across all time zones.
+    private static let minTimestampSeconds: Double = -62_135_596_800 // 0001-01-01T00:00:00Z
+    private static let maxTimestampSeconds: Double = 253_402_214_400 // 9999-12-30T00:00:00Z
+
     private static func appendTimestamp(_ date: Date, to out: inout [UInt8]) {
         let interval = date.timeIntervalSince1970
-        var wholeSeconds = interval.isFinite ? floor(interval) : 0
-        var millis = interval.isFinite ? Int(((interval - wholeSeconds) * 1_000.0).rounded()) : 0
-        if millis >= 1_000 { millis = 0; wholeSeconds += 1 }
+        let clamped = interval.isFinite ? min(max(interval, minTimestampSeconds), maxTimestampSeconds) : 0
+        var wholeSeconds = floor(clamped)
+        var millis = Int(((clamped - wholeSeconds) * 1_000.0).rounded())
+        if millis >= 1_000 { millis = 0; wholeSeconds = min(wholeSeconds + 1, maxTimestampSeconds) }
         var rawTime = time_t(wholeSeconds)
         var timeInfo = tm()
-        localtime_r(&rawTime, &timeInfo)
+        if localtime_r(&rawTime, &timeInfo) == nil {
+            rawTime = 0
+            localtime_r(&rawTime, &timeInfo)
+        }
         appendDigits(Int(timeInfo.tm_year) + 1900, width: 4, to: &out); out.append(0x2D)
         appendDigits(Int(timeInfo.tm_mon) + 1, width: 2, to: &out); out.append(0x2D)
         appendDigits(Int(timeInfo.tm_mday), width: 2, to: &out); out.append(0x20)

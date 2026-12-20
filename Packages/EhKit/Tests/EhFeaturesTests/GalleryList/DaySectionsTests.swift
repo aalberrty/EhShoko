@@ -102,4 +102,17 @@ import Testing
         sections.update(with: [GalleryEntry(gallery: opened)], by: .posted, calendar: calendar("UTC"))
         #expect(sections.sections.map(\.day) == [date(1, 0)])
     }
+
+    @Test func topEntryDateChangeInPlaceRegroupsSections() {
+        let utc = calendar("UTC")
+        var sections = DaySections()
+        sections.update(with: entries([("1", date(9, 10)), ("2", date(9, 8))]), by: .opened, calendar: utc)
+        #expect(sections.sections.map(\.rows) == [0..<2])
+        #expect(sections.sections.map(\.day) == [date(9, 0)])
+
+        // Re-opening the top History gallery on a new day keeps IDs and count identical, but changes its date.
+        sections.update(with: entries([("1", date(10, 12)), ("2", date(9, 8))]), by: .opened, calendar: utc)
+        #expect(sections.sections.map(\.rows) == [0..<1, 1..<2])
+        #expect(sections.sections.map(\.day) == [date(10, 0), date(9, 0)])
+    }
 }

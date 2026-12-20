@@ -5,7 +5,17 @@ import SwiftUI
 // MARK: - Cell & Style
 
 struct WallCellStyle: Equatable {
-    enum Facts: Equatable { case standard, favorites, history }
+    enum Facts: Equatable {
+        case standard, favorites, history
+
+        var rowFooter: ListRowCache.RowFooterKind {
+            switch self {
+            case .standard: .posted
+            case .favorites: .favorites
+            case .history: .history
+            }
+        }
+    }
 
     var density: WallDensity
     var coverHeight: CGFloat
@@ -20,6 +30,7 @@ struct WallCellStyle: Equatable {
     var cacheRevision: Int
 
     var height: CGFloat { coverHeight + captionHeight + rowSpacing }
+    var look: Look { cache.look }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.density == rhs.density && lhs.coverHeight == rhs.coverHeight && lhs.captionHeight == rhs.captionHeight
@@ -56,11 +67,16 @@ struct WallCoverCell: View, Equatable {
         }
         .frame(height: style.height, alignment: .top)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(style.isSpoken ? cache.spokenGridLine(for: entry, rank: rank) : entry.title.core)
+        .accessibilityLabel(
+            style.isSpoken
+                ? cache.spokenGridLine(for: entry, rank: rank, footer: style.facts.rowFooter)
+                : entry.title.core
+        )
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-/// Passes the category tile directly as `CoverImage`'s placeholder, eliminating a second `.clipShape`.
+/// Passes the category tile directly as `ListCoverImage`'s placeholder, eliminating a second `.clipShape`.
 private struct WallCellCover: View {
     let entry: GalleryEntry
     let rank: Int?
@@ -71,9 +87,9 @@ private struct WallCellCover: View {
     var body: some View {
         let cache = style.cache
         let shape = RoundedRectangle(cornerRadius: ListGridMetrics.coverRadius, style: .continuous)
-        CoverImage(
+        ListCoverImage(
             url: entry.gallery.coverURL, size: nil, cornerRadius: ListGridMetrics.coverRadius,
-            placeholder: tile, failureCaption: cache.coverMissing
+            placeholder: tile, failureCaption: cache.coverMissing, look: style.look
         )
         .opacity(style.isDimmed ? 0.5 : 1)
         .frame(maxWidth: .infinity)
@@ -138,7 +154,11 @@ private struct WallCellLargeCaption: View {
 
     var body: some View {
         let cache = style.cache
-        let tags = style.tagLimit > 0 ? entry.tags.drop { $0.namespace == .language }.prefix(style.tagLimit) : []
+        // Filter non-language tags rather than `drop(while:)` so galleries starting with `reclass:`
+        // don't leak trailing `language:` tags into the strip.
+        let tags: [GalleryEntry.Tag] = style.tagLimit > 0
+            ? Array(entry.tags.lazy.filter { $0.namespace != .language }.prefix(style.tagLimit))
+            : []
         VStack(alignment: .leading, spacing: 0) {
             Text(entry.title.core)
                 .font(cache.gridLargeTitleFont)
@@ -186,9 +206,10 @@ private struct WallCellFacts: View {
 }
 
 private struct WallCellTagLine: View {
-    let tags: ArraySlice<GalleryEntry.Tag>
+    let tags: [GalleryEntry.Tag]
     let cache: ListRowCache
     private static let onLight = Color.black.opacity(0.72)
+    private static let chipPadding = EdgeInsets(top: 2, leading: 6, bottom: 2, trailing: 6)
 
     var body: some View {
         let look = cache.look
@@ -197,8 +218,7 @@ private struct WallCellTagLine: View {
             ForEach(tags) { tag in
                 Text(cache.tagText(tag))
                     .foregroundStyle(tag.watchedColor.map { $0.isLight ? Self.onLight : .white } ?? look.secondaryLabel)
-                    .padding(.horizontal, 6)
-                    .frame(height: height)
+                    .padding(Self.chipPadding)
                     .background(tag.watchedColor?.color ?? look.fill3, in: .rect(cornerRadius: 6, style: .continuous))
             }
         }

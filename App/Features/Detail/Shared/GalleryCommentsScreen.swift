@@ -179,6 +179,7 @@ private struct CommentImages: View {
 
 struct ShelfCommentsScreen: View {
     @State private var model: CommentsModel
+    @State private var copyHUD: HUDConfiguration?
     @Environment(\.look) private var look
 
     init(detail: GalleryDetailModel, scrollTo commentID: String?) {
@@ -193,12 +194,15 @@ struct ShelfCommentsScreen: View {
                 .listRowBackground(look.background)
                 .listRowSeparatorTint(look.separator)
                 .commentVoteSwipes(item, model: model)
-                .contextMenu { CommentMenu(item: item, model: model) }
+                .contextMenu {
+                    CommentMenu(item: item, model: model) { copyHUD = .copiedToClipboard }
+                }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(look.background)
         .commentsScreen(model, pillSymbol: "square.and.pencil")
+        .hud($copyHUD)
     }
 }
 
@@ -386,6 +390,7 @@ struct LedgerCommentsView: View {
             if let uploader {
                 Section {
                     row(uploader)
+                        .id(uploader.id)
                 } header: {
                     Text(L10n.Localizable.Gallery.Comments.uploader).ledgerSmallCaps()
                 }

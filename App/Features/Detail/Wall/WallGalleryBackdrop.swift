@@ -35,6 +35,10 @@ enum WallCoverPalette {
     static func load(_ url: URL) async -> Entry? {
         installMemoryWarningObserverIfNeeded()
         if let hit = cached(url) { return hit }
+        // Fast path: reuse an already-decoded in-memory cover without hopping through `CoverLoads.shared.load`.
+        if let memory = CoverLoads.memoryImage(for: url), let bitmap = memory.cgImage {
+            return await extractAndRender(url: url, bitmap: bitmap)
+        }
         guard case .image(let image) = await CoverLoads.shared.load(url), let bitmap = image.cgImage else {
             return nil
         }
@@ -231,7 +235,8 @@ struct WallGalleryBackdropLayer: View {
         let entry = (loaded?.url == coverURL ? loaded?.entry : nil) ?? WallCoverPalette.cached(coverURL)
         WallGalleryBackdrop(entry: entry, height: height, ground: ground)
             .equatable()
-            .task(id: coverURL) {
+            // Re-run after a memory-warning eviction clears `WallCoverPalette` instead of staying blank.
+            .task(id: entry == nil ? coverURL : nil) {
                 guard entry == nil, let coverURL else { return }
                 if let fetched = await WallCoverPalette.load(coverURL) {
                     loaded = (coverURL, fetched)

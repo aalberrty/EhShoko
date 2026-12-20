@@ -12,21 +12,23 @@ struct WallListView<Header: View>: View {
     @State private var cache = ListRowCache()
     @State private var prefetcher = ListPrefetcher()
     @State private var tracker = WallListTracker()
+    @State private var rankedPages = RankedPagesCache()
+    @State private var hintBox = WallDensityHintBox()
     @State private var position = ScrollPosition()
     @State private var density: WallDensity?
     @State private var cue = WallDensityCue.rest
-    @State private var hint: WallDensityHint?
     @State private var width: CGFloat = 0
-    @State private var hasAppeared = false
     @Namespace private var localZoom
 
     @Environment(SettingsStore.self) private var settings
     @Environment(TagTranslationService.self) private var tagTranslations: TagTranslationService?
+    @Environment(UserStore.self) private var userStore: UserStore?
     @Environment(StackRouter.self) private var stack
     @Environment(\.zoomNamespace) private var zoomNamespace
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.displayScale) private var displayScale
     @Environment(\.chrome) private var chrome
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
@@ -35,7 +37,7 @@ struct WallListView<Header: View>: View {
     var body: some View {
         let density = density ?? settings.wallDensity
         content(density)
-            .overlay(alignment: .top) { WallDensityHintView(hint: hint) }
+            .overlay(alignment: .top) { WallDensityHintView(box: hintBox) }
             .modifier(WallListChrome(input: input, density: density, ownFolder: input.ownFolder(hasHeader: hasHeader)) {
                 setDensity($0, from: density)
             })
@@ -46,11 +48,6 @@ struct WallListView<Header: View>: View {
                 guard tracker.isOnScreen else { return }
                 setDensity(new, from: self.density ?? old, announces: false)
             }
-            .task(id: hint) {
-                guard hint != nil else { return }
-                try? await Task.sleep(for: .milliseconds(1_500))
-                if !Task.isCancelled { hint = nil }
-            }
             .onAppear {
                 tracker.isOnScreen = true
                 if let own = self.density {
@@ -58,11 +55,10 @@ struct WallListView<Header: View>: View {
                 } else {
                     self.density = settings.wallDensity
                 }
-                if hasAppeared { Task { await input.feed.refreshReadingProgress() } }
-                hasAppeared = true
             }
             .onDisappear {
                 tracker.isOnScreen = false
+                hintBox.clear()
                 prefetcher.stop()
             }
     }
@@ -75,6 +71,7 @@ struct WallListView<Header: View>: View {
                 .background(look.background)
         } else if width > 0 {
             let layout = layout(for: density)
+            let _ = (prefetcher.batch = max(24, layout.columns * 6))
             WallListGrid(
                 input: input, header: header, style: style(layout), layout: layout, pages: pages,
                 primary: headerPrimary, cue: cue, selectedID: stack.sideGallery?.gid,
@@ -99,7 +96,7 @@ struct WallListView<Header: View>: View {
     private var pages: RankedPages? {
         let feed = input.feed
         guard isRanked, feed.phase == .content else { return nil }
-        return RankedPages(entries: feed.entries, pageStarts: feed.pageStarts, findText: feed.findText)
+        return rankedPages.pages(for: feed.entries, pageStarts: feed.pageStarts, findText: feed.findText)
     }
 
     private var headerPrimary: ListPrimaryControl? {
@@ -111,10 +108,12 @@ struct WallListView<Header: View>: View {
     }
 
     private func layout(for density: WallDensity) -> WallGridLayout {
+        let facts = Self.facts(for: input.context.kind)
         cache.prepare(ListRowCache.Inputs(
-            look: look, tint: tint, typeSize: typeSize,
+            look: look, tint: tint, typeSize: typeSize, legibilityWeight: legibilityWeight,
             translations: settings.translatesTags ? tagTranslations : nil,
-            translationCount: settings.translatesTags ? tagTranslations?.translations.count ?? 0 : 0
+            translationRevision: settings.translatesTags ? tagTranslations?.revision ?? 0 : 0,
+            folderNames: facts == .favorites ? (0..<10).map { userStore?.favoriteFolderName($0) ?? "" } : []
         ))
         return WallGridLayout(
             width: width, density: density,
@@ -174,9 +173,8 @@ struct WallListView<Header: View>: View {
         let columns = Dictionary(uniqueKeysWithValues: WallDensity.allCases.map {
             ($0, WallGridLayout.columns(width: width, density: $0, usesLargeText: typeSize.isAccessibilitySize))
         })
-        let hint = WallDensityHint(density: next, columns: columns, serial: (self.hint?.serial ?? 0) + 1)
-        self.hint = hint
-        AccessibilityNotification.Announcement(hint.announcement).post()
+        let shown = hintBox.show(density: next, columns: columns)
+        AccessibilityNotification.Announcement(shown.announcement).post()
     }
 }
 
@@ -250,10 +248,17 @@ private struct WallListGrid<Header: View>: View {
             if phase == .interacting || phase == .decelerating { tracker.forget() }
         }
         .background(look.background)
-        .refreshable { await feed.refresh() }
-        .onChange(of: ListEntriesKey(entries), initial: true) {
+        .refreshable { [weak source = feed.source, surrounding = feed.surroundingRefresh] in
+            await ListFeed.refresh(source: source, surrounding: surrounding)
+        }
+        .onChange(of: ListEntriesKey(entries), initial: true) { old, new in
+            if old.first != new.first || new.count < old.count { tracker.end.reset() }
             prefetcher.update(entries)
             tracker.forget()
+        }
+        .onChange(of: ListFeedIdentityKey(feed, entries: entries)) { _, _ in
+            tracker.end.reset()
+            style.cache.resetEntries()
         }
     }
 
@@ -310,7 +315,9 @@ private struct WallListGrid<Header: View>: View {
                 if input.feed.footer == .loading {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 0) { placeholders(layout.columns) }
                 }
-                if drawn.asksForMore { Color.clear.frame(height: 0).loadsNextPage(of: input.feed) }
+                if drawn.asksForMore, input.feed.footer != .failed {
+                    Color.clear.frame(height: 0).loadsNextPage(of: input.feed)
+                }
                 LazyVStack(spacing: 0) { footer(.content) }
                     .frame(minHeight: ListFooter.minimumHeight, alignment: .top)
             }
@@ -349,12 +356,13 @@ private struct WallListGrid<Header: View>: View {
     private func cells(_ entries: ArraySlice<GalleryEntry>) -> some View {
         let offersMove = input.context.signInKind == .favorites
         return ForEach(entries) { entry in
-            WallCoverCell(entry: entry, isSelected: entry.id == selectedID, style: style).equatable()
-                .contentShape(.rect)
-                .onTapGesture { openGallery(entry.gallery) }
-                .accessibilityAddTraits(.isButton)
-                .galleryContextMenu(entry, actions: input.actions, offersMove: offersMove)
-                .onAppear { prefetcher.appeared(entry.id) }
+            Button { openGallery(entry.gallery) } label: {
+                WallCoverCell(entry: entry, isSelected: entry.id == selectedID, style: style).equatable()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .galleryContextMenu(entry, actions: input.actions, offersMove: offersMove)
+            .onAppear { prefetcher.appeared(entry.id) }
         }
     }
 
@@ -418,13 +426,16 @@ private struct WallListPage: View, Equatable {
                 }
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
                     ForEach(rows) { row in
-                        WallCoverCell(entry: row.entry, rank: row.rank, isSelected: row.id == selectedID, style: style)
+                        Button { openGallery(row.entry.gallery) } label: {
+                            WallCoverCell(
+                                entry: row.entry, rank: row.rank, isSelected: row.id == selectedID, style: style
+                            )
                             .equatable()
                             .contentShape(.rect)
-                            .onTapGesture { openGallery(row.entry.gallery) }
-                            .accessibilityAddTraits(.isButton)
-                            .galleryContextMenu(row.entry, actions: actions)
-                            .onAppear { prefetcher.appeared(row.id) }
+                        }
+                        .buttonStyle(.plain)
+                        .galleryContextMenu(row.entry, actions: actions)
+                        .onAppear { prefetcher.appeared(row.id) }
                     }
                 }
                 .frame(width: width, height: height, alignment: .top)

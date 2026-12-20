@@ -12,7 +12,6 @@ struct ShelfListView<Header: View>: View {
     @State private var cache = ListRowCache()
     @State private var prefetcher = ListPrefetcher()
     @State private var width: CGFloat = 0
-    @State private var hasAppeared = false
     @Namespace private var localZoom
 
     @Environment(SettingsStore.self) private var settings
@@ -22,6 +21,7 @@ struct ShelfListView<Header: View>: View {
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.chrome) private var chrome
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
 
@@ -29,10 +29,6 @@ struct ShelfListView<Header: View>: View {
         content
             .modifier(ShelfListChrome(input: input, width: width, ownFolder: input.ownFolder(hasHeader: hasHeader)))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .onAppear {
-                if hasAppeared { Task { await input.feed.refreshReadingProgress() } }
-                hasAppeared = true
-            }
             .onDisappear { prefetcher.stop() }
     }
 
@@ -75,9 +71,9 @@ struct ShelfListView<Header: View>: View {
         let footer = Self.footer(for: context.kind)
         let isRanked = context.kind == .place(.toplists)
         cache.prepare(ListRowCache.Inputs(
-            look: look, tint: tint, typeSize: typeSize,
+            look: look, tint: tint, typeSize: typeSize, legibilityWeight: legibilityWeight,
             translations: settings.translatesTags ? tagTranslations : nil,
-            translationCount: settings.translatesTags ? tagTranslations?.translations.count ?? 0 : 0,
+            translationRevision: settings.translatesTags ? tagTranslations?.revision ?? 0 : 0,
             folderNames: footer == .favorites ? (0..<10).map { userStore?.favoriteFolderName($0) ?? "" } : []
         ))
         let metrics = cache.rowMetrics
@@ -129,36 +125,43 @@ private struct ShelfListGrid<Header: View>: View {
     let headerLine: ListPrimaryControl?
     let prefetcher: ListPrefetcher
     @State private var end = ListEndWatch()
+    @State private var rankedPages = RankedPagesCache()
 
+    @Environment(StackRouter.self) private var stack
     @Environment(\.openGallery) private var openGallery
-    @Environment(\.look) private var look
 
     var body: some View {
         let feed = input.feed
         let entries = feed.entries
         let phase = feed.phase
+        let selectedID = stack.sideGallery?.gid
         ScrollView {
             Group {
                 if style.isRanked, phase == .content {
-                    let pages = RankedPages(entries: entries, pageStarts: feed.pageStarts, findText: feed.findText)
-                    if pages.later.isEmpty {
-                        plainRanked(pages.first)
-                    } else {
-                        numbered(pages)
-                    }
+                    let pages = rankedPages.pages(for: entries, pageStarts: feed.pageStarts, findText: feed.findText)
+                    ranked(pages, selectedID: selectedID)
                 } else {
-                    plain(entries, phase: phase)
+                    plain(entries, phase: phase, selectedID: selectedID)
                 }
             }
             .padding(.horizontal, columns > 1 ? ShelfListLayout.gridSpacing / 2 : 0)
         }
-        .background(look.background)
-        .refreshable { await feed.refresh() }
+        .background(style.look.background)
+        .refreshable { [weak source = feed.source, surrounding = feed.surroundingRefresh] in
+            await ListFeed.refresh(source: source, surrounding: surrounding)
+        }
         // Quantized end-of-scroll watch: stays constant (0 callbacks) until within one screen of end.
         .onScrollGeometryChange(for: ListEndWatch.Sample.self) { ListEndWatch.sample($0) } action: { _, sample in
             if end.isReached(sample) { feed.loadNextPageAhead() }
         }
-        .onChange(of: ListEntriesKey(entries), initial: true) { prefetcher.update(entries) }
+        .onChange(of: ListEntriesKey(entries), initial: true) { old, new in
+            if old.first != new.first || new.count < old.count { end.reset() }
+            prefetcher.update(entries)
+        }
+        .onChange(of: ListFeedIdentityKey(feed, entries: entries)) { _, _ in
+            end.reset()
+            style.cache.resetEntries()
+        }
     }
 
     private func heading(phase: ListFeed.Phase) -> some View {
@@ -176,7 +179,7 @@ private struct ShelfListGrid<Header: View>: View {
 
     /// Keep rows directly inside `LazyVGrid` (not in a `Section`): SwiftUI pre-builds cells at 2×
     /// the scroll offset when a `LazyVGrid` wraps rows inside a `Section`.
-    private func plain(_ entries: [GalleryEntry], phase: ListFeed.Phase) -> some View {
+    private func plain(_ entries: [GalleryEntry], phase: ListFeed.Phase, selectedID: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             heading(phase: phase)
@@ -188,7 +191,7 @@ private struct ShelfListGrid<Header: View>: View {
                             .padding(ShelfListLayout.insets(isRanked: style.isRanked))
                     }
                 case .content:
-                    cells(entries[...])
+                    cells(entries[...], selectedID: selectedID)
                 case .signedOut, .empty, .failed:
                     EmptyView()
                 }
@@ -198,30 +201,23 @@ private struct ShelfListGrid<Header: View>: View {
         }
     }
 
-    private func plainRanked(_ rows: ArraySlice<RankedEntry>) -> some View {
+    /// Unified ranked layout across 1+ pages so loading page 2 never tears down page 1's identity
+    /// or triggers `LazyVGrid` `Section` 2× pre-builds.
+    private func ranked(_ pages: RankedPages, selectedID: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             heading(phase: .content)
             LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 0) {
-                rankedCells(rows)
+                rankedCells(pages.first, selectedID: selectedID)
+            }
+            ForEach(pages.later) { page in
+                ListPageDivider(page: page.number).padding(ShelfListLayout.dividerInsets)
+                LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 0) {
+                    rankedCells(page.rows, selectedID: selectedID)
+                }
             }
             LazyVStack(spacing: 0) { footer(phase: .content) }
                 .frame(minHeight: ListFooter.minimumHeight, alignment: .top)
-        }
-    }
-
-    private func numbered(_ pages: RankedPages) -> some View {
-        LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 0) {
-            Section {} header: { header }
-            Section { rankedCells(pages.first) } header: { heading(phase: .content) }
-            ForEach(pages.later) { page in
-                Section {
-                    rankedCells(page.rows)
-                } header: {
-                    ListPageDivider(page: page.number).padding(ShelfListLayout.dividerInsets)
-                }
-            }
-            Section {} footer: { footer(phase: .content) }
         }
     }
 
@@ -251,16 +247,11 @@ private struct ShelfListGrid<Header: View>: View {
         }
     }
 
-    private func cells(_ entries: ArraySlice<GalleryEntry>) -> some View {
+    private func cells(_ entries: ArraySlice<GalleryEntry>, selectedID: String?) -> some View {
         let offersMove = input.context.signInKind == .favorites
-        let separatorLeading = ShelfListLayout.rowInsets.leading + ShelfGalleryRow.textInset(isRanked: false)
         return ForEach(entries) { entry in
             Button { openGallery(entry.gallery) } label: {
-                ShelfGalleryRow(entry: entry, style: style).equatable()
-                    .padding(ShelfListLayout.rowInsets)
-                    .overlay(alignment: .bottomTrailing) {
-                        look.separator.frame(height: 0.5).padding(.leading, separatorLeading).accessibilityHidden(true)
-                    }
+                ShelfGalleryRow(entry: entry, isSelected: entry.id == selectedID, style: style).equatable()
             }
             .buttonStyle(.plain)
             .galleryContextMenu(entry, actions: input.actions, offersMove: offersMove)
@@ -268,15 +259,13 @@ private struct ShelfListGrid<Header: View>: View {
         }
     }
 
-    private func rankedCells(_ rows: ArraySlice<RankedEntry>) -> some View {
-        let separatorLeading = ShelfListLayout.rankedInsets.leading + ShelfGalleryRow.textInset(isRanked: true)
-        return ForEach(rows) { row in
+    private func rankedCells(_ rows: ArraySlice<RankedEntry>, selectedID: String?) -> some View {
+        ForEach(rows) { row in
             Button { openGallery(row.entry.gallery) } label: {
-                ShelfGalleryRow(entry: row.entry, rank: row.rank, style: style).equatable()
-                    .padding(ShelfListLayout.rankedInsets)
-                    .overlay(alignment: .bottomTrailing) {
-                        look.separator.frame(height: 0.5).padding(.leading, separatorLeading).accessibilityHidden(true)
-                    }
+                ShelfGalleryRow(
+                    entry: row.entry, rank: row.rank, isSelected: row.id == selectedID, style: style
+                )
+                .equatable()
             }
             .buttonStyle(.plain)
             .galleryContextMenu(row.entry, actions: input.actions)

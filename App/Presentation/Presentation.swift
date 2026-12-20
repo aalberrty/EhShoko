@@ -118,7 +118,8 @@ extension TagNamespace {
 }
 
 extension GalleryTag.Content {
-    var textColor: Color? { backgroundColor.map { $0.isLight ? .secondary : .white } }
+    // Fixed dark ink on light custom tag backgrounds; `.secondary` turns light in Dark Mode.
+    var textColor: Color? { backgroundColor.map { $0.isLight ? Color.black.opacity(0.72) : .white } }
 }
 
 extension GalleryVisibility {
@@ -226,7 +227,7 @@ extension BanInterval {
         typealias Val = L10n.Localizable.Common.Value
         let and = L10n.Localizable.Enum.BanInterval.Description.and
         func unit(_ value: Int, _ singular: (String) -> String, _ plural: (String) -> String) -> String {
-            value > 1 ? plural("\(value)") : singular("\(value)")
+            value == 1 ? singular("\(value)") : plural("\(value)")
         }
         var parts: [String]
         switch self {
@@ -277,7 +278,12 @@ extension RGBColor {
     init?(_ color: Color) {
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
         guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
-        self.init(red: Double(red), green: Double(green), blue: Double(blue))
+        // Clamp extended-range (Display P3 / extended sRGB) components into standard 0...1 sRGB.
+        self.init(
+            red: min(max(Double(red), 0), 1),
+            green: min(max(Double(green), 0), 1),
+            blue: min(max(Double(blue), 0), 1)
+        )
     }
 }
 

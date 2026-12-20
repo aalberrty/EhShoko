@@ -172,6 +172,11 @@ final class ReaderPagedView: UIScrollView, ReaderContentView {
         }
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { syncOnScreenPages() }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard !isAdjusting else { return }
@@ -211,8 +216,16 @@ final class ReaderPagedView: UIScrollView, ReaderContentView {
             }
         }
         if changed {
+            syncOnScreenPages()
             host?.contentDidChangeVisiblePages()
             placeTrailer()
+        }
+    }
+
+    private func syncOnScreenPages() {
+        for (index, view) in tiled {
+            let onScreen = visibleSlots?.contains(slot(forSpread: index)) == true
+            view.pageViews.forEach { $0.setIsOnScreen(onScreen) }
         }
     }
 

@@ -65,6 +65,7 @@ nonisolated struct KeyframeTrack: Sendable {
         let end = frames[index]
         let span = end.time - start.time
         guard span > 0 else { return end.pose }
+        if start.pose == end.pose { return start.pose }
         return LayerPose.interpolate(start.pose, to: end.pose, progress: Easing.inOut((time - start.time) / span))
     }
 }
@@ -87,16 +88,18 @@ nonisolated struct StageLayer: Sendable {
     let drawing: StageDrawing
     let height: CGFloat
     let fillsGround: Bool
+    let occludesBelow: Bool
     let origin: CGPoint?
     let track: KeyframeTrack
 
     init(
         _ drawing: StageDrawing, height: CGFloat = 160, ground: Bool = false,
-        origin: CGPoint? = nil, _ frames: [Keyframe]
+        occludesBelow: Bool? = nil, origin: CGPoint? = nil, _ frames: [Keyframe]
     ) {
         self.drawing = drawing
         self.height = height
         self.fillsGround = ground
+        self.occludesBelow = occludesBelow ?? ground
         self.origin = origin
         self.track = KeyframeTrack(frames)
     }
@@ -193,7 +196,9 @@ nonisolated struct Storyboard: Sendable {
                     Keyframe(4.25, .zoom(0.2, 0)), Keyframe(4.9, .zoom(1)),
                     Keyframe(6.4, .zoom(1)), Keyframe(6.75, .zoom(1, 0)),
                 ]),
-                StageLayer(.readerPage(.shelf), [Keyframe(6.3, .fade(0)), Keyframe(6.7, .fade(1))]),
+                StageLayer(.readerPage(.shelf), occludesBelow: true, [
+                    Keyframe(6.3, .fade(0)), Keyframe(6.7, .fade(1)),
+                ]),
                 StageLayer(.readerControls(.shelf), [Keyframe(6.9, .down(6, 0)), Keyframe(7.3, .down(0))]),
             ],
             fingertips: (tucks ? [Fingertip(2.2, 15, 141)] : []) + [
@@ -230,7 +235,9 @@ nonisolated struct Storyboard: Sendable {
                 Keyframe(4.25, .zoom(0.3, 0)), Keyframe(4.9, .zoom(1)),
                 Keyframe(6.4, .zoom(1)), Keyframe(6.75, .zoom(1, 0)),
             ]),
-            StageLayer(.readerPage(.wall), [Keyframe(6.3, .fade(0)), Keyframe(6.7, .fade(1))]),
+            StageLayer(.readerPage(.wall), occludesBelow: true, [
+                Keyframe(6.3, .fade(0)), Keyframe(6.7, .fade(1)),
+            ]),
             StageLayer(.readerControls(.wall), [Keyframe(6.85, .down(6, 0)), Keyframe(7.15, .down(0))]),
             StageLayer(.filmstrip, [Keyframe(7.3, .down(8, 0)), Keyframe(7.55, .down(0))]),
         ],
@@ -269,11 +276,13 @@ nonisolated struct Storyboard: Sendable {
                 Keyframe(4.25, .zoom(0.22, 0)), Keyframe(4.9, .zoom(1)),
                 Keyframe(6.4, .zoom(1)), Keyframe(6.75, .zoom(1, 0)),
             ]),
-            StageLayer(.readerPage(.ledger), [
+            StageLayer(.readerPage(.ledger), occludesBelow: true, [
                 Keyframe(6.3, .fade(0)), Keyframe(6.7, .fade(1)),
                 Keyframe(7.3, .fade(1)), Keyframe(7.6, .fade(0)),
             ]),
-            StageLayer(.readerPage(.ledger, shrunk: true), [Keyframe(7.3, .fade(0)), Keyframe(7.6, .fade(1))]),
+            StageLayer(.readerPage(.ledger, shrunk: true), occludesBelow: true, [
+                Keyframe(7.3, .fade(0)), Keyframe(7.6, .fade(1)),
+            ]),
             StageLayer(.readerControls(.ledger), [
                 Keyframe(6.8, .down(8, 0)), Keyframe(7.1, .down(0)),
                 Keyframe(7.3, .down(0)), Keyframe(7.45, .down(0, 0)),

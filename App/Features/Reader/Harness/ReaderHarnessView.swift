@@ -99,13 +99,23 @@ private struct ReaderHarnessPanel: View {
     }
 
     private var navigation: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let maxPage = Double(max(model.galleryPageCount, 2))
+        let pageBinding = Binding<Double>(
+            get: { min(max(sliderPage, 1), maxPage) },
+            set: { raw in
+                let next = min(max(raw.rounded(), 1), maxPage)
+                if sliderPage != next { sliderPage = next }
+            }
+        )
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(verbatim: "Go to \(Int(sliderPage))")
-                Slider(value: $sliderPage, in: 1...Double(max(model.galleryPageCount, 2)), step: 1) { editing in
+                Text(verbatim: "Go to \(Int(sliderPage))").monospacedDigit()
+                // Continuous slider rounded in the binding; `step: 1` draws 1,000 ticks on iOS 26.
+                Slider(value: pageBinding, in: 1...maxPage) { editing in
                     isDraggingSlider = editing
-                    if !editing { model.proxy.scrollToPage(Int(sliderPage)) }
+                    if !editing { model.proxy.scrollToPage(Int(sliderPage.rounded())) }
                 }
+                .disabled(model.galleryPageCount <= 1)
             }
             HStack {
                 Button("First") { model.proxy.scrollToPage(1) }

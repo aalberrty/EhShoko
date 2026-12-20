@@ -15,6 +15,23 @@ struct DomainResolverTests {
         #expect(DomainResolver.resolve(domain: "example.com") == nil)
         #expect(DomainResolver.resolve(domain: "E-HENTAI.ORG") == nil)
     }
+
+    @Test func concurrentRotationsForSameFailedIPAdvanceOnlyOnce() async throws {
+        let domain = ResolvableDomain.ehentai
+        let pool = domain.ipPool
+        let initial = try #require(DomainResolver.resolve(domain: domain.rawValue))
+        let initialIdx = try #require(pool.firstIndex(of: initial))
+        let expected = pool[(initialIdx + 1) % pool.count]
+
+        // 12 concurrent failures on `initial` (a multiple of the 3-IP pool) must rotate once,
+        // never wrapping back onto `initial`.
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<12 {
+                group.addTask { DomainResolver.rotate(domain: domain.rawValue, failedAddress: initial) }
+            }
+        }
+        #expect(DomainResolver.resolve(domain: domain.rawValue) == expected)
+    }
 }
 
 struct DFRequestBuildingTests {

@@ -86,7 +86,7 @@ private struct ShelfGalleryMain: View {
                     .padding(.top, Tokens.Spacing.medium)
             }
             ShelfGalleryFigures(
-                detail: detail, readingProgress: model.readingProgress,
+                detail: detail, model: model,
                 isTranslated: (model.tagRows.isEmpty ? model.gallery.tags : model.tagRows.map(\.tag)).sayTranslated
             )
             .padding(.top, Tokens.Spacing.medium)

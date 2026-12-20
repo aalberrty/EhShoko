@@ -358,17 +358,24 @@ nonisolated public struct TagSuggestionSource: Sendable {
 
     public static func service(_ service: TagTranslationService) -> TagSuggestionSource {
         TagSuggestionSource(
-            hasTranslations: { await !service.isEmpty },
+            hasTranslations: { await ensureLoaded(service) },
             suggestions: { text, limit in await results(for: text, limit: limit, service: service) }
         )
+    }
+
+    @MainActor
+    private static func ensureLoaded(_ service: TagTranslationService) async -> Bool {
+        if !service.isLoaded { await service.load() }
+        return !service.isEmpty
     }
 
     @MainActor
     private static func results(
         for text: String, limit: Int, service: TagTranslationService
     ) async -> TagSuggestionResults {
-        let found = await service.suggestions(for: text)
-        let items = found.prefix(limit).map { suggestion in
+        if !service.isLoaded { await service.load() }
+        let found = await service.suggestions(for: text, limit: limit)
+        let items = found.items.map { suggestion in
             let key = TagTranslationService.key(namespace: suggestion.tag.namespace, tag: suggestion.tag.key)
             let display = service.display(forKey: key)
             return SearchTagSuggestion(
@@ -377,7 +384,7 @@ nonisolated public struct TagSuggestionSource: Sendable {
                 imageURL: display?.valueImageURL
             )
         }
-        return TagSuggestionResults(items: items, matchCount: found.count)
+        return TagSuggestionResults(items: items, matchCount: found.totalMatches)
     }
 }
 

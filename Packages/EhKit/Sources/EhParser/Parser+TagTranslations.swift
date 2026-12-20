@@ -54,74 +54,6 @@ extension Parser {
     }
 }
 
-// MARK: HTML5 Entity Decoder
-
-enum HTMLEntity {
-    private static let named: [String: String] = [
-        "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": "\u{00A0}",
-        "ndash": "–", "mdash": "—", "hellip": "…", "lsquo": "‘", "rsquo": "’", "ldquo": "“",
-        "rdquo": "”", "laquo": "«", "raquo": "»", "bull": "•", "middot": "·", "copy": "©",
-        "reg": "®", "trade": "™", "times": "×", "divide": "÷", "plusmn": "±", "deg": "°",
-        "cent": "¢", "pound": "£", "yen": "¥", "euro": "€", "sect": "§", "para": "¶",
-        "shy": "\u{00AD}", "larr": "←", "rarr": "→", "uarr": "↑", "darr": "↓", "hearts": "♥",
-        "spades": "♠", "clubs": "♣", "diams": "♦", "star": "☆", "frac12": "½", "frac14": "¼",
-        "frac34": "¾", "ensp": "\u{2002}", "emsp": "\u{2003}", "thinsp": "\u{2009}",
-        "zwnj": "\u{200C}", "zwj": "\u{200D}"
-    ]
-
-    static func decode(_ slice: HTMLSlice) -> String {
-        guard slice.indexOfByte(0x26) != nil else { return slice.rawString() }
-        var out = [UInt8]()
-        out.reserveCapacity(slice.count)
-        var pos = slice.start
-        while pos < slice.end {
-            guard let ampPos = slice.indexOfByte(0x26, from: pos) else {
-                out.append(contentsOf: UnsafeRawBufferPointer(rebasing: slice.raw[pos..<slice.end]))
-                break
-            }
-            if ampPos > pos { out.append(contentsOf: UnsafeRawBufferPointer(rebasing: slice.raw[pos..<ampPos])) }
-            if let (decoded, nextPos) = parseEntity(slice, at: ampPos) {
-                out.append(contentsOf: decoded.utf8)
-                pos = nextPos
-            } else {
-                out.append(0x26)
-                pos = ampPos + 1
-            }
-        }
-        return String(decoding: out, as: UTF8.self)
-    }
-
-    private static func parseEntity(_ slice: HTMLSlice, at ampPos: Int) -> (String, Int)? {
-        let limit = min(slice.end, ampPos + 16)
-        var semiPos = ampPos + 1
-        while semiPos < limit {
-            let byte = slice[semiPos]
-            if byte == 0x3B { break }
-            if byte == 0x26 || byte == 0x3C || isASCIIWhitespace(byte) { return nil }
-            semiPos += 1
-        }
-        guard semiPos < limit, slice[semiPos] == 0x3B, semiPos > ampPos + 1 else { return nil }
-        let body = slice.sub(ampPos + 1, semiPos)
-        let decoded: String? = (body[body.start] == 0x23) ? decodeNumeric(body) : named[body.rawString()]
-        return decoded.map { ($0, semiPos + 1) }
-    }
-
-    private static func decodeNumeric(_ body: HTMLSlice) -> String? {
-        guard body.count >= 2 else { return nil }
-        let isHex = body[body.start + 1] == 0x78 || body[body.start + 1] == 0x58
-        let digits = body.sub(body.start + (isHex ? 2 : 1), body.end)
-        guard !digits.isEmpty else { return nil }
-        var total: UInt32 = 0
-        for pos in digits.start..<digits.end {
-            guard let digit = isHex ? hexDigitValue(digits[pos]) : decDigitValue(digits[pos]) else { return nil }
-            total = isHex ? ((total &<< 4) | digit) : (total &* 10 &+ digit)
-            if total > 0x10FFFF { return nil }
-        }
-        guard total > 0, let scalar = Unicode.Scalar(total) else { return nil }
-        return String(scalar)
-    }
-}
-
 // MARK: Zero-Copy UTF-8 JSON Scanner
 
 struct JSONScanner {
@@ -144,6 +76,7 @@ struct JSONScanner {
     mutating func parseTagTranslationDB() throws -> [String: TagTranslation] {
         try expectByte(0x7B)
         var translations = [String: TagTranslation]()
+        translations.reserveCapacity(min(end / 160, 65_536))
         var (sawData, isFirst) = (false, true)
         while let keySlice = try nextObjectKey(isFirst: &isFirst) {
             if keySlice.equalsASCII("data") {
@@ -251,7 +184,11 @@ struct JSONScanner {
         }
         try expectEnd()
         guard let imageURL, let skipServerID else { throw AppError.parseFailed }
-        return (imageURL, originalPath.map { host.url.appendingPathComponent($0) }, skipServerID)
+        let originalURL = originalPath.flatMap { path -> URL? in
+            guard !path.isEmpty else { return nil }
+            return URL(string: path, relativeTo: host.url)?.absoluteURL
+        }
+        return (imageURL, originalURL, skipServerID)
     }
 }
 
@@ -351,8 +288,7 @@ private extension JSONScanner {
                 return slice
             }
             if byte == 0x5C {
-                pos += 2
-                guard pos <= end else { throw AppError.parseFailed }
+                try skipValidEscape()
                 continue
             }
             if byte < 0x20 { throw AppError.parseFailed }
@@ -361,22 +297,37 @@ private extension JSONScanner {
         throw AppError.parseFailed
     }
 
+    private mutating func skipValidEscape() throws {
+        pos += 1
+        guard pos < end else { throw AppError.parseFailed }
+        let esc = raw[pos]
+        pos += 1
+        switch esc {
+        case 0x22, 0x5C, 0x2F, 0x62, 0x66, 0x6E, 0x72, 0x74: break
+        case 0x75:
+            guard pos + 4 <= end else { throw AppError.parseFailed }
+            for offset in 0..<4 where hexDigitValue(raw[pos + offset]) == nil {
+                throw AppError.parseFailed
+            }
+            pos += 4
+        default: throw AppError.parseFailed
+        }
+    }
+
     func decodeRawString(_ slice: HTMLSlice) throws -> String {
-        guard slice.indexOfByte(0x5C) != nil else { return slice.rawString() }
+        guard let firstBS = slice.indexOfByte(0x5C) else { return slice.rawString() }
         var out = [UInt8]()
         out.reserveCapacity(slice.count)
         var idx = slice.start
-        while idx < slice.end {
-            let byte = slice[idx]
-            if byte != 0x5C {
-                out.append(byte)
-                idx += 1
-                continue
-            }
-            idx += 1
+        var bsPos: Int? = firstBS
+        while let hit = bsPos {
+            if hit > idx { out.append(contentsOf: UnsafeRawBufferPointer(rebasing: slice.raw[idx..<hit])) }
+            idx = hit + 1
             guard idx < slice.end else { throw AppError.parseFailed }
             try appendJSONEscape(slice, idx: &idx, into: &out)
+            bsPos = idx < slice.end ? slice.indexOfByte(0x5C, from: idx) : nil
         }
+        if idx < slice.end { out.append(contentsOf: UnsafeRawBufferPointer(rebasing: slice.raw[idx..<slice.end])) }
         return String(decoding: out, as: UTF8.self)
     }
 
@@ -405,10 +356,10 @@ private extension JSONScanner {
             guard second >= 0xDC00 && second <= 0xDFFF,
                   let scalar = Unicode.Scalar(0x10000 + ((first - 0xD800) << 10) + (second - 0xDC00))
             else { throw AppError.parseFailed }
-            out.append(contentsOf: String(scalar).utf8)
+            UTF8.encode(scalar) { out.append($0) }
         } else {
             guard let scalar = Unicode.Scalar(first) else { throw AppError.parseFailed }
-            out.append(contentsOf: String(scalar).utf8)
+            UTF8.encode(scalar) { out.append($0) }
         }
     }
 

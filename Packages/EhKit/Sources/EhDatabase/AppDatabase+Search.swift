@@ -85,9 +85,8 @@ extension AppDatabase {
         try await writer.read { db in
             var result = [(namespace: TagNamespace, tag: String, displayValue: String)]()
             result.reserveCapacity(try Self.tagTranslationCount(db))
-            let rows = try Row.fetchCursor(
-                db, sql: "SELECT namespace, tag, displayValue FROM tagTranslation ORDER BY namespace, tag"
-            )
+            // Omit SQL ORDER BY: callers bucket into TagNamespace arrays in O(N) without a SQLite temp B-tree.
+            let rows = try Row.fetchCursor(db, sql: "SELECT namespace, tag, displayValue FROM tagTranslation")
             while let row = try rows.next() {
                 let rawNamespace: String = row[0], tag: String = row[1], displayValue: String = row[2]
                 guard let namespace = TagNamespace(rawValue: rawNamespace) else { continue }
@@ -122,7 +121,8 @@ extension AppDatabase {
         guard !keyword.isEmpty, limit > 0 else { return [] }
         let escaped = Self.escapeLikePattern(keyword)
         return try await writer.read { db in
-            try Row.fetchAll(
+            var results = [StoredTagTranslation]()
+            let cursor = try Row.fetchCursor(
                 db,
                 sql: """
                 SELECT t.* FROM tagTranslation t
@@ -137,16 +137,25 @@ extension AppDatabase {
                 ORDER BY m.isPrefix DESC, m.tagLen, m.sortTag
                 """,
                 arguments: ["contains": "%\(escaped)%", "prefix": "\(escaped)%", "limit": limit]
-            ).compactMap(StoredTagTranslation.init(row:))
+            )
+            while let row = try cursor.next() {
+                if let translation = StoredTagTranslation(row: row) { results.append(translation) }
+            }
+            return results
         }
     }
 
     public func tagTranslations(in namespace: TagNamespace, limit: Int) async throws -> [StoredTagTranslation] {
         try await writer.read { db in
-            try Row.fetchAll(
-                db, sql: "SELECT * FROM tagTranslation WHERE key > ? AND key < ? ORDER BY key LIMIT ?",
-                arguments: [namespace.rawValue, namespace.rawValue + "\u{10FFFF}", limit]
-            ).compactMap(StoredTagTranslation.init(row:))
+            var results = [StoredTagTranslation]()
+            let cursor = try Row.fetchCursor(
+                db, sql: "SELECT * FROM tagTranslation WHERE namespace = ? ORDER BY tag LIMIT ?",
+                arguments: [namespace.rawValue, limit]
+            )
+            while let row = try cursor.next() {
+                if let translation = StoredTagTranslation(row: row) { results.append(translation) }
+            }
+            return results
         }
     }
 
@@ -228,12 +237,16 @@ extension AppDatabase {
 
     public func observeQuickSearchWords() -> some AsyncSequence<[QuickSearchWord], any Error> & Sendable {
         ValueObservation.tracking { db in
-            try Row.fetchAll(db, sql: "SELECT id, name, content FROM quickSearchWord ORDER BY position, rowid")
-                .compactMap { row -> QuickSearchWord? in
-                    let rawID: String = row[0]
-                    guard let id = UUID(uuidString: rawID) else { return nil }
-                    return QuickSearchWord(id: id, name: row[1], content: row[2])
-                }
+            var words = [QuickSearchWord]()
+            let cursor = try Row.fetchCursor(
+                db, sql: "SELECT id, name, content FROM quickSearchWord ORDER BY position, rowid"
+            )
+            while let row = try cursor.next() {
+                let rawID: String = row[0]
+                guard let id = UUID(uuidString: rawID) else { continue }
+                words.append(QuickSearchWord(id: id, name: row[1], content: row[2]))
+            }
+            return words
         }
         .values(in: writer, scheduling: .task)
     }

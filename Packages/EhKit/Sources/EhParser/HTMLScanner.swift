@@ -1,3 +1,8 @@
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 import EhModels
 import Foundation
 
@@ -58,7 +63,7 @@ extension String {
     }
 }
 
-// MARK: Zero-Copy HTMLSlice, Tag & Element
+// MARK: Zero-Copy HTMLSlice
 
 struct HTMLSlice {
     let raw: UnsafeRawBufferPointer
@@ -104,12 +109,10 @@ struct HTMLSlice {
     }
 
     func indexOfByte(_ target: UInt8, from origin: Int? = nil) -> Int? {
-        var pos = origin ?? start
-        while pos < end {
-            if raw[pos] == target { return pos }
-            pos += 1
-        }
-        return nil
+        let pos = origin ?? start
+        guard pos < end, let base = raw.baseAddress else { return nil }
+        guard let found = memchr(base + pos, Int32(target), end - pos) else { return nil }
+        return base.distance(to: UnsafeRawPointer(found))
     }
 
     func indexOfASCII(_ literal: StaticString, from origin: Int? = nil) -> Int? {
@@ -118,9 +121,9 @@ struct HTMLSlice {
             guard !lit.isEmpty else { return base }
             let limit = end - lit.count
             var pos = base
-            while pos <= limit {
-                if raw[pos] == lit[0] && matches(at: pos, lit: lit, lower: false) { return pos }
-                pos += 1
+            while pos <= limit, let hit = sub(pos, limit + 1).indexOfByte(lit[0]) {
+                if matches(at: hit, lit: lit, lower: false) { return hit }
+                pos = hit + 1
             }
             return nil
         }
@@ -160,84 +163,9 @@ struct HTMLSlice {
     }
 }
 
-struct HTMLTag {
-    let name: HTMLSlice
-    let attrs: HTMLSlice
-    let openStart: Int
-    let openEnd: Int
-    let isSelfClosing: Bool
-
-    func attrDecoded(_ target: StaticString) -> String? { attr(target)?.decodedString() }
-
-    func attr(_ target: StaticString) -> HTMLSlice? {
-        var pos = attrs.start
-        while pos < attrs.end {
-            while pos < attrs.end && (isASCIIWhitespace(attrs[pos]) || attrs[pos] == 0x2F) { pos += 1 }
-            let nameStart = pos
-            while pos < attrs.end && isAttrNameByte(attrs[pos]) { pos += 1 }
-            guard pos > nameStart else {
-                pos += 1
-                continue
-            }
-            let attrName = attrs.sub(nameStart, pos)
-            while pos < attrs.end && isASCIIWhitespace(attrs[pos]) { pos += 1 }
-            let attrVal = (pos < attrs.end && attrs[pos] == 0x3D) ? readAttrValue(attrs, pos: &pos) : attrName
-            if attrName.equalsLowerASCII(target) { return attrVal }
-        }
-        return nil
-    }
-}
-
-private func readAttrValue(_ attrs: HTMLSlice, pos: inout Int) -> HTMLSlice {
-    pos += 1
-    while pos < attrs.end && isASCIIWhitespace(attrs[pos]) { pos += 1 }
-    guard pos < attrs.end else { return attrs.sub(pos, pos) }
-    let byte = attrs[pos]
-    if byte == 0x22 || byte == 0x27 {
-        pos += 1
-        let valStart = pos
-        while pos < attrs.end && attrs[pos] != byte { pos += 1 }
-        let slice = attrs.sub(valStart, pos)
-        if pos < attrs.end { pos += 1 }
-        return slice
-    }
-    let valStart = pos
-    while pos < attrs.end && !isASCIIWhitespace(attrs[pos]) { pos += 1 }
-    return attrs.sub(valStart, pos)
-}
-
-struct HTMLElement {
-    let tag: HTMLTag
-    let inner: HTMLSlice
-    let outerEnd: Int
-    func attr(_ target: StaticString) -> HTMLSlice? { tag.attr(target) }
-    func attrDecoded(_ target: StaticString) -> String? { tag.attrDecoded(target) }
-}
-
-enum HTMLToken {
-    case open(HTMLTag)
-    case close(name: HTMLSlice, start: Int, end: Int)
-    case skip(start: Int, end: Int)
-    var start: Int {
-        switch self {
-        case .open(let tag): tag.openStart
-        case .close(_, let start, _), .skip(let start, _): start
-        }
-    }
-}
-
 // MARK: Scanner Operations
 
 extension HTMLSlice {
-    private static let voidTags: [StaticString] = [
-        "area", "base", "br", "col", "embed", "hr", "img",
-        "input", "link", "meta", "param", "source", "track", "wbr"
-    ]
-    private static let paraCloseTags: [StaticString] = [
-        "div", "p", "table", "tr", "td", "th", "form", "body", "html",
-        "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "hr"
-    ]
-
     func nextToken(from origin: Int) -> HTMLToken? {
         var pos = origin
         while let ltPos = indexOfByte(0x3C, from: pos) {
@@ -257,9 +185,19 @@ extension HTMLSlice {
 
     private func scanBangToken(at ltPos: Int) -> HTMLToken {
         if ltPos + 3 < end && raw[ltPos + 2] == 0x2D && raw[ltPos + 3] == 0x2D {
-            return .skip(start: ltPos, end: indexOfASCII("-->", from: ltPos + 4).map { $0 + 3 } ?? end)
+            return .skip(start: ltPos, end: scanCommentEnd(at: ltPos))
+        }
+        if ltPos + 8 < end && sub(ltPos + 2, ltPos + 9).equalsASCII("[CDATA[") {
+            return .skip(start: ltPos, end: indexOfASCII("]]>", from: ltPos + 9).map { $0 + 3 } ?? end)
         }
         return .skip(start: ltPos, end: indexOfByte(0x3E, from: ltPos + 2).map { $0 + 1 } ?? end)
+    }
+
+    private func scanCommentEnd(at ltPos: Int) -> Int {
+        // HTML5 abrupt-closing comments `<!-->` and `<!--->`.
+        if ltPos + 4 < end && raw[ltPos + 4] == 0x3E { return ltPos + 5 }
+        if ltPos + 5 < end && raw[ltPos + 4] == 0x2D && raw[ltPos + 5] == 0x3E { return ltPos + 6 }
+        return indexOfASCII("-->", from: ltPos + 4).map { $0 + 3 } ?? end
     }
 
     private func scanCloseToken(at ltPos: Int) -> HTMLToken? {
@@ -276,39 +214,65 @@ extension HTMLSlice {
         guard let gtPos = scanTagCloseGT(from: nameEnd) else { return nil }
         var attrEnd = gtPos
         while attrEnd > nameEnd && isASCIIWhitespace(raw[attrEnd - 1]) { attrEnd -= 1 }
-        let slashClose = attrEnd > nameEnd && raw[attrEnd - 1] == 0x2F
+        // Only treat trailing `/` as self-closing when detached from an unquoted attr value
+        // (so `<a href=https://e-hentai.org/g/123/abc/>` keeps its trailing `/` in `href`).
+        let slashClose: Bool
+        if attrEnd > nameEnd && raw[attrEnd - 1] == 0x2F {
+            let prev = attrEnd - 2
+            slashClose = prev < nameEnd || isASCIIWhitespace(raw[prev]) || raw[prev] == 0x22 || raw[prev] == 0x27
+        } else {
+            slashClose = false
+        }
         if slashClose { attrEnd -= 1 }
         let tagName = sub(ltPos + 1, nameEnd)
-        let selfClose = slashClose || Self.voidTags.contains { tagName.equalsLowerASCII($0) }
+        let selfClose = slashClose || isVoidTag(tagName)
         return .open(HTMLTag(
             name: tagName, attrs: sub(nameEnd, attrEnd), openStart: ltPos, openEnd: gtPos + 1, isSelfClosing: selfClose
         ))
     }
 
+    private enum AttrScanState { case normal, afterEquals, unquoted, quoted(UInt8) }
+
     private func scanTagCloseGT(from origin: Int) -> Int? {
+        // Only enter quoted mode when `"`/`'` immediately follows `=` (+ optional whitespace),
+        // so apostrophes inside unquoted attributes (e.g. `title=don't`) do not swallow `>`.
+        var state = AttrScanState.normal
         var pos = origin
-        var quote: UInt8 = 0
         while pos < end {
             let byte = raw[pos]
-            if quote != 0 { if byte == quote { quote = 0 } }
-            else if byte == 0x22 || byte == 0x27 { quote = byte }
-            else if byte == 0x3E { return pos }
+            if case .quoted(let quote) = state {
+                if byte == quote { state = .normal }
+            } else if byte == 0x3E {
+                return pos
+            } else {
+                state = nextAttrScanState(state, byte: byte)
+            }
             pos += 1
         }
         return nil
+    }
+
+    private func nextAttrScanState(_ state: AttrScanState, byte: UInt8) -> AttrScanState {
+        switch state {
+        case .normal: byte == 0x3D ? .afterEquals : .normal
+        case .afterEquals:
+            (byte == 0x22 || byte == 0x27) ? .quoted(byte) : (isASCIIWhitespace(byte) ? .afterEquals : .unquoted)
+        case .unquoted: isASCIIWhitespace(byte) ? .normal : .unquoted
+        case .quoted: state
+        }
     }
 
     func closeElement(_ tag: HTMLTag) -> HTMLElement {
         if tag.isSelfClosing {
             return HTMLElement(tag: tag, inner: sub(tag.openEnd, tag.openEnd), outerEnd: tag.openEnd)
         }
-        if isRawText(tag.name) || tag.name.equalsLowerASCII("textarea") { return closeRawText(tag) }
-        let isPara = tag.name.equalsLowerASCII("p")
-        let isOpt = tag.name.equalsLowerASCII("option")
-        var depth = 1
-        var pos = tag.openEnd
+        if isRawText(tag.name) || isRCDATA(tag.name) { return closeRawText(tag) }
+        let kind = CloseKind(tag.name)
+        var (depth, scopeDepth, pos) = (1, 0, tag.openEnd)
         while let token = nextToken(from: pos) {
-            if let done = advanceClose(token, tag: tag, isPara: isPara, isOpt: isOpt, depth: &depth, pos: &pos) {
+            if let done = advanceClose(
+                token, tag: tag, kind: kind, depth: &depth, scopeDepth: &scopeDepth, pos: &pos
+            ) {
                 return done
             }
         }
@@ -316,19 +280,26 @@ extension HTMLSlice {
     }
 
     private func advanceClose(
-        _ token: HTMLToken, tag: HTMLTag, isPara: Bool, isOpt: Bool, depth: inout Int, pos: inout Int
+        _ token: HTMLToken, tag: HTMLTag, kind: CloseKind, depth: inout Int, scopeDepth: inout Int, pos: inout Int
     ) -> HTMLElement? {
         switch token {
         case .skip(_, let skipEnd):
             pos = skipEnd
             return nil
         case .open(let innerTag):
-            return advanceCloseOpen(innerTag, tag: tag, isPara: isPara, isOpt: isOpt, depth: &depth, pos: &pos)
+            return advanceCloseOpen(
+                innerTag, tag: tag, kind: kind, depth: &depth, scopeDepth: &scopeDepth, pos: &pos
+            )
         case .close(let closeName, let closeStart, let closeEnd):
+            if scopeDepth > 0 {
+                if kind.isScopeTag(closeName) { scopeDepth -= 1 }
+                pos = closeEnd
+                return nil
+            }
             if closeName.equalsCaseInsensitive(tag.name) {
                 depth -= 1
                 if depth == 0 { return HTMLElement(tag: tag, inner: sub(tag.openEnd, closeStart), outerEnd: closeEnd) }
-            } else if depth == 1 && isImplicitClose(closeName, isPara: isPara, isOpt: isOpt, closing: true) {
+            } else if depth == 1 && kind.isImplicitClose(closeName, closing: true) {
                 return HTMLElement(tag: tag, inner: sub(tag.openEnd, closeStart), outerEnd: closeStart)
             }
             pos = closeEnd
@@ -337,13 +308,22 @@ extension HTMLSlice {
     }
 
     private func advanceCloseOpen(
-        _ innerTag: HTMLTag, tag: HTMLTag, isPara: Bool, isOpt: Bool, depth: inout Int, pos: inout Int
+        _ innerTag: HTMLTag, tag: HTMLTag, kind: CloseKind, depth: inout Int, scopeDepth: inout Int, pos: inout Int
     ) -> HTMLElement? {
-        if !innerTag.isSelfClosing && isRawText(innerTag.name) {
+        if !innerTag.isSelfClosing && (isRawText(innerTag.name) || isRCDATA(innerTag.name)) {
             pos = closeRawText(innerTag).outerEnd
             return nil
         }
-        if depth == 1 && isImplicitClose(innerTag.name, isPara: isPara, isOpt: isOpt, closing: false) {
+        if !innerTag.isSelfClosing && kind.isScopeTag(innerTag.name) {
+            scopeDepth += 1
+            pos = innerTag.openEnd
+            return nil
+        }
+        if scopeDepth > 0 {
+            pos = innerTag.openEnd
+            return nil
+        }
+        if depth == 1 && kind.isImplicitClose(innerTag.name, closing: false) {
             return HTMLElement(tag: tag, inner: sub(tag.openEnd, innerTag.openStart), outerEnd: innerTag.openStart)
         }
         if !innerTag.isSelfClosing && innerTag.name.equalsCaseInsensitive(tag.name) { depth += 1 }
@@ -351,24 +331,17 @@ extension HTMLSlice {
         return nil
     }
 
-    private func isImplicitClose(_ name: HTMLSlice, isPara: Bool, isOpt: Bool, closing: Bool) -> Bool {
-        (isPara && Self.paraCloseTags.contains { name.equalsLowerASCII($0) })
-            || (isOpt && name.equalsLowerASCII(closing ? "select" : "option"))
-    }
-
     private func isRawText(_ name: HTMLSlice) -> Bool {
         name.equalsLowerASCII("script") || name.equalsLowerASCII("style")
     }
 
-    private func skipRaw(_ target: StaticString?) -> Bool {
-        guard let target else { return true }
-        return !target.withUTF8Buffer { buf in
-            isRawText(HTMLSlice(raw: UnsafeRawBufferPointer(buf), start: 0, end: buf.count))
-        }
+    private func isRCDATA(_ name: HTMLSlice) -> Bool {
+        name.equalsLowerASCII("textarea") || name.equalsLowerASCII("title")
     }
 
     private func advancePast(_ tag: HTMLTag, skipRaw: Bool) -> Int {
-        (skipRaw && !tag.isSelfClosing && isRawText(tag.name)) ? closeRawText(tag).outerEnd : tag.openEnd
+        guard skipRaw && !tag.isSelfClosing && (isRawText(tag.name) || isRCDATA(tag.name)) else { return tag.openEnd }
+        return closeRawText(tag).outerEnd
     }
 
     func closeRawText(_ tag: HTMLTag) -> HTMLElement {
@@ -395,7 +368,16 @@ extension HTMLSlice {
         while let token = nextToken(from: pos) {
             if token.start > pos { output.append(sub(pos, token.start).decodedString()) }
             switch token {
-            case .open(let tag): pos = advancePast(tag, skipRaw: true)
+            case .open(let tag):
+                if !tag.isSelfClosing && isRawText(tag.name) {
+                    pos = closeRawText(tag).outerEnd
+                } else if !tag.isSelfClosing && isRCDATA(tag.name) {
+                    let rcdata = closeRawText(tag)
+                    output.append(rcdata.inner.decodedString())
+                    pos = rcdata.outerEnd
+                } else {
+                    pos = tag.openEnd
+                }
             case .close(_, _, let tokenEnd), .skip(_, let tokenEnd): pos = tokenEnd
             }
         }
@@ -403,21 +385,23 @@ extension HTMLSlice {
         return output
     }
 
-    private func scanTags(skipRaw: Bool, _ body: (HTMLTag, inout Int) throws -> Bool) rethrows {
+    /// Scans open tags in order; returning `false` short-circuits immediately. Setting `nextPos`
+    /// jumps past a closed element; otherwise raw-text/RCDATA interiors are skipped automatically.
+    func scanTags(skipRaw: Bool = true, _ body: (HTMLTag, inout Int?) throws -> Bool) rethrows {
         var pos = start
         while let token = nextToken(from: pos) {
             switch token {
             case .open(let tag):
-                var nextPos = advancePast(tag, skipRaw: skipRaw)
+                var nextPos: Int?
                 if !(try body(tag, &nextPos)) { return }
-                pos = nextPos
+                pos = nextPos ?? advancePast(tag, skipRaw: skipRaw)
             case .close(_, _, let tokenEnd), .skip(_, let tokenEnd): pos = tokenEnd
             }
         }
     }
 
     func forEachTag(named target: StaticString? = nil, _ body: (HTMLTag) throws -> Void) rethrows {
-        try scanTags(skipRaw: skipRaw(target)) { tag, _ in
+        try scanTags { tag, _ in
             if target.map(tag.name.equalsLowerASCII) ?? true { try body(tag) }
             return true
         }
@@ -425,7 +409,7 @@ extension HTMLSlice {
 
     func firstTag(named target: StaticString, where pred: (HTMLTag) -> Bool = { _ in true }) -> HTMLTag? {
         var found: HTMLTag?
-        scanTags(skipRaw: skipRaw(target)) { tag, _ in
+        scanTags { tag, _ in
             if tag.name.equalsLowerASCII(target) && pred(tag) {
                 found = tag
                 return false
@@ -452,13 +436,22 @@ extension HTMLSlice {
         named target: StaticString, where pred: (HTMLTag) -> Bool = { _ in true },
         _ body: (HTMLElement) throws -> Void
     ) rethrows {
-        try scanTags(skipRaw: skipRaw(target)) { tag, nextPos in
+        try scanTags { tag, nextPos in
             if tag.name.equalsLowerASCII(target) && pred(tag) {
                 let elem = closeElement(tag)
                 try body(elem)
                 nextPos = elem.outerEnd
             }
             return true
+        }
+    }
+
+    func scanElements(named target: StaticString, _ body: (HTMLElement) throws -> Bool) rethrows {
+        try scanTags { tag, nextPos in
+            guard tag.name.equalsLowerASCII(target) else { return true }
+            let elem = closeElement(tag)
+            nextPos = elem.outerEnd
+            return try body(elem)
         }
     }
 
@@ -470,25 +463,4 @@ extension HTMLSlice {
             return true
         }
     }
-}
-
-// MARK: ASCII Helpers
-
-func asciiLower(_ byte: UInt8) -> UInt8 { (byte >= 0x41 && byte <= 0x5A) ? (byte | 0x20) : byte }
-func isASCIIWhitespace(_ byte: UInt8) -> Bool {
-    byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D || byte == 0x0C
-}
-func isASCIILetter(_ byte: UInt8) -> Bool { (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A) }
-func isTagNameByte(_ byte: UInt8) -> Bool {
-    isASCIILetter(byte) || (byte >= 0x30 && byte <= 0x39) || byte == 0x2D || byte == 0x5F || byte == 0x3A
-}
-func isAttrNameByte(_ byte: UInt8) -> Bool {
-    !isASCIIWhitespace(byte) && byte != 0x3D && byte != 0x2F && byte != 0x3E
-}
-func decDigitValue(_ byte: UInt8) -> UInt32? { (byte >= 0x30 && byte <= 0x39) ? UInt32(byte - 0x30) : nil }
-func hexDigitValue(_ byte: UInt8) -> UInt32? {
-    if byte >= 0x30 && byte <= 0x39 { return UInt32(byte - 0x30) }
-    if byte >= 0x41 && byte <= 0x46 { return UInt32(byte - 0x37) }
-    if byte >= 0x61 && byte <= 0x66 { return UInt32(byte - 0x57) }
-    return nil
 }

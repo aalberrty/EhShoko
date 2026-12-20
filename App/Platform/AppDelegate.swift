@@ -32,7 +32,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     static func setOrientationLock(_ lock: OrientationLock) {
-        orientationMask = lock == .portrait ? [.portrait, .portraitUpsideDown] : .all
+        let newMask: UIInterfaceOrientationMask = lock == .portrait ? [.portrait, .portraitUpsideDown] : .all
+        guard newMask != orientationMask else { return }
+        orientationMask = newMask
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             for window in scene.windows {
                 window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()

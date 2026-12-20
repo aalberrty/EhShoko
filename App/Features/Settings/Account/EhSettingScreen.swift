@@ -34,6 +34,8 @@ struct EhSettingScreen: View {
                 case .failed(let error): .error(caption: error.alertText)
                 }
             }
+            // Re-sync `sp` after returning from `.pickerStyle(.navigationLink)` (push fired `.onDisappear`).
+            .onAppear { if model.selectedProfile != nil { model.syncSelectedProfile() } }
             .task { await model.loadIfNeeded() }
             .onDisappear { task?.cancel(); model.restoreAppProfile() }
     }
@@ -129,6 +131,7 @@ private struct EhSettingForm: View {
             } header: {
                 if !country.isEmpty, !region.isEmpty {
                     Text(LocalizedStringKey(SectionDescription.hahRegion(country, region)))
+                        .settingsFootnote().textCase(nil)
                 }
             }
         }
@@ -156,7 +159,7 @@ private struct EhSettingForm: View {
                       name: \.localizedName)
         section(SectionTitle.frontPageSettings, SectionDescription.galleryCategory,
                 Pair(Pair(settings.galleryHost, setting.disabledCategories), fieldWidth)) {
-            categoryGrid($0.first.first, binding(\.disabledCategories, $0.first.second), $0.second)
+            categoryGrid($0.first.first, $0.first.second, $0.second)
         }
         pickerSection(\.displayMode, nil, RowTitle.displayMode, name: \.localizedName)
         toggleSection(\.showSearchRangeIndicator, SectionTitle.showSearchRangeIndicator,
@@ -164,12 +167,13 @@ private struct EhSettingForm: View {
         toggleSection(\.enableGalleryThumbnailSelector, SectionTitle.optionalUIElements,
                       RowTitle.enableGalleryThumbnailSelector)
         section(SectionTitle.favorites, nil, Pair(settings.galleryHost, setting.favoriteCategories)) { pair in
-            let names = binding(\.favoriteCategories, pair.second)
             ForEach(Array(Category.allFavoritesCases.enumerated()), id: \.element) { idx, cat in
-                if names.wrappedValue.indices.contains(idx) {
+                if pair.second.indices.contains(idx) {
                     HStack(spacing: Tokens.Spacing.large) {
                         Circle().fill(cat.color(for: pair.first)).frame(width: 10, height: 10).accessibilityHidden(true)
-                        TextField(text: names[idx]) { Text(cat.localizedName) }.autocorrectionDisabled()
+                        TextField(text: favoriteBinding(at: idx, fallback: pair.second[idx])) {
+                            Text(cat.localizedName)
+                        }.autocorrectionDisabled()
                     }
                 }
             }
@@ -195,7 +199,7 @@ private struct EhSettingForm: View {
         section(SectionTitle.ratings, SectionDescription.ratingsColor, Pair(setting.ratingsColor, fieldWidth)) { pair in
             let prompt = SettingStrings.Promt.ratingsColor
             LabeledContent(RowTitle.ratingsColor) {
-                TextField(prompt, text: binding(\.ratingsColor, pair.first), prompt: Text(prompt))
+                TextField(prompt, text: textBinding(\.ratingsColor, pair.first), prompt: Text(prompt))
                     .keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, Tokens.Spacing.xSmall).padding(.vertical, Tokens.Spacing.xxSmall)
@@ -210,11 +214,11 @@ private struct EhSettingForm: View {
         toggleSection(\.showFilteredRemovalCount, SectionTitle.filteredRemovalCount,
                       RowTitle.showFilteredRemovalCount)
         section(SectionTitle.excludedLanguages, nil, Pair(setting.excludedLanguages, langColWidth)) {
-            excludedLanguagesGrid(binding(\.excludedLanguages, $0.first), $0.second)
+            excludedLanguagesGrid($0.first, $0.second)
         }
         slice(setting.excludedUploaders) { text in
             Section {
-                TextEditor(text: binding(\.excludedUploaders, text))
+                TextEditor(text: textBinding(\.excludedUploaders, text))
                     .textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 120, maxHeight: 280)
             } header: {
                 Text(SectionTitle.excludedUploaders).settingsSectionHeader()
@@ -308,6 +312,29 @@ private struct EhSettingForm: View {
         Binding(get: { val }, set: { model.setting?[keyPath: key] = $0 })
     }
 
+    /// Reads live `model.setting` so IME composition never sees a stale slice snapshot.
+    private func textBinding(_ key: WritableKeyPath<EhSetting, String>, _ fallback: String) -> Binding<String> {
+        Binding(
+            get: { model.setting?[keyPath: key] ?? fallback },
+            set: { if model.setting?[keyPath: key] != $0 { model.setting?[keyPath: key] = $0 } }
+        )
+    }
+
+    /// Element-level binding so rapid edits never clobber sibling favorite indices.
+    private func favoriteBinding(at idx: Int, fallback: String) -> Binding<String> {
+        Binding(
+            get: {
+                guard let list = model.setting?.favoriteCategories, list.indices.contains(idx) else { return fallback }
+                return list[idx]
+            },
+            set: {
+                guard model.setting?.favoriteCategories.indices.contains(idx) == true,
+                      model.setting?.favoriteCategories[idx] != $0 else { return }
+                model.setting?.favoriteCategories[idx] = $0
+            }
+        )
+    }
+
     private func pickerRow<Value: Hashable & CaseIterable>(
         _ title: String, _ key: WritableKeyPath<EhSetting, Value>, _ val: Value,
         _ options: [Value]?, _ name: @escaping (Value) -> String
@@ -332,21 +359,32 @@ private struct EhSettingForm: View {
         _ title: String, _ key: WritableKeyPath<EhSetting, Float>, _ val: Float,
         _ range: ClosedRange<Float>, _ unit: String = ""
     ) -> some View {
+        let clamped = min(max(val, range.lowerBound), range.upperBound)
         let fmt = { (num: Float) in String(Int(num)) + unit }
-        let rounded = Binding<Float>(get: { val }, set: { model.setting?[keyPath: key] = $0.rounded() })
-        LabeledContent(title) { Text(verbatim: fmt(val)).monospacedDigit().foregroundStyle(.tint) }
+        let rounded = Binding<Float>(
+            get: { clamped },
+            set: {
+                let next = min(max($0.rounded(), range.lowerBound), range.upperBound)
+                if model.setting?[keyPath: key] != next { model.setting?[keyPath: key] = next }
+            }
+        )
+        LabeledContent(title) { Text(verbatim: fmt(clamped)).monospacedDigit().foregroundStyle(.tint) }
         Slider(value: rounded, in: range) { Text(title) } minimumValueLabel: {
             Text(verbatim: fmt(range.lowerBound)).font(.callout.weight(.medium))
         } maximumValueLabel: {
             Text(verbatim: fmt(range.upperBound)).font(.callout.weight(.medium))
-        }.accessibilityValue(Text(verbatim: fmt(val)))
+        }.accessibilityValue(Text(verbatim: fmt(clamped)))
     }
-    private func categoryGrid(_ host: GalleryHost, _ disabled: Binding<[Bool]>, _ minWidth: CGFloat) -> some View {
+    private func categoryGrid(_ host: GalleryHost, _ disabled: [Bool], _ minWidth: CGFloat) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: minWidth, maximum: minWidth * 1.25))]) {
             ForEach(Array(Category.allFiltersCases.enumerated()), id: \.element) { idx, cat in
-                if disabled.wrappedValue.indices.contains(idx) {
-                    let isOff = disabled.wrappedValue[idx]
-                    Button { disabled.wrappedValue[idx].toggle() } label: {
+                if disabled.indices.contains(idx) {
+                    let isOff = disabled[idx]
+                    Button {
+                        if model.setting?.disabledCategories.indices.contains(idx) == true {
+                            model.setting?.disabledCategories[idx].toggle()
+                        }
+                    } label: {
                         Text(cat.localizedName).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
                             .foregroundStyle(.white).padding(.vertical, Tokens.Spacing.xSmall)
                             .frame(maxWidth: .infinity).background(
@@ -360,7 +398,7 @@ private struct EhSettingForm: View {
         }.padding(.vertical, Tokens.Spacing.small)
     }
     /// 3n-1 matrix of languages × original / translated / rewrite (Japanese has no "original" flag).
-    @ViewBuilder private func excludedLanguagesGrid(_ flags: Binding<[Bool]>, _ colWidth: CGFloat) -> some View {
+    @ViewBuilder private func excludedLanguagesGrid(_ flags: [Bool], _ colWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
             ForEach(EhSetting.ExcludedLanguagesCategory.allCases) {
@@ -374,9 +412,15 @@ private struct EhSettingForm: View {
                 ForEach(EhSetting.ExcludedLanguagesCategory.allCases) { cat in
                     let idx = row * 3 + cat.rawValue - 1
                     Group {
-                        if flags.wrappedValue.indices.contains(idx) {
-                            let isOn = flags.wrappedValue[idx]
-                            Button { withAnimation { flags.wrappedValue[idx].toggle() } } label: {
+                        if flags.indices.contains(idx) {
+                            let isOn = flags[idx]
+                            Button {
+                                withAnimation {
+                                    if model.setting?.excludedLanguages.indices.contains(idx) == true {
+                                        model.setting?.excludedLanguages[idx].toggle()
+                                    }
+                                }
+                            } label: {
                                 Image(systemName: isOn ? "nosign" : "circle").font(.title2)
                                     .foregroundStyle(isOn ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                                     .contentTransition(.symbolEffect(.replace))

@@ -38,6 +38,22 @@ import Testing
         ])
     }
 
+    @Test func selectedFolderIsKeptAndShowAllDoesNotShiftFallbackIndex() throws {
+        let document = try html("""
+        <html><body>
+        <div class="fp fps" onclick="document.location='https://e-hentai.org/favorites.php'">Show All Favorites</div>
+        <div class="fp fps"><div>12</div><div class="i"></div><div>Active</div></div>
+        <div class="fp" onclick="document.location='https://e-hentai.org/favorites.php?favcat=3'">
+            <div>4</div><div class="i"></div><div>Later</div>
+        </div>
+        </body></html>
+        """)
+        #expect(Parser.parseFavoriteFolders(doc: document) == [
+            FavoriteFolder(index: 0, name: "Active", count: 12),
+            FavoriteFolder(index: 3, name: "Later", count: 4)
+        ])
+    }
+
     @Test(arguments: [ListFixture.frontPageCompactList, .watchedExtendedList, .toplistsCompactList])
     func listsWithoutFolderBlocksHaveNone(fixture: ListFixture) throws {
         #expect(Parser.parseFavoriteFolders(doc: try parserFixture(fixture.path)).isEmpty)

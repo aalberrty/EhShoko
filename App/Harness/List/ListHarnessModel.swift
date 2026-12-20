@@ -118,6 +118,8 @@ final class ListHarnessModel {
 
     func run() async {
         guard phase != .running, phase != .preparing, phase != .observing else { return }
+        // Interactive re-runs skip `startOver()`; reset baseline counters so each run is isolated.
+        if phase != .ready { resetCounters() }
         phase = .running
         let measured = await ListHarnessAwake.during(options.keepsCoresAwake) {
             await scroller.run(speed: options.speed)
@@ -213,6 +215,13 @@ final class ListHarnessModel {
         if options.showsTags != old.showsTags || options.slot != old.slot || options.showsBar != old.showsBar {
             applySettings()
         }
+        if options.slot != old.slot, !galleries.isEmpty { resetCounters() }
+    }
+
+    private func resetCounters() {
+        coverDecodesAtStart = CoverDecodeCounter.value
+        coversServedAtStart = ListHarnessURLProtocol.servedCount.withLock { $0 }
+        ListHarnessCells.begin(galleries.map(\.gid))
     }
 
     private func applySettings() {

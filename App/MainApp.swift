@@ -8,9 +8,8 @@ struct MainApp: App {
 
     init() {
         PerformanceSignposts.appStarted()
-        // Both run before anything reads a dependency or loads an image; neither touches disk.
+        // Runs before anything reads a dependency; touches neither disk nor URLSession.
         // The image cache, whose creation does, gets its limits in the launch sequence.
-        ImageDownloaderConfiguration.configure()
         prepareDependencies {
             $0.domainFronting = .appWide
             #if DEBUG || HARNESS

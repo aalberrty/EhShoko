@@ -7,6 +7,22 @@ import UIKit
 /// Draws memory-cached bitmaps synchronously on frame 0 with zero `Task` allocation, and only
 /// mounts its `.task` loader on a cache miss (automatically cancelled on disappear).
 struct PipelineImage<Key: Equatable>: View {
+    private enum LoadState {
+        case idle
+        case loaded(Key, UIImage)
+        case failed(Key)
+
+        func image(for key: Key) -> UIImage? {
+            if case .loaded(let loadedKey, let image) = self, loadedKey == key { return image }
+            return nil
+        }
+
+        func isFailed(for key: Key) -> Bool {
+            if case .failed(let failedKey) = self, failedKey == key { return true }
+            return false
+        }
+    }
+
     let key: Key
     let cached: () -> UIImage?
     let load: @Sendable () async throws -> UIImage
@@ -15,39 +31,46 @@ struct PipelineImage<Key: Equatable>: View {
     var cornerRadius = Tokens.Radius.image
     var showsPlaceholder = true
 
-    @State private var arrived: (key: Key, image: UIImage)?
-    @State private var failedKey: Key?
-    @State private var shownKey: Key?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var loadState: LoadState = .idle
 
     var body: some View {
-        let held = arrived.flatMap { $0.key == key ? $0.image : nil }
+        let held = loadState.image(for: key)
+        let isFailed = loadState.isFailed(for: key)
         let image = held ?? cached()
-        let isVisible = image != nil && (held == nil || shownKey == key)
         ZStack {
+            if image == nil, !isFailed, showsPlaceholder {
+                ImagePlaceholder(aspectRatio: placeholderAspectRatio, cornerRadius: cornerRadius, style: .activity)
+                    .transition(.identity)
+            }
             if let image {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
-                    .opacity(isVisible ? 1 : 0)
-            } else if failedKey == key {
+                    .transition(.opacity)
+            } else if isFailed {
                 if showsPlaceholder {
                     ImagePlaceholder(aspectRatio: placeholderAspectRatio, cornerRadius: cornerRadius, style: .failure)
                 }
             } else {
-                if showsPlaceholder {
-                    ImagePlaceholder(aspectRatio: placeholderAspectRatio, cornerRadius: cornerRadius, style: .activity)
-                }
                 ImageTaskLoader(id: key, load: load) { result in
                     switch result {
                     case .success(let loaded):
-                        arrived = (key, loaded)
-                        withAnimation(.easeOut(duration: Tokens.Duration.imageFade)) { shownKey = key }
+                        if reduceMotion {
+                            loadState = .loaded(key, loaded)
+                        } else {
+                            withAnimation(.easeOut(duration: Tokens.Duration.imageFade)) {
+                                loadState = .loaded(key, loaded)
+                            }
+                        }
                     case .failure:
-                        failedKey = key
+                        loadState = .failed(key)
                     }
                 }
             }
         }
+        .onChange(of: key) { loadState = .idle }
+        .onDisappear { if case .failed = loadState { loadState = .idle } }
     }
 }
 
@@ -93,18 +116,17 @@ private struct ImageTaskLoader<ID: Equatable>: View {
     }
 }
 
-// MARK: - CoverImage
+// MARK: - ListCoverImage & CoverImage
 
-/// A gallery cover decoded once at 250 px wide and shared across all list, header, and backdrop
-/// surfaces via `CoverLoads`. Frame-0 memory hits mount zero async tasks.
-struct CoverImage: View {
+/// Cover image for high-throughput scrolling list rows where `Look` is supplied explicitly,
+/// avoiding an `@Environment(\.look)` subscription per cell. Frame-0 memory hits mount zero tasks.
+struct ListCoverImage: View {
     let url: URL?
     let size: CGSize?
-    var cornerRadius = Tokens.Radius.image
+    var cornerRadius: CGFloat = Tokens.Radius.image
     var placeholder: Color?
     var failureCaption: String?
-
-    @Environment(\.look) private var look
+    let look: Look
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -122,15 +144,48 @@ struct CoverImage: View {
     }
 }
 
+/// A gallery cover decoded once at 250 px wide and shared across all list, header, and backdrop
+/// surfaces via `CoverLoads`. Frame-0 memory hits mount zero async tasks.
+struct CoverImage: View {
+    let url: URL?
+    let size: CGSize?
+    var cornerRadius = Tokens.Radius.image
+    var placeholder: Color?
+    var failureCaption: String?
+
+    @Environment(\.look) private var look
+
+    var body: some View {
+        ListCoverImage(
+            url: url, size: size, cornerRadius: cornerRadius,
+            placeholder: placeholder, failureCaption: failureCaption, look: look
+        )
+    }
+}
+
 private struct CoverBitmap: View, Equatable {
+    private enum LoadState {
+        case idle
+        case loaded(URL, UIImage)
+        case failed(URL)
+
+        func image(for url: URL?) -> UIImage? {
+            if case .loaded(let loadedURL, let image) = self, loadedURL == url { return image }
+            return nil
+        }
+
+        func isFailed(for url: URL?) -> Bool {
+            if case .failed(let failedURL) = self, failedURL == url { return true }
+            return false
+        }
+    }
+
     let url: URL?
     let placeholder: Color
     let failureCaption: String?
     let look: Look
 
-    @State private var arrived: (url: URL, image: UIImage)?
-    @State private var failedURL: URL?
-    @State private var shownURL: URL?
+    @State private var loadState: LoadState = .idle
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.url == rhs.url && lhs.placeholder == rhs.placeholder
@@ -138,32 +193,42 @@ private struct CoverBitmap: View, Equatable {
     }
 
     var body: some View {
-        let held = arrived.flatMap { $0.url == url ? $0.image : nil }
+        let held = loadState.image(for: url)
+        let isFailed = loadState.isFailed(for: url)
         let image = held ?? CoverLoads.memoryImage(for: url)
-        let isVisible = image != nil && (held == nil || shownURL == url)
         ZStack {
-            placeholder.opacity(isVisible ? 0 : 1)
+            if image == nil, url != nil, !isFailed {
+                placeholder.transition(.identity)
+            }
             if let image {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .opacity(isVisible ? 1 : 0)
-            } else if url == nil || failedURL == url {
+                    .transition(.opacity)
+            } else if url == nil || isFailed {
                 CoverFailure(caption: failureCaption, look: look)
             } else if let url {
                 CoverMissLoader(url: url) { outcome in
                     switch outcome {
                     case .image(let loaded):
-                        arrived = (url, loaded)
-                        withAnimation(.easeOut(duration: Tokens.Duration.imageFade)) { shownURL = url }
+                        // Read UIKit's flag on arrival so scrolling cells carry zero @Environment subscriptions.
+                        if UIAccessibility.isReduceMotionEnabled {
+                            loadState = .loaded(url, loaded)
+                        } else {
+                            withAnimation(.easeOut(duration: Tokens.Duration.imageFade)) {
+                                loadState = .loaded(url, loaded)
+                            }
+                        }
                     case .failed:
-                        failedURL = url
+                        loadState = .failed(url)
                     case .cancelled:
                         break
                     }
                 }
             }
         }
+        .onChange(of: url) { loadState = .idle }
+        .onDisappear { if case .failed = loadState { loadState = .idle } }
     }
 }
 
@@ -217,9 +282,10 @@ struct RemoteImage: View {
     var body: some View {
         let box = CGSize(width: width, height: height ?? 0)
         let processor = DownsampleProcessor(size: box, scale: displayScale, mode: .fit)
+        let aspectRatio: CGFloat = if let height, height > 0, width > 0 { width / height } else { Tokens.Aspect.cover }
         PipelineImage(
             url: url, downsample: processor, displayScale: displayScale, contentMode: .fit,
-            placeholderAspectRatio: height.map { width / $0 } ?? Tokens.Aspect.cover, cornerRadius: cornerRadius
+            placeholderAspectRatio: aspectRatio, cornerRadius: cornerRadius
         )
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .frame(width: height == nil ? nil : width, height: height)
@@ -233,8 +299,6 @@ struct SpriteThumbnail: View {
     let cropRect: CGRect
     var cornerRadius = Tokens.Radius.image
 
-    @Environment(\.displayScale) private var displayScale
-
     private struct SpriteKey: Equatable {
         let url: URL
         let rect: CGRect
@@ -243,16 +307,13 @@ struct SpriteThumbnail: View {
     var body: some View {
         let url = sheetURL
         let rect = cropRect.integral
-        let scale = displayScale
         Color.clear
             .aspectRatio(Tokens.Aspect.preview, contentMode: .fit)
             .overlay {
                 PipelineImage(
                     key: SpriteKey(url: url, rect: rect),
                     cached: { ImagePipeline.shared.cachedSprite(sheetURL: url, rect: rect) },
-                    load: {
-                        try await ImagePipeline.shared.loadSprite(sheetURL: url, rect: rect, displayScale: scale)
-                    },
+                    load: { try await ImagePipeline.shared.loadSprite(sheetURL: url, rect: rect) },
                     contentMode: .fit, placeholderAspectRatio: Tokens.Aspect.preview, cornerRadius: cornerRadius
                 )
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -311,7 +372,7 @@ struct ImagePlaceholder: View {
 }
 
 extension View {
-    /// Single-pass opacity shimmer without evaluating content twice; pauses under Reduce Motion.
+    /// Single-pass render-server opacity shimmer; pauses under Reduce Motion.
     func shimmering() -> some View {
         modifier(ShimmerModifier())
     }
@@ -319,17 +380,18 @@ extension View {
 
 private struct ShimmerModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dimmed = false
 
     func body(content: Content) -> some View {
         if reduceMotion {
             content
         } else {
-            content.keyframeAnimator(initialValue: 1.0, repeating: true) { view, opacity in
-                view.opacity(opacity)
-            } keyframes: { _ in
-                LinearKeyframe(0.42, duration: 0.7)
-                LinearKeyframe(1.0, duration: 0.7)
-            }
+            // CoreAnimation render-server pulse instead of 120 Hz SwiftUI keyframeAnimator ticks.
+            content
+                .opacity(dimmed ? 0.42 : 1)
+                .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: dimmed)
+                .onAppear { dimmed = true }
+                .onDisappear { dimmed = false }
         }
     }
 }

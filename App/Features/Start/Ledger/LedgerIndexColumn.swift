@@ -23,7 +23,7 @@ struct LedgerIndexColumn: View {
         }
         .listStyle(.sidebar)
         .environment(\.defaultMinListRowHeight, 36)
-        .refreshable { await model.folderCounts.refresh() }
+        .refreshable { [weak model = model] in await model?.folderCounts.refresh() }
         .ledgerBarTitle(L10n.Localizable.Shell.Place.index)
     }
 
@@ -228,7 +228,10 @@ struct LedgerIndexContinueCard: View {
     private var progressBar: some View {
         ZStack(alignment: .leading) {
             Rectangle().fill(look.fill2)
-            Rectangle().fill(.tint).scaleEffect(x: min(max(item.fraction, 0), 1), anchor: .leading)
+            Rectangle()
+                .fill(.tint)
+                .scaleEffect(x: min(max(item.fraction, 0), 1), anchor: .leading)
+                .flipsForRightToLeftLayoutDirection(true)
         }
         .frame(height: 3)
         .accessibilityHidden(true)

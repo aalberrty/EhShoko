@@ -154,3 +154,28 @@ extension GalleryTag.Content {
         isVotedUp ? "hand.thumbsup.fill" : "hand.thumbsdown.fill"
     }
 }
+
+/// Isolates tag-tap sensory feedback into a zero-layout leaf so tapping a tag never invalidates
+/// the enclosing tags section body.
+@Observable
+final class DetailTagSearchHaptic {
+    var count = 0
+    func fire() { count += 1 }
+}
+
+extension View {
+    func detailTagSearchHaptic(_ haptic: DetailTagSearchHaptic) -> some View {
+        background { DetailTagSearchHapticView(haptic: haptic) }
+    }
+}
+
+private struct DetailTagSearchHapticView: View {
+    let haptic: DetailTagSearchHaptic
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: haptic.count)
+    }
+}

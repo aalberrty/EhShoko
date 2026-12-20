@@ -9,7 +9,7 @@ import SwiftUI
 struct WallLibraryView: View {
     let model: FavoritesModel
 
-    @State private var folderCovers: [Int: [URL]] = [:]
+    @State private var covers = WallLibraryCoverStore()
     @Environment(AccountSession.self) private var accountSession
     @Environment(StackRouter.self) private var stack
     @Environment(\.chrome) private var chrome
@@ -20,12 +20,16 @@ struct WallLibraryView: View {
 
     var body: some View {
         let isSignedIn = accountSession.isLoggedIn
+        let list = model.category == WallPile.allFolders ? model.list : nil
         Group {
             if isSignedIn {
+                // Capture only weak refs so UIKit's retained refresh control cannot leak `model` or `list`.
                 WallLibraryPage(
-                    list: model.category == WallPile.allFolders ? model.list : nil,
-                    folderCovers: folderCovers, showsSummary: hasTitle, open: open
-                )
+                    list: list, folderCovers: covers.folderCovers, showsSummary: hasTitle, open: open
+                ) { [weak model = model, weak list = list, weak covers = covers] in
+                    if let model { covers?.reset(from: model) }
+                    await list?.refresh()
+                }
             } else {
                 ListSignInState(kind: .favorites)
             }
@@ -35,11 +39,19 @@ struct WallLibraryView: View {
         .modifier(WallLibraryTitle(isShown: hasTitle))
         .barControl(isSignedIn && chrome.barHoldsPrimaryControl ? sortControl : nil) { sort($0) }
         .onAppear { syncOpenedFolderCovers() }
-        .onChange(of: stack.isAtRoot) { _, isAtRoot in
-            if isAtRoot { syncOpenedFolderCovers() }
+        // Observe `stack.path.count` rather than only `isAtRoot` so popping back to a pushed
+        // Library view (depth > 0) also refreshes opened folder covers.
+        .onChange(of: stack.path.count) { _, _ in
+            syncOpenedFolderCovers()
+        }
+        .onChange(of: isSignedIn) { _, signedIn in
+            if !signedIn { covers.reset(from: model) }
         }
         .task(id: WallLibraryLoad(isSignedIn: isSignedIn, list: model.list.loadTrigger)) {
-            guard isSignedIn else { return }
+            guard isSignedIn else {
+                covers.reset(from: model)
+                return
+            }
             guard model.category == WallPile.allFolders else {
                 model.select(category: WallPile.allFolders)
                 return
@@ -47,25 +59,26 @@ struct WallLibraryView: View {
             await model.list.loadIfNeeded()
             syncOpenedFolderCovers()
         }
-        .onChange(of: rootReselections) { model.reloadForTabReselection() }
+        .onChange(of: rootReselections) {
+            covers.reset(from: model)
+            model.reloadForTabReselection()
+        }
     }
 
     private var hasTitle: Bool { chrome.bar != .tabs }
 
     private func open(_ folder: Int) {
+        covers.markOpened(folder)
         _ = model.list(for: folder)
         stack.push(.favoritesFolder(folder, library: model))
     }
 
-    /// Snapshots at most 3 cover URLs from folders loaded this session without observing them in `body`.
     private func syncOpenedFolderCovers() {
-        var next: [Int: [URL]] = [:]
-        for folder in 0..<WallPile.folderCount {
-            if let entries = model.loadedList(for: folder)?.entries, !entries.isEmpty {
-                next[folder] = Array(entries.lazy.compactMap(\.gallery.coverURL).prefix(WallPile.coversPerPile))
-            }
+        guard accountSession.isLoggedIn else {
+            covers.reset(from: model)
+            return
         }
-        if next != folderCovers { folderCovers = next }
+        covers.sync(from: model)
     }
 
     private var sortControl: BarControl {
@@ -80,7 +93,49 @@ struct WallLibraryView: View {
 
     private func sort(_ action: BarAction) {
         guard case .menu(.sort(let index)) = action, Self.orders.indices.contains(index) else { return }
+        covers.reset(from: model)
         model.setSortOrder(Self.orders[index])
+    }
+}
+
+/// Snapshots up to 3 covers per opened folder outside `body` and tracks pre-refresh snapshots so
+/// stale folder lists cannot re-enter `folderCovers` after refresh, reselection, sort, or sign-out.
+@Observable
+private final class WallLibraryCoverStore {
+    private(set) var folderCovers: [Int: [URL]] = [:]
+    @ObservationIgnored private var openedFolders: Set<Int> = []
+    @ObservationIgnored private var clearedSnapshots: [Int: [URL]] = [:]
+
+    func markOpened(_ folder: Int) {
+        openedFolders.insert(folder)
+    }
+
+    func reset(from model: FavoritesModel) {
+        openedFolders.removeAll()
+        var snapshots: [Int: [URL]] = [:]
+        for folder in 0..<WallPile.folderCount {
+            if let urls = Self.snapshotCovers(for: folder, in: model) {
+                snapshots[folder] = urls
+            }
+        }
+        clearedSnapshots = snapshots
+        if !folderCovers.isEmpty { folderCovers = [:] }
+    }
+
+    func sync(from model: FavoritesModel) {
+        var next: [Int: [URL]] = [:]
+        for folder in 0..<WallPile.folderCount {
+            guard let current = Self.snapshotCovers(for: folder, in: model) else { continue }
+            if openedFolders.contains(folder) || current != clearedSnapshots[folder] {
+                next[folder] = current
+            }
+        }
+        if next != folderCovers { folderCovers = next }
+    }
+
+    private static func snapshotCovers(for folder: Int, in model: FavoritesModel) -> [URL]? {
+        guard let entries = model.loadedList(for: folder)?.entries, !entries.isEmpty else { return nil }
+        return Array(entries.lazy.compactMap(\.gallery.coverURL).prefix(WallPile.coversPerPile))
     }
 }
 
@@ -108,6 +163,7 @@ private struct WallLibraryPage: View {
     let folderCovers: [Int: [URL]]
     let showsSummary: Bool
     let open: (Int) -> Void
+    let refresh: () async -> Void
 
     @Environment(UserStore.self) private var userStore
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -162,7 +218,8 @@ private struct WallLibraryPage: View {
             .padding(.bottom, 24)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .refreshable { await list?.refresh() }
+        // Capture only `refresh` so UIKit's retained refresh control cannot retain `open` or `self`.
+        .refreshable { [refresh] in await refresh() }
     }
 
     private func pileValues(_ covers: [Int: [URL]], isLoaded: Bool) -> [WallPile] {
@@ -230,12 +287,13 @@ nonisolated struct WallPile: Identifiable, Equatable, Sendable {
 nonisolated enum WallPileCovers {
     static func covers(in entries: [GalleryEntry], folderCovers: [Int: [URL]] = [:]) -> [Int: [URL]] {
         var covers = folderCovers
-        var openPiles = WallPile.folderCount + 1 - folderCovers.count
+        let fullPiles = covers.values.count { $0.count >= WallPile.coversPerPile }
+        var openPiles = max(WallPile.folderCount + 1 - fullPiles, 0)
         for entry in entries {
             guard openPiles > 0 else { break }
             guard let url = entry.gallery.coverURL else { continue }
             if add(url, to: WallPile.allFolders, in: &covers) { openPiles -= 1 }
-            if let folder = entry.favorite?.folder, folderCovers[folder] == nil,
+            if let folder = entry.favorite?.folder, 0..<WallPile.folderCount ~= folder,
                add(url, to: folder, in: &covers) {
                 openPiles -= 1
             }
@@ -252,7 +310,7 @@ nonisolated enum WallPileCovers {
 
     private static func add(_ url: URL, to pile: Int, in covers: inout [Int: [URL]]) -> Bool {
         var pileCovers = covers[pile, default: []]
-        guard pileCovers.count < WallPile.coversPerPile else { return false }
+        guard pileCovers.count < WallPile.coversPerPile, !pileCovers.contains(url) else { return false }
         pileCovers.append(url)
         covers[pile] = pileCovers
         return pileCovers.count == WallPile.coversPerPile

@@ -27,7 +27,9 @@ struct LogsScreen: View {
                                     }
                                 }
                                 HStack {
-                                    Text("\(log.firstDate ?? "") - \(log.lastDate ?? "")").bold()
+                                    if let dates = dateRange(for: log) {
+                                        Text(verbatim: dates).bold()
+                                    }
                                     Spacer()
                                     Text(L10n.Localizable.Common.Value.records("\(log.recordCount)"))
                                 }
@@ -62,10 +64,24 @@ struct LogsScreen: View {
         .task { await model.load() }
         .refreshable { await model.load() }
     }
+
+    private func dateRange(for log: LogSummary) -> String? {
+        let first = log.firstDate?.isEmpty == false ? log.firstDate : nil
+        let last = log.lastDate?.isEmpty == false ? log.lastDate : nil
+        switch (first, last) {
+        case let (first?, last?): return "\(first) - \(last)"
+        case let (first?, nil): return first
+        case let (nil, last?): return last
+        case (nil, nil): return nil
+        }
+    }
 }
 
 struct LogDetailScreen: View {
+    private static let pageSize = 500
+
     @State private var model: LogDetailModel
+    @State private var visibleCount = pageSize
     @Environment(\.look) private var look
 
     init(file: LogFile) { _model = State(initialValue: LogDetailModel(file: file)) }
@@ -77,13 +93,29 @@ struct LogDetailScreen: View {
             } else if model.lines.isEmpty {
                 if model.loadingState.isLoading { LoadingStateView() } else { EmptyStateView() }
             } else {
-                List(model.lines.indices, id: \.self) { index in
-                    Text(verbatim: "\(index + 1). \(model.lines[index])")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(look.label)
-                        .textSelection(.enabled)
-                        .padding(.vertical, Tokens.Spacing.xSmall)
+                let total = model.lines.count
+                let startIndex = max(total - visibleCount, 0)
+                List {
+                    if startIndex > 0 {
+                        Button { visibleCount = min(visibleCount + Self.pageSize, total) } label: {
+                            HStack {
+                                Label(L10n.Localizable.List.Action.more, systemImage: "arrow.up.circle")
+                                Spacer()
+                                Text(L10n.Localizable.Common.Value.records("\(startIndex)"))
+                                    .font(.caption).foregroundStyle(look.secondaryLabel)
+                            }
+                            .contentShape(.rect)
+                        }
                         .settingsRow()
+                    }
+                    ForEach(startIndex..<total, id: \.self) { index in
+                        Text(verbatim: "\(index + 1). \(model.lines[index])")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(look.label)
+                            .textSelection(.enabled)
+                            .padding(.vertical, Tokens.Spacing.xSmall)
+                            .settingsRow()
+                    }
                 }
                 .settingsFormStyle()
             }

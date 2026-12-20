@@ -1,3 +1,8 @@
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#endif
 import EhModels
 import EhParser
 import Foundation
@@ -117,26 +122,21 @@ enum ResponseClassifier {
     static let poniQueryName = "poni"
     static let loginPromptText = "This page requires you to log on."
     static let loginPromptMaxSize = 8 * 1024
+    private static let loginPromptBytes = Array(loginPromptText.utf8)
 
     static func classifyBeforeParsing(request: URLRequest, response: HTTPResponse) -> AppError? {
-        var cachedPrefix: String?
-        func prefix() -> String {
-            if let cachedPrefix { return cachedPrefix }
-            let decoded = String(decoding: response.data.prefix(prefixLength), as: UTF8.self)
-            cachedPrefix = decoded
-            return decoded
-        }
-
-        if isChallenge(response, prefix: prefix) { return .challenged }
+        if isChallenge(response) { return .challenged }
         let url = response.response.url ?? request.url
         let host = url?.host() ?? ""
         if isExhentaiRefusal(request: request, response: response, url: url, host: host) {
             return .exhentaiAccessDenied
         }
-        if host.hasSuffix("e-hentai.org"), url?.path(percentEncoded: true) == loginBouncePath {
+        if isEhentaiHost(host), url?.path(percentEncoded: true) == loginBouncePath {
             return .loginRequired
         }
-        if response.data.count <= loginPromptMaxSize, prefix().contains(loginPromptText) {
+        if response.data.count <= loginPromptMaxSize,
+           containsASCII(loginPromptBytes, in: response.data.prefix(prefixLength))
+        {
             return .loginRequired
         }
         return nil
@@ -210,8 +210,31 @@ enum ResponseClassifier {
     }
 
     private static func isLoginPrompt(_ response: ResponseSnapshot) -> Bool {
-        if response.path == loginBouncePath, response.host.hasSuffix("e-hentai.org") { return true }
+        if response.path == loginBouncePath, isEhentaiHost(response.host) { return true }
         return response.byteCount <= loginPromptMaxSize && response.prefix.contains(loginPromptText)
+    }
+
+    private static func isEhentaiHost(_ host: String) -> Bool {
+        host == ehentaiHost || host.hasSuffix("." + ehentaiHost)
+    }
+
+    /// Zero-alloc ASCII byte scan avoiding a 4 KB `String` allocation on every small response.
+    private static func containsASCII(_ needle: [UInt8], in data: Data) -> Bool {
+        guard !needle.isEmpty else { return true }
+        return data.withUnsafeBytes { raw in
+            let count = raw.count, nLen = needle.count
+            guard nLen <= count, let base = raw.baseAddress else { return false }
+            let first = Int32(needle[0]), limit = count - nLen
+            var pos = 0
+            while pos <= limit, let found = memchr(base + pos, first, limit - pos + 1) {
+                let hit = base.distance(to: UnsafeRawPointer(found))
+                var offset = 1
+                while offset < nLen && raw[hit + offset] == needle[offset] { offset += 1 }
+                if offset == nLen { return true }
+                pos = hit + 1
+            }
+            return false
+        }
     }
 
     private static func banInterval(_ response: ResponseSnapshot) -> BanInterval? {

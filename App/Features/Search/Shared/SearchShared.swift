@@ -204,7 +204,8 @@ nonisolated struct TagSuggestionRowContent: Identifiable, Equatable, Sendable {
         tag = Self.bolding(suggestion.tag.key, at: suggestion.keyRange)
         translation = Self.bolding(item.displayValue, at: suggestion.valueRange)
         matchesNamespace = suggestion.matchesNamespace
-        accessibilityLabel = [suggestion.tag.namespace.localizedName, suggestion.tag.key, item.displayValue]
+        let display = item.displayValue == suggestion.tag.key ? "" : item.displayValue
+        accessibilityLabel = [suggestion.tag.namespace.localizedName, suggestion.tag.key, display]
             .filter { !$0.isEmpty }
             .joined(separator: ", ")
     }

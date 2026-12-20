@@ -3,15 +3,19 @@ import UIKit
 
 // MARK: - FlowLayout
 
-/// Wraps subviews left-to-right with cached `(lastWidth, frames, size)` and in-place line centering
-/// so `placeSubviews` reuses `sizeThatFits`'s layout with zero extra array allocations.
+/// Wraps subviews left-to-right with cached `(lastWidth, spacing, frames, size)` and in-place line
+/// centering so `placeSubviews` reuses `sizeThatFits`'s layout with zero extra array allocations.
 struct FlowLayout: Layout {
+    private static let epsilon: CGFloat = 1e-3
+
     let spacing: CGFloat
     var lineSpacing: CGFloat?
 
     struct Cache {
         var idealSizes: [CGSize]
         var lastWidth: CGFloat = -1
+        var lastSpacing: CGFloat = -1
+        var lastLineSpacing: CGFloat = -1
         var frames: [CGRect] = []
         var size: CGSize = .zero
     }
@@ -43,11 +47,27 @@ struct FlowLayout: Layout {
     }
 
     private func arrange(maxWidth: CGFloat, subviews: Subviews, cache: inout Cache) {
-        guard maxWidth != cache.lastWidth || cache.frames.count != subviews.count else { return }
+        let rowGap = lineSpacing ?? spacing
+        if cache.idealSizes.count != subviews.count {
+            cache.idealSizes = subviews.map { $0.sizeThatFits(.unspecified) }
+            cache.lastWidth = -1
+        }
+        // SwiftUI passes `bounds.width == cache.size.width` to `placeSubviews` after `sizeThatFits`
+        // ran with the wider `proposal.width`; any width in `[cache.size.width, cache.lastWidth]`
+        // produces the exact same wrapping.
+        let widthMatches = cache.lastWidth >= 0 && (
+            maxWidth == cache.lastWidth
+                || abs(maxWidth - cache.lastWidth) <= Self.epsilon
+                || (maxWidth <= cache.lastWidth && maxWidth + Self.epsilon >= cache.size.width)
+        )
+        guard !widthMatches
+                || cache.lastSpacing != spacing
+                || cache.lastLineSpacing != rowGap
+                || cache.frames.count != subviews.count
+        else { return }
         if cache.frames.count != subviews.count {
             cache.frames = Array(repeating: .zero, count: subviews.count)
         }
-        let rowGap = lineSpacing ?? spacing
         var lineStart = 0
         var cursorX: CGFloat = 0
         var lineY: CGFloat = 0
@@ -62,11 +82,11 @@ struct FlowLayout: Layout {
 
         for index in subviews.indices {
             var itemSize = cache.idealSizes[index]
-            if itemSize.width > maxWidth {
+            if itemSize.width > maxWidth + Self.epsilon {
                 itemSize = subviews[index].sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))
                 itemSize.width = min(itemSize.width, maxWidth)
             }
-            if index > lineStart, cursorX + spacing + itemSize.width > maxWidth {
+            if index > lineStart, cursorX + spacing + itemSize.width > maxWidth + Self.epsilon {
                 centerLine(upTo: index)
                 lineStart = index
                 lineY += lineHeight + rowGap
@@ -80,6 +100,8 @@ struct FlowLayout: Layout {
         }
         centerLine(upTo: subviews.count)
         cache.lastWidth = maxWidth
+        cache.lastSpacing = spacing
+        cache.lastLineSpacing = rowGap
         cache.size = CGSize(width: usedWidth, height: lineY + lineHeight)
     }
 }
@@ -153,46 +175,7 @@ struct ScrollViewPinch: UIViewRepresentable {
     }
 }
 
-// MARK: - WaveForm, HitArea & HiddenBarTitle
-
-struct WaveForm: View {
-    let color: Color
-    let amplitude: CGFloat
-    var isReversed = false
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
-            Canvas { [color, amplitude, isReversed] context, size in
-                let phase = timeline.date.timeIntervalSinceReferenceDate.remainder(dividingBy: 4)
-                let offset = phase * size.width / 4
-                let path = Self.wavePath(in: size, amplitude: amplitude)
-                context.translateBy(x: isReversed ? -offset : offset, y: 0)
-                context.fill(path, with: .color(color))
-                context.translateBy(x: -size.width, y: 0)
-                context.fill(path, with: .color(color))
-                context.translateBy(x: size.width * 2, y: 0)
-                context.fill(path, with: .color(color))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    nonisolated private static func wavePath(in size: CGSize, amplitude: CGFloat) -> Path {
-        Path { path in
-            let mid = size.height / 2
-            path.move(to: CGPoint(x: 0, y: mid))
-            path.addCurve(
-                to: CGPoint(x: size.width, y: mid),
-                control1: CGPoint(x: size.width * 0.4, y: mid + amplitude),
-                control2: CGPoint(x: size.width * 0.65, y: mid - amplitude)
-            )
-            path.addLine(to: CGPoint(x: size.width, y: size.height))
-            path.addLine(to: CGPoint(x: 0, y: size.height))
-        }
-    }
-}
+// MARK: - HitArea & HiddenBarTitle
 
 nonisolated enum HitArea {
     static let inlineText = EdgeInsets(top: 15, leading: 0, bottom: 15, trailing: 0)

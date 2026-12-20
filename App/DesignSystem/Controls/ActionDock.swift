@@ -26,7 +26,7 @@ struct ActionDock: View {
     private var trailing: some View {
         switch content.trailing {
         case .buttons(let items):
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+            ForEach(Array(items.enumerated()), id: \.element.action) { index, item in
                 let slot: ChromeSlot = index == items.count - 1 ? .trailing : .extra(index)
                 DockRoundButton(item: item, slot: slot, perform: perform)
             }
@@ -61,8 +61,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func chromeShape(_ slot: ChromeSlot, in shape: some Shape) -> some View {
-        glassSurface(in: shape, isInteractive: true, fallback: .thin).chromeMorph(slot)
+    func chromeShape(_ slot: ChromeSlot, in shape: some Shape, isInteractive: Bool = true) -> some View {
+        glassSurface(in: shape, isInteractive: isInteractive, fallback: .thin).chromeMorph(slot)
     }
 
     func chromeMorph(_ slot: ChromeSlot) -> some View {
@@ -104,7 +104,7 @@ private struct DockRoundButton: View {
         control
             .buttonStyle(.plain)
             .disabled(!item.isEnabled)
-            .chromeShape(slot, in: .circle)
+            .chromeShape(slot, in: .circle, isInteractive: item.isEnabled)
             .accessibilityLabel(item.title)
             .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.systemImage ?? "circle") }
     }
@@ -152,7 +152,8 @@ private struct DockPill: View {
             .glassProminentButtonStyle()
             .buttonBorderShape(.capsule)
             .controlSize(.large)
-            .tint(item.isDimmed ? tint.opacity(0.4) : tint)
+            // Keep enough tint opacity so white-on-black Wall light-mode dimmed pills stay legible.
+            .tint(item.isDimmed ? tint.opacity(0.68) : tint)
             .accessibilityLabel(
                 [item.title, item.spokenDetail ?? item.detail].compactMap(\.self).joined(separator: ", ")
             )
@@ -176,7 +177,7 @@ private struct DockPill: View {
         }
         .font(.body)
         .lineLimit(1)
-        .opacity(item.isDimmed ? 0.75 : 1)
+        .opacity(item.isDimmed ? 0.9 : 1)
         .padding(.horizontal, Tokens.Spacing.xSmall)
         .frame(maxWidth: .infinity, minHeight: Self.labelHeight)
         .contentTransition(.interpolate)

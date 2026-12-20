@@ -191,22 +191,23 @@ nonisolated extension SchematicCanvas {
             ])
             circle(80, 27.5, 11, .accent)
         }
-        box(6, 48, 12, 2.2, .tertiary)
+        let top: CGFloat = showsContinue ? 48 : 23
+        box(6, top, 12, 2.2, .tertiary)
         let sectionWidths: [CGFloat] = [26, 20, 23, 22, 19]
         for row in 0..<5 {
-            let y = 53 + CGFloat(row) * 9
+            let y = top + 5 + CGFloat(row) * 9
             box(7, y + 1.5, 4.5, 4.5, .accent)
             box(15, y + 2.2, sectionWidths[row], 3, .label)
             if row.isMultiple(of: 2) { box(74, y + 2.6, 14, 2.2, .tertiary) }
             rule(15, y + 8.5, 85)
         }
-        box(6, 101, 20, 2.2, .tertiary)
-        box(72, 101, 22, 2.2, .tertiary)
-        drawFolderGrid(count: 4, top: 106, stepY: 12, cellHeight: 10, folderOffset: 1, nameWidths: [20])
-        box(6, 133, 26, 2.2, .tertiary)
-        box(78, 133, 10, 2.2, .accent)
+        box(6, top + 53, 20, 2.2, .tertiary)
+        box(72, top + 53, 22, 2.2, .tertiary)
+        drawFolderGrid(count: 4, top: top + 58, stepY: 12, cellHeight: 10, folderOffset: 1, nameWidths: [20])
+        box(6, top + 85, 26, 2.2, .tertiary)
+        box(78, top + 85, 10, 2.2, .accent)
         for row in 0..<2 {
-            let y = 139 + CGFloat(row) * 9
+            let y = top + 91 + CGFloat(row) * 9
             ring(7, y + 1, 4.5, .accent, lineWidth: 1.1)
             box(15, y + 2, row == 0 ? 46 : 58, 2.6, .secondary)
         }

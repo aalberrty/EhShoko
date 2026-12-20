@@ -9,7 +9,6 @@ enum StarStrip {
     private enum Key: Hashable {
         case pointSize(CGFloat)
         case textStyle(Font, DynamicTypeSize, Image.Scale, LegibilityWeight?)
-        case uiFont(face: String, pointSize: CGFloat, scale: Int)
     }
 
     private static let textStyles: [Font: UIFont.TextStyle] = [
@@ -23,12 +22,6 @@ enum StarStrip {
     static func strips(pointSize: CGFloat) -> [Image] {
         cached(for: .pointSize(pointSize)) {
             UIImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
-        }
-    }
-
-    static func strips(font: UIFont, scale: UIImage.SymbolScale) -> [Image] {
-        cached(for: .uiFont(face: font.fontName, pointSize: font.pointSize, scale: scale.rawValue)) {
-            UIImage.SymbolConfiguration(font: font, scale: scale)
         }
     }
 
@@ -82,7 +75,7 @@ enum StarStrip {
                     symbol.withTintColor(.black).draw(at: origin)
                 }
             }
-            return Image(uiImage: strip.withRenderingMode(.alwaysTemplate))
+            return Image(uiImage: strip.imageFlippedForRightToLeftLayoutDirection().withRenderingMode(.alwaysTemplate))
         }
     }
 }
@@ -173,12 +166,17 @@ struct RatingControl: View {
     @Binding var rating: Int
     let onCommit: (Int) -> Void
 
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var width: CGFloat = 0
+    @State private var dragRating: Int?
     @State private var commitCount = 0
+    @GestureState private var isDragging = false
+
+    private var displayedRating: Int { dragRating ?? rating }
 
     var body: some View {
         RatingStars(
-            rating: Double(rating) / 2, form: .symbols,
+            rating: Double(displayedRating) / 2, form: .symbols,
             accessibilityLabel: L10n.Localizable.DetailView.ActionSection.Button.giveARating
         )
         .symbolEffect(.bounce, value: commitCount)
@@ -186,10 +184,16 @@ struct RatingControl: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .gesture(
             DragGesture(minimumDistance: 0)
-                .onChanged { rating = value(at: $0.location.x) }
-                .onEnded { commit(value(at: $0.location.x)) }
+                .updating($isDragging) { _, state, _ in state = true }
+                .onChanged { dragRating = value(at: $0.location.x) }
+                .onEnded { gesture in
+                    let chosen = value(at: gesture.location.x)
+                    dragRating = nil
+                    commit(chosen)
+                }
         )
-        .sensoryFeedback(.selection, trigger: rating)
+        .onChange(of: isDragging) { if !isDragging { dragRating = nil } }
+        .sensoryFeedback(.selection, trigger: displayedRating)
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: commit(min(rating + 1, 10))
@@ -201,7 +205,8 @@ struct RatingControl: View {
 
     private func value(at x: CGFloat) -> Int {
         guard width > 0 else { return rating }
-        let halfStars = Int((x / (width / 5) * 2).rounded(.down)) + 1
+        let effectiveX = layoutDirection == .rightToLeft ? width - x : x
+        let halfStars = Int((effectiveX / (width / 5) * 2).rounded(.down)) + 1
         return min(max(halfStars, 1), 10)
     }
 

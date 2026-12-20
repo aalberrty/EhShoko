@@ -196,9 +196,26 @@ extension AppModel {
     }
 
     public func followDomainFrontingSetting() async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.observeDomainFrontingSetting() }
+            group.addTask { await self.observeTagExtensionSetting() }
+        }
+    }
+
+    private func observeDomainFrontingSetting() async {
         await forEachObservedValue(of: { [settings] in settings.bypassesSNIFiltering }) { enabled in
             guard enabled || hasAppliedDomainFronting else { return }
             applyDomainFronting(enabled)
+        }
+    }
+
+    private func observeTagExtensionSetting() async {
+        var wasEnabled = settings.enablesTagsExtension
+        await forEachObservedValue(of: { [settings] in settings.enablesTagsExtension }) { enabled in
+            let toggledOn = enabled && !wasEnabled
+            wasEnabled = enabled
+            guard toggledOn, launchState == .ready, !tagTranslations.isLoaded else { return }
+            Task { [tagTranslations] in await tagTranslations.load() }
         }
     }
 

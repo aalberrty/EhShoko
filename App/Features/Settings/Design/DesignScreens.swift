@@ -366,6 +366,13 @@ struct SystemColorPicker: UIViewControllerRepresentable {
         context.coordinator.parent = self
     }
 
+    static func dismantleUIViewController(
+        _ uiViewController: UIColorPickerViewController, coordinator: Coordinator
+    ) {
+        // Interactive swipe-down dismissal skips `didFinish`; flush any dragged color asynchronously.
+        coordinator.flushPending(deferring: true)
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     /// Defers `onSelect` while the user drags continuously across the color wheel so theme and
@@ -387,11 +394,19 @@ struct SystemColorPicker: UIViewControllerRepresentable {
             }
         }
 
-        func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
-            if let pending {
-                parent.onSelect(pending)
-                self.pending = nil
+        func flushPending(deferring: Bool = false) {
+            guard let color = pending else { return }
+            pending = nil
+            let onSelect = parent.onSelect
+            if deferring {
+                Task { onSelect(color) }
+            } else {
+                onSelect(color)
             }
+        }
+
+        func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
+            flushPending()
             parent.dismiss()
         }
     }

@@ -129,7 +129,7 @@ private struct LedgerIndexPage: View {
             .padding(.bottom, 24)
         }
         .background { look.background.ignoresSafeArea() }
-        .refreshable { await model.folderCounts.refresh() }
+        .refreshable { [weak model = model] in await model?.folderCounts.refresh() }
         .ledgerBarTitle(L10n.Localizable.Shell.Place.index)
     }
 }

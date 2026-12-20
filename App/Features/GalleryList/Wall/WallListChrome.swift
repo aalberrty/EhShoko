@@ -184,12 +184,41 @@ struct WallDensityHint: Equatable {
     var announcement: String { [title, detail].compactMap(\.self).joined(separator: ", ") }
 }
 
+/// Isolated `@Observable` toast box observed only by `WallDensityHintView` so auto-clearing
+/// the 1.5s density hint never re-evaluates `WallListView.body`.
+@Observable
+final class WallDensityHintBox {
+    private(set) var hint: WallDensityHint?
+    @ObservationIgnored private var serial = 0
+    @ObservationIgnored private var clearTask: Task<Void, Never>?
+
+    func show(density: WallDensity, columns: [WallDensity: Int]) -> WallDensityHint {
+        serial += 1
+        let next = WallDensityHint(density: density, columns: columns, serial: serial)
+        hint = next
+        clearTask?.cancel()
+        clearTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(1_500))
+            guard !Task.isCancelled else { return }
+            self?.hint = nil
+        }
+        return next
+    }
+
+    func clear() {
+        clearTask?.cancel()
+        clearTask = nil
+        hint = nil
+    }
+}
+
 struct WallDensityHintView: View {
-    let hint: WallDensityHint?
+    let box: WallDensityHintBox
     @Environment(\.look) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let hint = box.hint
         ZStack {
             if let hint {
                 HStack(spacing: 7) {

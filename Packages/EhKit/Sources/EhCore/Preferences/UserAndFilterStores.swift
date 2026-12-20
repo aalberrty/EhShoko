@@ -11,11 +11,16 @@ struct PreferenceStorage: @unchecked Sendable {
     init(_ defaults: UserDefaults) { self.defaults = defaults }
     static func ephemeral() -> PreferenceStorage { PreferenceStorage(InMemoryDefaults()) }
 
-    /// One-shot snapshot for real `UserDefaults` (including launch arguments) and `InMemoryDefaults`;
-    /// `nil` for custom test subclasses (e.g. `CountingDefaults`) that only override `object(forKey:)`.
+    /// One-shot snapshot avoiding `dictionaryRepresentation()` (which bridges all of `NSGlobalDomain`).
+    /// For `.standard`, merges the app's persistent domain with launch arguments; for named suites and
+    /// test subclasses (e.g. `CountingDefaults`), returns `nil` so callers read only our own keys directly.
     func snapshot() -> [String: Any]? {
         if let memory = defaults as? InMemoryDefaults { return memory.snapshot() }
-        return defaults.isMember(of: UserDefaults.self) ? defaults.dictionaryRepresentation() : nil
+        guard defaults === UserDefaults.standard, let bundleID = Bundle.main.bundleIdentifier else { return nil }
+        var merged = defaults.persistentDomain(forName: bundleID) ?? [:]
+        let args = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        if !args.isEmpty { merged.merge(args) { _, arg in arg } }
+        return merged
     }
 }
 
@@ -30,33 +35,28 @@ private final class InMemoryDefaults: UserDefaults {
     func snapshot() -> [String: Any] { lock.withLock { values } }
 }
 
-/// Shared serial background writer with reusable `Mutex`-guarded JSON codecs for `UserStore` and `FilterStore`.
+/// Synchronous JSON preference codec (`<500B` payloads) so rapid logout/reopen never races a background queue.
 final class JSONPreferenceWriter: Sendable {
-    private static let queue = DispatchQueue(label: "EhCore.JSONPreferenceWriter", qos: .utility)
-    private static let encoder = Mutex(JSONEncoder())
-    private static let decoder = Mutex(JSONDecoder())
     private let storage: PreferenceStorage
 
     init(storage: PreferenceStorage) { self.storage = storage }
 
-    func write<Value: Encodable & Sendable>(_ value: Value, forKey key: String) {
-        Self.queue.async { [storage] in
-            do {
-                let data = try Self.encoder.withLock { try $0.encode(value) }
-                storage.defaults.set(data, forKey: key)
-            } catch {
-                assertionFailure("Failed to encode preference \(key): \(error)")
-            }
+    func write<Value: Encodable>(_ value: Value, forKey key: String) {
+        do {
+            let data = try JSONEncoder().encode(value)
+            storage.defaults.set(data, forKey: key)
+        } catch {
+            assertionFailure("Failed to encode preference \(key): \(error)")
         }
     }
 
-    func waitUntilIdle() { Self.queue.sync {} }
+    func waitUntilIdle() {}
 
-    static func read<Value: Decodable & Sendable>(
+    static func read<Value: Decodable>(
         _ type: Value.Type, forKey key: String, from storage: PreferenceStorage
     ) -> Value? {
         guard let data = storage.defaults.data(forKey: key) else { return nil }
-        return decoder.withLock { try? $0.decode(type, from: data) }
+        return try? JSONDecoder().decode(type, from: data)
     }
 }
 
@@ -108,11 +108,8 @@ public final class UserStore {
     public func updateGreeting(_ greeting: Greeting) {
         guard let newDate = greeting.updateTime else { return }
         update { user in
-            if let stored = user.greeting {
-                if let storedDate = stored.updateTime, storedDate < newDate { user.greeting = greeting }
-            } else {
-                user.greeting = greeting
-            }
+            if let storedDate = user.greeting?.updateTime, storedDate >= newDate { return }
+            user.greeting = greeting
         }
     }
 
@@ -171,18 +168,30 @@ public final class UserStore {
 @MainActor @Observable
 public final class FilterStore {
     @ObservationIgnored private let writer: JSONPreferenceWriter
+    @ObservationIgnored private var storedSearchFilter: Filter
+    @ObservationIgnored private var storedGlobalFilter: Filter
+    @ObservationIgnored private var storedWatchedFilter: Filter
 
-    public var searchFilter: Filter { didSet { filterDidChange(.search, from: oldValue) } }
-    public var globalFilter: Filter { didSet { filterDidChange(.global, from: oldValue) } }
-    public var watchedFilter: Filter { didSet { filterDidChange(.watched, from: oldValue) } }
+    public var searchFilter: Filter {
+        get { access(keyPath: \.searchFilter); return storedSearchFilter }
+        set { setFilter(newValue, for: .search, keyPath: \.searchFilter, storage: \.storedSearchFilter) }
+    }
+    public var globalFilter: Filter {
+        get { access(keyPath: \.globalFilter); return storedGlobalFilter }
+        set { setFilter(newValue, for: .global, keyPath: \.globalFilter, storage: \.storedGlobalFilter) }
+    }
+    public var watchedFilter: Filter {
+        get { access(keyPath: \.watchedFilter); return storedWatchedFilter }
+        set { setFilter(newValue, for: .watched, keyPath: \.watchedFilter, storage: \.storedWatchedFilter) }
+    }
 
     public nonisolated convenience init(defaults: UserDefaults) { self.init(storage: PreferenceStorage(defaults)) }
 
     nonisolated init(storage: PreferenceStorage) {
         writer = JSONPreferenceWriter(storage: storage)
-        _searchFilter = Self.load(.search, from: storage)
-        _globalFilter = Self.load(.global, from: storage)
-        _watchedFilter = Self.load(.watched, from: storage)
+        storedSearchFilter = Self.load(.search, from: storage)
+        storedGlobalFilter = Self.load(.global, from: storage)
+        storedWatchedFilter = Self.load(.watched, from: storage)
     }
 
     public subscript(range: FilterRange) -> Filter {
@@ -219,20 +228,15 @@ public final class FilterStore {
         return filter
     }
 
-    private func storedFilter(for range: FilterRange) -> Filter {
-        switch range {
-        case .search: _searchFilter
-        case .global: _globalFilter
-        case .watched: _watchedFilter
-        }
-    }
-
-    private func filterDidChange(_ range: FilterRange, from oldValue: Filter) {
-        let current = storedFilter(for: range)
-        var fixed = current
+    /// Sanitizes before storing so invalid edits never double-notify observers or double-write JSON.
+    private func setFilter(
+        _ newValue: Filter, for range: FilterRange,
+        keyPath: KeyPath<FilterStore, Filter>, storage: ReferenceWritableKeyPath<FilterStore, Filter>
+    ) {
+        var fixed = newValue
         fixed.fixInvalidData()
-        if fixed != current { self[range] = fixed; return }
-        guard fixed != oldValue else { return }
+        guard fixed != self[keyPath: storage] else { return }
+        withMutation(keyPath: keyPath) { self[keyPath: storage] = fixed }
         writer.write(fixed, forKey: Self.key(for: range))
     }
 }

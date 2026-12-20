@@ -80,6 +80,12 @@ nonisolated enum ImageDecoding {
         )
     }
 
+    static func decodedFullImage(from source: CGImageSource) -> CGImage? {
+        CGImageSourceCreateImageAtIndex(
+            source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        )
+    }
+
     static func isOpaque(_ image: CGImage) -> Bool {
         switch image.alphaInfo {
         case .none, .noneSkipFirst, .noneSkipLast: true
@@ -87,28 +93,15 @@ nonisolated enum ImageDecoding {
         }
     }
 
-    /// Renders `crop` of `image` into a standalone bitmap. Opaque sources use `.noneSkipFirst`
-    /// (BGRX) so CoreAnimation skips alpha blending.
+    /// Renders `crop` of `image` into a standalone 8-bit sRGB bitmap. Opaque sources use
+    /// `.noneSkipFirst` (BGRX) so CoreAnimation skips alpha blending.
     static func render(_ image: CGImage, crop: CGRect? = nil, size: CGSize? = nil) -> CGImage? {
         let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         let region = (crop ?? bounds).integral.intersection(bounds)
         guard !region.isNull, region.width >= 1, region.height >= 1,
               let cropped = region == bounds ? image : image.cropping(to: region)
         else { return nil }
-
-        let target = size ?? region.size
-        let width = max(1, Int(target.width.rounded()))
-        let height = max(1, Int(target.height.rounded()))
-        let alpha: CGImageAlphaInfo = isOpaque(cropped) ? .noneSkipFirst : .premultipliedFirst
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(
-                  data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                  space: space, bitmapInfo: alpha.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-              )
-        else { return nil }
-        ctx.interpolationQuality = .high
-        ctx.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return ctx.makeImage()
+        return renderOriented(cropped, size: size ?? region.size, orientation: 1)
     }
 
     /// Crops the top 2:3 of a tall webtoon strip without decoding a multi-megabyte full strip.
@@ -136,27 +129,39 @@ nonisolated enum ImageDecoding {
             width: max(1, (orientedSize.width * factor).rounded()),
             height: max(1, (min(orientedSize.height, orientedSize.width * 1.5) * factor).rounded())
         )
-        if orientation == 1 { return render(cropped, size: target) }
-        let fmt = UIGraphicsImageRendererFormat()
-        fmt.scale = 1
-        fmt.opaque = isOpaque(cropped)
-        let upright = UIImage(cgImage: cropped, scale: 1, orientation: exifOrientation(orientation))
-        return UIGraphicsImageRenderer(size: target, format: fmt)
-            .image { _ in upright.draw(in: CGRect(origin: .zero, size: target)) }
-            .cgImage
+        return renderOriented(cropped, size: target, orientation: orientation)
     }
 
-    private static func exifOrientation(_ value: UInt32) -> UIImage.Orientation {
-        switch value {
-        case 2: .upMirrored
-        case 3: .down
-        case 4: .downMirrored
-        case 5: .leftMirrored
-        case 6: .right
-        case 7: .rightMirrored
-        case 8: .left
-        default: .up
+    /// Explicit 8-bit sRGB `CGContext` + EXIF transform (avoids `UIGraphicsImageRenderer`'s
+    /// off-main-thread 16-bit half-float format selection on wide-gamut displays).
+    private static func renderOriented(_ image: CGImage, size: CGSize, orientation: UInt32) -> CGImage? {
+        let width = max(1, Int(size.width.rounded()))
+        let height = max(1, Int(size.height.rounded()))
+        let alpha: CGImageAlphaInfo = isOpaque(image) ? .noneSkipFirst : .premultipliedFirst
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(
+                  data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                  space: space, bitmapInfo: alpha.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+              )
+        else { return nil }
+        ctx.interpolationQuality = .high
+        let fw = CGFloat(width)
+        let fh = CGFloat(height)
+        let uprightRect = CGRect(x: 0, y: 0, width: fw, height: fh)
+        let swappedRect = CGRect(x: 0, y: 0, width: fh, height: fw)
+        let (transform, drawRect): (CGAffineTransform, CGRect) = switch orientation {
+        case 2: (CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: fw, ty: 0), uprightRect)
+        case 3: (CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: fw, ty: fh), uprightRect)
+        case 4: (CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: fh), uprightRect)
+        case 5: (CGAffineTransform(a: 0, b: -1, c: -1, d: 0, tx: fw, ty: fh), swappedRect)
+        case 6: (CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: fh), swappedRect)
+        case 7: (CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0), swappedRect)
+        case 8: (CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: fw, ty: 0), swappedRect)
+        default: (.identity, uprightRect)
         }
+        ctx.concatenate(transform)
+        ctx.draw(image, in: drawRect)
+        return ctx.makeImage()
     }
 }
 
@@ -205,7 +210,11 @@ nonisolated struct DownsampleProcessor: Hashable, Sendable {
                 from: source, orientedSize: size, orientation: info.orientation, factor: scale(for: top)
             )
         } else {
-            let maxSide = max(size.width, size.height) * scale(for: size)
+            // Clamp height-unconstrained ultra-tall strips to Metal's max texture dimension.
+            let maxSide = min(
+                max(size.width, size.height) * scale(for: size),
+                CGFloat(ImageDecodeTarget.maximumPixelDimension)
+            )
             cgImage = ImageDecoding.thumbnail(from: source, maxPixelSize: maxSide)
         }
         guard let cgImage else { return nil }
@@ -230,17 +239,20 @@ nonisolated enum ImageDecoder {
         let count = CGImageSourceGetCount(source)
         guard count > 0 else { return nil }
 
+        let size = ImageDecoding.orientedPixelSize(of: source) ?? .zero
+        let maxSide = target.longestSide(sourceWidth: Int(size.width), sourceHeight: Int(size.height))
         if count > 1, CGImageSourceGetType(source) == UTType.gif.identifier as CFString {
-            guard let first = CGImageSourceCreateImageAtIndex(
-                source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
-            ) else { return nil }
+            let exceedsBudget = size.width * size.height > CGFloat(target.pixelBudget)
+                || max(size.width, size.height) > CGFloat(ImageDecodeTarget.maximumPixelDimension)
+            let first = exceedsBudget
+                ? ImageDecoding.thumbnail(from: source, maxPixelSize: CGFloat(maxSide))
+                : ImageDecoding.decodedFullImage(from: source)
+            guard let first else { return nil }
             let image = UIImage(cgImage: first, scale: displayScale, orientation: .up)
             image.animatedGIFData = data
             return image
         }
 
-        let size = ImageDecoding.orientedPixelSize(of: source) ?? .zero
-        let maxSide = target.longestSide(sourceWidth: Int(size.width), sourceHeight: Int(size.height))
         guard let cgImage = ImageDecoding.thumbnail(from: source, maxPixelSize: CGFloat(maxSide)) else { return nil }
         return UIImage(cgImage: cgImage, scale: displayScale, orientation: .up)
     }

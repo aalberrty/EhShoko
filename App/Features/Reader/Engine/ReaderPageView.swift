@@ -32,7 +32,7 @@ protocol ReaderPageViewDelegate: AnyObject {
 }
 
 /// Reusable reader page cell backed by native `AnimatedGIFImageView` and `ImagePipeline` (zero Kingfisher).
-final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
+final class ReaderPageView: UIView {
     private struct Load: Equatable {
         var id: Int
         var url: URL
@@ -50,10 +50,10 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     private var loading: Load?
     private var loadTask: Task<Void, Never>?
     private var lastLoadID = 0
-    private var progressGate = ImageLoadProgressGate()
     private var liveText: ReaderLiveText?
     private var isLiveTextEnabled = false
     private var isLiveTextSuspended = false
+    private var isOnScreen = false
     var translation = ReaderPageTranslation()
     var translationLoad: Task<Void, Never>?
 
@@ -92,9 +92,18 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         translationLoad?.cancel()
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updateGIFPlayback()
+        if window != nil {
+            UIView.performWithoutAnimation { placeTranslationWipe() }
+        }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        placeTranslation()
+        updateGIFPlayback()
+        UIView.performWithoutAnimation { placeTranslation() }
     }
 
     // MARK: Configuration
@@ -132,12 +141,16 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
 
     /// Updates the desired decode target without cancelling an in-flight download for the same URL:
     /// if the new target is already cached in memory it displays at once; otherwise the active download
-    /// finishes uninterrupted and upgrades from disk if useful.
+    /// finishes uninterrupted and upgrades from disk if useful. In-flight upgrades over an already-shown
+    /// image (such as a 3x zoom decode) are cancelled when superseded by a different target (e.g. zoom-out).
     func setDecodeRequest(_ newRequest: ReaderDecodeRequest) {
         guard newRequest != request else { return }
         request = newRequest
         guard case .image(let url) = content else { return }
         if let shown, shown.url == url {
+            if let loading, loading.request.target != newRequest.target {
+                cancelLoad()
+            }
             upgradeIfUseful(from: shown, to: newRequest)
         } else if loading?.url == url,
                   let cached = ImagePipeline.cachedImage(for: url, target: newRequest.target) {
@@ -146,6 +159,12 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
             display(cached, for: load, animated: false)
             Task { [weak self] in self?.reportLoaded(load) }
         }
+    }
+
+    /// Pauses offscreen animated GIFs (stopping `CADisplayLink` and frame decode) and resumes on screen.
+    func setIsOnScreen(_ onScreen: Bool) {
+        isOnScreen = onScreen
+        updateGIFPlayback()
     }
 
     func setLiveTextEnabled(_ isEnabled: Bool) {
@@ -172,7 +191,7 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         clearImage()
         dropTranslation()
         statusView.pause()
-        progressGate = ImageLoadProgressGate()
+        isOnScreen = false
         page = 0
         content = .pending
         request = nil
@@ -206,7 +225,6 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
             display(image, for: load, animated: false)
             Task { [weak self] in self?.reportLoaded(load) }
         } else {
-            progressGate = ImageLoadProgressGate()
             showStatus(.loading)
             startLoad(load)
         }
@@ -264,7 +282,8 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
     }
 
     private func updateProgress(_ progress: ImageLoadProgress, for load: Load) {
-        guard loading == load, shown == nil, progressGate.admits(progress) else { return }
+        // `ImageDownloadSession` already applies the 250 ms `ImageLoadProgressGate`; avoid double-gating.
+        guard loading == load, shown == nil else { return }
         statusView.setProgress(progress)
     }
 
@@ -320,6 +339,16 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         imageView.isHidden = false
         statusView.isHidden = true
         statusView.pause()
+        updateGIFPlayback()
+    }
+
+    private func updateGIFPlayback() {
+        guard imageView.isAnimatedGIF else { return }
+        if isOnScreen, window != nil, !imageView.isHidden {
+            if !imageView.isAnimating { imageView.startAnimating() }
+        } else if imageView.isAnimating {
+            imageView.stopAnimating()
+        }
     }
 
     private func showStatus(_ mode: ReaderPageStatusView.Mode) {
@@ -348,9 +377,11 @@ final class ReaderPageView: UIView, UIContextMenuInteractionDelegate {
         }
         liveText?.analyze(image)
     }
+}
 
-    // MARK: Context Menu
+// MARK: - UIContextMenuInteractionDelegate
 
+extension ReaderPageView: UIContextMenuInteractionDelegate {
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
