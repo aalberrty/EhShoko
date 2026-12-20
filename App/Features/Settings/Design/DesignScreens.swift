@@ -15,9 +15,12 @@ struct DesignScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var taps = 0
 
+    private static let pageParts = DesignPart.allCases.filter { $0 != .look }
+
     var body: some View {
         let choices = settings.designChoices
         let preset = choices.preset
+        let nearest = DesignChoices(preset: choices.nearestPreset)
         List {
             Section {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
@@ -38,16 +41,19 @@ struct DesignScreen: View {
                     }
                     .accessibilityElement(children: .combine)
                     DesignPictures(choices: choices, width: 66, height: 106)
+                        .equatable()
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     presetChips(preset: preset, showsCustom: preset == nil || settings.designCustom != nil)
                 }
                 .padding(.vertical, Tokens.Spacing.small)
             }
             .settingsRow()
-            DesignLookSection()
+            DesignLookSection(nearestChoices: nearest)
             Section {
-                ForEach(DesignPart.allCases.filter { $0 != .look }, id: \.self) { part in
-                    DesignPartRow(part: part, choices: choices)
+                ForEach(Self.pageParts, id: \.self) { part in
+                    let option = choices[part]
+                    DesignPartRow(part: part, option: option, differsFromPreset: option != nearest[part])
+                        .equatable()
                 }
             } header: { Text(Design.pages).settingsSectionHeader() }
             .settingsRow()
@@ -70,7 +76,7 @@ struct DesignScreen: View {
                 }
             }
             if showsCustom {
-                chip(Design.custom, filled: false, outlined: true, isSelected: preset == nil) {
+                chip(Design.custom, filled: preset == nil, outlined: preset != nil, isSelected: preset == nil) {
                     taps += 1
                     settings.restoreCustomDesign()
                 }
@@ -199,6 +205,7 @@ struct PresetTiles: View {
 }
 
 struct DesignLookSection: View {
+    let nearestChoices: DesignChoices
     @Environment(SettingsStore.self) private var settings
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
@@ -207,13 +214,17 @@ struct DesignLookSection: View {
 
     var body: some View {
         @Bindable var settings = settings
+        let lookOption = settings.designChoices[.look]
         let isOwn = settings.accentColor.isDefaultAccent
         let accentValue = isOwn ? Design.Accent.own : Design.custom
         let themeLayout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.small))
             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.medium))
         Section {
-            DesignPartRow(part: .look, choices: settings.designChoices)
+            DesignPartRow(
+                part: .look, option: lookOption, differsFromPreset: lookOption != nearestChoices[.look]
+            )
+            .equatable()
             themeLayout {
                 Text(Appearance.Title.theme)
                     .foregroundStyle(look.label)
@@ -233,7 +244,13 @@ struct DesignLookSection: View {
                     Button { settings.accentColor = .systemBlue } label: {
                         if isOwn { Label(Design.Accent.own, systemImage: "checkmark") } else { Text(Design.Accent.own) }
                     }
-                    Button(Design.Accent.custom) { isPicking = true }
+                    Button { isPicking = true } label: {
+                        if !isOwn {
+                            Label(Design.Accent.custom, systemImage: "checkmark")
+                        } else {
+                            Text(Design.Accent.custom)
+                        }
+                    }
                 } label: {
                     HStack(spacing: Tokens.Spacing.xSmall) {
                         Text(accentValue)
@@ -258,15 +275,19 @@ struct DesignLookSection: View {
     }
 }
 
-private struct DesignPartRow: View {
+private struct DesignPartRow: View, Equatable {
     let part: DesignPart
-    let choices: DesignChoices
+    let option: DesignOption
+    let differsFromPreset: Bool
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.part == rhs.part && lhs.option == rhs.option && lhs.differsFromPreset == rhs.differsFromPreset
+    }
+
     var body: some View {
-        let option = choices[part]
-        let choiceStyle = choices.differsFromNearestPreset(part)
+        let choiceStyle = differsFromPreset
             ? AnyShapeStyle(.tint) : AnyShapeStyle(look.secondaryLabel)
         let choice = Text(option.localizedName).font(.callout).foregroundStyle(choiceStyle)
         NavigationLink(value: Route.settings(.designPart(part))) {
@@ -420,10 +441,10 @@ extension DesignChoices {
         let nearest = nearestPreset
         let parts = differences(from: nearest)
         guard parts.count <= 2 else { return Design.changed(parts.count, nearest.localizedName) }
-        return ListFormatter.localizedString(byJoining: parts.enumerated().map { index, part in
+        return parts.enumerated().map { index, part in
             let name = index == 0 ? part.localizedName : part.localizedName.lowercasingFirstLetter
             return Design.from(name, self[part].sourceDesign.localizedName)
-        })
+        }.formatted(.list(type: .and))
     }
 
     func differsFromNearestPreset(_ part: DesignPart) -> Bool {
@@ -445,9 +466,9 @@ extension DesignChoices {
         if let preset { return Design.everyPage(preset.localizedName) }
         let nearest = nearestPreset
         let parts = differences(from: nearest)
-        let list = ListFormatter.localizedString(byJoining: parts.map { part in
+        let list = parts.map { part in
             Design.from(part.localizedName.lowercasingFirstLetter, self[part].sourceDesign.localizedName)
-        })
+        }.formatted(.list(type: .and))
         return parts.count == 1
             ? Design.Setup.Differ.one(nearest.localizedName, list)
             : Design.Setup.Differ.many(parts.count, nearest.localizedName, list)

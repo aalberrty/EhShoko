@@ -15,6 +15,7 @@ struct AppShellView: View {
         return model
     }()
 
+    @State private var launchRetry = 0
     @Environment(\.scenePhase) private var scenePhase
     @Dependency(\.settings) private var settings
 
@@ -24,8 +25,10 @@ struct AppShellView: View {
                 ShellRoot(model: model)
                     .transition(.opacity)
             } else {
-                LaunchStatusView(model: model)
-                    .transition(.opacity)
+                LaunchStatusView(model: model) {
+                    launchRetry += 1
+                }
+                .transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.25), value: model.launchState == .ready)
@@ -34,14 +37,7 @@ struct AppShellView: View {
         .environment(model.router)
         .environment(settings)
         .background {
-            SceneWindowBridge(
-                colorScheme: settings.preferredColorScheme,
-                look: Look(settings.look),
-                accentColor: settings.accentColor,
-                lock: model.lock,
-                isPrivacyOverlayVisible: model.lock.blurRadius > 0 || model.lock.isLocked,
-                unlock: model.unlock
-            )
+            SceneWindowBridgeHost(model: model, settings: settings)
         }
         .onAppear { PerformanceSignposts.rootAppeared() }
         .onOpenURL { model.links.open($0) }
@@ -49,10 +45,32 @@ struct AppShellView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             model.scenePhaseChanged(to: AppModel.ScenePhase(phase))
         }
-        .task(id: model.launchAttempt) {
+        .task(id: LaunchAttemptKey(attempt: model.launchAttempt, retry: launchRetry)) {
             await model.launch(firstLists: StartStructure.firstLists(settings))
         }
         .task { await model.followTagExtensionSetting() }
+    }
+}
+
+private nonisolated struct LaunchAttemptKey: Hashable {
+    let attempt: Int
+    let retry: Int
+}
+
+/// Isolated background host so `AppShellView.body` does not subscribe to privacy lock or color scheme updates.
+private struct SceneWindowBridgeHost: View {
+    let model: AppModel
+    let settings: SettingsStore
+
+    var body: some View {
+        SceneWindowBridge(
+            colorScheme: settings.preferredColorScheme,
+            look: Look(settings.look),
+            accentColor: settings.accentColor,
+            lock: model.lock,
+            isPrivacyOverlayVisible: model.lock.blurRadius > 0 || model.lock.isLocked,
+            unlock: model.unlock
+        )
     }
 }
 
@@ -145,10 +163,12 @@ enum ShellLaunch {
 
 struct LaunchStatusView: View {
     @Bindable var model: AppModel
+    var retry: () -> Void = {}
     @Environment(\.look) private var look
 
     private static let progressDelay: Duration = .milliseconds(400)
     @State private var showsProgress = false
+    @State private var dropConfirmations = 0
 
     var body: some View {
         ZStack {
@@ -172,6 +192,7 @@ struct LaunchStatusView: View {
         }
         .animation(.default, value: model.launchState)
         .animation(.default, value: showsProgress)
+        .sensoryFeedback(.warning, trigger: dropConfirmations)
         .task(id: model.launchAttempt) {
             showsProgress = model.launchAttempt > 0
             guard (try? await Task.sleep(for: Self.progressDelay)) != nil else { return }
@@ -188,13 +209,22 @@ struct LaunchStatusView: View {
     }
 
     private func failure(_ error: AppError) -> some View {
-        ErrorStateView(error: error, retryTitle: L10n.Localizable.ErrorView.Button.dropDatabase) {
-            model.isConfirmingDatabaseDrop = true
-        }
+        ErrorStateView(
+            error: error,
+            actionTitle: L10n.Localizable.ErrorView.Button.retry,
+            secondaryAction: .init(title: L10n.Localizable.ErrorView.Button.dropDatabase) {
+                model.isConfirmingDatabaseDrop = true
+            },
+            retry: {
+                showsProgress = true
+                retry()
+            }
+        )
         .confirmationDialog(
             Text(verbatim: ""), isPresented: $model.isConfirmingDatabaseDrop, titleVisibility: .hidden
         ) {
             Button(L10n.Localizable.ConfirmationDialog.Button.dropDatabase, role: .destructive) {
+                dropConfirmations += 1
                 model.dropDatabase()
             }
         } message: {

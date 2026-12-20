@@ -33,6 +33,8 @@ import Observation
     public var destination: Destination?
     public var isConfirmingLogout = false
     public private(set) var copyCount = 0
+    public private(set) var cookieCommitCount = 0
+    public private(set) var isLoggingOut = false
 
     @ObservationIgnored private var loadedRevision: Int?
 
@@ -74,6 +76,7 @@ import Observation
             loadedRevision = session.cookieRevision
         }
         reloadField(field, host: host)
+        cookieCommitCount += 1
     }
 
     public func commitPendingEdits() {
@@ -97,6 +100,9 @@ import Observation
     }
 
     public func logout() async {
+        guard !isLoggingOut else { return }
+        isLoggingOut = true
+        defer { isLoggingOut = false }
         await session.logout()
         await pictures.removeAll()
         loadCookies()
@@ -135,8 +141,11 @@ import Observation
     public var editingProfileName = ""
     public private(set) var loadingState: LoadingState = .idle
     public private(set) var submittingState: LoadingState = .idle
+    public private(set) var successCount = 0
     public var destination: Destination?
     public var isConfirmingDeletion = false
+
+    private var initialSetting: EhSetting?
 
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.settings) private var settings
@@ -147,6 +156,7 @@ import Observation
 
     public var galleryHost: GalleryHost { settings.galleryHost }
     public var isSubmitDisabled: Bool { setting == nil || submittingState.isLoading }
+    public var hasUnsavedChanges: Bool { setting != nil && setting != initialSetting }
 
     public func loadIfNeeded() async {
         guard setting == nil else { return }
@@ -215,16 +225,19 @@ import Observation
     }
 
     private func profileAction(_ action: EhProfileAction?, name: String? = nil, set: Int?) async {
-        await perform { try await $0.ehProfile(action: action, name: name, set: set) }
+        await perform(countSuccess: action != nil) { try await $0.ehProfile(action: action, name: name, set: set) }
     }
 
-    private func perform(_ operation: (EhClient) async throws -> EhSetting) async {
+    private func perform(
+        countSuccess: Bool = true, _ operation: (EhClient) async throws -> EhSetting
+    ) async {
         guard !submittingState.isLoading else { return }
         submittingState = .loading
         do {
             apply(try await operation(client))
             try? await database.deleteListPages()
             submittingState = .idle
+            if countSuccess { successCount += 1 }
         } catch is CancellationError {
             submittingState = .idle
         } catch {
@@ -235,6 +248,7 @@ import Observation
     func apply(_ setting: EhSetting) {
         let profile = setting.ehProfiles.first(where: \.isSelected) ?? setting.ehProfiles.first
         self.setting = setting
+        initialSetting = setting
         selectedProfile = profile
         editingProfileName = profile?.name ?? ""
         capableLoadThroughHathSettings = setting.capableLoadThroughHathSettings

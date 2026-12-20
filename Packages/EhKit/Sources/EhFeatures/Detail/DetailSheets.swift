@@ -143,6 +143,9 @@ public final class TorrentsModel {
     public private(set) var torrents: [GalleryTorrent] = []
     public private(set) var loadingState: LoadingState = .idle
     public private(set) var copyCount = 0
+    public private(set) var isDownloadingShare = false
+    public private(set) var shareError: AppError?
+    public private(set) var shareErrorCount = 0
     public var sharedFile: SharedFile?
 
     public struct SharedFile: Identifiable, Hashable, Sendable {
@@ -192,12 +195,34 @@ public final class TorrentsModel {
     }
 
     public func shareFile(of torrent: GalleryTorrent) {
+        guard !isDownloadingShare else { return }
+        isDownloadingShare = true
+        shareError = nil
         tasks.run("download") { [weak self, client, directory] in
             let outcome = await Outcome.of { try await client.data(from: torrent.torrentURL) }
-            guard case .success(let data) = outcome, !data.isEmpty,
-                  let url = try? await Self.save(data, hash: torrent.hash, in: directory)
-            else { return }
-            self?.sharedFile = SharedFile(url: url)
+            guard let self else { return }
+            switch outcome {
+            case .cancelled:
+                isDownloadingShare = false
+            case .failure(let error):
+                isDownloadingShare = false
+                shareError = error
+                shareErrorCount += 1
+            case .success(let data) where data.isEmpty:
+                isDownloadingShare = false
+                shareError = .notFound
+                shareErrorCount += 1
+            case .success(let data):
+                do {
+                    let url = try await Self.save(data, hash: torrent.hash, in: directory)
+                    isDownloadingShare = false
+                    sharedFile = SharedFile(url: url)
+                } catch {
+                    isDownloadingShare = false
+                    shareError = .unknown
+                    shareErrorCount += 1
+                }
+            }
         }
     }
 

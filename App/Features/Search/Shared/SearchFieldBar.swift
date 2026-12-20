@@ -77,7 +77,7 @@ struct SearchFieldCircleButton: View {
                 }
                 .contentShape(.circle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.glassPress)
         .glassSurface(in: .circle, isInteractive: true)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityLabel(title)
@@ -108,8 +108,10 @@ struct SearchFiltersButton: View {
 struct SearchScopeMenu: View {
     @Bindable var model: SearchSurfaceModel
     @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
 
     var body: some View {
+        let isNarrowed = model.scope != .everywhere
         Menu {
             Picker(selection: $model.scope) {
                 ForEach(SearchScope.allCases, id: \.self) { scope in
@@ -120,16 +122,18 @@ struct SearchScopeMenu: View {
             }
         } label: {
             HStack(spacing: 2) {
-                Image(systemName: "magnifyingglass")
+                Image(systemName: model.scope.systemImage)
+                    .contentTransition(.symbolEffect(.replace))
                 Image(systemName: "chevron.down").font(.caption2.weight(.bold))
             }
-            .foregroundStyle(look.secondaryLabel)
+            .foregroundStyle(isNarrowed ? tint : look.secondaryLabel)
             .frame(minWidth: 32, minHeight: 44)
             .contentShape(.rect)
             .accessibilityHidden(true)
         }
         .accessibilityLabel(L10n.Localizable.Search.scope)
         .accessibilityValue(model.scope.localizedName)
+        .sensoryFeedback(.selection, trigger: model.scope)
     }
 
     @ViewBuilder
@@ -156,6 +160,7 @@ struct QuickSearchChips: View {
     let ground: Color
     let margin: CGFloat
 
+    @State private var taps = 0
     @Environment(\.searchFieldController) private var field
     @Environment(\.look) private var look
 
@@ -163,7 +168,10 @@ struct QuickSearchChips: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 8) {
                 ForEach(keywords, id: \.self) { keyword in
-                    Button { field.search(keyword.keyword) } label: {
+                    Button {
+                        taps += 1
+                        field.search(keyword.keyword)
+                    } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "bookmark").foregroundStyle(.tint).accessibilityHidden(true)
                             Text(keyword.title).lookSyntaxDesign().foregroundStyle(look.label)
@@ -177,17 +185,19 @@ struct QuickSearchChips: View {
                         .padding(.vertical, (44 - height) / 2)
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cardPress)
                 }
             }
         }
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, margin, for: .scrollContent)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 
 struct RecentlySeenCovers: View {
     let galleries: [Gallery]
+    @State private var taps = 0
     @Environment(\.openGallery) private var openGallery
     private static let cover = CGSize(width: 62, height: 89)
 
@@ -195,17 +205,21 @@ struct RecentlySeenCovers: View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 10) {
                 ForEach(galleries) { gallery in
-                    Button { openGallery(gallery, from: .recentlySeen) } label: {
+                    Button {
+                        taps += 1
+                        openGallery(gallery, from: .recentlySeen)
+                    } label: {
                         CoverImage(url: gallery.coverURL, size: Self.cover, cornerRadius: 8)
                             .galleryZoomSource(gallery.gid, from: .recentlySeen)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cardPress)
                     .accessibilityLabel(gallery.trimmedTitle)
                 }
             }
         }
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, 20, for: .scrollContent)
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 

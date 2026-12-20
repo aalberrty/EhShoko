@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// Content, not a control layer: the look's raised colour, no glass, no shadow. It takes a value
 /// and reads no store. To VoiceOver the card is one button that says its figures and their ranks.
-struct PageTranslationChoiceCardView: View {
+struct PageTranslationChoiceCardView: View, Equatable {
     let card: PageTranslationChoiceCard
     let choose: () -> Void
 
@@ -16,24 +16,18 @@ struct PageTranslationChoiceCardView: View {
 
     private static let cornerRadius: CGFloat = 20
 
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.card == rhs.card
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
-            head
-            if !card.figures.isEmpty {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
-                    ForEach(card.figures) { figure in
-                        PageTranslationCardFigureView(figure: figure)
-                    }
-                }
+        Group {
+            if card.canBeChosen {
+                Button(action: choose) { cardBody }
+                    .buttonStyle(.cardPress)
+            } else {
+                cardBody
             }
-        }
-        .padding(Tokens.Spacing.large)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(look.raised, in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))
-        .overlay { ring }
-        .contentShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
-        .onTapGesture {
-            if card.canBeChosen { choose() }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: card.isSelected)
         .accessibilityElement(children: .ignore)
@@ -43,6 +37,24 @@ struct PageTranslationChoiceCardView: View {
         .accessibilityAction {
             if card.canBeChosen { choose() }
         }
+    }
+
+    private var cardBody: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
+            head
+            if !card.figures.isEmpty {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.medium) {
+                    ForEach(card.figures) { figure in
+                        PageTranslationCardFigureView(figure: figure).equatable()
+                    }
+                }
+            }
+        }
+        .padding(Tokens.Spacing.large)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(look.raised, in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))
+        .overlay { ring }
+        .contentShape(.rect(cornerRadius: Self.cornerRadius, style: .continuous))
     }
 
     private var head: some View {
@@ -58,6 +70,10 @@ struct PageTranslationChoiceCardView: View {
                 }
                 if let progress = card.progress {
                     ProgressView(value: progress.fraction)
+                        .padding(.vertical, Tokens.Spacing.xxSmall)
+                } else if card.availability == .preparing {
+                    ProgressView()
+                        .controlSize(.small)
                         .padding(.vertical, Tokens.Spacing.xxSmall)
                 }
                 if card.showsWhyNotPublic {

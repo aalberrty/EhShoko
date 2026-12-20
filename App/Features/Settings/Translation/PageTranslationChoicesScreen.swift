@@ -17,9 +17,10 @@ struct PageTranslationChoicesScreen: View {
             Section {
                 ForEach(model.cards(for: role)) { card in
                     PageTranslationChoiceCardView(card: card) {
-                        choices += 1
+                        if willChange(card) { choices += 1 }
                         Task { await model.choose(card.choice) }
                     }
+                    .equatable()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
@@ -35,6 +36,15 @@ struct PageTranslationChoicesScreen: View {
         .navigationTitle(role.title)
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: choices)
+    }
+
+    private func willChange(_ card: PageTranslationChoiceCard) -> Bool {
+        if card.isSelected { return model.pending[role] != nil }
+        if !card.isPending { return true }
+        switch card.availability {
+        case .failed, .paused: return true
+        default: return false
+        }
     }
 }
 

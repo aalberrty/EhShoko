@@ -91,7 +91,7 @@ extension ReaderImageAction {
     var symbolName: String {
         switch self {
         case .reload: "arrow.counterclockwise"
-        case .copy: "plus.square.on.square"
+        case .copy: "doc.on.doc"
         case .save: "square.and.arrow.down"
         case .saveOriginal: "square.and.arrow.down.on.square"
         case .share: "square.and.arrow.up"
@@ -104,7 +104,7 @@ extension ReaderModel.Notice {
         switch self {
         case .copiedToClipboard: .copiedToClipboard
         case .savedToPhotoLibrary: .savedToPhotoLibrary
-        case .error: .error
+        case .error: .error(caption: L10n.Localizable.Hud.Error.imageAction)
         }
     }
 }

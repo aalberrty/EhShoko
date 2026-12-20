@@ -35,7 +35,7 @@ struct ShelfListView<Header: View>: View {
     @ViewBuilder
     private var content: some View {
         if input.feed.phase.replacesList, !hasHeader {
-            ListPhaseState(input: input)
+            ShelfListPhaseState(input: input)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(look.background)
         } else if width > 0 {
@@ -74,22 +74,24 @@ struct ShelfListView<Header: View>: View {
             look: look, tint: tint, typeSize: typeSize, legibilityWeight: legibilityWeight,
             translations: settings.translatesTags ? tagTranslations : nil,
             translationRevision: settings.translatesTags ? tagTranslations?.revision ?? 0 : 0,
-            folderNames: footer == .favorites ? (0..<10).map { userStore?.favoriteFolderName($0) ?? "" } : []
+            favoriteCategories: footer == .favorites ? userStore?.favoriteCategories : nil
         ))
         let metrics = cache.rowMetrics
-        let tagLimit = isRanked || !settings.showsTagsInList ? 0 : tagsThatFit(metrics)
+        let columnWidth = (width - ShelfListLayout.gridSpacing * CGFloat(columns - 1)) / CGFloat(columns)
+        let tagLimit = isRanked || !settings.showsTagsInList ? 0 : tagsThatFit(metrics, columnWidth: columnWidth)
+        let usesShortPages = typeSize.isAccessibilitySize || columnWidth < (isRanked ? 390 : 360)
         return ShelfRowStyle(
-            isRanked: isRanked, footer: footer, tagLimit: tagLimit, isSpoken: ListSpokenRows.isOn(isVoiceOverOn),
+            isRanked: isRanked, footer: footer, tagLimit: tagLimit, usesShortPages: usesShortPages,
+            isSpoken: ListSpokenRows.isOn(isVoiceOverOn),
             height: isRanked ? metrics.ranked : tagLimit > 0 ? metrics.standardTags : metrics.standardPlain,
             zoom: zoomNamespace ?? localZoom, cache: cache, cacheRevision: cache.revision
         )
     }
 
-    private func tagsThatFit(_ metrics: ListRowMetrics) -> Int {
+    private func tagsThatFit(_ metrics: ListRowMetrics, columnWidth: CGFloat) -> Int {
         let setting = settings.listTagsNumberMaximum
         let cap = setting > 0 ? min(setting, GalleryEntry.rowTagLimit) : GalleryEntry.rowTagLimit
-        let column = (width - ShelfListLayout.gridSpacing * CGFloat(columns - 1)) / CGFloat(columns)
-        let text = column - ShelfListLayout.rowInsets.leading - ShelfListLayout.rowInsets.trailing
+        let text = columnWidth - ShelfListLayout.rowInsets.leading - ShelfListLayout.rowInsets.trailing
             - ShelfGalleryRow.textInset(isRanked: false)
         return min(cap, max(Int((text / metrics.chipWidth).rounded(.up)), 1))
     }
@@ -135,9 +137,10 @@ private struct ShelfListGrid<Header: View>: View {
         let entries = feed.entries
         let phase = feed.phase
         let selectedID = stack.sideGallery?.gid
+        let isFindingEmpty = phase == .content && !feed.findText.isEmpty && entries.isEmpty
         ScrollView {
             Group {
-                if style.isRanked, phase == .content {
+                if style.isRanked, phase == .content, !isFindingEmpty {
                     let pages = rankedPages.pages(for: entries, pageStarts: feed.pageStarts, findText: feed.findText)
                     ranked(pages, selectedID: selectedID)
                 } else {
@@ -152,7 +155,7 @@ private struct ShelfListGrid<Header: View>: View {
         }
         // Quantized end-of-scroll watch: stays constant (0 callbacks) until within one screen of end.
         .onScrollGeometryChange(for: ListEndWatch.Sample.self) { ListEndWatch.sample($0) } action: { _, sample in
-            if end.isReached(sample) { feed.loadNextPageAhead() }
+            if feed.findText.isEmpty, end.isReached(sample) { feed.loadNextPageAhead() }
         }
         .onChange(of: ListEntriesKey(entries), initial: true) { old, new in
             if old.first != new.first || new.count < old.count { end.reset() }
@@ -180,31 +183,39 @@ private struct ShelfListGrid<Header: View>: View {
     /// Keep rows directly inside `LazyVGrid` (not in a `Section`): SwiftUI pre-builds cells at 2×
     /// the scroll offset when a `LazyVGrid` wraps rows inside a `Section`.
     private func plain(_ entries: [GalleryEntry], phase: ListFeed.Phase, selectedID: String?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let isFinding = !input.feed.findText.isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
             header
             heading(phase: phase)
-            LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 0) {
-                switch phase {
-                case .loading:
-                    ForEach(0..<ShelfListPlaceholderRow.count, id: \.self) { _ in
-                        ShelfListPlaceholderRow(style: style)
-                            .padding(ShelfListLayout.insets(isRanked: style.isRanked))
+            if phase == .content, isFinding, entries.isEmpty {
+                ListFindEmptyState(query: input.feed.findText) { input.feed.findText = "" }
+                    .statusActionForm(.filled)
+                    .frame(maxWidth: .infinity, minHeight: ShelfListLayout.stateHeight)
+            } else {
+                LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 0) {
+                    switch phase {
+                    case .loading:
+                        ForEach(0..<ShelfListPlaceholderRow.count, id: \.self) { _ in
+                            ShelfListPlaceholderRow(style: style)
+                                .padding(ShelfListLayout.insets(isRanked: style.isRanked))
+                        }
+                    case .content:
+                        cells(entries[...], selectedID: selectedID)
+                    case .signedOut, .empty, .failed:
+                        EmptyView()
                     }
-                case .content:
-                    cells(entries[...], selectedID: selectedID)
-                case .signedOut, .empty, .failed:
-                    EmptyView()
                 }
+                LazyVStack(spacing: 0) { footer(phase: phase) }
+                    .frame(minHeight: Self.footerMinimum(phase, isFinding: isFinding), alignment: .top)
             }
-            LazyVStack(spacing: 0) { footer(phase: phase) }
-                .frame(minHeight: Self.footerMinimum(phase), alignment: .top)
         }
     }
 
     /// Unified ranked layout across 1+ pages so loading page 2 never tears down page 1's identity
     /// or triggers `LazyVGrid` `Section` 2× pre-builds.
     private func ranked(_ pages: RankedPages, selectedID: String?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let isFinding = !input.feed.findText.isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
             header
             heading(phase: .content)
             LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 0) {
@@ -216,14 +227,16 @@ private struct ShelfListGrid<Header: View>: View {
                     rankedCells(page.rows, selectedID: selectedID)
                 }
             }
-            LazyVStack(spacing: 0) { footer(phase: .content) }
-                .frame(minHeight: ListFooter.minimumHeight, alignment: .top)
+            if !isFinding {
+                LazyVStack(spacing: 0) { footer(phase: .content) }
+                    .frame(minHeight: ListFooter.minimumHeight, alignment: .top)
+            }
         }
     }
 
-    private static func footerMinimum(_ phase: ListFeed.Phase) -> CGFloat {
+    private static func footerMinimum(_ phase: ListFeed.Phase, isFinding: Bool) -> CGFloat {
         switch phase {
-        case .content: ListFooter.minimumHeight
+        case .content: isFinding ? 0 : ListFooter.minimumHeight
         case .signedOut, .empty, .failed: ShelfListLayout.stateHeight
         case .loading: 0
         }
@@ -237,9 +250,9 @@ private struct ShelfListGrid<Header: View>: View {
     private func footer(phase: ListFeed.Phase) -> some View {
         switch phase {
         case .content:
-            ListFooter(feed: input.feed)
+            if input.feed.findText.isEmpty { ListFooter(feed: input.feed) }
         case .signedOut, .empty, .failed:
-            ListPhaseState(input: input)
+            ShelfListPhaseState(input: input)
                 .statusActionForm(.filled)
                 .frame(maxWidth: .infinity, minHeight: ShelfListLayout.stateHeight)
         case .loading:
@@ -253,7 +266,7 @@ private struct ShelfListGrid<Header: View>: View {
             Button { openGallery(entry.gallery) } label: {
                 ShelfGalleryRow(entry: entry, isSelected: entry.id == selectedID, style: style).equatable()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cardPress)
             .galleryContextMenu(entry, actions: input.actions, offersMove: offersMove)
             .onAppear { prefetcher.appeared(entry.id) }
         }
@@ -267,10 +280,21 @@ private struct ShelfListGrid<Header: View>: View {
                 )
                 .equatable()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cardPress)
             .galleryContextMenu(row.entry, actions: input.actions)
             .onAppear { prefetcher.appeared(row.entry.id) }
         }
+    }
+}
+
+private struct ShelfListPhaseState: View {
+    let input: ListDesignInput
+    @Environment(StackRouter.self) private var stack
+
+    var body: some View {
+        let openHistory: (() -> Void)? = input.context.kind == .place(.history)
+            ? nil : { [stack] in stack.push(.galleryList(.history)) }
+        ListPhaseState(input: input, openHistory: openHistory)
     }
 }
 
@@ -311,6 +335,7 @@ private struct ShelfListChrome: ViewModifier {
                 }
             }
             .modifier(ShelfListTitle(context: input.context))
+            .listFolderTitleMenu(ownFolder)
     }
 }
 
@@ -342,6 +367,7 @@ private struct ShelfListPeriodBar: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
+        .sensoryFeedback(.selection, trigger: period.selection)
     }
 
     private var segments: some View {
@@ -365,10 +391,11 @@ private struct ShelfListPeriodBar: View {
                             .frame(minHeight: 34)
                             .background(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(look.fill3), in: .capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cardPress)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
+            .animation(.smooth(duration: 0.2), value: period.selection)
             .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden)

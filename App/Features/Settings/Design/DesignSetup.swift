@@ -9,6 +9,8 @@ private typealias Setup = L10n.Localizable.Settings.Design.Setup
 
 struct ExperienceOfferSheet: View {
     let model: ExperienceOfferModel
+    @State private var actionTicks = 0
+    @State private var appliedTicks = 0
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
 
@@ -34,7 +36,7 @@ struct ExperienceOfferSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, Tokens.Spacing.small)
                     .padding(.top, Tokens.Spacing.small)
-                    PresetStage(selection: selection, staysOnInitialSelection: false)
+                    PresetStage(selection: selection, staysOnInitialSelection: false, syncsSelection: true)
                         .frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, Tokens.Spacing.large)
@@ -43,12 +45,22 @@ struct ExperienceOfferSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(look.surface)
             .navigationBarTitleDisplayMode(.inline)
+            .sensoryFeedback(.impact(weight: .light), trigger: actionTicks)
+            .sensoryFeedback(.success, trigger: appliedTicks)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Button(Offer.notNow) { model.notNow() } }
-                ToolbarItem(placement: .bottomBar) { Button(L10n.Localizable.Settings.Design.setup) { model.setUp() } }
+                ToolbarItem(placement: .bottomBar) {
+                    Button(L10n.Localizable.Settings.Design.setup) {
+                        actionTicks += 1
+                        model.setUp()
+                    }
+                }
                 BottomToolbarSpacer()
                 ToolbarItem(placement: .bottomBar) {
-                    Button { model.use() } label: {
+                    Button {
+                        appliedTicks += 1
+                        model.use()
+                    } label: {
                         Text(Offer.use(model.selection.localizedName))
                             .fontWeight(.semibold)
                             .padding(.horizontal, Tokens.Spacing.small)
@@ -67,11 +79,11 @@ struct DesignSetupScreen: View {
     enum Direction { case forward, backward }
 
     enum Move: Equatable {
-        case next, skip, back, open(DesignPart)
+        case next, back, open(DesignPart)
 
         var direction: Direction {
             switch self {
-            case .next, .skip: .forward
+            case .next: .forward
             case .back, .open: .backward
             }
         }
@@ -167,7 +179,6 @@ struct DesignSetupScreen: View {
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.35)) {
             switch move {
             case .next: model.next()
-            case .skip: model.skip()
             case .back: model.back()
             case .open(let part): model.jump(to: part)
             }
@@ -199,7 +210,6 @@ private struct DesignSetupControls: ToolbarContent {
             }
         case .part:
             ToolbarItem(placement: .bottomBar) { back }
-            ToolbarItem(placement: .bottomBar) { Button(Setup.skip) { move(.skip) } }
             BottomToolbarSpacer()
             ToolbarItem(placement: .bottomBar) {
                 primary(model.returnsToSummary ? Setup.backToSummary : Setup.next) { move(.next) }
@@ -234,6 +244,7 @@ private struct DesignSetupControls: ToolbarContent {
 struct DesignSetupStartStep: View {
     let model: DesignSetupModel
     let isCovered: Bool
+    @State private var keepTaps = 0
 
     var body: some View {
         let selection = Binding(get: { model.startingPoint }, set: { model.selectStartingPoint($0) })
@@ -244,11 +255,15 @@ struct DesignSetupStartStep: View {
             DesignCard(
                 title: Setup.Start.keep, description: model.current.localizedSummary,
                 isSelected: model.startingPoint == nil, isCompact: true
-            ) { model.selectStartingPoint(nil) } picture: {
+            ) {
+                keepTaps += 1
+                model.selectStartingPoint(nil)
+            } picture: {
                 DesignPreview(.firstScreen(model.current))
                     .frame(width: 32, height: 32 * DesignOptionCard.previewAspect)
             }
             .padding(.top, Tokens.Spacing.large)
+            .sensoryFeedback(.impact(weight: .light), trigger: keepTaps)
             if model.replacesLaterChoices {
                 Text(Setup.Start.replace)
                     .settingsFootnote()
@@ -314,7 +329,7 @@ struct DesignSetupSummary: View {
         let draft = model.draft
         VStack(spacing: 0) {
             DesignSetupHeading(title: draft.localizedStateName, caption: draft.localizedSetupSentence)
-            DesignPictures(choices: draft, width: 86, height: 137.6, captionWeight: .medium)
+            DesignPictures(choices: draft, width: 86, height: 137.6, captionWeight: .medium).equatable()
             VStack(spacing: 0) {
                 ForEach(Array(DesignSetupModel.parts.enumerated()), id: \.element) { index, part in
                     if index > 0 {
@@ -332,6 +347,10 @@ struct DesignSetupSummary: View {
                                 .fontWeight(differs ? .semibold : .regular)
                                 .foregroundStyle(differs ? AnyShapeStyle(.tint) : AnyShapeStyle(look.secondaryLabel))
                                 .multilineTextAlignment(.trailing)
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(look.tertiaryLabel)
+                                .accessibilityHidden(true)
                         }
                         .font(.subheadline)
                         .padding(.horizontal, Tokens.Spacing.large)

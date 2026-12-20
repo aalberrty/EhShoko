@@ -1,10 +1,13 @@
 import EhFeatures
+import Observation
 import SwiftUI
 import UIKit
 
 // MARK: - WallReaderScrubCapsule (Observation-Gated + Isolated 120Hz Needle)
 
 /// Wall's scrub capsule with page indicator, static `Equatable` tick ruler, and isolated needle.
+/// Continuous 120Hz drag fractions live in `WallReaderScrubBox` and are observed only by
+/// `WallReaderNeedle`, so `WallReaderScrubCapsule.body` re-evaluates only on discrete page changes.
 struct WallReaderScrubCapsule: View {
     private struct Snapshot {
         var pageCount = 1
@@ -17,8 +20,8 @@ struct WallReaderScrubCapsule: View {
     let isReversed: Bool
     var isShown = true
 
-    @State private var scrub: WallReaderScrub?
-    @State private var rulerWidth: CGFloat = 0
+    @State private var scrub = WallReaderScrubBox()
+    @State private var rulerFrame: CGRect = .zero
     @State private var frozen = ReaderFrozenBox(Snapshot())
 
     var body: some View {
@@ -38,60 +41,131 @@ struct WallReaderScrubCapsule: View {
             page: shown.sliderPage, pageCount: shown.pageCount, isAtEnd: shown.isAtEnd && !shown.showsPreview
         )
         return HStack(spacing: Tokens.Spacing.medium) {
-            WallReaderPageLabel(position: position).equatable()
+            WallReaderPageLabel(position: position)
+                .equatable()
+                .frame(maxHeight: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(position.long)
             WallReaderRuler(
-                fraction: scrub?.fraction ?? scale.fraction(forPage: shown.sliderPage),
-                travel: WallReaderRuler.travel(in: rulerWidth),
-                isReversed: isReversed, isScrubbing: scrub != nil, isShown: isShown
+                scrub: scrub,
+                restingFraction: scale.fraction(forPage: shown.sliderPage),
+                travel: WallReaderRuler.travel(in: rulerFrame.width),
+                isReversed: isReversed, isShown: isShown
             )
             .opacity(scale.canScrub ? 1 : 0.4)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rulerWidth = $0 }
+            .frame(maxHeight: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.Localizable.Gallery.Figure.pages)
+            .accessibilityValue(position.long)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: model.setSliderPage(model.sliderPage + 1)
+                case .decrement: model.setSliderPage(model.sliderPage - 1)
+                @unknown default: break
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rulerFrame = $0 }
         }
         .padding(.horizontal, Tokens.Spacing.large)
         .frame(maxWidth: .infinity)
         .frame(height: WallReaderMetrics.clusterHeight)
         .contentShape(.capsule)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(position.long)
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: model.setSliderPage(model.sliderPage + 1)
-            case .decrement: model.setSliderPage(model.sliderPage - 1)
-            @unknown default: break
-            }
-        }
         .gesture(WallReaderScrubGesture(isEnabled: scale.canScrub && isShown) { touch in
-            handle(touch, scale: scale)
+            scrub.handle(touch, model: model, scale: scale, rulerFrame: rulerFrame, isReversed: isReversed)
         })
         .onChange(of: isShown) { _, shown in
-            guard !shown, scrub != nil else { return }
-            scrub = nil
-            model.cancelSliderEditing()
+            if !shown { scrub.cancel(on: model) }
         }
         .glassSurface(in: .capsule, isInteractive: true)
     }
+}
 
-    private func handle(_ touch: WallReaderScrubGesture.Touch, scale: WallReaderScale) {
+/// Holds 120Hz scrub needle state independently so only `WallReaderNeedle` invalidates during drags.
+@Observable
+final class WallReaderScrubBox {
+    var fraction: CGFloat?
+    var isScrubbing = false
+
+    @ObservationIgnored private var drag: WallReaderScrub?
+    @ObservationIgnored private var startX: CGFloat = 0
+    @ObservationIgnored private var startTime: ContinuousClock.Instant = .now
+    @ObservationIgnored private var didDrag = false
+    @ObservationIgnored private let feedback = UISelectionFeedbackGenerator()
+
+    private static let tapSlop: CGFloat = 4
+    private static let tapDuration: Duration = .milliseconds(300)
+
+    func handle(
+        _ touch: WallReaderScrubGesture.Touch, model: ReaderModel, scale: WallReaderScale,
+        rulerFrame: CGRect, isReversed: Bool
+    ) {
         switch touch {
         case .down(let x):
-            scrub = WallReaderScrub(fraction: scale.fraction(forPage: model.sliderPage), x: x)
+            let initial = scale.fraction(forPage: model.sliderPage)
+            drag = WallReaderScrub(fraction: initial, x: x)
+            startX = x
+            startTime = .now
+            didDrag = false
+            fraction = initial
+            isScrubbing = true
+            feedback.prepare()
             model.sliderEditingChanged(true)
         case .moved(let x):
-            guard var current = scrub else { return }
-            current.move(to: x, travel: WallReaderRuler.travel(in: rulerWidth), isReversed: isReversed)
+            guard var current = drag else { return }
+            if abs(x - startX) > Self.tapSlop { didDrag = true }
+            current.move(to: x, travel: WallReaderRuler.travel(in: rulerFrame.width), isReversed: isReversed)
             let page = scale.page(at: current.fraction)
-            current.didChoose = current.didChoose || page != model.sliderPage
-            scrub = current
-            model.setSliderPage(page)
+            if page != model.sliderPage {
+                current.didChoose = true
+                feedback.selectionChanged()
+                feedback.prepare()
+                model.setSliderPage(page)
+            }
+            drag = current
+            fraction = current.fraction
         case .up:
-            guard let current = scrub else { return }
-            scrub = nil
-            if current.didChoose { model.sliderEditingChanged(false) } else { model.cancelSliderEditing() }
+            guard let current = drag else { return }
+            endDrag()
+            if current.didChoose {
+                model.sliderEditingChanged(false)
+            } else if !didDrag, ContinuousClock.now - startTime < Self.tapDuration,
+                      rulerFrame.width > 0, startX >= rulerFrame.minX, startX <= rulerFrame.maxX {
+                jumpToTap(atX: startX, model: model, scale: scale, rulerFrame: rulerFrame, isReversed: isReversed)
+            } else {
+                model.cancelSliderEditing()
+            }
         case .cancelled:
-            guard scrub != nil else { return }
-            scrub = nil
+            cancel(on: model)
+        }
+    }
+
+    func cancel(on model: ReaderModel) {
+        guard drag != nil else { return }
+        endDrag()
+        model.cancelSliderEditing()
+    }
+
+    private func jumpToTap(
+        atX x: CGFloat, model: ReaderModel, scale: WallReaderScale, rulerFrame: CGRect, isReversed: Bool
+    ) {
+        let inset = WallReaderRuler.needleSize.width / 2 + WallReaderRuler.halo
+        let travel = WallReaderRuler.travel(in: rulerFrame.width)
+        let raw = (x - (rulerFrame.minX + inset)) / travel
+        let clamped = min(max(raw, 0), 1)
+        let targetPage = scale.page(at: isReversed ? 1 - clamped : clamped)
+        if targetPage != model.sliderPage || model.isAtEnd {
+            feedback.selectionChanged()
+            model.setSliderPage(targetPage)
+            model.sliderEditingChanged(false)
+        } else {
             model.cancelSliderEditing()
         }
+    }
+
+    private func endDrag() {
+        drag = nil
+        fraction = nil
+        isScrubbing = false
     }
 }
 
@@ -187,10 +261,10 @@ private struct WallReaderPageLabel: View, Equatable {
 }
 
 private struct WallReaderRuler: View {
-    let fraction: CGFloat
+    let scrub: WallReaderScrubBox
+    let restingFraction: CGFloat
     let travel: CGFloat
     let isReversed: Bool
-    let isScrubbing: Bool
     let isShown: Bool
 
     @Environment(\.look) private var look
@@ -207,8 +281,8 @@ private struct WallReaderRuler: View {
             .equatable()
             .overlay(alignment: isReversed ? .trailing : .leading) {
                 WallReaderNeedle(
-                    fraction: fraction, travel: travel, isReversed: isReversed,
-                    isScrubbing: isScrubbing, isShown: isShown
+                    scrub: scrub, restingFraction: restingFraction, travel: travel,
+                    isReversed: isReversed, isShown: isShown
                 )
             }
             // Keep ruler geometry in physical screen coordinates so RTL never inverts drag or `isReversed`.
@@ -228,20 +302,20 @@ private struct WallReaderTicksLayer: View, Equatable {
     }
 }
 
-/// Isolated needle subview; suppresses invisible spring animation when hidden and strips
-/// inherited reveal transactions on re-appearance so the needle snaps directly to the current page.
+/// Isolated needle subview; observes `scrub.fraction` / `scrub.isScrubbing` alone at 120Hz.
 private struct WallReaderNeedle: View {
-    let fraction: CGFloat
+    let scrub: WallReaderScrubBox
+    let restingFraction: CGFloat
     let travel: CGFloat
     let isReversed: Bool
-    let isScrubbing: Bool
     let isShown: Bool
 
     @Environment(\.lookTint) private var tint
     @State private var animatesChanges = false
 
     var body: some View {
-        let shouldAnimate = isShown && animatesChanges && !isScrubbing
+        let fraction = scrub.fraction ?? restingFraction
+        let shouldAnimate = isShown && animatesChanges && !scrub.isScrubbing
         RoundedRectangle(cornerRadius: WallReaderRuler.needleSize.width / 2, style: .continuous)
             .fill(tint)
             .frame(width: WallReaderRuler.needleSize.width, height: WallReaderRuler.needleSize.height)

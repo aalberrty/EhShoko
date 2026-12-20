@@ -26,14 +26,19 @@ struct EhSettingScreen: View {
             }
             .hud($hud)
             .sensoryFeedback(.impact(weight: .light), trigger: model.destination) { _, new in new != nil }
+            .sensoryFeedback(.success, trigger: model.successCount)
             .sensoryFeedback(trigger: model.submittingState) { _, state in state.failed == nil ? nil : .error }
             .onChange(of: model.submittingState) { _, state in
-                hud = switch state {
-                case .idle: nil
-                case .loading: .communicating
-                case .failed(let error): .error(caption: error.alertText)
+                switch state {
+                case .idle:
+                    if hud?.kind == .loading { hud = nil }
+                case .loading:
+                    hud = .communicating
+                case .failed(let error):
+                    hud = .error(caption: error.alertText)
                 }
             }
+            .onChange(of: model.successCount) { hud = .saved }
             // Re-sync `sp` after returning from `.pickerStyle(.navigationLink)` (push fired `.onDisappear`).
             .onAppear { if model.selectedProfile != nil { model.syncSelectedProfile() } }
             .task { await model.loadIfNeeded() }
@@ -53,12 +58,13 @@ struct EhSettingScreen: View {
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Button { model.presentWebView() } label: {
-                Label(L10n.Localizable.AccountSettingView.Button.accountConfiguration, systemImage: "globe")
+                Label(SettingStrings.ToolbarItem.Button.openWeb, systemImage: "globe")
             }
         }
         ToolbarItem(placement: .confirmationAction) {
             Button { perform { await model.submit() } } label: {
-                Label(L10n.Localizable.ReadingView.ContextMenu.Button.save, systemImage: "icloud.and.arrow.up")
+                Label(SettingStrings.ToolbarItem.Button.save, systemImage: "icloud.and.arrow.up")
+                    .symbolVariant(model.hasUnsavedChanges ? .fill : .none)
             }.disabled(model.isSubmitDisabled)
         }
         ToolbarItem(placement: .keyboard) {
@@ -114,7 +120,7 @@ private struct EhSettingForm: View {
         pickerSection(
             \.loadThroughHathSetting, SectionTitle.imageLoadSettings, RowTitle.loadImagesThroughTheHathNetwork,
             setting.loadThroughHathSetting.localizedDescription,
-            setting.capableLoadThroughHathSettings, name: \.localizedName
+            model.capableLoadThroughHathSettings, name: \.localizedName
         )
         slice(Pair(
             Pair(setting.hahRegion, setting.hahRegions), Pair(setting.detectedCountry, setting.detectedRegion)
@@ -126,15 +132,15 @@ private struct EhSettingForm: View {
                     ForEach(state.first.second) { Text(SiteName.localized($0.text)).tag($0.value) }
                 }
                 .pickerStyle(.navigationLink)
-            } header: {
+            } footer: {
                 if !country.isEmpty, !region.isEmpty {
                     Text(LocalizedStringKey(SectionDescription.hahRegion(country, region)))
-                        .settingsFootnote().textCase(nil)
+                        .settingsFootnote()
                 }
             }
         }
         pickerSection(\.imageResolution, SectionTitle.imageSizeSettings, RowTitle.imageResolution,
-                      nil, setting.capableImageResolutions, name: \.localizedName)
+                      nil, model.capableImageResolutions, name: \.localizedName)
         slice(setting.useOriginalImages) { useOriginal in
             if let useOriginal {
                 Section {
@@ -159,9 +165,10 @@ private struct EhSettingForm: View {
                 Pair(Pair(settings.galleryHost, setting.disabledCategories), fieldWidth)) {
             categoryGrid($0.first.first, $0.first.second, $0.second)
         }
-        pickerSection(\.displayMode, nil, RowTitle.displayMode, name: \.localizedName)
-        toggleSection(\.showSearchRangeIndicator, SectionTitle.showSearchRangeIndicator,
-                      RowTitle.showSearchRangeIndicator)
+        section(nil, nil, Pair(setting.displayMode, setting.showSearchRangeIndicator)) { pair in
+            pickerRow(RowTitle.displayMode, \.displayMode, pair.first, nil, \.localizedName)
+            Toggle(RowTitle.showSearchRangeIndicator, isOn: binding(\.showSearchRangeIndicator, pair.second))
+        }
         toggleSection(\.enableGalleryThumbnailSelector, SectionTitle.optionalUIElements,
                       RowTitle.enableGalleryThumbnailSelector)
         section(SectionTitle.favorites, nil, Pair(settings.galleryHost, setting.favoriteCategories)) { pair in
@@ -178,39 +185,35 @@ private struct EhSettingForm: View {
         }
         pickerSection(\.favoritesSortOrder, nil, RowTitle.favoritesSortOrder, name: \.localizedName)
         pickerSection(\.searchResultCount, SectionTitle.searchResultCount, RowTitle.resultCount,
-                      nil, setting.capableSearchResultCounts, name: \.localizedName)
+                      nil, model.capableSearchResultCounts, name: \.localizedName)
         pickerSection(\.thumbnailLoadTiming, SectionTitle.thumbnailSettings,
                       RowTitle.thumbnailLoadTiming, name: \.localizedName)
         section(nil, nil, Pair(
             Pair(setting.thumbnailConfigSize, setting.capableThumbnailConfigSizes),
-            Pair(setting.thumbnailConfigRows, setting.capableThumbnailConfigRowCounts)
+            Pair(
+                Pair(setting.thumbnailConfigRows, model.capableThumbnailConfigRowCounts),
+                setting.coverScaleFactor
+            )
         )) { pair in
             segmentedRow(RowTitle.thumbnailSize, \.thumbnailConfigSize, pair.first.first, pair.first.second,
                          \.localizedName)
-            segmentedRow(RowTitle.thumbnailRowCount, \.thumbnailConfigRows, pair.second.first, pair.second.second,
-                         \.localizedName)
+            segmentedRow(RowTitle.thumbnailRowCount, \.thumbnailConfigRows, pair.second.first.first,
+                         pair.second.first.second, \.localizedName)
+            sliderRow(SectionTitle.coverScaling, \.coverScaleFactor, pair.second.second, 75...150, "%")
         }
-        sliderSection(\.coverScaleFactor, SectionTitle.coverScaling, RowTitle.scaleFactor, nil, 75...150, "%")
     }
 
     @ViewBuilder private var filterSections: some View {
         section(SectionTitle.ratings, SectionDescription.ratingsColor, Pair(setting.ratingsColor, fieldWidth)) { pair in
-            let prompt = SettingStrings.Promt.ratingsColor
-            LabeledContent(RowTitle.ratingsColor) {
-                TextField(prompt, text: textBinding(\.ratingsColor, pair.first), prompt: Text(prompt))
-                    .keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Tokens.Spacing.xSmall).padding(.vertical, Tokens.Spacing.xxSmall)
-                    .background(.fill.tertiary, in: .rect(cornerRadius: Tokens.Radius.field, style: .continuous))
-                    .frame(width: pair.second)
-            }
+            EhRatingsColorRow(model: model, current: pair.first, width: pair.second)
         }
         sliderSection(\.tagWatchingThreshold, SectionTitle.tagWatchingThreshold,
                       RowTitle.tagWatchingThreshold, SectionDescription.tagWatchingThreshold, 0...9999)
-        sliderSection(\.tagFilteringThreshold, SectionTitle.tagFilteringThreshold,
-                      RowTitle.tagFilteringThreshold, SectionDescription.tagFilteringThreshold, -9999...0)
-        toggleSection(\.showFilteredRemovalCount, SectionTitle.filteredRemovalCount,
-                      RowTitle.showFilteredRemovalCount)
+        section(SectionTitle.tagFilteringThreshold, SectionDescription.tagFilteringThreshold,
+                Pair(setting.tagFilteringThreshold, setting.showFilteredRemovalCount)) { pair in
+            sliderRow(RowTitle.tagFilteringThreshold, \.tagFilteringThreshold, pair.first, -9999...0)
+            Toggle(RowTitle.showFilteredRemovalCount, isOn: binding(\.showFilteredRemovalCount, pair.second))
+        }
         section(SectionTitle.excludedLanguages, nil, Pair(setting.excludedLanguages, langColWidth)) {
             excludedLanguagesGrid($0.first, $0.second)
         }
@@ -352,26 +355,13 @@ private struct EhSettingForm: View {
             }.pickerStyle(.segmented).fixedSize()
         }
     }
-    /// Continuous slider rounded in the binding (stepped sliders on 0...65535 stall layout on iOS 26).
-    @ViewBuilder private func sliderRow(
+    private func sliderRow(
         _ title: String, _ key: WritableKeyPath<EhSetting, Float>, _ val: Float,
         _ range: ClosedRange<Float>, _ unit: String = ""
     ) -> some View {
-        let clamped = min(max(val, range.lowerBound), range.upperBound)
-        let fmt = { (num: Float) in String(Int(num)) + unit }
-        let rounded = Binding<Float>(
-            get: { clamped },
-            set: {
-                let next = min(max($0.rounded(), range.lowerBound), range.upperBound)
-                if model.setting?[keyPath: key] != next { model.setting?[keyPath: key] = next }
-            }
-        )
-        LabeledContent(title) { Text(verbatim: fmt(clamped)).monospacedDigit().foregroundStyle(.tint) }
-        Slider(value: rounded, in: range) { Text(title) } minimumValueLabel: {
-            Text(verbatim: fmt(range.lowerBound)).font(.callout.weight(.medium))
-        } maximumValueLabel: {
-            Text(verbatim: fmt(range.upperBound)).font(.callout.weight(.medium))
-        }.accessibilityValue(Text(verbatim: fmt(clamped)))
+        EhSliderRow(title: title, value: val, range: range, unit: unit) { next in
+            if model.setting?[keyPath: key] != next { model.setting?[keyPath: key] = next }
+        }
     }
     private func categoryGrid(_ host: GalleryHost, _ disabled: [Bool], _ minWidth: CGFloat) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: minWidth, maximum: minWidth * 1.25))]) {
@@ -429,53 +419,6 @@ private struct EhSettingForm: View {
                         } else { Color.clear }
                     }.frame(width: colWidth)
                 }
-            }
-        }
-    }
-}
-
-private struct EhProfileSection: View, Equatable {
-    @Bindable var model: EhSettingModel
-    let profiles: [EhProfile]
-    let canCreate: Bool
-    let perform: (@escaping () async -> Void) -> Void
-    @FocusState private var isNameFocused: Bool
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.model === rhs.model && lhs.profiles == rhs.profiles && lhs.canCreate == rhs.canCreate
-    }
-
-    var body: some View {
-        Section {
-            if let selected = model.selectedProfile {
-                Picker(RowTitle.selectedProfile, selection: Binding(
-                    get: { selected.value }, set: { val in perform { await model.selectProfile(val) } }
-                )) { ForEach(profiles) { Text($0.name).tag($0.value) } }.pickerStyle(.menu)
-                if !selected.isDefault {
-                    Button(SettingStrings.Button.setAsDefault) { perform { await model.setSelectedProfileAsDefault() } }
-                    Button(SettingStrings.Button.deleteProfile, role: .destructive) {
-                        model.isConfirmingDeletion = true
-                    }
-                        .confirmationDialog(
-                            L10n.Localizable.ConfirmationDialog.Title.delete,
-                            isPresented: $model.isConfirmingDeletion, titleVisibility: .visible
-                        ) {
-                            Button(L10n.Localizable.ConfirmationDialog.Button.delete, role: .destructive) {
-                                perform { await model.deleteSelectedProfile() }
-                            }
-                        }
-                }
-            }
-        } header: { Text(SectionTitle.profileSettings).settingsSectionHeader() }
-        Section {
-            TextField(text: $model.editingProfileName) { Text(RowTitle.selectedProfile) }
-                .textInputAutocapitalization(.never).autocorrectionDisabled().focused($isNameFocused)
-            if model.selectedProfile != nil {
-                Button(SettingStrings.Button.rename) { perform { await model.renameSelectedProfile() } }
-                    .disabled(isNameFocused)
-            }
-            if canCreate {
-                Button(SettingStrings.Button.createNew) { perform { await model.createProfile() } }
-                    .disabled(isNameFocused)
             }
         }
     }

@@ -2,6 +2,7 @@ import EhCore
 import EhFeatures
 import EhModels
 import SwiftUI
+import UIKit
 
 /// Wall's all-previews grid with pinch-to-step column density (3/5) and O(1) math scroll positioning.
 struct WallPreviewsWall: View {
@@ -13,9 +14,7 @@ struct WallPreviewsWall: View {
     @State private var position: ScrollPosition
     @State private var scroll = WallPreviewsScroll()
     @State private var width: CGFloat = 0
-    @State private var cue = WallPreviewsCue.rest
-    @State private var hud: HUDConfiguration?
-    @State private var stepCount = 0
+    @State private var overlay = WallPreviewsOverlayState()
 
     @Environment(\.chrome) private var chrome
     @Environment(\.look) private var look
@@ -34,7 +33,6 @@ struct WallPreviewsWall: View {
     var body: some View {
         let layout = WallPreviewsLayout(isDense: isDense, width: width, numberHeight: numberHeight)
         let gid = model.gallery.gid
-        let lastRead = detail.readingProgress ?? 0
         ScrollView {
             LazyVGrid(
                 columns: Array(
@@ -43,44 +41,38 @@ struct WallPreviewsWall: View {
                 spacing: WallPreviewsLayout.rowSpacing
             ) {
                 ForEach(1..<(model.pageCount + 1), id: \.self) { index in
-                    WallPreviewCell(
-                        index: index, thumbnail: model.preview(at: index), failed: model.hasFailed(at: index),
-                        isCurrent: index == lastRead, numberHeight: numberHeight
+                    WallPreviewGridItem(
+                        index: index, gid: gid, model: model, detail: detail, numberHeight: numberHeight
                     )
-                    .equatable()
-                    .readerSource(.preview(gid: gid, page: index))
-                    .contentShape(.rect)
-                    .onTapGesture { model.select(index) }
-                    .onAppear { model.thumbnailAppeared(index) }
-                    .onDisappear { model.thumbnailDisappeared(index) }
                 }
             }
             .padding(.horizontal, WallPreviewsLayout.margin)
             .padding(.vertical, WallPreviewsLayout.rowSpacing)
-            .background { ScrollViewPinch { step(dense: $0 < 0) } }
+            .background {
+                ScrollViewPinch { step(dense: $0 < 0) }
+                WallScrollAnchor(scroll: scroll)
+            }
         }
         .scrollPosition($position)
-        .onScrollGeometryChange(for: PreviewScrollMark.self, of: PreviewScrollMark.init) { _, mark in
+        .onScrollGeometryChange(for: PreviewLayoutMark.self, of: PreviewLayoutMark.init) { _, mark in
             scroll.mark = mark
             openAtPageLastRead(mark)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .scaleEffect(cue.scale)
-        .opacity(cue.opacity)
+        .modifier(WallPreviewsCueModifier(state: overlay))
         .background { (chrome.isSidePane ? look.surface : look.background).ignoresSafeArea() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { densityMenu }
         }
-        .hud($hud)
-        .sensoryFeedback(.selection, trigger: stepCount)
+        .overlay { WallPreviewsHUDOverlay(state: overlay) }
         .previewsScreen(model, detail: detail)
     }
 
-    private func openAtPageLastRead(_ mark: PreviewScrollMark) {
+    private func openAtPageLastRead(_ mark: PreviewLayoutMark) {
         guard let opensAt, !scroll.hasOpened, mark.container.height > 0, mark.contentHeight > mark.container.height
         else { return }
         scroll.hasOpened = true
-        guard mark.offset + mark.topInset < 1 else { return }
+        guard scroll.currentOffsetY + mark.topInset < 1 else { return }
         let page = min(max(opensAt, 1), max(model.pageCount, 1))
         let layout = WallPreviewsLayout(isDense: isDense, width: mark.container.width, numberHeight: numberHeight)
         let rowHeight = layout.pitch - WallPreviewsLayout.rowSpacing
@@ -119,7 +111,7 @@ struct WallPreviewsWall: View {
         guard dense != isDense, width > 0 else { return }
         let old = WallPreviewsLayout(isDense: isDense, width: width, numberHeight: numberHeight)
         let new = WallPreviewsLayout(isDense: dense, width: width, numberHeight: numberHeight)
-        let row = Int((max(scroll.mark.offset + scroll.mark.topInset, 0) / old.pitch).rounded())
+        let row = Int((max(scroll.currentOffsetY + scroll.mark.topInset, 0) / old.pitch).rounded())
         let anchor = min(row * old.columns, max(model.pageCount - 1, 0))
         let newRows = max((model.pageCount + new.columns - 1) / new.columns, 1)
         let newContentHeight = CGFloat(newRows) * new.pitch + WallPreviewsLayout.rowSpacing
@@ -132,11 +124,11 @@ struct WallPreviewsWall: View {
         withTransaction(transaction) {
             isDense = dense
             position.scrollTo(y: offset)
-            cue = WallPreviewsCue(scale: min(max(old.pitch / new.pitch, 0.94), 1.06), opacity: 0.55)
+            overlay.cue = WallPreviewsCue(scale: min(max(old.pitch / new.pitch, 0.94), 1.06), opacity: 0.55)
         }
-        Task { withAnimation(.snappy(duration: 0.25)) { cue = .rest } }
-        stepCount += 1
-        hud = .symbol("square.grid.2x2", title: L10n.Localizable.List.Density.columns(new.columns))
+        Task { withAnimation(.snappy(duration: 0.25)) { overlay.cue = .rest } }
+        overlay.stepCount += 1
+        overlay.hud = .symbol("square.grid.2x2", title: L10n.Localizable.List.Density.columns(new.columns))
     }
 }
 
@@ -159,8 +151,65 @@ nonisolated struct WallPreviewsLayout: Equatable {
 }
 
 private final class WallPreviewsScroll {
-    var mark = PreviewScrollMark()
+    var mark = PreviewLayoutMark()
     var hasOpened = false
+    weak var scrollView: UIScrollView?
+
+    var currentOffsetY: CGFloat {
+        scrollView?.contentOffset.y ?? -mark.topInset
+    }
+}
+
+/// Captures a weak reference to the enclosing `UIScrollView` so density steps read `contentOffset.y` lazily.
+private struct WallScrollAnchor: UIViewRepresentable {
+    let scroll: WallPreviewsScroll
+
+    func makeUIView(context: Context) -> AnchorView {
+        let view = AnchorView()
+        view.isUserInteractionEnabled = false
+        view.scroll = scroll
+        return view
+    }
+
+    func updateUIView(_ view: AnchorView, context: Context) { view.scroll = scroll }
+
+    final class AnchorView: UIView {
+        weak var scroll: WallPreviewsScroll?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { scroll?.scrollView = nil; return }
+            var ancestor = superview
+            while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
+            scroll?.scrollView = ancestor as? UIScrollView
+        }
+    }
+}
+
+@Observable
+private final class WallPreviewsOverlayState {
+    var cue = WallPreviewsCue.rest
+    var hud: HUDConfiguration?
+    var stepCount = 0
+}
+
+private struct WallPreviewsCueModifier: ViewModifier {
+    let state: WallPreviewsOverlayState
+    func body(content: Content) -> some View {
+        content.scaleEffect(state.cue.scale).opacity(state.cue.opacity)
+    }
+}
+
+private struct WallPreviewsHUDOverlay: View {
+    @Bindable var state: WallPreviewsOverlayState
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .hud($state.hud)
+            .sensoryFeedback(.selection, trigger: state.stepCount)
+    }
 }
 
 nonisolated private struct WallPreviewsCue: Equatable {
@@ -169,24 +218,44 @@ nonisolated private struct WallPreviewsCue: Equatable {
     static let rest = WallPreviewsCue(scale: 1, opacity: 1)
 }
 
-private struct WallPreviewCell: View, Equatable {
+private struct WallPreviewGridItem: View {
     let index: Int
-    let thumbnail: PreviewThumbnail?
-    let failed: Bool
-    let isCurrent: Bool
+    let gid: String
+    let model: PreviewsModel
+    let detail: GalleryDetailModel
     let numberHeight: CGFloat
+
+    var body: some View {
+        let failed = model.hasFailed(at: index)
+        Button {
+            model.select(index)
+        } label: {
+            WallPreviewCell(index: index, failed: failed, detail: detail, numberHeight: numberHeight) {
+                PreviewThumbnailView(thumbnail: model.preview(at: index), failed: failed)
+                    .equatable()
+            }
+            .readerSource(.preview(gid: gid, page: index))
+        }
+        .buttonStyle(.cardPress)
+        .onAppear { model.thumbnailAppeared(index) }
+        .onDisappear { model.thumbnailDisappeared(index) }
+    }
+}
+
+private struct WallPreviewCell<Thumbnail: View>: View {
+    let index: Int
+    let failed: Bool
+    let detail: GalleryDetailModel
+    let numberHeight: CGFloat
+    @ViewBuilder let thumbnail: () -> Thumbnail
 
     @Environment(\.look) private var look
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.index == rhs.index && lhs.thumbnail == rhs.thumbnail && lhs.failed == rhs.failed
-            && lhs.isCurrent == rhs.isCurrent && lhs.numberHeight == rhs.numberHeight
-    }
-
     var body: some View {
+        let isCurrent = detail.readingProgress == index
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         VStack(spacing: WallPreviewsLayout.numberSpacing) {
-            PreviewThumbnailView(thumbnail: thumbnail, failed: failed)
+            thumbnail()
                 .clipShape(shape)
                 .overlay {
                     if isCurrent { shape.strokeBorder(.tint, lineWidth: 3) }
@@ -200,7 +269,7 @@ private struct WallPreviewCell: View, Equatable {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.Localizable.Reader.Page.label(index))
-        .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityHint(failed ? L10n.Localizable.ErrorView.Button.retry : "")
     }
 }
@@ -232,11 +301,20 @@ struct WallSheetFailure: View {
 
 struct WallRetryButton: View {
     let retry: () -> Void
+
+    var body: some View {
+        WallActionButton(title: L10n.Localizable.ErrorView.Button.retry, action: retry)
+    }
+}
+
+struct WallActionButton: View {
+    let title: String
+    let action: () -> Void
     @Environment(\.onTint) private var onTint
 
     var body: some View {
-        Button(action: retry) {
-            Text(L10n.Localizable.ErrorView.Button.retry)
+        Button(action: action) {
+            Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(onTint)
                 .padding(.horizontal, Tokens.Spacing.xLarge)
@@ -244,7 +322,7 @@ struct WallRetryButton: View {
                 .background(.tint, in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
     }
 }
 
@@ -256,6 +334,8 @@ struct WallTagDetailSheet: View {
     @Environment(StackRouter.self) private var stack: StackRouter?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.look) private var look
+    @State private var hud: HUDConfiguration?
+    @State private var searchCount = 0
 
     var body: some View {
         let tag = matchingTag
@@ -277,6 +357,15 @@ struct WallTagDetailSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .hud($hud)
+        .onChange(of: model.operationErrorCount) { _, count in
+            guard count > 0 else { return }
+            hud = .error(caption: model.operationError?.alertText)
+        }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: searchCount)
+        .sensoryFeedback(trigger: model.feedback) { _, feedback in
+            feedback.map { $0.isSuccess ? .success : .error }
+        }
     }
 
     private var matchingTag: (chip: DetailTagChip, namespace: TagNamespace?)? {
@@ -325,6 +414,7 @@ struct WallTagDetailSheet: View {
     private func actions(_ chip: DetailTagChip) -> some View {
         FlowLayout(spacing: Tokens.Spacing.small) {
             pill(L10n.Localizable.SearchView.Title.search, systemImage: "magnifyingglass") {
+                searchCount += 1
                 dismiss()
                 stack?.push(.search(keyword: chip.searchKeyword))
             }
@@ -347,7 +437,7 @@ struct WallTagDetailSheet: View {
                 .background(look.fill2, in: .capsule)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cardPress)
     }
 
     private var links: some View {

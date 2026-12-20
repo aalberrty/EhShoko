@@ -122,56 +122,91 @@ struct ListFailedState: View {
     let error: AppError
     let retry: () -> Void
     var openHistory: (() -> Void)?
+    @State private var taps = 0
     @Environment(\.look) private var look
     @Environment(\.statusActionForm) private var actionForm
     @Environment(\.onTint) private var onTint
 
     var body: some View {
-        if let openHistory, error.isNetworkError {
-            ContentUnavailableView {
-                Label {
-                    if let headline = error.headline {
-                        Text(headline).fontDesign(look.titleDesign).foregroundStyle(look.label)
+        Group {
+            if let openHistory, error.isNetworkError {
+                ContentUnavailableView {
+                    Label {
+                        if let headline = error.headline {
+                            Text(headline).fontDesign(look.titleDesign).foregroundStyle(look.label)
+                        }
+                    } icon: {
+                        Image(systemName: error.symbol)
+                            .symbolRenderingMode(.hierarchical)
+                            .foregroundStyle(look.tertiaryLabel)
                     }
-                } icon: {
-                    Image(systemName: error.symbol)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(look.tertiaryLabel)
-                }
-            } description: {
-                Text(error.alertText).foregroundStyle(look.secondaryLabel)
-            } actions: {
-                let retryButton = Button(L10n.Localizable.ErrorView.Button.retry, action: retry)
-                switch actionForm {
-                case .glass: retryButton.glassProminentButtonStyle()
-                case .filled: retryButton.buttonStyle(.borderedProminent).foregroundStyle(onTint)
-                }
-                Button(L10n.Localizable.List.Offline.history, action: openHistory)
+                } description: {
+                    Text(error.alertText).foregroundStyle(look.secondaryLabel)
+                } actions: {
+                    let retryButton = Button(L10n.Localizable.ErrorView.Button.retry) {
+                        taps += 1
+                        retry()
+                    }
+                    switch actionForm {
+                    case .glass: retryButton.glassProminentButtonStyle()
+                    case .filled: retryButton.buttonStyle(.borderedProminent).foregroundStyle(onTint)
+                    }
+                    Button(L10n.Localizable.List.Offline.history) {
+                        taps += 1
+                        openHistory()
+                    }
                     .statusSecondaryButtonStyle(actionForm)
+                }
+                .buttonBorderShape(.capsule)
+            } else {
+                ErrorStateView(
+                    error: error,
+                    retry: error.isRetryable ? { taps += 1; retry() } : nil
+                )
             }
-            .buttonBorderShape(.capsule)
-        } else {
-            ErrorStateView(error: error, retry: error.isRetryable ? retry : nil)
         }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: taps)
+    }
+}
+
+struct ListFindEmptyState: View {
+    let query: String
+    let clear: () -> Void
+
+    var body: some View {
+        EmptyStateView(
+            title: L10n.Localizable.List.Find.empty(query),
+            message: "",
+            systemImage: "magnifyingglass",
+            actionTitle: L10n.Localizable.List.Find.clear,
+            action: clear
+        )
     }
 }
 
 struct ListLoadMoreFailedRow: View {
     let retry: () -> Void
+    @State private var taps = 0
     @Environment(\.look) private var look
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.small) {
             Text(L10n.Localizable.List.More.failed).foregroundStyle(look.secondaryLabel)
             Text(verbatim: "·").foregroundStyle(look.tertiaryLabel).accessibilityHidden(true)
-            Button(action: retry) { Text(L10n.Localizable.ErrorView.Button.retry).hitAreaOutset() }
-                .buttonStyle(.borderless)
-                .fontWeight(.semibold)
-                .hitAreaOutsetReturned()
+            Button {
+                taps += 1
+                retry()
+            } label: {
+                Text(L10n.Localizable.ErrorView.Button.retry).hitAreaOutset()
+            }
+            .buttonStyle(.borderless)
+            .fontWeight(.semibold)
+            .hitAreaOutsetReturned()
         }
         .font(.subheadline)
         .frame(maxWidth: .infinity, minHeight: 50)
         .accessibilityElement(children: .combine)
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: taps)
     }
 }
 
@@ -179,52 +214,73 @@ struct ListOfflineBanner: View {
     enum Form: Equatable, Sendable { case line(String?), card }
 
     let form: Form
+    var isNetworkError: Bool?
     let retry: () -> Void
+    @State private var taps = 0
     @Environment(\.look) private var look
     @Environment(\.onTint) private var onTint
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        switch form {
-        case .line(let text):
-            line(text ?? L10n.Localizable.List.Offline.title)
-                .font(.subheadline)
-                .padding(.horizontal, Tokens.Spacing.medium)
-                .frame(minHeight: 40)
-                .background(look.surface, in: .rect(cornerRadius: Tokens.Radius.chip, style: .continuous))
-        case .card:
-            VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
-                Label(L10n.Localizable.List.Offline.title, systemImage: "wifi.slash")
-                    .font(.headline)
-                    .foregroundStyle(look.label)
-                Text(L10n.Localizable.List.Offline.body)
+        Group {
+            switch form {
+            case .line(let text):
+                line(text ?? L10n.Localizable.List.Offline.title)
                     .font(.subheadline)
-                    .foregroundStyle(look.secondaryLabel)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(action: retry) {
-                    Text(L10n.Localizable.ErrorView.Button.retry)
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, Tokens.Spacing.large)
-                        .padding(.vertical, Tokens.Spacing.small)
-                        .background(.tint, in: .capsule)
-                        .foregroundStyle(onTint)
+                    .padding(.horizontal, Tokens.Spacing.medium)
+                    .frame(minHeight: 40)
+                    .background(look.surface, in: .rect(cornerRadius: Tokens.Radius.chip, style: .continuous))
+            case .card:
+                VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
+                    Label(L10n.Localizable.List.Offline.title, systemImage: symbolName)
+                        .font(.headline)
+                        .foregroundStyle(look.label)
+                    Text(L10n.Localizable.List.Offline.body)
+                        .font(.subheadline)
+                        .foregroundStyle(look.secondaryLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button {
+                        taps += 1
+                        retry()
+                    } label: {
+                        Text(L10n.Localizable.ErrorView.Button.retry)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .foregroundStyle(onTint)
+                    .padding(.top, Tokens.Spacing.xSmall)
                 }
-                .buttonStyle(.plain)
-                .padding(.top, Tokens.Spacing.xSmall)
-            }
-            .padding(Tokens.Spacing.large)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: Tokens.Radius.chip * 1.5, style: .continuous)
-                shape.fill(look.surface).overlay { shape.fill(Color.orange.opacity(0.16)) }
+                .padding(Tokens.Spacing.large)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: Tokens.Radius.chip * 1.5, style: .continuous)
+                    shape.fill(look.surface).overlay { shape.fill(Color.orange.opacity(0.16)) }
+                }
             }
         }
+        .sensoryFeedback(.impact(flexibility: .soft), trigger: taps)
+    }
+
+    private var symbolName: String {
+        if let isNetworkError { return isNetworkError ? "wifi.slash" : "exclamationmark.triangle" }
+        if case .line(let text?) = form,
+           text != L10n.Localizable.List.Offline.title,
+           text != L10n.Localizable.List.Offline.short,
+           text != L10n.Localizable.Gallery.offline {
+            return "exclamationmark.triangle"
+        }
+        return "wifi.slash"
     }
 
     @ViewBuilder
     private func line(_ text: String) -> some View {
-        let symbol = Image(systemName: "wifi.slash").foregroundStyle(look.secondaryLabel).accessibilityHidden(true)
-        let retryButton = Button(action: retry) {
+        let symbol = Image(systemName: symbolName).foregroundStyle(look.secondaryLabel).accessibilityHidden(true)
+        let retryButton = Button {
+            taps += 1
+            retry()
+        } label: {
             Text(L10n.Localizable.ErrorView.Button.retry).hitAreaOutset()
         }
         .buttonStyle(.borderless)
@@ -341,7 +397,9 @@ struct ListFooter: View {
             case .failed:
                 ListLoadMoreFailedRow(retry: feed.retryNextPage)
             case .end:
-                Capsule().fill(look.separator).frame(width: 36, height: 3).accessibilityHidden(true)
+                Text(L10n.Localizable.List.end)
+                    .font(.footnote)
+                    .foregroundStyle(look.tertiaryLabel)
             }
         }
         .frame(maxWidth: .infinity, minHeight: Self.minimumHeight)

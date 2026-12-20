@@ -18,9 +18,7 @@ struct WallGalleryView: View {
     @Dependency(\.clipboardClient) private var clipboard
 
     @State private var coverage = WallCoverCoverage()
-    @State private var hud: HUDConfiguration?
-    @State private var searchCount = 0
-    @State private var copyCount = 0
+    @State private var feedback = DetailFeedbackHost()
 
     var body: some View {
         let metrics = WallGalleryMetrics(isPane: chrome.isSidePane, isShort: verticalSizeClass == .compact)
@@ -43,7 +41,7 @@ struct WallGalleryView: View {
                 withAnimation(.easeOut(duration: 0.15)) { coverage.isCovered = isCovered }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .galleryHiddenBarTitle(model)
         .modifier(WallGalleryClose(isShown: !chrome.isSidePane && !chrome.isSheet))
         .toolbar {
             if let url = model.gallery.galleryURL {
@@ -55,10 +53,7 @@ struct WallGalleryView: View {
             }
         }
         .galleryDock(.wall(search: search), model: model, signIn: signIn)
-        .hud($hud)
-        .galleryFavoriteHUD(model, hud: $hud)
-        .sensoryFeedback(.success, trigger: copyCount)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: searchCount)
+        .galleryFeedbackOverlay(feedback, model: model)
     }
 
     private var actions: WallGalleryPanelActions {
@@ -68,14 +63,13 @@ struct WallGalleryView: View {
     private func signIn() { appRouter?.presentSignIn() }
 
     private func search(_ keyword: String) {
-        searchCount += 1
+        feedback.searched()
         stack?.push(.search(keyword: keyword))
     }
 
     private func copy(_ text: String) {
         clipboard.copyText(text)
-        copyCount += 1
-        hud = .copiedToClipboard
+        feedback.copied()
     }
 }
 
@@ -199,7 +193,53 @@ private struct WallGalleryHeading: View {
                 )
             )
             .equatable()
+            WallGalleryUploader(
+                uploader: model.uploader,
+                postedDate: model.detail?.postedDate ?? model.gallery.postedDate,
+                search: actions.search
+            )
+            .equatable()
         }
+    }
+}
+
+private struct WallGalleryUploader: View, Equatable {
+    let uploader: String?
+    let postedDate: Date
+    let search: (String) -> Void
+
+    @Environment(\.look) private var look
+
+    private static let uploaderLink = URL(string: "ehshoko-gallery:wall-uploader")
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.uploader == rhs.uploader && lhs.postedDate == rhs.postedDate
+    }
+
+    var body: some View {
+        let posted = postedDate.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
+        if let uploader, !uploader.isEmpty {
+            Text(line(uploader: uploader, posted: posted))
+                .font(.caption)
+                .foregroundStyle(look.secondaryLabel)
+                .environment(\.openURL, OpenURLAction { _ in
+                    search(DetailSearchKeyword.uploader(uploader))
+                    return .handled
+                })
+        } else {
+            Text(posted)
+                .font(.caption)
+                .foregroundStyle(look.secondaryLabel)
+        }
+    }
+
+    private func line(uploader: String, posted: String) -> AttributedString {
+        var line = AttributedString(L10n.Localizable.Gallery.uploadedBy(uploader, posted))
+        if let range = line.range(of: uploader) {
+            line[range].link = Self.uploaderLink
+            line[range].font = .caption.weight(.medium)
+        }
+        return line
     }
 }
 
@@ -255,7 +295,7 @@ private struct WallGalleryFacts: View, Equatable {
             text = text + sep + ratingRun
         }
         if facts.pageCount > 0 {
-            text = text + sep + Text(L10n.Localizable.List.pages(facts.pageCount))
+            text = text + sep + Text(Self.pages(facts.pageCount))
         }
         if let language = facts.language {
             text = text + sep + Text(language)
@@ -277,13 +317,91 @@ private struct WallGalleryFacts: View, Equatable {
             }
             parts.append(L10n.Localizable.Gallery.Figure.rating + ", " + ratingPart)
         }
-        if facts.pageCount > 0 { parts.append(L10n.Localizable.List.pages(facts.pageCount)) }
+        if facts.pageCount > 0 { parts.append(Self.pages(facts.pageCount)) }
         if let language = facts.language { parts.append(language) }
         if let size = facts.size { parts.append(size) }
         return parts.joined(separator: ", ")
     }
 
+    private static func pages(_ count: Int) -> String {
+        count == 1 ? L10n.Localizable.List.page(1) : L10n.Localizable.List.pages(count)
+    }
+
     private static func votes(_ count: Int) -> String {
         count == 1 ? L10n.Localizable.Gallery.Figure.vote(count) : L10n.Localizable.Gallery.Figure.votes(count)
+    }
+}
+
+// MARK: - WallGalleryMetrics & Failure
+
+nonisolated struct WallGalleryMetrics: Equatable, Sendable {
+    let isPane: Bool
+    let backdropHeight: CGFloat
+    let coverSize: CGSize
+    let coverLift: CGFloat
+    let panelGap: CGFloat
+    let panelCorner: CGFloat
+    let margin: CGFloat
+    let showsGrabber: Bool
+
+    init(isPane: Bool, isShort: Bool) {
+        self.isPane = isPane
+        if isPane {
+            backdropHeight = 300
+            coverSize = CGSize(width: 140, height: 200)
+            panelGap = 12
+            panelCorner = 26
+            margin = 18
+        } else {
+            backdropHeight = 400
+            coverSize = CGSize(width: 160, height: 229)
+            panelGap = 19
+            panelCorner = 32
+            margin = 20
+        }
+        coverLift = isShort ? 20 : 36
+        showsGrabber = !isPane
+    }
+
+    static let readableWidth: CGFloat = 640
+    var panelInset: CGFloat { coverSize.height - coverLift + panelGap }
+    var titleFont: Font { isPane ? .title3.bold() : .title2.bold() }
+    func ground(_ look: Look) -> Color { isPane ? look.surface : look.background }
+    func fill(_ look: Look) -> Color { isPane ? look.fill3 : look.surface }
+}
+
+struct WallGalleryFailure: View {
+    let error: AppError
+    var signIn: (() -> Void)?
+    let retry: (() -> Void)?
+    @Environment(\.look) private var look
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.medium) {
+            Image(systemName: error.symbol)
+                .font(.largeTitle)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(look.tertiaryLabel)
+                .accessibilityHidden(true)
+            VStack(spacing: Tokens.Spacing.xSmall) {
+                if let headline = error.headline {
+                    Text(headline).font(.headline).lookTitleDesign().foregroundStyle(look.label)
+                }
+                Text(error.alertText).font(.subheadline).foregroundStyle(look.secondaryLabel)
+            }
+            .multilineTextAlignment(.center)
+            if let signIn {
+                WallActionButton(title: L10n.Localizable.NotLoginView.Button.login, action: signIn)
+                    .padding(.top, Tokens.Spacing.xSmall)
+                if let retry {
+                    Button(L10n.Localizable.ErrorView.Button.retry, action: retry)
+                        .buttonStyle(.borderless)
+                        .font(.subheadline.weight(.medium))
+                }
+            } else if let retry {
+                WallRetryButton(retry: retry).padding(.top, Tokens.Spacing.xSmall)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }

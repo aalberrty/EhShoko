@@ -89,13 +89,15 @@ private struct WallCellCover: View {
         let shape = RoundedRectangle(cornerRadius: ListGridMetrics.coverRadius, style: .continuous)
         ListCoverImage(
             url: entry.gallery.coverURL, size: nil, cornerRadius: ListGridMetrics.coverRadius,
-            placeholder: tile, failureCaption: cache.coverMissing, look: style.look
+            placeholder: tile, failureCaption: cache.coverFailureCaption(isOffline: style.isDimmed), look: style.look
         )
-        .opacity(style.isDimmed ? 0.5 : 1)
+        .opacity(style.isDimmed ? 0.82 : 1)
         .frame(maxWidth: .infinity)
         .frame(height: style.coverHeight)
         .overlay {
-            shape.strokeBorder(isSelected ? cache.tint : cache.look.separator, lineWidth: isSelected ? 3 : 0.5)
+            if isSelected || style.density != .small {
+                shape.strokeBorder(isSelected ? cache.tint : cache.look.separator, lineWidth: isSelected ? 3 : 0.5)
+            }
         }
         .overlay(alignment: .bottomLeading) {
             if let rank { WallCellRank(rank: rank, density: style.density) }
@@ -154,11 +156,7 @@ private struct WallCellLargeCaption: View {
 
     var body: some View {
         let cache = style.cache
-        // Filter non-language tags rather than `drop(while:)` so galleries starting with `reclass:`
-        // don't leak trailing `language:` tags into the strip.
-        let tags: [GalleryEntry.Tag] = style.tagLimit > 0
-            ? Array(entry.tags.lazy.filter { $0.namespace != .language }.prefix(style.tagLimit))
-            : []
+        let tags = cache.nonLanguageTags(for: entry, limit: style.tagLimit)
         VStack(alignment: .leading, spacing: 0) {
             Text(entry.title.core)
                 .font(cache.gridLargeTitleFont)
@@ -251,6 +249,7 @@ struct WallPlaceholderCell: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: style.height, maxHeight: style.height, alignment: .topLeading)
+        .shimmering()
         .accessibilityHidden(true)
     }
 

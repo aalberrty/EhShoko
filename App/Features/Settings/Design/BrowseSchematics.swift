@@ -340,8 +340,7 @@ nonisolated extension SchematicCanvas {
     }
 
     private func drawGalleryWall() {
-        let colors = [SchematicPalette.wallBackdropCover, SchematicPalette.wallBackdropMid, palette.ground] as CFArray
-        if let gradient = CGGradient(colorsSpace: SchematicPalette.srgb, colors: colors, locations: [0, 0.55, 1]) {
+        if let gradient = palette.wallBackdropGradient {
             context.saveGState()
             context.clip(to: CGRect(x: 0, y: 0, width: 100, height: 74))
             // A 160° gradient across the 100 × 74 backdrop runs between these two endpoints.

@@ -78,11 +78,27 @@ nonisolated enum PageTranslationComparison {
         }
     }
 
+    /// Precomputed comparison figures for every role's full choice list so download progress
+    /// ticks never recompute static benchmark rankings at 8–30 Hz.
+    private static let allRoleFigures: [ModelRole: [PageTranslationChoice: [PageTranslationCardFigure]]] =
+        Dictionary(uniqueKeysWithValues: ModelRole.allCases.map { role in
+            (role, computeFigures(of: PageTranslationChoice.all(for: role), role: role))
+        })
+
     /// The figures of each card of one job. A figure is compared with the same figure of
     /// the other choices only where both were measured on the same thing: a count from the
     /// phone's output never stands beside one run on a Mac. A choice without a row for a
     /// figure (repaint off) shows none.
     static func figures(
+        of choices: [PageTranslationChoice], role: ModelRole
+    ) -> [PageTranslationChoice: [PageTranslationCardFigure]] {
+        if choices == PageTranslationChoice.all(for: role), let cached = allRoleFigures[role] {
+            return cached
+        }
+        return computeFigures(of: choices, role: role)
+    }
+
+    private static func computeFigures(
         of choices: [PageTranslationChoice], role: ModelRole
     ) -> [PageTranslationChoice: [PageTranslationCardFigure]] {
         let kinds = kinds(for: role)

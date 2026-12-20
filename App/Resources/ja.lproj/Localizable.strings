@@ -13,20 +13,26 @@
 "enum.toplists_type.value.all_time" = "全期間";
 
 // MARK: Response
-"website.response.hath_client_not_found" = "この操作には、アカウントに登録された H@H クライアントが必要です。";
-"website.response.hath_client_not_online" = "H@H クライアントがオフラインのようです。起動してから、もう一度試してください。";
-"website.response.invalid_resolution" = "このギャラリーは、選んだ解像度ではダウンロードできません。";
+"website.response.hath_client_not_found" = "アカウントに H@H クライアントが登録されていません。";
+"website.response.hath_client_not_online" = "H@H クライアントがオフラインです。起動してから再試行してください。";
+"website.response.invalid_resolution" = "この解像度では利用できません。";
 
 // MARK: HUD
 "hud.title.error" = "エラー";
 "hud.title.success" = "完了";
 "hud.title.loading" = "読み込み中…";
-"hud.title.communicating" = "サイトと通信中…";
+"hud.title.communicating" = "送信中…";
 "hud.caption.copied_to_clipboard" = "コピーしました";
 "hud.caption.saved_to_photo_library" = "写真に保存しました";
+"hud.saved" = "保存しました";
+"hud.error.no_link" = "クリップボードにギャラリーのリンクがありません";
+"hud.error.open_link" = "リンクを開けませんでした";
+"hud.error.image_action" = "画像操作を完了できませんでした";
+"hud.error.hath_failed" = "H@H に送信できませんでした";
 
 // MARK: AutoLock
 "local_authorization.reason" = "続けるには EhShoko のロックを解除してください。";
+"local_authorization.tap_to_unlock" = "タップしてロック解除";
 
 // MARK: Common value
 "common.value.stars" = "星 %@ つ";
@@ -43,6 +49,8 @@
 "common.close" = "閉じる";
 "common.cancel" = "キャンセル";
 "common.back" = "戻る";
+"common.add" = "追加";
+"common.none" = "なし";
 
 // MARK: TabItem
 "tab_item.title.home" = "ホーム";
@@ -55,6 +63,7 @@
 "jump_page_view.title.jump_page" = "ページへ移動";
 "jump_page_view.button.confirm" = "移動";
 "jump_page_view.button.cancel" = "キャンセル";
+"jump_page_view.message.range" = "1 から %d のページ番号を入力";
 
 // MARK: AlertView
 "loading_view.title.loading" = "読み込み中…";
@@ -64,31 +73,40 @@
 "error_view.button.drop_database" = "データベースを削除";
 "error_view.title.try_later" = "少し時間をおいて、もう一度試してください。";
 "error_view.title.network" = "サイトに接続できませんでした。";
-"error_view.title.parsing" = "サイトから EhShoko が読み取れないページが返されました。サイトの仕様が変わったか、一時的に利用できない可能性があります。";
+"error_view.title.parsing" = "サイトからのページを EhShoko で読み取れませんでした。サイトが変更されたか、一時的に利用できない可能性があります。";
 "error_view.title.unknown" = "問題が発生しました。";
 "error_view.title.not_found" = "ここには何もありません。";
-"error_view.title.database_corrupted" = "EhShoko のデータベースが壊れています。\nGitHub で報告してください。";
-"error_view.title.ip_banned" = "短時間に多くのページを読み込んだため、自動ダウンロードとみなされ、この IP アドレスは一時的にブロックされています。ブロックは %@後に解除されます。";
+"error_view.title.database_corrupted" = "EhShoko のローカルデータベースを開けません。削除してやり直すか、GitHub で問題を報告してください。";
+"error_view.title.ip_banned" = "短時間に多くのページを読み込んだため、IP アドレスが一時的にブロックされています。%@後に解除されます。";
 "error_view.title.copyright_claim" = "%@ による著作権の申し立てを受けて、このギャラリーは削除されました。";
 "error_view.title.gallery_unavailable" = "このギャラリーは削除されたか、表示できません。";
-"error_view.title.exhentai_access_denied" = "ExHentai がログインを受け付けませんでした。ログインの有効期限が切れているか、このアカウントに ExHentai へのアクセス権がない可能性があります。EhShoko はしばらく E-Hentai を使い、次にアプリを開いたときか「設定 › アカウント」でログインしたときに、もう一度 ExHentai を試します。";
-"error_view.title.login_required" = "このページを表示するにはログインが必要ですが、ログインしていないか、有効期限が切れています。「設定 › アカウント」でもう一度ログインしてください。";
-"error_view.title.server_error" = "サーバがページの代わりにエラー %@ を返しました。一時的に利用できない可能性があります。";
+"error_view.title.exhentai_access_denied" = "セッションの有効期限が切れているか、このアカウントは ExHentai にアクセスできません。「設定」でもう一度ログインするまで、EhShoko は E-Hentai を使用します。";
+"error_view.title.login_required" = "ログインしていないか、セッションの有効期限が切れています。このページを表示するには「設定」でログインしてください。";
+"error_view.title.server_error" = "サーバーからエラー %@ が返されました。一時的に利用できない可能性があります。";
 "error_view.headline.parse_failed" = "ページを読み取れません";
 "error_view.headline.exhentai_access_denied" = "ExHentai がログインを拒否しました";
 "error_view.headline.login_required" = "ログインが必要です";
 "error_view.headline.server_error" = "サーバエラー";
 "error_view.headline.challenge" = "ブラウザでの確認が必要です";
 "error_view.headline.not_on_ehentai" = "E-Hentai にはありません";
-"error_view.title.challenge" = "サイトが Web ページでしか応えられない確認を求めたため、読み込めませんでした。「設定 › アカウント」で Web ページからもう一度ログインしてから、再度試してください。";
+"error_view.headline.database_corrupted" = "データベースが破損しています";
+"error_view.headline.ip_banned" = "IP が一時ブロックされました";
+"error_view.headline.expunged" = "ギャラリーを表示できません";
+"error_view.headline.copyright_claim" = "著作権侵害により削除されました";
+"error_view.headline.networking_failed" = "接続できませんでした";
+"error_view.headline.not_found" = "見つかりませんでした";
+"error_view.headline.unknown" = "問題が発生しました";
+"error_view.headline.login_not_accepted" = "ログインできませんでした";
+"error_view.title.challenge" = "サイトがブラウザでの確認を求めています。「設定」で Web ページからログインしてから、もう一度試してください。";
 "error_view.title.not_on_ehentai" = "このギャラリーは E-Hentai 上に存在しません。ExHentai にアクセスできるアカウントで開いてみてください。";
 
 // MARK: ConfirmationDialog
-"confirmation_dialog.title.drop_database" = "EhShoko に保存されているものがすべて消去されます。\nデータベースを削除しますか？";
+"confirmation_dialog.title.drop_database" = "ローカルの履歴、読書進捗、保存した検索が消去されます。サイトのアカウントとお気に入りには影響しません。";
 "confirmation_dialog.title.remove_custom_translations" = "読み込んだ翻訳を削除しますか？";
 "confirmation_dialog.title.logout" = "アカウントからログアウトしますか？";
 "confirmation_dialog.title.delete" = "削除しますか？この操作は取り消せません。";
 "confirmation_dialog.title.clear" = "すべて消去しますか？この操作は取り消せません。";
+"confirmation_dialog.title.clear_history" = "閲覧履歴を消去しますか？ダウンロード済みのページ翻訳も削除されます。この操作は取り消せません。";
 "confirmation_dialog.title.reset" = "すべてのフィルタを初期設定に戻しますか？";
 "confirmation_dialog.button.drop_database" = "データベースを削除";
 "confirmation_dialog.button.remove" = "削除";
@@ -101,9 +119,9 @@
 
 // MARK: NewDawnView
 "new_dawn_view.title.first" = "新しい一日";
-"new_dawn_view.title.second" = "今日はじめての訪問で報酬を獲得しました。";
+"new_dawn_view.title.second" = "本日初回の訪問";
 // Greeting
-"struct.greeting.mark.start" = "今日の報酬：";
+"struct.greeting.mark.start" = "獲得：";
 "struct.greeting.mark.separator" = "、";
 "struct.greeting.mark.and" = "、";
 "struct.greeting.mark.end" = "";
@@ -145,6 +163,9 @@
 "quick_search_view.title.content" = "検索語";
 "quick_search_view.title.name" = "名前";
 "quick_search_view.placeholder.optional" = "任意";
+"quick_search_view.empty.title" = "保存した検索はありません";
+"quick_search_view.empty.body" = "よく使うタグ検索を保存して、ワンタップで呼び出せます。";
+"quick_search_view.empty.action" = "新規検索";
 
 // MARK: SettingView
 "setting_view.title.setting" = "設定";
@@ -161,19 +182,22 @@
 "account_setting_view.button.account_configuration" = "サイトの設定";
 "account_setting_view.button.tags_management" = "マイタグを編集";
 "account_setting_view.button.copy_cookies" = "Cookie をコピー";
+"account_setting_view.cookies.footer" = "項目をタップして Cookie の値を貼り付けます。変更は自動保存されます。";
 // CookieValue
 "struct.cookie_value.localized_string.expired" = "期限切れ";
 "struct.cookie_value.localized_string.mystery" = "無効";
 "struct.cookie_value.localized_string.none" = "未設定";
+"struct.cookie_value.localized_string.valid" = "有効";
 
 // MARK: LoginView
 "login_view.title.login" = "ログイン";
 "login_view.title.username" = "ユーザ名";
 "login_view.title.password" = "パスワード";
 "login_view.button.web_login" = "Web ページでログイン";
-"login_view.challenge.title" = "フォーラムがブラウザでの確認を求めています";
-"login_view.challenge.body" = "E-Hentai のフォーラムは、ログインのたびに Web ページでしか応えられない確認を求めるようになりました。代わりにフォーラムの Web ページでログインしてください。EhShoko はそのログインを引き継ぎます。";
-"login_view.failed.not_accepted" = "フォーラムでログインできませんでした。ユーザ名とパスワードを確認してもう一度試すか、Web ページでログインしてください。";
+"login_view.button.use_cookies" = "代わりに Cookie を使う";
+"login_view.challenge.title" = "ブラウザでの確認が必要です";
+"login_view.challenge.body" = "セキュリティ確認を完了するため、E-Hentai の Web ページでログインしてください。EhShoko がセッションを保存します。";
+"login_view.failed.not_accepted" = "ユーザー名またはパスワードが正しくないか、ログインが受け付けられませんでした。入力内容を確認するか、Web ページでログインしてください。";
 "login_view.web.finishing" = "ログインを完了しています…";
 
 // MARK: GeneralSettingView
@@ -196,6 +220,11 @@
 "general_setting_view.section.title.navigation" = "リンク";
 "general_setting_view.section.title.security" = "プライバシー";
 "general_setting_view.section.title.caches" = "ストレージ";
+"general_setting_view.confirmation.clear_cache" = "画像キャッシュを消去しますか？";
+"general_setting_view.footer.auto_lock_passcode" = "自動ロックを使うには、iOS の「設定」でパスコードを設定してください。";
+"general_setting_view.footer.auto_lock_blur" = "自動ロックが有効な間、Appスイッチャーのぼかしは常にオンになります。";
+"general_setting_view.footer.tags_unavailable" = "この言語には組み込みのタグデータベースがありません。下からカスタム JSON ファイルを読み込めます。";
+"general_setting_view.error.invalid_tags_file" = "ファイルを読み込めませんでした。有効な EhTagTranslation の JSON ファイルを選んでください。";
 // AutoLockPolicy
 "enum.auto_lock_policy.value.never" = "しない";
 "enum.auto_lock_policy.value.instantly" = "すぐに";
@@ -203,6 +232,10 @@
 // MARK: LogsView
 "logs_view.title.logs" = "ログ";
 "logs_view.title.latest" = "現在";
+"logs_view.button.open_folder" = "「ファイル」で開く";
+"logs_view.empty.title" = "ログはまだありません";
+"logs_view.detail.empty" = "このログは空です";
+"logs_view.detail.load_earlier" = "以前の項目を読み込む";
 
 // MARK: AppearanceSettingView
 "appearance_setting_view.title.theme" = "テーマ";
@@ -234,7 +267,6 @@
 
 // MARK: AboutView
 "about_view.title.ehShoko" = "EhShoko";
-"about_view.title.version" = "バージョン";
 "about_view.section.title.special_thanks" = "協力";
 "about_view.section.title.acknowledgements" = "オープンソースソフトウェア";
 
@@ -268,7 +300,7 @@
 "gallery_infos_view.title.cover_URL" = "表紙のリンク";
 "gallery_infos_view.title.archive_URL" = "アーカイブのリンク";
 "gallery_infos_view.title.torrent_URL" = "トレントのリンク";
-"gallery_infos_view.title.parent_URL" = "親ギャラリーのリンク";
+"gallery_infos_view.title.parent_URL" = "親リンク";
 "gallery_infos_view.title.category" = "カテゴリ";
 "gallery_infos_view.title.uploader" = "アップローダー";
 "gallery_infos_view.title.posted_date" = "投稿日";
@@ -276,8 +308,8 @@
 "gallery_infos_view.title.language" = "言語";
 "gallery_infos_view.title.page_count" = "ページ数";
 "gallery_infos_view.title.file_size" = "サイズ";
-"gallery_infos_view.title.favorited_times" = "お気に入り登録数";
-"gallery_infos_view.title.favorited" = "お気に入りに登録済み";
+"gallery_infos_view.title.favorited_times" = "お気に入り数";
+"gallery_infos_view.title.favorited" = "お気に入り済み";
 "gallery_infos_view.title.rating_count" = "評価数";
 "gallery_infos_view.title.average_rating" = "平均評価";
 "gallery_infos_view.title.my_rating" = "あなたの評価";
@@ -311,7 +343,7 @@
 "reading_view.context_menu.button.save_original" = "オリジナルを保存";
 "reading_view.context_menu.button.share" = "共有";
 "reading_view.toolbar_item.title.dual_page_mode" = "見開き表示";
-"reading_view.toolbar_item.title.except_the_cover" = "表紙は単独で表示";
+"reading_view.toolbar_item.title.except_the_cover" = "表紙を単独表示";
 "reading_view.toolbar_item.button.retry_all_failed_images" = "失敗したページを再試行";
 "reading_view.toolbar_item.button.reload_all_images" = "すべてのページを再読み込み";
 "reading_view.toolbar_item.button.reading_setting" = "リーダーの設定";
@@ -320,7 +352,7 @@
 
 // MARK: FiltersView
 "filters_view.title.filters" = "フィルタ";
-"filters_view.title.advanced_settings" = "詳細オプション";
+"filters_view.title.advanced_settings" = "追加フィルタを有効にする";
 "filters_view.title.search_gallery_name" = "タイトルを検索";
 "filters_view.title.search_gallery_tags" = "タグを検索";
 "filters_view.title.search_gallery_description" = "説明を検索";
@@ -331,17 +363,18 @@
 "filters_view.title.search_expunged_galleries" = "抹消されたギャラリーも対象にする";
 "filters_view.title.set_minimum_rating" = "評価で絞り込む";
 "filters_view.title.minimum_rating" = "最低評価";
-"filters_view.title.set_pages_range" = "ページ数で絞り込む";
+"filters_view.title.set_pages_range" = "ページ数で制限";
 "filters_view.title.disable_language_filter" = "言語フィルタを無視";
 "filters_view.title.disable_uploader_filter" = "アップローダーフィルタを無視";
 "filters_view.title.disable_tags_filter" = "タグフィルタを無視";
-"filters_view.section.title.advanced" = "詳細";
-"filters_view.section.title.default_filter" = "デフォルトのフィルタ";
+"filters_view.section.title.advanced" = "その他のオプション";
+"filters_view.section.title.default_filter" = "サイトアカウントのフィルタ";
 "filters_view.section.title.narrow_down" = "絞り込み";
 "filters_view.title.pages_separator" = "〜";
 "filters_view.title.any" = "指定なし";
-"filters_view.title.options_on" = "%d 件オン";
-"filters_view.section.footer.separate_filters" = "リスト、フォロー中、検索はそれぞれ別のフィルタを持ちます。変更はすぐに反映されます。";
+"filters_view.title.options_on" = "%d 件を変更";
+"filters_view.section.footer.separate_filters" = "リスト、フォロー中、検索はそれぞれ別のフィルタを保持します。";
+"filters_view.confirmation.reset_range" = "%@ のフィルタを初期設定に戻しますか？";
 // FilterRange
 "enum.filter_range.value.search" = "検索";
 "enum.filter_range.value.global" = "リスト";
@@ -356,25 +389,27 @@
 "eh_setting_view.button.rename" = "名前を変更";
 "eh_setting_view.button.create_new" = "新規プロファイル";
 "eh_setting_view.toolbar_item.button.done" = "完了";
+"eh_setting_view.toolbar_item.button.save" = "保存";
+"eh_setting_view.toolbar_item.button.open_web" = "Web で開く";
 
 "eh_setting_view.section.title.image_load_settings" = "画像の読み込み";
 "eh_setting_view.title.load_images_through_the_hath_network" = "H@H 経由で画像を読み込む";
 "eh_setting_view.title.hah_region" = "H@H 地域";
-"eh_setting_view.description.hah_region" = "サイトは、あなたが **%1$@** にいる（またはその国の VPN を使っている）と判断し、**%2$@** の H@H 地域から画像を読み込みます。違う場合や、別の地域を使いたい場合（スプリットトンネル VPN を使っている場合など）は、下で地域を選んでください。";
+"eh_setting_view.description.hah_region" = "検出された所在地：**%1$@**（地域：**%2$@**）。VPN を使用している場合や読み込みが遅い場合は別の地域を選んでください。";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "任意のクライアント";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "デフォルトポートのクライアントのみ";
 "enum.eh_setting.load_through_hath_setting.value.modern_no" = "いいえ（モダン、HTTPS）";
 "enum.eh_setting.load_through_hath_setting.value.legacy_no" = "いいえ（レガシー、HTTP）";
 "enum.eh_setting.load_through_hath_setting.description.any_client" = "おすすめの設定です。";
-"enum.eh_setting.load_through_hath_setting.description.default_port_only" = "遅くなることがあります。ファイアウォールやプロキシが標準以外のポートへの通信を遮断する場合に選んでください。";
-"enum.eh_setting.load_through_hath_setting.description.modern_no" = "寄付者のみ。閲覧できるページ数が減ります。深刻な問題がある場合にのみ使ってください。";
-"enum.eh_setting.load_through_hath_setting.description.legacy_no" = "寄付者のみ。最近のブラウザでは標準で動作しない場合があります。古いブラウザ向けです。";
+"enum.eh_setting.load_through_hath_setting.description.default_port_only" = "低速になる場合があります。ファイアウォールやプロキシが標準外ポートを遮断する場合に使用します。";
+"enum.eh_setting.load_through_hath_setting.description.modern_no" = "寄付者のみ。閲覧上限が下がるため、H@H で問題がある場合にのみ使用してください。";
+"enum.eh_setting.load_through_hath_setting.description.legacy_no" = "寄付者のみ。旧ブラウザ向けの非暗号化 HTTP です。";
 
 "eh_setting_view.section.title.image_size_settings" = "画像サイズ";
 "eh_setting_view.title.image_resolution" = "解像度";
 "eh_setting_view.title.image_size" = "最大サイズ";
-"eh_setting_view.description.image_size" = "サイトは画像を画面に合わせて自動で縮小します。表示サイズの上限をここで設定することもできます。画像そのものは再サンプリングされません。0 にすると制限なしになります。";
+"eh_setting_view.description.image_size" = "再サンプリングせずに画像の表示サイズ上限を指定します（0 = 無制限）。";
 "eh_setting_view.title.horizontal" = "幅";
 "eh_setting_view.title.vertical" = "高さ";
 // EhSetting.ImageResolution
@@ -400,7 +435,7 @@
 "eh_setting_view.title.display_mode" = "レイアウト";
 "eh_setting_view.section.title.show_search_range_indicator" = "結果の範囲";
 "eh_setting_view.title.show_search_range_indicator" = "結果の範囲を表示";
-"eh_setting_view.description.gallery_category" = "新着と検索で標準で表示するカテゴリを選んでください。薄く表示されているカテゴリは非表示になります。";
+"eh_setting_view.description.gallery_category" = "新着と検索の標準カテゴリを選びます。暗く表示されたカテゴリは非表示です。";
 // EhSetting.DisplayMode
 "enum.eh_setting.display_mode.value.compact" = "コンパクト";
 "enum.eh_setting.display_mode.value.thumbnail" = "サムネイル";
@@ -420,15 +455,15 @@
 "eh_setting_view.section.title.ratings" = "評価";
 "eh_setting_view.title.ratings_color" = "星の色";
 "eh_setting_view.promt.ratings_color" = "RRGGB";
-"eh_setting_view.description.ratings_color" = "評価したギャラリーの星には色が付きます。標準では、2 以下が赤、2.5〜4 が緑、4.5 と 5 が青です。変更するには、星 1 つにつき 1 文字ずつ、5 文字を入力してください：R（赤）、G（緑）、B（青）、Y（黄）。標準の RRGGB では、星 1〜2 が赤、3〜4 が緑、5 が青になります。";
+"eh_setting_view.description.ratings_color" = "星 1 つにつき 1 文字の計 5 文字で指定します：R（赤）、G（緑）、B（青）、Y（黄）。標準は RRGGB です。";
 
 "eh_setting_view.section.title.tag_filtering_threshold" = "タグの非表示しきい値";
 "eh_setting_view.title.tag_filtering_threshold" = "しきい値";
-"eh_setting_view.description.tag_filtering_threshold" = "マイタグにマイナスの重みで追加したタグは、ギャラリーの減点になります。合計がこの値を下回るギャラリーは非表示になります。0〜-9999 の値を入力してください。";
+"eh_setting_view.description.tag_filtering_threshold" = "タグの重み合計がこの値を下回るギャラリーを非表示にします。";
 
 "eh_setting_view.section.title.tag_watching_threshold" = "タグのフォローしきい値";
 "eh_setting_view.title.tag_watching_threshold" = "しきい値";
-"eh_setting_view.description.tag_watching_threshold" = "新しいギャラリーは、フォロー中のタグのうち少なくとも 1 つがプラスの重みを持ち、フォロー中のタグの重みの合計がこの値以上の場合に、フォロー中に表示されます。0〜9999 の値を入力してください。";
+"eh_setting_view.description.tag_watching_threshold" = "フォロー中のタグの重み合計がこの値以上に達したギャラリーを「フォロー中」に表示します。";
 
 "eh_setting_view.section.title.filtered_removal_count" = "除外数の表示";
 "eh_setting_view.title.show_filtered_removal_count" = "除外数を表示";
@@ -440,7 +475,7 @@
 "enum.eh_setting.excluded_languages_category.value.rewrite" = "書き直し";
 
 "eh_setting_view.section.title.excluded_uploaders" = "非表示のアップローダー";
-"eh_setting_view.description.excluded_uploaders" = "ここに入力したアップローダーのギャラリーは、何を検索してもリストや検索結果に表示されません。1 行に 1 つずつユーザ名を入力してください。";
+"eh_setting_view.description.excluded_uploaders" = "すべてのリストと検索からこれらのアップローダーのギャラリーを非表示にします。1 行に 1 ユーザー名を入力。";
 "eh_setting_view.description.excluded_uploaders_count" = "**%@ / %@** 枠を使用中。";
 
 "eh_setting_view.section.title.search_result_count" = "1 ページあたりの件数";
@@ -464,7 +499,7 @@
 
 "eh_setting_view.section.title.viewport_override" = "ページの幅";
 "eh_setting_view.title.virtual_width" = "幅";
-"eh_setting_view.description.virtual_width" = "スマートフォンやタブレットでサイトがページを配置するときの幅を設定します。通常は端末が画面密度から自動で決めます。サムネイルの倍率が 100%% の場合、640〜1400 が適しています。";
+"eh_setting_view.description.virtual_width" = "モバイル Web のレイアウト幅を上書きします（0 = 自動、100%% 倍率では 640〜1400 px が適切です）。";
 
 "eh_setting_view.section.title.gallery_comments" = "コメント";
 "eh_setting_view.title.comments_sort_order" = "コメントの並び順";
@@ -486,7 +521,7 @@
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "サムネイルのラベル";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "ラベル";
 
-"eh_setting_view.section.title.original_images" = "再サンプリング版ではなくオリジナルのファイルを読み込みます。上で「自動」以外の幅を選んでいて画像がそれより広い場合や、オリジナルが 10 MiB（1 年以上前のギャラリーでは 4 MiB）を超える場合は、再サンプリング版が使われます。";
+"eh_setting_view.section.title.original_images" = "解像度が「自動」かつ 10 MB 未満（1 年以上前のギャラリーは 4 MB 未満）の場合にオリジナル画像を読み込みます。";
 "eh_setting_view.title.use_original_images" = "オリジナル画像を使う";
 
 "eh_setting_view.section.title.multi_page_viewer" = "複数ページビューア";
@@ -549,9 +584,9 @@
 "shell.library.favorites" = "お気に入り";
 
 // MARK: Selectable designs: first screens
-"start.shelf.popular" = "いま人気";
+"start.shelf.popular" = "人気";
 "start.shelf.see_all" = "すべて表示";
-"start.shelf.popular_failed" = "人気を読み込めませんでした";
+"start.shelf.popular_failed" = "読み込めませんでした";
 "start.ledger.lists" = "リスト";
 "start.ledger.quick_searches" = "クイック検索";
 "start.ledger.favorites_total" = "合計 %@";
@@ -560,7 +595,8 @@
 
 // MARK: Selectable designs: lists
 "list.pages" = "%d ページ";
-"list.pages.short" = "%d P";
+"list.page" = "%d ページ";
+"list.pages.short" = "%dP";
 "list.filter.summary" = "%1$d / %2$d";
 "list.filter.summary.categories" = "%2$d カテゴリ中 %1$d";
 "list.filter.min_rating" = "★ %d+";
@@ -578,16 +614,20 @@
 "list.page.previous" = "前のページ";
 "list.page.jump" = "ページへ移動…";
 "list.find" = "このリスト内を検索";
+"list.find.empty" = "「%@」に一致する項目はありません";
+"list.find.clear" = "フィルタをクリア";
 "list.empty" = "ギャラリーがありません";
 "list.galleries" = "%d 件のギャラリー";
 "list.gallery" = "%d 件のギャラリー";
 "list.empty.ledger" = "まだ何もありません";
+"list.end" = "リストの末尾";
 "list.more.failed" = "続きを読み込めませんでした";
-"list.offline.title" = "オフラインです";
-"list.offline.body" = "読み込み済みの内容を表示しています。履歴と読んだページは引き続き開けます。";
-"list.offline.short" = "オフライン · 読み込み済みの内容を表示中";
+"list.offline.title" = "オフライン · 読み込み済みを表示中";
+"list.offline.body" = "読み込み済みの項目を表示しています。履歴とキャッシュ済みのページは引き続き閲覧できます。";
+"list.offline.short" = "オフライン · 読み込み済みを表示中";
 "list.offline.history" = "履歴を開く";
 "list.cover.missing" = "表紙は保存されていません";
+"list.cover.unavailable" = "表紙を表示できません";
 "list.day.today" = "今日";
 "list.day.yesterday" = "昨日";
 "list.density.columns" = "%d 列";
@@ -605,15 +645,18 @@
 "list.action.more" = "その他";
 "list.action.search_artist" = "%@ を検索";
 "list.favorited.hud" = "%@ に追加しました";
+"list.favorited.moved.hud" = "%@ に移動しました";
+"list.favorited.removed.hud" = "お気に入りから削除しました";
+"list.favorited.failed.hud" = "お気に入りを更新できませんでした";
 "list.signin.watched.title" = "ログインしてフォロー中を表示";
-"list.signin.watched.body" = "フォロー中には、アカウントでフォローしているタグに一致する新しいギャラリーが集まります。";
+"list.signin.watched.body" = "フォロー中のタグに一致する新着ギャラリーを表示します。";
 "list.signin.favorites.title" = "ログインしてお気に入りを表示";
 "list.signin.cookies" = "代わりに Cookie を使う";
-"list.signin.note" = "お気に入り、評価、コメント、ExHentai にもアカウントが必要です。ブラウズ、検索、閲覧はアカウントなしで使えます。";
+"list.signin.note" = "ブラウズ、検索、閲覧はアカウントなしで利用できます。";
 "list.search.empty.title" = "一致するギャラリーはありません";
-"list.search.empty.body" = "現在の検索フィルタの範囲で、すべての語句に一致するものはありません。いずれかを緩めてください：";
+"list.search.empty.body" = "フィルタを緩めるか、語句を減らしてみてください：";
 "list.search.empty.filters" = "検索フィルタ：%@";
-"list.search.loosen.rating" = "評価の下限 ★ %d+ を外す";
+"list.search.loosen.rating" = "★ %d+ の下限を外す";
 "list.search.loosen.categories" = "%d カテゴリすべてを含める";
 "list.search.loosen.term" = "%@ を除いて検索";
 "list.search.empty.note" = "検索には、リストやフォロー中とは別のフィルタがあります。";
@@ -622,8 +665,8 @@
 "gallery.read" = "読む";
 "gallery.continue" = "続きから読む";
 "gallery.continue.page" = "%1$d / %2$d ページ";
-"gallery.continue.short" = "%1$d / %2$d";
-"gallery.uploaded_by" = "%1$@ がアップロード · %2$@";
+"gallery.continue.short" = "%1$d/%2$d";
+"gallery.uploaded_by" = "%1$@ · %2$@";
 "gallery.figure.rating" = "評価";
 "gallery.figure.pages" = "ページ";
 "gallery.figure.pages.read" = "%d 既読";
@@ -650,10 +693,14 @@
 "gallery.tags.count" = "タグ · %d";
 "gallery.all" = "すべて %d";
 "gallery.tags.vote" = "投票";
+"gallery.tags.vote_hint" = "タグをタップして投票";
 "gallery.tags.more" = "+%d";
 "gallery.comments.uploader" = "アップローダー";
 "gallery.comments.write" = "コメントを書く";
-"gallery.offline" = "オフライン · 保存済みのページを表示中";
+"gallery.comments.empty.title" = "コメントはまだありません";
+"gallery.comments.sign_in" = "ログインしてコメントする";
+"gallery.offline" = "オフライン · 保存済み";
+"gallery.saved_copy.refresh_failed" = "更新できませんでした · 保存済み";
 
 // MARK: Selectable designs: reader
 "reader.page.of" = "%1$d / %2$d ページ";
@@ -663,10 +710,10 @@
 "reader.settings" = "設定";
 "reader.page.label" = "%d ページ";
 "reader.page.failed" = "このページを読み込めませんでした";
-"reader.page.reload_failed" = "失敗した %d ページをすべて再読み込み";
-"reader.page.loading" = "読み込み中 · %1$@ / %2$@";
+"reader.page.reload_failed" = "失敗した %d 件を再試行";
+"reader.page.loading" = "%1$@ / %2$@";
 "reader.page.reason.timed_out" = "画像サーバーがタイムアウトしました。";
-"reader.page.reason.status" = "画像サーバーがエラー %d を返しました。";
+"reader.page.reason.status" = "画像サーバーエラー %d。";
 "reader.page.reason.unreadable" = "画像を読み取れませんでした。";
 "reader.live_text" = "テキスト認識表示";
 "reader.action.save" = "保存";
@@ -676,12 +723,12 @@
 "search.scope.favorites" = "お気に入り";
 "search.scope.watched" = "フォロー中";
 "search.suggestions" = "候補";
-"search.titles_for" = "タイトルで「%@」を検索";
+"search.titles_for" = "「%@」を検索";
 "search.group.tags" = "タグ";
 "search.group.saved" = "保存済み";
 "search.group.recent" = "最近";
-"search.link.title" = "コピーしたリンクを開く";
-"search.link.body" = "クリップボードにリンクがあります";
+"search.link.title" = "クリップボードのリンク";
+"search.link.body" = "EhShoko で開く";
 "search.link.open" = "開く";
 "search.hint" = "タイトルまたはタグで検索";
 "search.scope.signin" = "ここを検索するにはログイン";
@@ -700,7 +747,7 @@
 
 // MARK: Selectable designs: settings
 "settings.account.signed_in" = "ログイン中";
-"settings.account.signed_in.credits" = "ログイン中 · %@ Credits";
+"settings.account.signed_in.credits" = "%@ Credits";
 "settings.account.signed_out" = "未ログイン";
 "settings.account.site" = "サイトのアカウント設定";
 "settings.account.cookies" = "Cookie";
@@ -709,8 +756,8 @@
 "settings.design.own_mix" = "自分だけの組み合わせ";
 "settings.design.every_page" = "すべてのページで %@";
 "settings.design.from" = "%1$@ は %2$@";
-"settings.design.changed" = "%2$@ から %1$d ページを変更";
-"settings.design.pages" = "ページ";
+"settings.design.changed" = "%2$@ から %1$d 件の変更";
+"settings.design.pages" = "レイアウト";
 "settings.design.part.bar" = "下部のバー";
 "settings.design.part.start" = "最初の画面";
 "settings.design.part.list" = "リスト";
@@ -732,11 +779,11 @@
 "settings.design.desc.list.shelf" = "詳細な行";
 "settings.design.desc.list.wall" = "表紙の壁、ピンチで密度を変更";
 "settings.design.desc.list.ledger" = "密な行、またはタイトルのみ";
-"settings.design.desc.gallery.shelf" = "数値、アクションタイル、グループ化されたタグ";
+"settings.design.desc.gallery.shelf" = "統計、アクションタイル、グループ化タグ";
 "settings.design.desc.gallery.wall" = "表紙自身の色の上に表紙カード";
 "settings.design.desc.gallery.ledger" = "情報の表、タグはテキストで";
 "settings.design.desc.reader.shelf" = "上にバー、下にパネル";
-"settings.design.desc.reader.wall" = "下に 1 つのまとまり";
+"settings.design.desc.reader.wall" = "下部に 1 本のバー";
 "settings.design.desc.reader.ledger" = "引き上げる操作シート";
 "settings.design.desc.search.shelf" = "上に範囲、キーボードの上に入力欄";
 "settings.design.desc.search.wall" = "下部に固定";
@@ -751,7 +798,7 @@
 "settings.design.customise" = "カスタマイズ";
 "settings.design.look" = "見た目";
 "settings.design.accent" = "アクセントカラー";
-"settings.design.accent.own" = "配色に合わせる";
+"settings.design.accent.own" = "プリセット標準";
 "settings.design.accent.custom" = "カスタム…";
 "settings.design.lists.header" = "リスト内";
 "settings.design.lists.tags_note" = "Ledger の行にはタグが表示されません。";
@@ -763,13 +810,13 @@
 "settings.design.caption.reader" = "リーダーの操作部分。ページの読み方は 3 つとも同じです。";
 "settings.design.caption.search" = "検索を入力する画面：入力欄、候補、クイック検索、最近の検索。";
 "settings.design.caption.library" = "お気に入りフォルダの表示方法。";
-"settings.design.caption.look" = "アプリ全体の配色、書体、アクセントカラー。各ページの選択に関係なく適用されます。";
+"settings.design.caption.look" = "アプリ全体の配色、書体、アクセントカラー。";
 "settings.design.setup" = "ステップごとに設定";
 "settings.design.setup.title" = "エクスペリエンスの設定";
 "settings.design.setup.step" = "%1$d / %2$d";
 "settings.design.setup.summary" = "まとめ";
 "settings.design.setup.start.title" = "プリセットから始める";
-"settings.design.setup.start.body" = "それぞれの動きを見てから、ベースにするものを選ぶか、現在のままにします。";
+"settings.design.setup.start.body" = "各プリセットの動きを確認し、ベースにするものを選ぶか、現在の設定を維持します。";
 "settings.design.setup.start.keep" = "現在のまま";
 "settings.design.setup.start.replace" = "ここでプリセットを選ぶと、後のステップで選んだ内容は置き換えられます。";
 "settings.design.setup.so_far" = "現在の内容：%@";
@@ -781,10 +828,10 @@
 "settings.design.setup.skip" = "スキップ";
 "settings.design.setup.back_to_summary" = "まとめに戻る";
 "settings.design.setup.apply" = "適用";
-"settings.design.setup.nothing_yet" = "まだ何も変更されていません。行をタップするとそのステップに戻れます。";
+"settings.design.setup.nothing_yet" = "「適用」をタップするまで変更は反映されません。任意の行をタップして編集できます。";
 "settings.design.setup.no_changes" = "現在の設定と同じです。";
-"settings.design.setup.differ.one" = "%1$@ と異なるページが 1 つあります：%2$@。";
-"settings.design.setup.differ.many" = "%2$@ と異なるページが %1$d つあります：%3$@。";
+"settings.design.setup.differ.one" = "%1$@ と異なる項目が 1 件あります：%2$@。";
+"settings.design.setup.differ.many" = "%2$@ と異なる項目が %1$d 件あります：%3$@。";
 "settings.design.setup.discard.title" = "変更を破棄しますか？";
 "settings.design.setup.discard.confirm" = "破棄";
 "settings.design.setup.discard.keep" = "編集を続ける";
@@ -807,15 +854,16 @@
 "settings.design.stage.a11y.wall" = "表紙が並ぶ壁と、下に 1 本のバーがあります。ピンチで表紙の大きさが変わり、バーをスワイプするとリストが切り替わり、バーはギャラリーのアクションに変わります。リーダーには、ページを移動できるバーが 1 本あります。";
 "settings.design.stage.a11y.ledger" = "リストのインデックスから、密な行のリストに進みます。行をスワイプするとアクションが表示されます。ギャラリーは文書のように読め、リーダーの操作部分は引き上げられるシートです。";
 "offer.title" = "エクスペリエンスを選ぶ";
-"offer.body" = "EhShoko には 3 つのスタイルがあります。それぞれの動きを見て選ぶか、自分で組み合わせてください。設定からいつでも変更できます。";
+"offer.body" = "EhShoko には 3 つのデザインがあります。それぞれを見てプリセットを選ぶか、自由に組み合わせてください。設定でいつでも変更できます。";
 "offer.use" = "%@ を使う";
 "offer.not_now" = "今はしない";
 "tip.favorite.title" = "長押しでフォルダを選択";
-"tip.favorite.message" = "タップすると、最後に使ったフォルダ（%@）に保存されます。";
+"tip.favorite.message" = "タップで「%@」に保存します。";
 "reader.end" = "終わり";
 "reader.closing.kicker" = "おわり · %d ページ";
-"reader.closing.rating.yours" = "あなたの評価 · 平均 %1$@（%2$d 件）";
-"reader.closing.rating.none" = "このギャラリーを評価 · 平均 %1$@（%2$d 件）";
+"reader.closing.kicker.one" = "おわり · %d ページ";
+"reader.closing.rating.yours" = "評価済み · 平均 %1$@（%2$d）";
+"reader.closing.rating.none" = "タップまたはドラッグで評価 · %1$@（%2$d）";
 "reader.closing.signin" = "ログインすると評価やお気に入り登録ができます";
 "reader.closing.failed" = "読み込めませんでした";
 "reader.closing.favorited" = "お気に入り済み";
@@ -826,20 +874,20 @@
 
 // MARK: Page translation
 "reader.translate" = "翻訳";
-"reader.translate.target" = "简体中文";
+"reader.translate.target" = "簡体字中国語";
 "reader.translate.original" = "原文";
 "reader.translate.translated" = "訳文";
 "reader.translate.compare" = "比較";
 "reader.translate.switch" = "%@ に翻訳";
-"reader.translate.group" = "翻訳 · この %@ 上で";
-"reader.translate.status.preparing" = "翻訳の準備中…";
-"reader.translate.status.preparing.long_wait" = "アップデート後の初回は最大1分かかります。";
+"reader.translate.group" = "翻訳";
+"reader.translate.status.preparing" = "翻訳を準備中…";
+"reader.translate.status.preparing.long_wait" = "アップデート後の初回は最大 1 分かかります。";
 "reader.translate.status.translating" = "%d ページ目を翻訳中…";
-"reader.translate.status.hold" = "「翻訳」を長押しすると原文を表示";
+"reader.translate.status.hold" = "長押しで原文を確認";
 "reader.translate.status.failed" = "%d ページ目を翻訳できませんでした";
-"reader.translate.status.downloading" = "翻訳モデルをダウンロード中 · %1$@ / %2$@";
+"reader.translate.status.downloading" = "ダウンロード中 · %1$@ / %2$@";
 "reader.translate.wipe.original" = "原文";
-"reader.translate.wipe.translated" = "译文";
+"reader.translate.wipe.translated" = "翻訳";
 "reader.translate.a11y.on" = "翻訳オン";
 "reader.translate.a11y.off" = "翻訳オフ";
 "reader.translate.a11y.cached" = "%d ページは翻訳済み";
@@ -847,50 +895,51 @@
 "reader.translate.a11y.wipe" = "原文と訳文を比較";
 "reader.translate.unavailable" = "この %@ では翻訳できません";
 "translation.download.title" = "この %@ でページを翻訳";
-"translation.download.body" = "日本語の文字を、ページ上でそのまま简体中文に描き直します。ダウンロードは一度だけ必要です。その後はオフラインで使え、データが端末の外に出ることはありません。";
+"translation.download.body" = "ページ上の日本語をそのまま簡体字中国語に翻訳します。一度のダウンロードで、端末上でオフライン動作します。";
 "translation.download.start" = "ダウンロード（%@）";
 "translation.download.progress" = "%1$@ / %2$@";
 "translation.download.remaining" = "残り約 %@";
 "translation.download.pause" = "一時停止";
 "translation.download.resume" = "再開";
 "translation.download.keep_reading" = "読み続ける";
-"translation.download.footer" = "ダウンロードが終わると、このギャラリーで翻訳が始まります。";
-"translation.download.preparing" = "モデルを準備しています。次はアップデートの後にだけ行います。";
+"translation.download.footer" = "準備ができると自動的に翻訳が始まります。";
+"translation.download.preparing" = "アップデート後の初回のみ必要です。";
 "translation.download.offline" = "接続がありません。オンラインに戻るとダウンロードを再開します。";
-"translation.download.failed" = "ダウンロードが停止しました";
-"translation.download.checksum" = "チェックサムが一致しないファイルがあったため、削除しました";
+"translation.download.failed" = "ダウンロードに失敗しました。";
+"translation.download.checksum" = "ダウンロードしたファイルが破損していたため削除しました。もう一度試してください。";
 "translation.download.no_space" = "空き容量が足りません：%1$@ 必要、空き %2$@";
-"translation.download.no_source" = "先に「設定」でモデルの取得元を入力してください";
+"translation.download.no_source" = "先に「設定」でモデル取得元を追加してください。";
 "translation.download.open_settings" = "設定を開く";
-"translation.download.nc" = "一部のモデルは非営利目的に限り無料で使えます。クレジットは「モデルとライセンス」にあります。";
-"translation.check.reason.chip" = "%@ チップでは、ページの翻訳には遅すぎます。";
+"translation.download.nc" = "一部のモデルは非営利目的に限られます。クレジットは「設定 › 翻訳」で確認できます。";
+"translation.check.reason.chip" = "%@ チップは端末上でのページ翻訳には遅すぎます。";
 "translation.check.reason.missed" = "テストページで吹き出しを見落としました。";
 "translation.check.reason.misread" = "テストページの文字を読み違えました。";
 "translation.check.reason.untranslated" = "テストページに翻訳されない文字が残りました。";
 "translation.check.reason.misplaced" = "テストページで訳文が違う位置に描かれました。";
-"translation.check.reason.slow" = "テストページの翻訳に時間がかかりすぎました。";
-"translation.check.reason.memory" = "テストページの翻訳にメモリを使いすぎました。";
-"translation.check.reason.interrupted" = "確認が途中で止まりました。メモリ不足の可能性があります。";
+"translation.check.reason.slow" = "テストページの処理が遅すぎました。";
+"translation.check.reason.memory" = "テストページでメモリを使いすぎました。";
+"translation.check.reason.interrupted" = "確認が完了前に中断されました（メモリ不足の可能性）。";
 "translation.check.reason.models" = "確認のためのモデルを読み込めませんでした。";
 "translation.check.figure.chip" = "A12X 搭載の iPad での測定：1 ページ平均 %1$@、追加のメモリ %2$@。";
 "translation.check.figure.missed" = "吹き出し %2$d 個のうち %1$d 個を検出しました。";
 "translation.check.figure.misread" = "吹き出し %2$d 個のうち %1$d 個を正しく読み取りました。";
 "translation.check.figure.untranslated" = "吹き出し %2$d 個のうち %1$d 個を翻訳しました。";
 "translation.check.figure.misplaced" = "吹き出し %2$d 個のうち %1$d 個を正しい位置に描きました。";
-"translation.check.figure.slow" = "テストページは、ここで %1$@、%3$@ では %2$@ でした。上限はその %4$d 倍です。";
-"translation.check.figure.memory" = "確認で増えたメモリは %1$@ でした。上限は %2$@ です。";
+"translation.check.figure.slow" = "この端末で %1$@ かかりました（%3$@ では %2$@、上限：%4$d 倍）。";
+"translation.check.figure.memory" = "%1$@ のメモリを使用しました（上限：%2$@）。";
 "settings.translation" = "ページ翻訳";
 "settings.translation.headline" = "日本語 → %1$@、この %2$@ 上で";
 "settings.translation.status.none" = "未ダウンロード";
 "settings.translation.status.downloading" = "ダウンロード中 · %1$@ / %2$@";
 "settings.translation.status.paused" = "一時停止中 · %1$@ / %2$@";
-"settings.translation.status.preparing" = "準備中";
+"settings.translation.status.preparing" = "モデルを準備中…";
 "settings.translation.status.ready" = "準備完了 · オフラインで使用可";
-"settings.translation.status.no_source" = "先に下の「非公開のモデル取得元」を入力してください";
+"settings.translation.ready_hint" = "ギャラリーの閲覧中にリーダーのコントロールから「翻訳」をオンにできます。";
+"settings.translation.status.no_source" = "下で非公開のモデル取得元を追加";
 "settings.translation.status.unavailable" = "この %@ では利用できません";
-"settings.translation.status.checking" = "この %@ で翻訳できるか確認しています";
-"settings.translation.status.waiting_heat" = "この %@ が冷えるのを待っています";
-"settings.translation.status.waiting_low_power" = "低電力モードがオフになるのを待っています";
+"settings.translation.status.checking" = "この %@ の互換性を確認中…";
+"settings.translation.status.waiting_heat" = "この %@ が冷えるのを待っています…";
+"settings.translation.status.waiting_low_power" = "続けるには低電力モードをオフにしてください。";
 "settings.translation.check.again" = "もう一度確認";
 "settings.translation.models" = "モデル";
 "settings.translation.detector" = "文字の検出";
@@ -901,26 +950,27 @@
 "settings.translation.installed" = "インストール済み";
 "settings.translation.needs" = "%@ が必要";
 "settings.translation.sound_effects" = "描き文字の効果音を翻訳";
-"settings.translation.sound_effects.unavailable" = "%@ は効果音をほかの文字と区別しないため、この設定は何も変えません。";
+"settings.translation.sound_effects.unavailable" = "%@ は効果音とセリフを区別しません。";
 "settings.translation.figure.found_balloon" = "見つかった吹き出しの文字";
 "settings.translation.figure.read_exact" = "正確に読み取った行";
-"settings.translation.figure.right" = "完全に正しく訳せた行";
-"settings.translation.figure.time_page" = "1 ページの所要時間";
-"settings.translation.figure.time_block" = "文字ブロック 1 つの所要時間";
-"settings.translation.figure.time_tile" = "絵のタイル 1 枚の所要時間";
+"settings.translation.figure.right" = "正確な翻訳";
+"settings.translation.figure.time_page" = "ページあたりの時間";
+"settings.translation.figure.time_block" = "テキストブロックあたりの時間";
+"settings.translation.figure.time_tile" = "画像タイルあたりの時間";
 "settings.translation.figure.memory" = "メモリ";
-"settings.translation.figure.picture" = "参照画像と一致した絵";
+"settings.translation.figure.picture" = "参照画像との一致";
 "settings.translation.value.tally" = "%1$d / %2$d";
 "settings.translation.value.seconds" = "%@ 秒";
 "settings.translation.value.milliseconds" = "%@ ミリ秒";
 "settings.translation.value.not_measured" = "未測定";
 "settings.translation.basis.mac" = "Mac で";
 "settings.translation.compare.rank" = "%2$d個中%1$d位";
-"settings.translation.measured.footer" = "精度は当方による %1$d ページのテストの結果です。速度とメモリは %2$@ で測定しました。お使いのページや端末では異なります。";
+"settings.translation.measured.footer" = "精度は %1$d 枚のサンプルページで検証、速度とメモリは %2$@ で計測しました。実際の結果は異なります。";
 "settings.translation.storage" = "ストレージ";
 "settings.translation.storage.models" = "この %@ 上のモデル";
 "settings.translation.storage.pages" = "翻訳済みのページ";
-"settings.translation.storage.clear_pages" = "翻訳済みのページを消去";
+"settings.translation.storage.clear_pages" = "翻訳済みページを消去";
+"settings.translation.storage.clear_pages.confirm" = "キャッシュ済みの翻訳ページをすべて消去しますか？";
 "settings.translation.storage.delete_all" = "すべてのモデルを削除";
 "settings.translation.storage.delete_all.message" = "モデルをもう一度ダウンロードするまで、ページ翻訳は使えません。";
 "settings.translation.source" = "非公開のモデル取得元";
@@ -928,11 +978,13 @@
 "settings.translation.source.address.invalid" = "無効";
 "settings.translation.source.token" = "アクセストークン";
 "settings.translation.source.token.kept" = "保存済み";
+"settings.translation.source.footer" = "任意。セルフホストまたは非公開のモデル取得元を使う場合のみ必要です。";
+"settings.translation.source.remove_token" = "トークンを削除";
 "settings.translation.licences" = "モデルとライセンス";
 "settings.translation.credit.author" = "作者";
 "settings.translation.credit.licence" = "ライセンス";
 "settings.translation.credit.source" = "入手元";
-"settings.translation.credit.changes" = "このプロジェクトによる変更";
+"settings.translation.credit.changes" = "EhShoko による変更";
 "settings.translation.credit.nc" = "非営利目的での使用に限る";
-"settings.translation.not_public" = "公開ストアにはありません";
-"settings.translation.not_public.why" = "ライセンス上、このプロジェクトでは再配布できません。非公開の取得元があれば選べます。";
+"settings.translation.not_public" = "非公開ソースのみ";
+"settings.translation.not_public.why" = "ライセンス上、EhShoko から配布できません。利用するには非公開のモデル取得元を追加してください。";

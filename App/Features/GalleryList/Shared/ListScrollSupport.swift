@@ -142,6 +142,33 @@ final class RankedPagesCache {
     }
 }
 
+/// Bounded insertion-order entry cache that halves oldest entries instead of wiping visible rows.
+struct ListBoundedCache<Key: Equatable, Value> {
+    private var entries: [String: (key: Key, value: Value)] = [:]
+    private var order: [String] = []
+
+    func value(for id: String, key: Key) -> Value? {
+        guard let stored = entries[id], stored.key == key else { return nil }
+        return stored.value
+    }
+
+    mutating func insert(_ value: Value, for id: String, key: Key, limit: Int) {
+        let isNew = entries[id] == nil
+        entries[id] = (key, value)
+        if isNew { order.append(id) }
+        if entries.count > limit {
+            let drop = order.count / 2
+            for evicted in order.prefix(drop) { entries.removeValue(forKey: evicted) }
+            order.removeFirst(drop)
+        }
+    }
+
+    mutating func removeAll() {
+        entries.removeAll(keepingCapacity: true)
+        order.removeAll(keepingCapacity: true)
+    }
+}
+
 nonisolated enum ListSpokenRows {
     static func isOn(_ isVoiceOverOn: Bool) -> Bool {
         #if DEBUG || HARNESS

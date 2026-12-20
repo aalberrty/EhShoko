@@ -62,7 +62,7 @@ private struct WallReaderBottom: View {
                 HStack(spacing: WallReaderMetrics.clusterSpacing) {
                     WallReaderTranslateCircle(model: model, isShown: isShown)
                     WallReaderScrubCapsule(model: model, isReversed: isReversed, isShown: isShown)
-                    WallReaderMoreMenu(model: model, offersDualPage: offersDualPage)
+                    WallReaderMoreMenu(model: model, offersDualPage: offersDualPage, isShown: isShown)
                         .glassSurface(in: .circle, isInteractive: true)
                 }
             }
@@ -113,42 +113,53 @@ struct WallReaderFilmstrip: View {
     private static let rise: CGFloat = 24
 }
 
-/// Replaces stacked whole-strip `.shadow` + `.mask` offscreen compositing passes with per-thumbnail
-/// contrast borders and a single lightweight horizontal edge-fade mask.
+/// Replaces offscreen GPU `.mask` compositing with per-distance thumbnail opacity attenuation.
 private struct WallReaderFilm: View {
     let model: ReaderModel
     let isReversed: Bool
 
     private static let maximumWidth: CGFloat = 440
-    private static let fade = Gradient(stops: [
-        .init(color: .clear, location: 0),
-        .init(color: .black, location: 0.18),
-        .init(color: .black, location: 0.82),
-        .init(color: .clear, location: 1),
-    ])
+    private static let edgeFade: [Double] = [1.0, 0.85, 0.6, 0.35, 0.15, 0]
 
     var body: some View {
         ReaderThumbnailStrip(
             model: model, length: WallReaderMetrics.filmLength, isReversed: isReversed,
-            width: 34, currentWidth: 50, outline: .white, outlineOffset: 1, spacing: 5,
+            width: 34, currentWidth: 50, outline: .white, outlineOffset: 1,
+            opacityByDistance: Self.edgeFade, spacing: 5,
             alignment: .bottom, edgeBorder: .black.opacity(0.35)
         )
         .fixedSize()
         .frame(maxWidth: Self.maximumWidth)
         .padding(.vertical, WallReaderFilmstrip.shadowRoom)
-        .mask { LinearGradient(gradient: Self.fade, startPoint: .leading, endPoint: .trailing) }
     }
 }
 
 // MARK: - WallReaderMoreMenu
 
 private struct WallReaderMoreMenu: View {
+    private struct Snapshot {
+        var isAutoPlayOn = false
+        var hasFailedPages = false
+    }
+
     let model: ReaderModel
     let offersDualPage: Bool
+    let isShown: Bool
+
     @Environment(SettingsStore.self) private var settings
+    @Environment(\.lookTint) private var tint
+    @State private var frozen = ReaderFrozenBox(Snapshot())
 
     var body: some View {
-        ReaderMoreButton(
+        let shown: Snapshot
+        if isShown {
+            let fresh = Snapshot(isAutoPlayOn: model.autoPlay != .off, hasFailedPages: model.failedPageCount > 0)
+            frozen.value = fresh
+            shown = fresh
+        } else {
+            shown = frozen.value
+        }
+        return ReaderMoreButton(
             size: WallReaderMetrics.clusterHeight, weight: .semibold, maximumTextSize: .accessibilityMedium,
             order: .fixed
         ) { [model, settings, offersDualPage] in
@@ -159,6 +170,16 @@ private struct WallReaderMoreMenu: View {
                 groups.options(),
                 Self.reading(groups),
             ]
+        }
+        .overlay(alignment: .topTrailing) {
+            if shown.hasFailedPages || shown.isAutoPlayOn {
+                Circle()
+                    .fill(shown.hasFailedPages ? Color.orange : tint)
+                    .frame(width: ReaderTranslationMark.size, height: ReaderTranslationMark.size)
+                    .padding(11)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
 

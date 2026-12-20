@@ -1,3 +1,4 @@
+import Dependencies
 import EhCore
 import EhFeatures
 import EhModels
@@ -5,17 +6,25 @@ import SwiftUI
 
 struct LogsScreen: View {
     @State private var model = LogsModel()
-    @Environment(StackRouter.self) private var stack
+    @State private var deleteCount = 0
     @Environment(\.look) private var look
 
     var body: some View {
         Group {
             if model.logs.isEmpty {
-                if model.loadingState.isLoading { LoadingStateView() } else { EmptyStateView() }
+                if model.loadingState.isLoading {
+                    LoadingStateView()
+                } else {
+                    EmptyStateView(
+                        title: L10n.Localizable.LogsView.Empty.title,
+                        message: "",
+                        systemImage: "doc.text"
+                    )
+                }
             } else {
                 List {
                     ForEach(model.logs) { log in
-                        Button { stack.push(.settings(.log(log.file))) } label: {
+                        NavigationLink(value: Route.settings(.log(log.file))) {
                             VStack(alignment: .leading, spacing: Tokens.Spacing.xSmall) {
                                 HStack {
                                     Text(log.file.name).font(.callout)
@@ -41,8 +50,11 @@ struct LogsScreen: View {
                         .foregroundStyle(look.label)
                         .settingsRow()
                         .contextMenu { ShareLink(item: log.file.url) }
-                        .swipeActions {
-                            Button(role: .destructive) { Task { await model.delete(log) } } label: {
+                        .swipeActions(allowsFullSwipe: false) {
+                            Button(role: .destructive) {
+                                deleteCount += 1
+                                Task { await model.delete(log) }
+                            } label: {
                                 Label(L10n.Localizable.ConfirmationDialog.Button.delete, systemImage: "trash")
                             }
                         }
@@ -54,10 +66,11 @@ struct LogsScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(look.surface)
         .navigationTitle(L10n.Localizable.LogsView.Title.logs)
+        .sensoryFeedback(.impact(weight: .medium), trigger: deleteCount)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { Task { await model.openLogsFolder() } } label: {
-                    Label(L10n.Localizable.LogsView.Title.logs, systemImage: "folder.badge.gearshape")
+                    Label(L10n.Localizable.LogsView.Button.openFolder, systemImage: "folder.badge.gearshape")
                 }
             }
         }
@@ -82,6 +95,11 @@ struct LogDetailScreen: View {
 
     @State private var model: LogDetailModel
     @State private var visibleCount = pageSize
+    @State private var loadEarlierCount = 0
+    @State private var copyCount = 0
+    @State private var searchText = ""
+    @State private var hud: HUDConfiguration?
+    @Dependency(\.clipboardClient) private var clipboard
     @Environment(\.look) private var look
 
     init(file: LogFile) { _model = State(initialValue: LogDetailModel(file: file)) }
@@ -91,41 +109,92 @@ struct LogDetailScreen: View {
             if let error = model.loadingState.failed {
                 ErrorStateView(error: error) { Task { await model.load() } }
             } else if model.lines.isEmpty {
-                if model.loadingState.isLoading { LoadingStateView() } else { EmptyStateView() }
-            } else {
-                let total = model.lines.count
-                let startIndex = max(total - visibleCount, 0)
-                List {
-                    if startIndex > 0 {
-                        Button { visibleCount = min(visibleCount + Self.pageSize, total) } label: {
-                            HStack {
-                                Label(L10n.Localizable.List.Action.more, systemImage: "arrow.up.circle")
-                                Spacer()
-                                Text(L10n.Localizable.Common.Value.records("\(startIndex)"))
-                                    .font(.caption).foregroundStyle(look.secondaryLabel)
-                            }
-                            .contentShape(.rect)
-                        }
-                        .settingsRow()
-                    }
-                    ForEach(startIndex..<total, id: \.self) { index in
-                        Text(verbatim: "\(index + 1). \(model.lines[index])")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(look.label)
-                            .textSelection(.enabled)
-                            .padding(.vertical, Tokens.Spacing.xSmall)
-                            .settingsRow()
-                    }
+                if model.loadingState.isLoading {
+                    LoadingStateView()
+                } else {
+                    EmptyStateView(
+                        title: L10n.Localizable.LogsView.Detail.empty,
+                        message: "",
+                        systemImage: "doc.text"
+                    )
                 }
-                .settingsFormStyle()
+            } else {
+                entriesList
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(look.surface)
         .navigationTitle(model.file.name)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: model.file.url) } }
+        .searchable(text: $searchText)
+        .hud($hud)
+        .sensoryFeedback(.impact(weight: .light), trigger: loadEarlierCount)
+        .sensoryFeedback(.success, trigger: copyCount)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    clipboard.copyText(model.lines.joined(separator: "\n"))
+                    copyCount += 1
+                    hud = .copiedToClipboard
+                } label: {
+                    Label(L10n.Localizable.ReadingView.ContextMenu.Button.copy, systemImage: "doc.on.doc")
+                }
+                .disabled(model.lines.isEmpty)
+                ShareLink(item: model.file.url)
+            }
+        }
         .task { await model.load() }
+    }
+
+    @ViewBuilder
+    private var entriesList: some View {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if query.isEmpty {
+            let total = model.lines.count
+            let startIndex = max(total - visibleCount, 0)
+            List {
+                if startIndex > 0 {
+                    Button {
+                        visibleCount = min(visibleCount + Self.pageSize, total)
+                        loadEarlierCount += 1
+                    } label: {
+                        HStack {
+                            Label(L10n.Localizable.LogsView.Detail.loadEarlier, systemImage: "arrow.up.circle")
+                            Spacer()
+                            Text(L10n.Localizable.Common.Value.records("\(startIndex)"))
+                                .font(.caption).foregroundStyle(look.secondaryLabel)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .settingsRow()
+                }
+                ForEach(startIndex..<total, id: \.self) { index in
+                    entryRow(index: index, line: model.lines[index])
+                }
+            }
+            .settingsFormStyle()
+        } else {
+            let matches = model.lines.enumerated().filter { $0.element.localizedStandardContains(query) }
+            if matches.isEmpty {
+                ContentUnavailableView.search(text: query)
+            } else {
+                List {
+                    ForEach(matches.suffix(Self.pageSize), id: \.offset) { offset, line in
+                        entryRow(index: offset, line: line)
+                    }
+                }
+                .settingsFormStyle()
+            }
+        }
+    }
+
+    private func entryRow(index: Int, line: String) -> some View {
+        Text(verbatim: "\(index + 1). \(line)")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(look.label)
+            .textSelection(.enabled)
+            .padding(.vertical, Tokens.Spacing.xSmall)
+            .settingsRow()
     }
 }
 
@@ -143,31 +212,34 @@ struct AboutScreen: View {
         }
     }
 
+    private static let contactEntries = [
+        Entry(AppConst.Contact.Link.gitHub, AppConst.Contact.Text.gitHub)
+    ]
+    private static let specialThanksEntries = [
+        Entry(AppConst.SpecialThanks.Link.ehTagTranslation, AppConst.SpecialThanks.Text.ehTagTranslation)
+    ]
+    private static let acknowledgementEntries = [
+        Entry(AppConst.Acknowledgement.Link.grdb, AppConst.Acknowledgement.Text.grdb),
+        Entry(AppConst.Acknowledgement.Link.kanna, AppConst.Acknowledgement.Text.kanna),
+        Entry(AppConst.Acknowledgement.Link.kingfisher, AppConst.Acknowledgement.Text.kingfisher),
+        Entry(AppConst.Acknowledgement.Link.swiftGen, AppConst.Acknowledgement.Text.swiftGen),
+        Entry(AppConst.Acknowledgement.Link.sfSafeSymbols, AppConst.Acknowledgement.Text.sfSafeSymbols),
+        Entry(AppConst.Acknowledgement.Link.swiftDependencies, AppConst.Acknowledgement.Text.swiftDependencies),
+        Entry(AppConst.Acknowledgement.Link.swiftyOpenCC, AppConst.Acknowledgement.Text.swiftyOpenCC)
+    ]
+
     var body: some View {
         Form {
             Section {
-                linkRows([Entry(AppConst.Contact.Link.gitHub, AppConst.Contact.Text.gitHub)])
+                linkRows(Self.contactEntries)
             } header: { LargeSubtitleFallback { credits.textCase(nil) } }
             .settingsRow()
             Section {
-                linkRows([Entry(
-                    AppConst.SpecialThanks.Link.ehTagTranslation, AppConst.SpecialThanks.Text.ehTagTranslation
-                )])
+                linkRows(Self.specialThanksEntries)
             } header: { Text(L10n.Localizable.AboutView.Section.Title.specialThanks).settingsSectionHeader() }
             .settingsRow()
             Section {
-                linkRows([
-                    Entry(AppConst.Acknowledgement.Link.grdb, AppConst.Acknowledgement.Text.grdb),
-                    Entry(AppConst.Acknowledgement.Link.kanna, AppConst.Acknowledgement.Text.kanna),
-                    Entry(AppConst.Acknowledgement.Link.kingfisher, AppConst.Acknowledgement.Text.kingfisher),
-                    Entry(AppConst.Acknowledgement.Link.swiftGen, AppConst.Acknowledgement.Text.swiftGen),
-                    Entry(AppConst.Acknowledgement.Link.sfSafeSymbols, AppConst.Acknowledgement.Text.sfSafeSymbols),
-                    Entry(
-                        AppConst.Acknowledgement.Link.swiftDependencies,
-                        AppConst.Acknowledgement.Text.swiftDependencies
-                    ),
-                    Entry(AppConst.Acknowledgement.Link.swiftyOpenCC, AppConst.Acknowledgement.Text.swiftyOpenCC)
-                ])
+                linkRows(Self.acknowledgementEntries)
             } header: { Text(L10n.Localizable.AboutView.Section.Title.acknowledgements).settingsSectionHeader() }
             .settingsRow()
         }

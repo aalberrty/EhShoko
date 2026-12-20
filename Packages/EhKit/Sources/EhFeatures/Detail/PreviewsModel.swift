@@ -46,6 +46,7 @@ public final class PreviewsModel {
     public let pageCount: Int
 
     public private(set) var thumbnails: [Int: PreviewThumbnail] = [:]
+    public private(set) var retryCount = 0
     public var readerDestination: DetailDestination?
 
     private var failedPages: Set<Int> = []
@@ -112,6 +113,7 @@ public final class PreviewsModel {
             let page = page(of: index)
             failedPages.remove(page)
             fetchedPages.remove(page)
+            retryCount += 1
             loadPageIfNeeded(for: index)
         } else {
             openReader(at: index)

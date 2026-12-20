@@ -12,6 +12,7 @@ struct ReaderClosingColumn: View {
     let detail: GalleryDetailModel?
     let prefersJapaneseTitle: Bool
     let leave: ((ReaderExit) -> Void)?
+    var onHUD: ((HUDConfiguration) -> Void)?
 
     @Environment(\.look) private var look
     @State private var titles: ReaderClosingTitles?
@@ -21,11 +22,14 @@ struct ReaderClosingColumn: View {
     var body: some View {
         let source = detail?.detail?.title(prefersJapanese: prefersJapaneseTitle) ?? gallery.title
         let shown = titles ?? .unparsed(source)
+        let kicker = pageCount == 1
+            ? L10n.Localizable.Reader.Closing.Kicker.one(1)
+            : L10n.Localizable.Reader.Closing.kicker(pageCount)
         VStack(spacing: 0) {
             CoverImage(
                 url: gallery.coverURL ?? detail?.detail?.coverURL, size: CGSize(width: 84, height: 120), cornerRadius: 9
             )
-            Text(L10n.Localizable.Reader.Closing.kicker(pageCount))
+            Text(kicker)
                 .font(.caption2.bold())
                 .tracking(0.9)
                 .textCase(.uppercase)
@@ -50,7 +54,7 @@ struct ReaderClosingColumn: View {
                 .padding(.top, 4)
             ReaderClosingRating(detail: detail, signIn: leave.map { leave in { leave(.signIn) } })
                 .padding(.top, 22)
-            ReaderClosingTiles(detail: detail, leave: leave)
+            ReaderClosingTiles(detail: detail, leave: leave, onHUD: onHUD)
                 .padding(.top, 22)
             if let moreBy = shown.moreBy {
                 Button { leave?(.search(keyword: moreBy.keyword)) } label: {
@@ -65,7 +69,7 @@ struct ReaderClosingColumn: View {
                     .padding(.vertical, 4)
                     .contentShape(.rect)
                 }
-                .buttonStyle(ReaderClosingTileButtonStyle())
+                .buttonStyle(.cardPress)
                 .padding(.top, 18)
             }
         }
@@ -115,6 +119,7 @@ struct ReaderClosingRating: View {
     let signIn: (() -> Void)?
 
     @Environment(\.look) private var look
+    @State private var retries = 0
 
     var body: some View {
         let state = ReaderClosingRatingState(detail: detail)
@@ -141,11 +146,18 @@ struct ReaderClosingRating: View {
         case .signedOut:
             Text(L10n.Localizable.Reader.Closing.signin)
         case .failed:
-            Button { detail?.refetch() } label: {
+            Button {
+                retries += 1
+                detail?.refetch()
+            } label: {
                 let retry = Text(L10n.Localizable.ErrorView.Button.retry).foregroundStyle(.tint)
                 Text("\(L10n.Localizable.Reader.Closing.failed) · \(retry)")
+                    .padding(.horizontal, Tokens.Spacing.medium)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cardPress)
+            .sensoryFeedback(.impact(weight: .light), trigger: retries)
         case .rated(let average, let count):
             Text(L10n.Localizable.Reader.Closing.Rating.yours(Self.averageText(average), count))
         case .unrated(let average, let count):
@@ -201,6 +213,7 @@ struct ReaderClosingStars: View {
         ))
         .symbolEffect(.bounce, value: commits)
         .sensoryFeedback(.selection, trigger: dragged) { old, new in new != nil && old != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: commits)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.Localizable.DetailView.ActionSection.Button.giveARating)
         .accessibilityValue(RatingStars.accessibilityValue(for: Double(halfStars) / 2))
@@ -272,10 +285,11 @@ private struct ReaderClosingSidewaysPan: UIGestureRecognizerRepresentable {
 struct ReaderClosingTiles: View {
     let detail: GalleryDetailModel?
     let leave: ((ReaderExit) -> Void)?
+    var onHUD: ((HUDConfiguration) -> Void)?
 
     var body: some View {
         HStack(spacing: 8) {
-            ReaderClosingFavoriteTile(detail: detail, signIn: { leave?(.signIn) })
+            ReaderClosingFavoriteTile(detail: detail, signIn: { leave?(.signIn) }, onHUD: onHUD)
             Button { leave?(.comments) } label: {
                 ReaderClosingTile(title: commentsTitle, systemImage: "bubble.left")
             }
@@ -283,11 +297,13 @@ struct ReaderClosingTiles: View {
                 ReaderClosingTile(title: L10n.Localizable.Reader.Closing.gallery, systemImage: "doc.text")
             }
         }
-        .buttonStyle(ReaderClosingTileButtonStyle())
+        .buttonStyle(.cardPress)
     }
 
     private var commentsTitle: String {
-        guard let detail, detail.detail != nil else { return L10n.Localizable.CommentsView.Title.comments }
+        guard let detail, detail.detail != nil, !detail.comments.isEmpty else {
+            return L10n.Localizable.CommentsView.Title.comments
+        }
         return L10n.Localizable.Reader.Closing.comments(detail.comments.count)
     }
 }
@@ -295,30 +311,67 @@ struct ReaderClosingTiles: View {
 private struct ReaderClosingFavoriteTile: View {
     let detail: GalleryDetailModel?
     let signIn: () -> Void
+    var onHUD: ((HUDConfiguration) -> Void)?
+
     @Environment(UserStore.self) private var userStore
+    @State private var pendingTarget: Bool?
+    @State private var taps = 0
 
     var body: some View {
         if let detail, detail.detail != nil, detail.isLoggedIn {
             let isFavorited = detail.isFavorited
+            let shownFavorited = pendingTarget ?? isFavorited
             Menu {
                 ForEach(Array(FavoriteReport.folders), id: \.self) { folder in
-                    Button(userStore.favoriteFolderName(folder)) { detail.favorite(category: folder) }
+                    Button(userStore.favoriteFolderName(folder)) {
+                        taps += 1
+                        pendingTarget = true
+                        detail.favorite(category: folder)
+                    }
                 }
                 if isFavorited {
                     Section {
                         Button(
                             L10n.Localizable.List.Action.unfavorite, systemImage: "heart.slash", role: .destructive
                         ) {
+                            taps += 1
+                            pendingTarget = false
                             detail.unfavorite()
                         }
                     }
                 }
             } label: {
-                tile(isFavorited: isFavorited)
+                tile(isFavorited: shownFavorited, isLoading: pendingTarget != nil)
             } primaryAction: {
-                if isFavorited { detail.unfavorite() } else { detail.quickFavorite() }
+                taps += 1
+                if isFavorited {
+                    pendingTarget = false
+                    detail.unfavorite()
+                } else {
+                    pendingTarget = true
+                    detail.quickFavorite()
+                }
             }
             .menuStyle(.button)
+            .sensoryFeedback(.impact(weight: .light), trigger: taps)
+            .onChange(of: detail.feedback) { _, feedback in
+                guard let feedback, let target = pendingTarget else { return }
+                if feedback.isSuccess {
+                    if !target {
+                        onHUD?(.symbol("heart.slash", title: L10n.Localizable.List.Favorited.Removed.hud))
+                    }
+                    if detail.isFavorited == target { pendingTarget = nil }
+                } else {
+                    pendingTarget = nil
+                    onHUD?(.error(caption: L10n.Localizable.List.Favorited.Failed.hud))
+                }
+            }
+            .onChange(of: detail.isFavorited) { _, _ in
+                if pendingTarget != nil { pendingTarget = nil }
+            }
+            .onChange(of: detail.loadingState) { _, state in
+                if !state.isLoading, pendingTarget != nil { pendingTarget = nil }
+            }
         } else if let detail, !detail.isLoggedIn {
             Button(action: signIn) { tile(isFavorited: false).opacity(0.4) }
         } else {
@@ -326,10 +379,12 @@ private struct ReaderClosingFavoriteTile: View {
         }
     }
 
-    private func tile(isFavorited: Bool) -> some View {
+    private func tile(isFavorited: Bool, isLoading: Bool = false) -> some View {
         ReaderClosingTile(
             title: isFavorited ? L10n.Localizable.Reader.Closing.favorited : L10n.Localizable.List.Action.favorite,
-            systemImage: isFavorited ? "heart.fill" : "heart", tint: isFavorited ? .red : nil
+            systemImage: isFavorited ? "heart.fill" : "heart",
+            tint: isFavorited ? .red : nil,
+            isLoading: isLoading
         )
     }
 }
@@ -338,11 +393,19 @@ struct ReaderClosingTile: View {
     let title: String
     let systemImage: String
     var tint: Color?
+    var isLoading = false
     @Environment(\.look) private var look
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(systemName: systemImage).font(.title3)
+            Group {
+                if isLoading {
+                    ProgressView().controlSize(.small).tint(tint ?? look.label)
+                } else {
+                    Image(systemName: systemImage).font(.title3)
+                }
+            }
+            .frame(height: 24)
             Text(title).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
         }
         .foregroundStyle(tint ?? look.label)
@@ -351,11 +414,5 @@ struct ReaderClosingTile: View {
         .frame(height: 66)
         .background(look.raised, in: .rect(cornerRadius: 18, style: .continuous))
         .contentShape(.rect(cornerRadius: 18, style: .continuous))
-    }
-}
-
-struct ReaderClosingTileButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

@@ -7,31 +7,35 @@ import SwiftUI
 struct LedgerSearchView: View {
     let model: SearchSurfaceModel
 
+    @State private var notice: HUDConfiguration?
     @Environment(\.look) private var look
     @Environment(\.searchFieldController) private var field
     @Environment(\.searchSurfacePresentation) private var presentation
 
     var body: some View {
-        LedgerSearchList(model: model)
-            .background(look.background)
-            .toolbar {
-                if presentation.canClose {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(L10n.Localizable.Common.cancel) { field.close() }
-                    }
+        LedgerSearchList(model: model) {
+            notice = HUDConfiguration(kind: .error, title: L10n.Localizable.Hud.Error.noLink)
+        }
+        .background(look.background)
+        .toolbar {
+            if presentation.canClose {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L10n.Localizable.Common.cancel) { field.close() }
                 }
             }
-            .searchSurfaceDrawsClose()
-            .searchFieldBar {
-                SearchFieldCapsule {
-                    SearchScopeMenu(model: model)
-                } field: {
-                    TagSearchField(model: model, prompt: model.scope.localizedPrompt, tokenStyle: .tint) {
-                        LedgerSearchKeys()
-                    }
+        }
+        .searchSurfaceDrawsClose()
+        .searchFieldBar {
+            SearchFieldCapsule {
+                SearchScopeMenu(model: model)
+            } field: {
+                TagSearchField(model: model, prompt: model.scope.localizedPrompt, tokenStyle: .tint) {
+                    LedgerSearchKeys(model: model)
                 }
-                SearchFiltersButton(model: model)
             }
+            SearchFiltersButton(model: model)
+        }
+        .hud($notice)
     }
 }
 
@@ -39,13 +43,19 @@ struct LedgerSearchView: View {
 
 private struct LedgerSearchList: View {
     let model: SearchSurfaceModel
+    let onInvalidLink: () -> Void
 
     var body: some View {
         List {
             LedgerTitle(L10n.Localizable.SearchView.Title.search, size: 30)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .ledgerSearchRow(insets: EdgeInsets(top: 0, leading: 20, bottom: 2, trailing: 20))
-            LedgerCopiedLinkCard(model: model)
+            LedgerCopiedLinkCard(model: model, onInvalidLink: onInvalidLink)
+            if model.isTyping {
+                SearchTitlesButton(model: model)
+                    .labelStyle(LedgerSearchTitlesLabelStyle())
+                    .ledgerSearchRow(separator: .below)
+            }
             LedgerTagSuggestions(model: model)
             LedgerSearchTypedGroups(model: model)
         }
@@ -55,14 +65,28 @@ private struct LedgerSearchList: View {
     }
 }
 
+private struct LedgerSearchTitlesLabelStyle: LabelStyle {
+    @Environment(\.look) private var look
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            configuration.icon.font(.subheadline).foregroundStyle(look.secondaryLabel)
+            configuration.title.foregroundStyle(look.label)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(.rect)
+    }
+}
+
 private struct LedgerCopiedLinkCard: View {
     let model: SearchSurfaceModel
+    let onInvalidLink: () -> Void
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
         if model.hasLinkOffer {
-            Button { field.openCopiedLink() } label: { LedgerCopiedLinkLabel() }
-                .buttonStyle(.plain)
+            Button { field.openCopiedLink(onFailure: onInvalidLink) } label: { LedgerCopiedLinkLabel() }
+                .buttonStyle(.cardPress)
                 .ledgerSearchRow(insets: EdgeInsets(top: 4, leading: 16, bottom: 6, trailing: 16))
         }
     }
@@ -152,14 +176,20 @@ private struct LedgerSearchRow: ViewModifier {
 
 private struct LedgerTagSuggestions: View {
     let model: SearchSurfaceModel
+    @State private var rowsCache = TagSuggestionRowsCache()
+    @State private var accepts = 0
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
-        let rows = TagSuggestionRowContent.rows(for: model.suggestions.suggestions)
+        let rows = rowsCache.rows(for: model.suggestions.suggestions)
         if !rows.isEmpty {
             LedgerSearchHeading(title: L10n.Localizable.Search.Group.tags)
+                .sensoryFeedback(.impact(weight: .light), trigger: accepts)
             ForEach(rows) { row in
-                Button { field.accept(row.item) } label: {
+                Button {
+                    accepts += 1
+                    field.accept(row.item)
+                } label: {
                     LedgerTagSuggestionRow(row: row).equatable()
                 }
                 .ledgerSearchRow(separator: .row(isLast: row.id == rows.last?.id))
@@ -170,15 +200,15 @@ private struct LedgerTagSuggestions: View {
 
 private struct LedgerSearchTypedGroups: View {
     let model: SearchSurfaceModel
+    @State private var cache = SearchWordGroupsCache()
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         let typed = model.text.trimmingCharacters(in: .whitespaces)
-        let saved = model.matchingQuickSearches.map { LedgerSearchWord(saved: $0, typed: typed) }
-        let recent = model.matchingRecentSearches
-            .prefix(sizeClass == .regular ? 20 : 10)
-            .map { LedgerSearchWord(recent: $0, typed: typed) }
-        LedgerSavedSearches(words: saved)
+        let saved = cache.saved(from: model.root.quickSearchKeywords, typed: typed)
+        let limit = sizeClass == .regular ? 20 : 10
+        let recent = cache.recent(from: model.root.historyKeywords, typed: typed, limit: limit)
+        LedgerSavedSearches(model: model, words: saved, isTyping: !typed.isEmpty)
         LedgerRecentSearches(model: model, words: recent)
         if typed.isEmpty {
             let seen = model.root.recentGalleries
@@ -191,33 +221,39 @@ private struct LedgerSearchTypedGroups: View {
 }
 
 private struct LedgerSavedSearches: View {
-    let words: [LedgerSearchWord]
+    let model: SearchSurfaceModel
+    let words: [SearchHighlightedWord]
+    let isTyping: Bool
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
-        if !words.isEmpty {
-            LedgerSearchHeading(title: L10n.Localizable.Search.Group.saved)
-            ForEach(words) { word in
-                Button { field.search(word.keyword) } label: {
-                    LedgerSearchWordRow(word: word, kind: .saved).equatable()
+        if !words.isEmpty || !isTyping {
+            LedgerSearchHeading(title: L10n.Localizable.Search.Group.saved) {
+                if model.root.quickSearchKeywords.isEmpty {
+                    Button(L10n.Localizable.Common.add, action: model.root.showQuickSearch)
+                } else {
+                    EditLink(action: model.root.showQuickSearch)
                 }
-                .ledgerSearchRow(separator: .row(isLast: word.id == words.last?.id))
             }
+        }
+        ForEach(words) { word in
+            Button { field.search(word.keyword) } label: {
+                LedgerSearchWordRow(word: word, kind: .saved).equatable()
+            }
+            .ledgerSearchRow(separator: .row(isLast: word.id == words.last?.id))
         }
     }
 }
 
 private struct LedgerRecentSearches: View {
     let model: SearchSurfaceModel
-    let words: [LedgerSearchWord]
+    let words: [SearchHighlightedWord]
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
         if !words.isEmpty {
             LedgerSearchHeading(title: L10n.Localizable.Search.Group.recent) {
-                Button(L10n.Localizable.ConfirmationDialog.Button.clear) {
-                    Task { await model.clearRecentSearches() }
-                }
+                SearchRecentClearButton(model: model)
             }
             ForEach(words) { word in
                 Button { field.search(word.keyword) } label: {
@@ -286,39 +322,10 @@ private struct LedgerTagSuggestionRow: View, Equatable {
     }
 }
 
-private nonisolated struct LedgerSearchWord: Identifiable, Equatable, Sendable {
-    let word: SearchKeyword
-    let text: AttributedString
-    let name: AttributedString?
-
-    var id: SearchKeyword { word }
-    var keyword: String { word.keyword }
-
-    init(saved word: SearchKeyword, typed: String) {
-        self.word = word
-        text = Self.bolding(word.keyword, typed)
-        name = word.title == word.keyword ? nil : Self.bolding(word.title, typed)
-    }
-
-    init(recent keyword: String, typed: String) {
-        word = SearchKeyword(keyword: keyword, title: keyword)
-        text = Self.bolding(keyword, typed)
-        name = nil
-    }
-
-    private static func bolding(_ string: String, _ typed: String) -> AttributedString {
-        var text = AttributedString(string)
-        if !typed.isEmpty, let range = text.range(of: typed, options: [.caseInsensitive, .diacriticInsensitive]) {
-            text[range].inlinePresentationIntent = .stronglyEmphasized
-        }
-        return text
-    }
-}
-
 private struct LedgerSearchWordRow: View, Equatable {
     enum Kind: Equatable { case saved, recent }
 
-    let word: LedgerSearchWord
+    let word: SearchHighlightedWord
     let kind: Kind
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -335,9 +342,12 @@ private struct LedgerSearchWordRow: View, Equatable {
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 .accessibilityHidden(true)
             words.foregroundStyle(look.label).truncationMode(.middle)
-            if let name = word.name {
+            if let highlighted = word.highlightedName {
                 Spacer(minLength: 8)
-                Text(name).font(.subheadline).foregroundStyle(look.secondaryLabel).layoutPriority(1)
+                Text(highlighted).font(.subheadline).foregroundStyle(look.secondaryLabel).layoutPriority(1)
+            } else if let plain = word.plainName {
+                Spacer(minLength: 8)
+                Text(verbatim: plain).font(.subheadline).foregroundStyle(look.secondaryLabel).layoutPriority(1)
             }
         }
         .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
@@ -348,9 +358,10 @@ private struct LedgerSearchWordRow: View, Equatable {
 
     @ViewBuilder
     private var words: some View {
+        let textView = word.highlightedText.map { Text($0) } ?? Text(verbatim: word.keyword)
         switch kind {
-        case .saved: Text(word.text).font(.subheadline).lookSyntaxDesign()
-        case .recent: Text(word.text)
+        case .saved: textView.font(.subheadline).lookSyntaxDesign()
+        case .recent: textView
         }
     }
 }
@@ -385,6 +396,7 @@ private struct LedgerSeenGalleryRow: View {
 // MARK: - Keyboard Accessory Keys
 
 private struct LedgerSearchKeys: View {
+    let model: SearchSurfaceModel
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
@@ -393,6 +405,7 @@ private struct LedgerSearchKeys: View {
                 HStack(spacing: 8) {
                     ForEach(LedgerSearchKey.allCases, id: \.self) { key in
                         LedgerSearchKeyButton(key: key) { field.insert(key.text) }
+                            .disabled(key == .exact && model.isEmpty)
                     }
                 }
             }
@@ -436,19 +449,21 @@ private struct LedgerSearchKeyButton: View {
     let key: LedgerSearchKey
     let action: () -> Void
     @Environment(\.look) private var look
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Text(verbatim: key.text)
                 .font(.subheadline)
                 .lookSyntaxDesign()
-                .foregroundStyle(look.label)
+                .foregroundStyle(isEnabled ? look.label : look.tertiaryLabel)
                 .padding(.horizontal, 14)
                 .frame(minWidth: 44, minHeight: 36)
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.glassPress)
         .glassSurface(in: .capsule, isInteractive: true)
+        .opacity(isEnabled ? 1 : 0.6)
         .accessibilityLabel(key.spokenName)
     }
 }

@@ -5,9 +5,10 @@ import SwiftUI
 
 // MARK: - Row & Placeholders
 
-nonisolated struct LedgerRowStyle: Equatable {
+struct LedgerRowStyle: Equatable {
     var showsCover: Bool
     var look: Look
+    var zoom: Namespace.ID
 }
 
 struct LedgerGalleryRow: View, Equatable {
@@ -61,17 +62,11 @@ struct LedgerGalleryRow: View, Equatable {
     private func withCover(facts: AttributedString) -> some View {
         HStack(alignment: .top, spacing: Self.textSpacing) {
             ListCoverImage(url: entry.gallery.coverURL, size: Self.coverSize, cornerRadius: 5, look: style.look)
-                .zoomSource(entry.id)
-                .readerSource(.row(gid: entry.id))
+                .matchedTransitionSource(id: ReaderSourceID.row(gid: entry.id), in: style.zoom)
+                .matchedTransitionSource(id: AnyHashable(entry.id), in: style.zoom)
             VStack(alignment: .leading, spacing: 0) {
                 if let credit = entry.credit {
-                    Text(credit)
-                        .font(Self.creditFont)
-                        .tracking(0.5)
-                        .textCase(.uppercase)
-                        .foregroundStyle(style.look.secondaryLabel)
-                        .lineLimit(1)
-                        .padding(.bottom, 1)
+                    creditLabel(credit).padding(.bottom, 1)
                 }
                 title
                 factsLine(facts).padding(.top, 4)
@@ -92,16 +87,28 @@ struct LedgerGalleryRow: View, Equatable {
                     .fill(entry.gallery.category.markColor)
                     .frame(width: Self.squareSize, height: Self.squareSize)
             }
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let credit = entry.credit {
+                    creditLabel(credit).padding(.bottom, 1)
+                }
                 title
-                factsLine(facts)
+                factsLine(facts).padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .zoomSource(entry.id)
-            .readerSource(.row(gid: entry.id))
+            .matchedTransitionSource(id: ReaderSourceID.row(gid: entry.id), in: style.zoom)
+            .matchedTransitionSource(id: AnyHashable(entry.id), in: style.zoom)
         }
         .padding(.leading, Self.squareLeading)
         .padding(.vertical, 9)
+    }
+
+    private func creditLabel(_ credit: String) -> some View {
+        Text(credit)
+            .font(Self.creditFont)
+            .tracking(0.5)
+            .textCase(.uppercase)
+            .foregroundStyle(style.look.secondaryLabel)
+            .lineLimit(1)
     }
 
     private var title: some View {
@@ -159,6 +166,7 @@ struct LedgerSkeletonRow: View {
         }
         .padding(.leading, style.showsCover ? LedgerGalleryRow.coverLeading : LedgerGalleryRow.squareLeading)
         .padding(.vertical, 8)
+        .shimmering()
         .accessibilityHidden(true)
     }
 

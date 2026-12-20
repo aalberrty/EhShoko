@@ -149,8 +149,11 @@ struct RatingStars: View {
         return "star"
     }
 
+    private static let ratingFormatStyle = FloatingPointFormatStyle<Double>.number
+        .precision(.fractionLength(0...1))
+
     static func accessibilityValue(for rating: Double) -> String {
-        rating.formatted(.number.precision(.fractionLength(0...1))) + "/5"
+        L10n.Localizable.Common.Value.stars(rating.formatted(ratingFormatStyle))
     }
 }
 
@@ -180,16 +183,20 @@ struct RatingControl: View {
             accessibilityLabel: L10n.Localizable.DetailView.ActionSection.Button.giveARating
         )
         .symbolEffect(.bounce, value: commitCount)
+        .frame(minHeight: 44)
         .contentShape(.rect)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .gesture(
             DragGesture(minimumDistance: 0)
                 .updating($isDragging) { _, state, _ in state = true }
-                .onChanged { dragRating = value(at: $0.location.x) }
+                .onChanged { gesture in
+                    dragRating = abs(gesture.translation.height) > 60 ? nil : value(at: gesture.location.x)
+                }
                 .onEnded { gesture in
-                    let chosen = value(at: gesture.location.x)
+                    let cancelled = abs(gesture.translation.height) > 60
                     dragRating = nil
-                    commit(chosen)
+                    guard !cancelled else { return }
+                    commit(value(at: gesture.location.x))
                 }
         )
         .onChange(of: isDragging) { if !isDragging { dragRating = nil } }

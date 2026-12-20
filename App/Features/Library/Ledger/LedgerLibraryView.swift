@@ -7,13 +7,13 @@ struct LedgerLibraryView: View {
     let model: FavoritesModel
 
     @State private var counts: FavoriteFolderCounts
-    @State private var reselection: Int?
+    @State private var refreshCount = 0
 
     @Environment(AccountSession.self) private var accountSession
-    @Environment(AppRouter.self) private var appRouter
     @Environment(StackRouter.self) private var stack
     @Environment(\.chrome) private var chrome
     @Environment(\.look) private var look
+    @Environment(\.tabsBarRootReselections) private var rootReselections
 
     init(model: FavoritesModel) {
         self.model = model
@@ -25,7 +25,12 @@ struct LedgerLibraryView: View {
         Group {
             if isSignedIn {
                 // Capture `[weak counts]` only: UIKit keeps the refresh control's action after pop.
-                LedgerLibraryPage(showsTitle: hasTitle, open: open) { [weak counts = counts] in
+                LedgerLibraryPage(
+                    allList: model.loadedList(for: FavoritesModel.allFolders),
+                    showsTitle: hasTitle,
+                    open: open,
+                    retry: { refreshCount += 1 }
+                ) { [weak counts = counts] in
                     await counts?.refresh()
                 }
             } else {
@@ -36,9 +41,9 @@ struct LedgerLibraryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { look.background.ignoresSafeArea() }
         .task(id: isSignedIn) { await counts.loadIfUnknown() }
-        .onChange(of: appRouter.rootReselectionCount(for: .library)) { _, count in reselection = count }
-        .task(id: reselection) {
-            if reselection != nil { await counts.refresh() }
+        .onChange(of: rootReselections) { refreshCount += 1 }
+        .task(id: refreshCount) {
+            if refreshCount > 0 { await counts.refresh() }
         }
     }
 
@@ -51,8 +56,10 @@ struct LedgerLibraryView: View {
 }
 
 private struct LedgerLibraryPage: View {
+    let allList: GalleryListModel?
     let showsTitle: Bool
     let open: (Int) -> Void
+    let retry: () -> Void
     let refresh: () async -> Void
 
     var body: some View {
@@ -63,7 +70,10 @@ private struct LedgerLibraryPage: View {
                         .padding(.horizontal, 20)
                         .padding(.bottom, 6)
                 }
-                LedgerLibraryAllRow { open(-1) }
+                if let allList {
+                    LedgerLibraryStatusBanner(list: allList, retry: retry)
+                }
+                LedgerLibraryAllRow(allList: allList) { open(-1) }
                     .padding(.top, showsTitle ? 0 : 6)
                 LedgerLibraryFolderGrid(open: open)
                     .padding(.horizontal, 16)
@@ -77,7 +87,23 @@ private struct LedgerLibraryPage: View {
     }
 }
 
+private struct LedgerLibraryStatusBanner: View {
+    let list: GalleryListModel
+    let retry: () -> Void
+
+    var body: some View {
+        if let error = list.loadingState.failed, error != .notFound {
+            let text = error.isNetworkError ? L10n.Localizable.List.Offline.short : error.headline
+            ListOfflineBanner(form: .line(text), isNetworkError: error.isNetworkError, retry: retry)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+        }
+    }
+}
+
 private struct LedgerLibraryAllRow: View {
+    let allList: GalleryListModel?
     let action: () -> Void
 
     @ScaledMetric(relativeTo: .title3) private var markWidth = LedgerLine.markWidth
@@ -86,13 +112,21 @@ private struct LedgerLibraryAllRow: View {
     @Environment(\.look) private var look
 
     var body: some View {
-        let total = userStore.favoriteTotalCount.map { L10n.Localizable.Start.Ledger.favoritesTotal($0.formatted()) }
+        let total = userStore.favoriteTotalCount?.formatted()
+        let isLoading = total == nil && allList?.loadingState.isLoading == true
         let isStacked = typeSize.isAccessibilitySize
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
-                LedgerLine(
-                    mark: .allFolders, title: L10n.Localizable.Library.All.title, value: isStacked ? nil : total
-                )
+                HStack(spacing: 8) {
+                    LedgerLine(
+                        mark: .allFolders, title: L10n.Localizable.Library.All.title,
+                        value: isStacked ? nil : total, showsChevron: !isLoading
+                    )
+                    .equatable()
+                    if isLoading {
+                        ProgressView().controlSize(.small)
+                    }
+                }
                 if isStacked, let total {
                     Text(total)
                         .font(.subheadline)
@@ -123,7 +157,7 @@ private struct LedgerLibraryFolderGrid: View {
     var body: some View {
         LazyVGrid(columns: typeSize >= .xxxLarge ? Self.oneColumn : Self.fitting, spacing: 6) {
             ForEach(userStore.libraryFolders) { folder in
-                LedgerFolderCell(folder: folder) { open(folder.index) }
+                LedgerFolderCell(folder: folder) { open(folder.index) }.equatable()
             }
         }
     }

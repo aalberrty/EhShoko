@@ -9,6 +9,7 @@ import SwiftUI
 /// its folder, which it does elsewhere, and the figures are a static table.
 struct PageTranslationSettingsScreen: View {
     @State private var model = PageTranslationSettingsModel.forScreen()
+    @State private var hud: HUDConfiguration?
     @Environment(\.look) private var look
 
     private typealias Strings = L10n.Localizable.Settings.Translation
@@ -25,6 +26,9 @@ struct PageTranslationSettingsScreen: View {
         .settingsFormStyle()
         .navigationTitle(L10n.Localizable.Settings.translation)
         .navigationBarTitleDisplayMode(.inline)
+        .hud($hud)
+        .sensoryFeedback(.success, trigger: model.sourceSaveCount)
+        .onChange(of: model.sourceSaveCount) { hud = .saved }
         .task {
             #if DEBUG
             await PageTranslationSample.prepare()
@@ -79,12 +83,14 @@ extension PageTranslationSettingsModel {
 private struct PageTranslationTopCard: View {
     let model: PageTranslationSettingsModel
 
+    @State private var actionTicks = 0
     @Environment(\.look) private var look
     /// Black on Wall's white tint in dark mode.
     @Environment(\.onTint) private var onTint
 
     var body: some View {
         let state = model.setState
+        let isBusy = state == .preparing || state == .checking(.running)
         let headline = L10n.Localizable.Settings.Translation.headline(
             L10n.Localizable.Reader.Translate.target, PageTranslationDevice.name
         )
@@ -100,9 +106,15 @@ private struct PageTranslationTopCard: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(headline))
                 .accessibilityAddTraits(.isHeader)
-                Text(state.settingsStatusText)
-                    .font(.subheadline)
-                    .foregroundStyle(look.secondaryLabel)
+                HStack(spacing: Tokens.Spacing.small) {
+                    Text(state.settingsStatusText)
+                        .font(.subheadline)
+                        .foregroundStyle(look.secondaryLabel)
+                    if isBusy {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
                 if let progress = state.progress {
                     ProgressView(value: progress.fraction)
                 }
@@ -115,29 +127,41 @@ private struct PageTranslationTopCard: View {
                     PageTranslationRefusalReasons(refusal: refusal)
                 }
                 if model.canCheckAgain {
-                    Button(L10n.Localizable.Settings.Translation.Check.again) { model.checkAgain() }
-                        .buttonStyle(.bordered)
-                        .padding(.top, Tokens.Spacing.xSmall)
+                    Button(L10n.Localizable.Settings.Translation.Check.again) {
+                        actionTicks += 1
+                        model.checkAgain()
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.top, Tokens.Spacing.xSmall)
                 }
                 if let action = model.topAction {
-                    Button(action.title) { model.performTopAction() }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(onTint)
-                        .padding(.top, Tokens.Spacing.xSmall)
+                    Button(action.title) {
+                        actionTicks += 1
+                        model.performTopAction()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .foregroundStyle(onTint)
+                    .padding(.top, Tokens.Spacing.xSmall)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, Tokens.Spacing.xSmall)
+        } footer: {
+            if state == .ready {
+                Text(L10n.Localizable.Settings.Translation.readyHint).settingsFootnote()
+            }
         }
         .settingsRow()
+        .sensoryFeedback(.impact(weight: .light), trigger: actionTicks)
     }
 }
 
 private struct PageTranslationStorageSection: View {
     let model: PageTranslationSettingsModel
 
-    @State private var isConfirmingDeleteAll = false
     @State private var isConfirmingClear = false
+    @State private var deleteTicks = 0
+    @State private var clearTicks = 0
     @Environment(\.look) private var look
 
     private typealias Storage = L10n.Localizable.Settings.Translation.Storage
@@ -152,20 +176,14 @@ private struct PageTranslationStorageSection: View {
             ForEach(model.installedModels) { installed in
                 installedRow(installed)
             }
-            Button(Storage.deleteAll, role: .destructive) { isConfirmingDeleteAll = true }
-                .disabled(!model.canDeleteAll)
-                .confirmationDialog(
-                    Storage.DeleteAll.message, isPresented: $isConfirmingDeleteAll, titleVisibility: .visible
-                ) {
-                    Button(L10n.Localizable.ConfirmationDialog.Button.delete, role: .destructive) {
-                        Task { await model.deleteAll() }
-                    }
-                }
+            PageTranslationDeleteAllButton(model: model) { deleteTicks += 1 }
             translatedPages
         } header: {
             Text(L10n.Localizable.Settings.Translation.storage).settingsSectionHeader()
         }
         .settingsRow()
+        .sensoryFeedback(.impact(weight: .medium), trigger: deleteTicks)
+        .sensoryFeedback(.success, trigger: clearTicks)
     }
 
     private func installedRow(_ installed: InstalledPageTranslationModel) -> some View {
@@ -177,6 +195,7 @@ private struct PageTranslationStorageSection: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(L10n.Localizable.ConfirmationDialog.Button.delete, systemImage: "trash", role: .destructive) {
+                deleteTicks += 1
                 Task { await model.delete(installed.id) }
             }
         }
@@ -184,27 +203,51 @@ private struct PageTranslationStorageSection: View {
 
     @ViewBuilder
     private var translatedPages: some View {
-        if let bytes = model.translatedPagesBytes {
-            LabeledContent {
-                if model.isClearingTranslatedPages {
-                    ProgressView()
-                } else {
-                    Text(bytes.byteText)
-                }
-            } label: {
-                Text(Storage.pages).foregroundStyle(look.label)
+        LabeledContent {
+            if model.isClearingTranslatedPages || model.translatedPagesBytes == nil {
+                ProgressView()
+            } else if let bytes = model.translatedPagesBytes {
+                Text(bytes.byteText)
             }
-            Button(Storage.clearPages) { isConfirmingClear = true }
-                .disabled(bytes == 0 || model.isClearingTranslatedPages)
-                .confirmationDialog(
-                    L10n.Localizable.ConfirmationDialog.Title.clear, isPresented: $isConfirmingClear,
-                    titleVisibility: .visible
-                ) {
-                    Button(L10n.Localizable.ConfirmationDialog.Button.clear, role: .destructive) {
-                        Task { await model.clearTranslatedPages() }
+        } label: {
+            Text(Storage.pages).foregroundStyle(look.label)
+        }
+        Button(Storage.clearPages) { isConfirmingClear = true }
+            .disabled((model.translatedPagesBytes ?? 0) == 0 || model.isClearingTranslatedPages)
+            .confirmationDialog(
+                Storage.ClearPages.confirm, isPresented: $isConfirmingClear,
+                titleVisibility: .visible
+            ) {
+                Button(L10n.Localizable.ConfirmationDialog.Button.clear, role: .destructive) {
+                    Task {
+                        await model.clearTranslatedPages()
+                        clearTicks += 1
                     }
                 }
-        }
+            }
+    }
+}
+
+/// Isolated from `PageTranslationStorageSection` so download byte-progress ticks only re-evaluate
+/// this button's enabled state instead of the entire Storage section at 8–30 Hz.
+private struct PageTranslationDeleteAllButton: View {
+    let model: PageTranslationSettingsModel
+    let onDelete: () -> Void
+    @State private var isConfirming = false
+
+    private typealias Storage = L10n.Localizable.Settings.Translation.Storage
+
+    var body: some View {
+        Button(Storage.deleteAll, role: .destructive) { isConfirming = true }
+            .disabled(!model.canDeleteAll)
+            .confirmationDialog(
+                Storage.DeleteAll.message, isPresented: $isConfirming, titleVisibility: .visible
+            ) {
+                Button(L10n.Localizable.ConfirmationDialog.Button.delete, role: .destructive) {
+                    onDelete()
+                    Task { await model.deleteAll() }
+                }
+            }
     }
 }
 
@@ -219,6 +262,7 @@ private struct PageTranslationSourceSection: View {
     }
 
     @State private var token = ""
+    @State private var removeTicks = 0
     @FocusState private var focus: Field?
     @Environment(\.look) private var look
 
@@ -228,10 +272,20 @@ private struct PageTranslationSourceSection: View {
         Section {
             addressRow
             tokenRow
+            if model.hasToken {
+                Button(Source.removeToken, role: .destructive) {
+                    removeTicks += 1
+                    Task { await model.removeToken() }
+                }
+            }
         } header: {
             Text(L10n.Localizable.Settings.Translation.source).settingsSectionHeader()
+        } footer: {
+            Text(Source.footer).settingsFootnote()
         }
         .settingsRow()
+        .animation(.default, value: model.hasToken)
+        .sensoryFeedback(.impact(weight: .light), trigger: removeTicks)
         .onChange(of: focus) { previous, _ in
             switch previous {
             case .address: model.commitAddress()
@@ -273,7 +327,9 @@ private struct PageTranslationSourceSection: View {
         LabeledContent {
             SecureField(
                 Source.token, text: $token,
-                prompt: model.hasToken ? Text(verbatim: "••••••••") : Text(L10n.Localizable.Struct.CookieValue.LocalizedString.none)
+                prompt: model.hasToken
+                    ? Text(verbatim: "••••••••")
+                    : Text(L10n.Localizable.Struct.CookieValue.LocalizedString.none)
             )
             // VoiceOver would read the bullets of the prompt one by one.
             .accessibilityValue(model.hasToken && token.isEmpty ? Text(Source.Token.kept) : Text(verbatim: ""))
@@ -285,13 +341,6 @@ private struct PageTranslationSourceSection: View {
             .onSubmit { saveToken() }
         } label: {
             Text(Source.token).foregroundStyle(look.label)
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if model.hasToken {
-                Button(L10n.Localizable.ConfirmationDialog.Button.delete, systemImage: "trash", role: .destructive) {
-                    Task { await model.removeToken() }
-                }
-            }
         }
     }
 

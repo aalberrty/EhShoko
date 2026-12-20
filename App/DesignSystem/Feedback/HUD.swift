@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 // MARK: - HUDConfiguration
 
@@ -18,14 +19,27 @@ struct HUDConfiguration: Equatable {
     var announcement: String {
         [title, caption].compactMap(\.self).joined(separator: ", ")
     }
+
+    var dwellDuration: Duration {
+        if UIAccessibility.isVoiceOverRunning { return .seconds(3.5) }
+        if kind == .error || (caption?.count ?? 0) > 24 || title.count > 24 { return .seconds(2.6) }
+        return .seconds(1.2)
+    }
 }
 
 extension HUDConfiguration {
     static var loading: Self { HUDConfiguration(kind: .loading, title: L10n.Localizable.Hud.Title.loading) }
     static var communicating: Self { HUDConfiguration(kind: .loading, title: L10n.Localizable.Hud.Title.communicating) }
     static var error: Self { error(caption: nil) }
-    static var savedToPhotoLibrary: Self { success(caption: L10n.Localizable.Hud.Caption.savedToPhotoLibrary) }
-    static var copiedToClipboard: Self { success(caption: L10n.Localizable.Hud.Caption.copiedToClipboard) }
+    static let saved = HUDConfiguration(kind: .success, title: L10n.Localizable.Hud.saved, caption: nil)
+
+    static var savedToPhotoLibrary: Self {
+        HUDConfiguration(kind: .success, title: L10n.Localizable.Hud.Caption.savedToPhotoLibrary, caption: nil)
+    }
+
+    static var copiedToClipboard: Self {
+        HUDConfiguration(kind: .success, title: L10n.Localizable.Hud.Caption.copiedToClipboard, caption: nil)
+    }
 
     static func error(caption: String?) -> Self {
         HUDConfiguration(kind: .error, title: L10n.Localizable.Hud.Title.error, caption: caption)
@@ -65,15 +79,31 @@ private struct HUDModifier: ViewModifier {
                 ZStack {
                     if let configuration {
                         if configuration.kind == .loading {
-                            Color.clear.contentShape(.rect).ignoresSafeArea()
+                            Color.black.opacity(0.12)
+                                .contentShape(.rect)
+                                .ignoresSafeArea()
+                                .transition(.opacity)
                         }
                         HUDCard(configuration: configuration)
+                            .contentShape(.rect(cornerRadius: Tokens.Radius.card, style: .continuous))
+                            .onTapGesture {
+                                if configuration.kind != .loading {
+                                    self.configuration = nil
+                                }
+                            }
                             .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .allowsHitTesting(configuration?.kind == .loading)
+                .allowsHitTesting(configuration != nil)
                 .animation(.spring(duration: 0.3), value: configuration)
+            }
+            .sensoryFeedback(trigger: configuration) { _, newValue in
+                switch newValue?.kind {
+                case .success: .success
+                case .error: .error
+                case .loading, .symbol, nil: nil
+                }
             }
             .task(id: configuration) { await dismissAfterDelay() }
             .onChange(of: configuration, initial: true) { _, newValue in
@@ -84,7 +114,7 @@ private struct HUDModifier: ViewModifier {
 
     private func dismissAfterDelay() async {
         guard let shown = configuration, shown.kind != .loading else { return }
-        try? await Task.sleep(for: .seconds(1))
+        try? await Task.sleep(for: shown.dwellDuration)
         guard !Task.isCancelled, configuration == shown else { return }
         configuration = nil
     }

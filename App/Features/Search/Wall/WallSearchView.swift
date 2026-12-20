@@ -54,13 +54,22 @@ private struct WallSearchStack: View {
                     WallSearchSuggestions(model: model)
                 } else {
                     WallRecentSearches(model: model)
+                    if hasNothingToShow {
+                        SearchHint().padding(.bottom, 20)
+                    }
                 }
             }
+            .animation(.smooth(duration: 0.22), value: model.root.historyKeywords)
         }
         .scrollIndicators(.hidden)
         .defaultScrollAnchor(.bottom, for: .alignment)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
+    }
+
+    private var hasNothingToShow: Bool {
+        let root = model.root
+        return root.quickSearchWords.isEmpty && root.historyKeywords.isEmpty && root.recentGalleries.isEmpty
     }
 }
 
@@ -101,16 +110,13 @@ private extension WallSearchHeading where Trailing == EmptyView {
 }
 
 private struct WallSearchRowStyle: ButtonStyle {
-    var isHighlighted = false
-
     func makeBody(configuration: Configuration) -> some View {
-        WallSearchRowBody(label: configuration.label, isHighlighted: isHighlighted, isPressed: configuration.isPressed)
+        WallSearchRowBody(label: configuration.label, isPressed: configuration.isPressed)
     }
 }
 
 private struct WallSearchRowBody<Content: View>: View {
     let label: Content
-    let isHighlighted: Bool
     let isPressed: Bool
     @Environment(\.look) private var look
     @Environment(\.displayScale) private var displayScale
@@ -121,19 +127,17 @@ private struct WallSearchRowBody<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: WallSearchMetrics.rowHeight, alignment: .leading)
             .contentShape(.rect)
             .background {
-                if isHighlighted || isPressed {
+                if isPressed {
                     RoundedRectangle(cornerRadius: WallSearchMetrics.highlightRadius, style: .continuous)
-                        .fill(isPressed ? look.fill2 : look.fill3)
+                        .fill(look.fill2)
                 }
             }
             .padding(.horizontal, WallSearchMetrics.highlightInset)
             .overlay(alignment: .top) {
-                if !isHighlighted {
-                    Rectangle()
-                        .fill(look.separator)
-                        .frame(height: 1 / displayScale)
-                        .padding(.horizontal, WallSearchMetrics.rowInset)
-                }
+                Rectangle()
+                    .fill(look.separator)
+                    .frame(height: 1 / displayScale)
+                    .padding(.horizontal, WallSearchMetrics.rowInset)
             }
     }
 }
@@ -149,9 +153,15 @@ private struct WallQuickSearches: View {
         let keywords = model.root.quickSearchKeywords
         if !keywords.isEmpty || !isTyping {
             WallSearchHeading(title: L10n.Localizable.SearchView.Section.Title.quickSearch) {
-                EditLink(action: model.root.showQuickSearch)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
+                Group {
+                    if keywords.isEmpty {
+                        Button(L10n.Localizable.Common.add, action: model.root.showQuickSearch)
+                    } else {
+                        EditLink(action: model.root.showQuickSearch)
+                    }
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
         }
         if !keywords.isEmpty {
@@ -164,6 +174,7 @@ private struct WallQuickSearches: View {
 
 private struct WallRecentSearches: View {
     let model: SearchSurfaceModel
+    @State private var removals = 0
     @Environment(\.searchFieldController) private var field
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -171,16 +182,16 @@ private struct WallRecentSearches: View {
         let newestFirst = model.root.historyKeywords.prefix(sizeClass == .regular ? 20 : 10)
         if !newestFirst.isEmpty {
             WallSearchHeading(title: L10n.Localizable.Search.Group.recent) {
-                Button(L10n.Localizable.ConfirmationDialog.Button.clear) {
-                    Task { await model.clearRecentSearches() }
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+                SearchRecentClearButton(model: model)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                    .sensoryFeedback(.impact(weight: .light), trigger: removals)
             }
             ForEach(newestFirst.reversed(), id: \.self) { keyword in
                 WallRecentSearchRow(keyword: keyword) {
                     field.search(keyword)
                 } remove: {
+                    removals += 1
                     Task { await model.removeRecentSearch(keyword) }
                 }
             }
@@ -240,17 +251,46 @@ private struct WallRecentlySeen: View {
 
 private struct WallSearchSuggestions: View {
     let model: SearchSurfaceModel
+    @State private var rowsCache = TagSuggestionRowsCache()
+    @State private var accepts = 0
     @Environment(\.searchFieldController) private var field
 
     var body: some View {
-        let rows = TagSuggestionRowContent.rows(for: model.suggestions.suggestions)
+        let rows = rowsCache.rows(for: model.suggestions.suggestions)
         let bottomUp = Array(rows.enumerated().reversed())
         ForEach(bottomUp, id: \.element.id) { ranked in
-            Button { field.accept(ranked.element.item) } label: {
+            Button {
+                accepts += 1
+                field.accept(ranked.element.item)
+            } label: {
                 TagSuggestionRow(row: ranked.element, leadWidth: WallSearchMetrics.leadWidth).equatable()
             }
-            .buttonStyle(WallSearchRowStyle(isHighlighted: ranked.offset == 0))
+            .buttonStyle(WallSearchRowStyle())
             .accessibilitySortPriority(Double(rows.count - ranked.offset))
+        }
+        SearchTitlesButton(model: model)
+            .labelStyle(WallSearchTitlesLabelStyle())
+            .buttonStyle(WallSearchRowStyle())
+            .sensoryFeedback(.impact(weight: .light), trigger: accepts)
+    }
+}
+
+private struct WallSearchTitlesLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        WallSearchTitlesLabel(icon: configuration.icon, title: configuration.title)
+    }
+}
+
+private struct WallSearchTitlesLabel<Icon: View, Title: View>: View {
+    let icon: Icon
+    let title: Title
+    @Environment(\.look) private var look
+
+    var body: some View {
+        SearchColumns(leadWidth: WallSearchMetrics.leadWidth) {
+            icon.font(.subheadline).foregroundStyle(look.secondaryLabel)
+        } main: {
+            title.foregroundStyle(look.label)
         }
     }
 }
@@ -273,7 +313,6 @@ private struct WallSearchFiltersButton: View {
 
     var body: some View {
         let summary = FilterSummary(filterStore[range])
-        let text = summary.shortText
         let symbol = summary.isDefault ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill"
         Button(action: open) {
             SearchColumns(leadWidth: WallSearchMetrics.leadWidth) {
@@ -282,12 +321,14 @@ private struct WallSearchFiltersButton: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(L10n.Localizable.ToolbarItem.Button.filters).foregroundStyle(look.label).layoutPriority(1)
                     Spacer(minLength: 0)
-                    Text(text).font(.subheadline).foregroundStyle(look.secondaryLabel)
+                    if !summary.isDefault {
+                        Text(summary.shortText).font(.subheadline).foregroundStyle(look.secondaryLabel)
+                    }
                 }
             }
         }
         .buttonStyle(WallSearchRowStyle())
         .accessibilityLabel(L10n.Localizable.ToolbarItem.Button.filters)
-        .accessibilityValue(text)
+        .accessibilityValue(summary.isDefault ? "" : summary.shortText)
     }
 }

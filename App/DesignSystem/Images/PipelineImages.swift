@@ -6,7 +6,7 @@ import UIKit
 /// Generic native image view backed by `ImagePipeline`.
 /// Draws memory-cached bitmaps synchronously on frame 0 with zero `Task` allocation, and only
 /// mounts its `.task` loader on a cache miss (automatically cancelled on disappear).
-struct PipelineImage<Key: Equatable>: View {
+struct PipelineImage<Key: Equatable>: View, Equatable {
     private enum LoadState {
         case idle
         case loaded(Key, UIImage)
@@ -31,8 +31,15 @@ struct PipelineImage<Key: Equatable>: View {
     var cornerRadius = Tokens.Radius.image
     var showsPlaceholder = true
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var loadState: LoadState = .idle
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.key == rhs.key
+            && lhs.contentMode == rhs.contentMode
+            && lhs.placeholderAspectRatio == rhs.placeholderAspectRatio
+            && lhs.cornerRadius == rhs.cornerRadius
+            && lhs.showsPlaceholder == rhs.showsPlaceholder
+    }
 
     var body: some View {
         let held = loadState.image(for: key)
@@ -56,7 +63,7 @@ struct PipelineImage<Key: Equatable>: View {
                 ImageTaskLoader(id: key, load: load) { result in
                     switch result {
                     case .success(let loaded):
-                        if reduceMotion {
+                        if UIAccessibility.isReduceMotionEnabled {
                             loadState = .loaded(key, loaded)
                         } else {
                             withAnimation(.easeOut(duration: Tokens.Duration.imageFade)) {
@@ -69,7 +76,7 @@ struct PipelineImage<Key: Equatable>: View {
                 }
             }
         }
-        .onChange(of: key) { loadState = .idle }
+        .onChange(of: key) { if case .idle = loadState {} else { loadState = .idle } }
         .onDisappear { if case .failed = loadState { loadState = .idle } }
     }
 }
@@ -227,7 +234,7 @@ private struct CoverBitmap: View, Equatable {
                 }
             }
         }
-        .onChange(of: url) { loadState = .idle }
+        .onChange(of: url) { if case .idle = loadState {} else { loadState = .idle } }
         .onDisappear { if case .failed = loadState { loadState = .idle } }
     }
 }
@@ -261,7 +268,7 @@ private struct CoverFailure: View {
                     }
                     .padding(4)
                 } else {
-                    Image(systemName: "photo").font(.title3)
+                    Image(systemName: "photo.badge.exclamationmark").font(.title3)
                 }
             }
             .foregroundStyle(look.tertiaryLabel)
@@ -287,6 +294,7 @@ struct RemoteImage: View {
             url: url, downsample: processor, displayScale: displayScale, contentMode: .fit,
             placeholderAspectRatio: aspectRatio, cornerRadius: cornerRadius
         )
+        .equatable()
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .frame(width: height == nil ? nil : width, height: height)
         .accessibilityHidden(true)
@@ -316,6 +324,7 @@ struct SpriteThumbnail: View {
                     load: { try await ImagePipeline.shared.loadSprite(sheetURL: url, rect: rect) },
                     contentMode: .fit, placeholderAspectRatio: Tokens.Aspect.preview, cornerRadius: cornerRadius
                 )
+                .equatable()
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             }
             .accessibilityHidden(true)
@@ -336,6 +345,7 @@ struct StandalonePreview: View {
                     url: url, downsample: .preview, contentMode: .fill,
                     placeholderAspectRatio: Tokens.Aspect.preview, cornerRadius: cornerRadius
                 )
+                .equatable()
             }
             .clipShape(shape)
             .contentShape(shape)
@@ -357,17 +367,23 @@ struct ImagePlaceholder: View {
     let style: Style
 
     var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let fill = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(.fill.tertiary)
             .aspectRatio(aspectRatio, contentMode: .fit)
-            .overlay {
-                switch style {
-                case .activity: ProgressView()
-                case .failure: Image(systemName: "photo").font(.title2).foregroundStyle(.tertiary)
-                case .plain: EmptyView()
+        switch style {
+        case .activity:
+            fill.shimmering().accessibilityHidden(true)
+        case .failure:
+            fill
+                .overlay {
+                    Image(systemName: "photo.badge.exclamationmark")
+                        .font(.title2)
+                        .foregroundStyle(.tertiary)
                 }
-            }
-            .accessibilityHidden(true)
+                .accessibilityHidden(true)
+        case .plain:
+            fill.accessibilityHidden(true)
+        }
     }
 }
 
@@ -389,9 +405,13 @@ private struct ShimmerModifier: ViewModifier {
             // CoreAnimation render-server pulse instead of 120 Hz SwiftUI keyframeAnimator ticks.
             content
                 .opacity(dimmed ? 0.42 : 1)
-                .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: dimmed)
+                .animation(dimmed ? .easeInOut(duration: 0.7).repeatForever(autoreverses: true) : nil, value: dimmed)
                 .onAppear { dimmed = true }
-                .onDisappear { dimmed = false }
+                .onDisappear {
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { dimmed = false }
+                }
         }
     }
 }

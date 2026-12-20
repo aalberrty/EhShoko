@@ -7,11 +7,15 @@ import SwiftUI
 /// Mac says so in a mark before the number.
 ///
 /// At accessibility sizes the number goes under the label, so nothing is cut.
-struct PageTranslationCardFigureView: View {
+struct PageTranslationCardFigureView: View, Equatable {
     let figure: PageTranslationCardFigure
 
     @Environment(\.look) private var look
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.figure == rhs.figure
+    }
 
     var body: some View {
         let stacked = typeSize.isAccessibilitySize

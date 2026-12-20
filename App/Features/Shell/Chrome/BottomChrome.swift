@@ -13,7 +13,7 @@ struct BottomChrome<Content: View, Bar: View>: View {
     private let content: Content
     private let bar: (BarControl?, @escaping (BarAction) -> Void) -> Bar
 
-    @State private var entries: [ChromeEntry] = []
+    @State private var entriesBox = EntriesBox()
     @State private var top: ChromeEntry?
     /// Increments each time chrome reappears from hidden so the fresh glass group gets a new namespace.
     @State private var appearances = 0
@@ -44,12 +44,12 @@ struct BottomChrome<Content: View, Bar: View>: View {
             // A nested host (e.g. a sheet presented from the stack) is not dimmed under the side pane.
             .environment(\.isUnderSidePane, false)
             .onPreferenceChange(ChromeKey.self) { new in
-                entries = new
+                entriesBox.entries = new
                 resolve(new)
             }
             // Stop entries from leaking out to an outer chrome host.
             .transformPreference(ChromeKey.self) { $0 = [] }
-            .onChange(of: router.path) { resolve(entries) }
+            .onChange(of: router.path) { resolve(entriesBox.entries) }
             .environment(\.chromeReserve, isKeyboardUp ? 0 : reserve)
             // Keep animated chrome height changes out of inner Lists to avoid iOS 18 / 26.0 hangs.
             .bottomBarHeightChangesAtOnce(reserve)
@@ -138,6 +138,10 @@ struct BottomChrome<Content: View, Bar: View>: View {
             isKeyboardUp = false
         }
     }
+}
+
+private final class EntriesBox {
+    var entries: [ChromeEntry] = []
 }
 
 private nonisolated enum ChromeShown: Equatable {

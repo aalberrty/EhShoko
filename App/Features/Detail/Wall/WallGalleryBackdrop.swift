@@ -16,20 +16,13 @@ enum WallCoverPalette {
         let texture: CGImage
     }
 
-    private nonisolated static let paletteCache = BoundedValueCache<URL, CoverPalette>(capacity: 64)
-    private nonisolated static let textureCache = BoundedValueCache<CoverPalette, CGImage>(capacity: 64)
+    private nonisolated static let cache = BoundedValueCache<URL, Entry>(capacity: 64)
     private nonisolated static let memoryObserverInstalled = Mutex(false)
     private nonisolated static let textureSize = 48
 
     nonisolated static func cached(_ url: URL?) -> Entry? {
-        guard let url, let palette = paletteCache.value(for: url) else { return nil }
-        let texture = textureCache.value(for: palette) ?? {
-            guard let rendered = renderTexture(for: palette) else { return nil }
-            textureCache.insert(rendered, for: palette)
-            return rendered
-        }()
-        guard let texture else { return nil }
-        return Entry(palette: palette, texture: texture)
+        guard let url else { return nil }
+        return cache.value(for: url)
     }
 
     static func load(_ url: URL) async -> Entry? {
@@ -47,23 +40,13 @@ enum WallCoverPalette {
 
     @concurrent
     private nonisolated static func extractAndRender(url: URL, bitmap: CGImage) async -> Entry? {
-        let palette: CoverPalette
-        if let cached = paletteCache.value(for: url) {
-            palette = cached
-        } else {
-            guard let extracted = CoverPaletteExtractor.palette(of: bitmap) else { return nil }
-            paletteCache.insert(extracted, for: url)
-            palette = extracted
-        }
-        let texture: CGImage
-        if let cached = textureCache.value(for: palette) {
-            texture = cached
-        } else {
-            guard let rendered = renderTexture(for: palette) else { return nil }
-            textureCache.insert(rendered, for: palette)
-            texture = rendered
-        }
-        return Entry(palette: palette, texture: texture)
+        if let hit = cache.value(for: url) { return hit }
+        guard let palette = CoverPaletteExtractor.palette(of: bitmap),
+              let texture = renderTexture(for: palette)
+        else { return nil }
+        let entry = Entry(palette: palette, texture: texture)
+        cache.insert(entry, for: url)
+        return entry
     }
 
     private nonisolated static func installMemoryWarningObserverIfNeeded() {
@@ -76,8 +59,7 @@ enum WallCoverPalette {
         NotificationCenter.default.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil
         ) { _ in
-            paletteCache.removeAll()
-            textureCache.removeAll()
+            cache.removeAll()
         }
     }
 
@@ -92,13 +74,24 @@ enum WallCoverPalette {
         let side = textureSize
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let denom = Double(side - 1)
+        var topCols: [SIMD3<Double>] = []
+        var midCols: [SIMD3<Double>] = []
+        var vMids: [Double] = []
+        topCols.reserveCapacity(side)
+        midCols.reserveCapacity(side)
+        vMids.reserveCapacity(side)
+        for col in 0..<side {
+            let uPos = Double(col) / denom
+            topCols.append(sample3(top, uPos))
+            midCols.append(sample3(mid, uPos))
+            vMids.append(0.55 - 0.05 * sin(uPos * .pi))
+        }
         for row in 0..<side {
             let vPos = Double(row) / denom
             for col in 0..<side {
-                let uPos = Double(col) / denom
-                let topCol = sample3(top, uPos)
-                let midCol = sample3(mid, uPos)
-                let vMid = 0.55 - 0.05 * sin(uPos * .pi)
+                let topCol = topCols[col]
+                let midCol = midCols[col]
+                let vMid = vMids[col]
                 let color: SIMD3<Double>
                 let alpha: Double
                 if vPos <= vMid {
@@ -213,7 +206,7 @@ private struct WallGalleryBackdrop: View, Equatable {
                 if let texture = entry?.texture {
                     Image(decorative: texture, scale: 1)
                         .resizable()
-                        .interpolation(.high)
+                        .interpolation(.medium)
                         .frame(height: height)
                         .transition(.opacity)
                 }
@@ -259,13 +252,14 @@ struct WallGalleryCoverLayer: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        CoverImage(url: url, size: size, cornerRadius: 12)
-            .background {
-                shape
-                    .fill(look.background)
-                    .shadow(color: .black.opacity(0.4), radius: 22, y: 16)
-            }
-            .overlay { shape.strokeBorder(.gray.opacity(0.35), lineWidth: 0.5) }
-            .opacity(coverage.isCovered ? 0 : 1)
+        ZStack {
+            shape
+                .fill(look.background)
+                .frame(width: size.width, height: size.height)
+                .shadow(color: .black.opacity(0.4), radius: 22, y: 16)
+            CoverImage(url: url, size: size, cornerRadius: 12)
+                .overlay { shape.strokeBorder(.gray.opacity(0.35), lineWidth: 0.5) }
+        }
+        .opacity(coverage.isCovered ? 0 : 1)
     }
 }

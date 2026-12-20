@@ -30,47 +30,60 @@ extension AppError {
     var headline: String? {
         typealias Headline = L10n.Localizable.ErrorView.Headline
         return switch self {
+        case .databaseCorrupted: Headline.databaseCorrupted
+        case .copyrightClaim: Headline.copyrightClaim
+        case .ipBanned: Headline.ipBanned
+        case .expunged: Headline.expunged
+        case .networkingFailed: Headline.networkingFailed
         case .parseFailed: Headline.parseFailed
         case .exhentaiAccessDenied: Headline.exhentaiAccessDenied
         case .loginRequired: Headline.loginRequired
+        case .loginNotAccepted: Headline.loginNotAccepted
         case .serverError: Headline.serverError
         case .challenged: Headline.challenge
         case .notOnEhentai: Headline.notOnEhentai
-        case .databaseCorrupted, .copyrightClaim, .ipBanned, .expunged, .networkingFailed,
-             .webImageFailed, .noUpdates, .notFound, .unknown, .loginNotAccepted: nil
+        case .notFound: Headline.notFound
+        case .webImageFailed, .noUpdates, .unknown: Headline.unknown
         }
     }
 
     var alertText: String {
         typealias Title = L10n.Localizable.ErrorView.Title
         return switch self {
-        case .databaseCorrupted(let reason):
-            reason.map { "\(Title.databaseCorrupted)\n(\($0))" } ?? Title.databaseCorrupted
+        case .databaseCorrupted: Title.databaseCorrupted
         case .copyrightClaim(let owner): Title.copyrightClaim(owner)
         case .ipBanned(let interval): Title.ipBanned(interval.localizedDescription)
         case .expunged(let reason):
             reason == L10n.Constant.Website.Response.galleryUnavailable ? Title.galleryUnavailable : reason
-        case .networkingFailed: "\(Title.network)\n\(Title.tryLater)"
-        case .parseFailed: "\(Title.parsing)\n\(Title.tryLater)"
+        case .networkingFailed: Title.network
+        case .parseFailed: Title.parsing
         case .exhentaiAccessDenied: Title.exhentaiAccessDenied
         case .loginRequired: Title.loginRequired
         case .loginNotAccepted: L10n.Localizable.LoginView.Failed.notAccepted
         case .challenged: Title.challenge
         case .notOnEhentai: Title.notOnEhentai
-        case .serverError(let status): "\(Title.serverError("\(status)"))\n\(Title.tryLater)"
-        case .noUpdates, .webImageFailed: ""
+        case .serverError(let status): Title.serverError("\(status)")
         case .notFound: Title.notFound
-        case .unknown: "\(Title.unknown)\n\(Title.tryLater)"
+        case .noUpdates, .webImageFailed, .unknown: Title.unknown
         }
     }
 }
 
 extension ErrorStateView {
-    init(error: AppError, retryTitle: String = L10n.Localizable.ErrorView.Button.retry, retry: (() -> Void)? = nil) {
+    init(
+        error: AppError,
+        actionTitle: String? = nil,
+        secondaryAction: SecondaryAction? = nil,
+        retry: (() -> Void)? = nil
+    ) {
         self.init(
             title: error.headline, message: error.alertText, systemImage: error.symbol,
-            retryTitle: retryTitle, retry: retry
+            actionTitle: actionTitle, secondaryAction: secondaryAction, retry: retry
         )
+    }
+
+    init(error: AppError, retryTitle: String, retry: (() -> Void)? = nil) {
+        self.init(error: error, actionTitle: retryTitle, retry: retry)
     }
 }
 
@@ -259,7 +272,7 @@ extension Greeting {
         typealias Mark = L10n.Localizable.Struct.Greeting.Mark
         let body = items.enumerated().map { idx, item in
             if idx == 0 { item }
-            else if idx == items.count - 1 { (items.count > 2 ? Mark.and : Mark.separator) + item }
+            else if idx == items.count - 1 { Mark.and + item }
             else { Mark.separator + item }
         }.joined()
         return Mark.start + body + Mark.end
@@ -267,8 +280,11 @@ extension Greeting {
 }
 
 extension Date {
+    private static let shortDateAndTimeStyle = Date.FormatStyle()
+        .year(.twoDigits).month(.defaultDigits).day(.defaultDigits).hour().minute()
+
     var shortDateAndTime: String {
-        formatted(.dateTime.year(.twoDigits).month(.defaultDigits).day(.defaultDigits).hour().minute())
+        formatted(Self.shortDateAndTimeStyle)
     }
 }
 

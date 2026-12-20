@@ -229,8 +229,8 @@ private struct LeadingColumnHost<Bar: View>: View {
     let bar: (BarControl?, @escaping (BarAction) -> Void) -> Bar
 
     @State private var visibility = NavigationSplitViewVisibility.all
-    @State private var layout = LeadingColumnLayout()
-    @State private var splitWidth: CGFloat = 0
+    @State private var box = LeadingColumnBox()
+    @State private var output = LeadingColumnOutput()
     @Environment(\.chrome) private var chrome
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var heightClass
@@ -243,8 +243,8 @@ private struct LeadingColumnHost<Bar: View>: View {
     var body: some View {
         BottomChrome(
             router: router, hasBar: hasBar,
-            leadingInset: isCollapsed ? 0 : layout.listInset,
-            isCovered: isCovered || (!isCollapsed && layout.isColumnOverList),
+            leadingInset: isCollapsed ? 0 : output.listInset,
+            isCovered: isCovered || (!isCollapsed && output.isColumnOverList),
             content: { columns },
             bar: bar
         )
@@ -255,10 +255,13 @@ private struct LeadingColumnHost<Bar: View>: View {
         }
         .onChange(of: isCollapsed) { _, isCollapsed in
             if isCollapsed {
-                layout = LeadingColumnLayout()
+                box.layout = LeadingColumnLayout()
+                syncOutput()
                 visibility = .all
             } else {
-                apply(layout.measured(split: splitWidth))
+                let change = box.layout.measured(split: box.splitWidth)
+                syncOutput()
+                apply(change)
             }
         }
         .onDisappear { router.isLeadingColumnHidden = false }
@@ -286,7 +289,7 @@ private struct LeadingColumnHost<Bar: View>: View {
         // Force `.compact` when collapsed so large phones in landscape stay single-column.
         .environment(\.horizontalSizeClass, isCollapsed ? .compact : sizeClass)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-            splitWidth = width
+            box.splitWidth = width
             measure(width) { $0.measured(split: $1) }
         }
         .onSidePaneWidthChange { width in
@@ -298,7 +301,14 @@ private struct LeadingColumnHost<Bar: View>: View {
         _ width: CGFloat, _ change: (inout LeadingColumnLayout, CGFloat) -> LeadingColumnVisibility?
     ) {
         guard !isCollapsed else { return }
-        apply(change(&layout, width))
+        let visibilityChange = change(&box.layout, width)
+        syncOutput()
+        apply(visibilityChange)
+    }
+
+    private func syncOutput() {
+        let next = LeadingColumnOutput(box.layout)
+        if next != output { output = next }
     }
 
     private var compactColumn: Binding<NavigationSplitViewColumn> {
@@ -324,7 +334,8 @@ private struct LeadingColumnHost<Bar: View>: View {
             set: { new in
                 guard !isCollapsed, new != visibility else { return }
                 visibility = new
-                layout.userChose(isShown: new == .all || new == .doubleColumn)
+                box.layout.userChose(isShown: new == .all || new == .doubleColumn)
+                syncOutput()
             }
         )
     }
@@ -333,6 +344,22 @@ private struct LeadingColumnHost<Bar: View>: View {
         guard !isCollapsed else { return chrome }
         let continueIsInChrome = !isLeadingColumn && chrome.bar == .tabs && visibility == .detailOnly
         return ChromeContext(bar: chrome.bar, continueIsInChrome: continueIsInChrome, isLeadingColumn: isLeadingColumn)
+    }
+}
+
+/// Non-observable layout box so `LeadingColumnHost.body` only invalidates when derived output changes.
+private final class LeadingColumnBox {
+    var layout = LeadingColumnLayout()
+    var splitWidth: CGFloat = 0
+}
+
+private nonisolated struct LeadingColumnOutput: Equatable {
+    var listInset: CGFloat = 0
+    var isColumnOverList = false
+
+    init(_ layout: LeadingColumnLayout = LeadingColumnLayout()) {
+        listInset = layout.listInset
+        isColumnOverList = layout.isColumnOverList
     }
 }
 

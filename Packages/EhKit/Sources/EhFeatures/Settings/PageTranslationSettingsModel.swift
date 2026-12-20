@@ -46,6 +46,8 @@ public final class PageTranslationSettingsModel {
 
     /// The private store's address as it is typed. `commitAddress()` writes it to the settings.
     public var addressDraft = ""
+    /// Increments when the private source address or access token saves so the UI can confirm it.
+    public internal(set) var sourceSaveCount = 0
     /// The bytes the translated pages' patch files take, once measured. Their text rows are
     /// small and not counted.
     public internal(set) var translatedPagesBytes: Int64?

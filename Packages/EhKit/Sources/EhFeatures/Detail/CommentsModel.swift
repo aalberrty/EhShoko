@@ -128,6 +128,7 @@ public final class CommentsModel {
     public private(set) var highlightedCommentID: String?
     public private(set) var highlightOpacity: Double = 1
     public private(set) var linkState: LinkState?
+    public private(set) var submitError: AppError?
     public var composer: CommentComposer?
 
     public enum LinkState: Equatable, Sendable {
@@ -180,22 +181,41 @@ public final class CommentsModel {
 
     public func compose() {
         guard canCompose else { return }
+        submitError = nil
         composer = .new
     }
 
     public func edit(_ item: CommentItem) {
         guard item.comment.editable else { return }
+        submitError = nil
         composer = .edit(commentID: item.id, text: item.comment.plainTextContent)
     }
 
     public func submit(_ text: String, for composer: CommentComposer) {
-        switch composer {
-        case .new:
-            detail.postComment(text)
-        case .edit(let commentID, _):
-            detail.editComment(id: commentID, text: text)
-        }
         self.composer = nil
+        Task { _ = await submitAndWait(text, for: composer) }
+    }
+
+    public func submitAndWait(_ text: String, for composer: CommentComposer) async -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if case .edit(_, let original) = composer,
+           trimmed == original.trimmingCharacters(in: .whitespacesAndNewlines) {
+            submitError = nil
+            self.composer = nil
+            return true
+        }
+        submitError = nil
+        let succeeded: Bool = switch composer {
+        case .new: await detail.postCommentAndWait(trimmed)
+        case .edit(let commentID, _): await detail.editCommentAndWait(id: commentID, text: trimmed)
+        }
+        if succeeded {
+            self.composer = nil
+        } else {
+            submitError = detail.operationError ?? .unknown
+        }
+        return succeeded
     }
 
     public func vote(_ item: CommentItem, up: Bool) {

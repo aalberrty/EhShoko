@@ -13,12 +13,13 @@ final class ListRowCache {
         var legibilityWeight: LegibilityWeight?
         var translations: TagTranslationService?
         var translationRevision = 0
-        var folderNames: [String] = []
+        var favoriteCategories: [Int: String]?
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.look == rhs.look && lhs.tint == rhs.tint && lhs.typeSize == rhs.typeSize
                 && lhs.legibilityWeight == rhs.legibilityWeight && lhs.translations === rhs.translations
-                && lhs.translationRevision == rhs.translationRevision && lhs.folderNames == rhs.folderNames
+                && lhs.translationRevision == rhs.translationRevision
+                && lhs.favoriteCategories == rhs.favoriteCategories
         }
     }
 
@@ -63,6 +64,11 @@ final class ListRowCache {
         let isHistory: Bool
     }
 
+    nonisolated fileprivate struct NonLanguageTagsKey: Equatable {
+        let limit: Int
+        let tags: [GalleryEntry.Tag]
+    }
+
     private(set) var revision = 0
     private(set) var inputs: Inputs?
     private(set) var rowMetrics = ListRowMetrics(typeSize: .large)
@@ -71,6 +77,7 @@ final class ListRowCache {
     private(set) var gridLargeTitleFont = Font.system(.subheadline, design: .default, weight: .semibold)
     private(set) var gridMediumTitleFont = Font.system(.caption, design: .default, weight: .semibold)
     let coverMissing = L10n.Localizable.List.Cover.missing
+    let coverUnavailable = L10n.Localizable.List.Cover.unavailable
 
     var look: Look { inputs?.look ?? .shelf }
     var tint: Color { inputs?.tint ?? .accentColor }
@@ -81,6 +88,7 @@ final class ListRowCache {
     fileprivate var translationRevision = 0
     fileprivate var starStrips: [Image] = []
     fileprivate var categories: [EhModels.Category: CategoryInfo] = [:]
+    fileprivate var folderNames: [Int: String] = [:]
     fileprivate var pageTexts: [Int: String] = [:]
     fileprivate var shortPageTexts: [Int: String] = [:]
     fileprivate var shortAges: [GalleryEntry.Age: String] = [:]
@@ -92,9 +100,10 @@ final class ListRowCache {
     fileprivate var spokenAges: [GalleryEntry.Age: String] = [:]
     fileprivate var languageNames: [String: String] = [:]
     fileprivate var ratingWords: [String: String] = [:]
-    fileprivate var ratingLines: [String: (key: RatingKey, line: AttributedString)] = [:]
-    fileprivate var factsLines: [String: (key: FactsKey, line: AttributedString)] = [:]
-    fileprivate var gridFactsLines: [String: (key: GridFactsKey, line: String)] = [:]
+    fileprivate var ratingLines = ListBoundedCache<RatingKey, AttributedString>()
+    fileprivate var factsLines = ListBoundedCache<FactsKey, AttributedString>()
+    fileprivate var gridFactsLines = ListBoundedCache<GridFactsKey, String>()
+    fileprivate var gridTags = ListBoundedCache<NonLanguageTagsKey, [GalleryEntry.Tag]>()
     fileprivate var dayTitles: [Date: String] = [:]
     fileprivate var today: Date?
 
@@ -142,7 +151,10 @@ final class ListRowCache {
             gridLargeTitleFont = .system(.subheadline, design: design, weight: .semibold)
             gridMediumTitleFont = .system(.caption, design: design, weight: .semibold)
             categories.removeAll(keepingCapacity: true)
-            ratingLines.removeAll(keepingCapacity: true)
+            ratingLines.removeAll()
+        }
+        if old?.favoriteCategories != next.favoriteCategories {
+            folderNames.removeAll(keepingCapacity: true)
         }
         if old?.typeSize != next.typeSize || old?.look != next.look
             || old?.legibilityWeight != next.legibilityWeight {
@@ -164,9 +176,10 @@ final class ListRowCache {
     }
 
     func resetEntries() {
-        ratingLines.removeAll(keepingCapacity: true)
-        factsLines.removeAll(keepingCapacity: true)
-        gridFactsLines.removeAll(keepingCapacity: true)
+        ratingLines.removeAll()
+        factsLines.removeAll()
+        gridFactsLines.removeAll()
+        gridTags.removeAll()
     }
 }
 
@@ -188,7 +201,15 @@ extension ListRowCache {
         Self.memo(&categoryNames, category) { category.localizedName }
     }
 
-    func pages(_ count: Int) -> String { Self.memo(&pageTexts, count) { L10n.Localizable.List.pages(count) } }
+    func coverFailureCaption(isOffline: Bool) -> String {
+        isOffline ? coverMissing : coverUnavailable
+    }
+
+    func pages(_ count: Int) -> String {
+        Self.memo(&pageTexts, count) {
+            count == 1 ? L10n.Localizable.List.page(count) : L10n.Localizable.List.pages(count)
+        }
+    }
     func shortPages(_ count: Int) -> String {
         Self.memo(&shortPageTexts, count) { L10n.Localizable.List.Pages.short(count) }
     }
@@ -232,9 +253,29 @@ extension ListRowCache {
         return StarStrip.strip(halfStars, of: starStrips)
     }
 
+    func nonLanguageTags(for entry: GalleryEntry, limit: Int) -> [GalleryEntry.Tag] {
+        guard limit > 0, !entry.tags.isEmpty else { return [] }
+        let key = NonLanguageTagsKey(limit: limit, tags: entry.tags)
+        if let cached = gridTags.value(for: entry.id, key: key) { return cached }
+        var result: [GalleryEntry.Tag] = []
+        result.reserveCapacity(min(limit, entry.tags.count))
+        for tag in entry.tags where tag.namespace != .language {
+            result.append(tag)
+            if result.count == limit { break }
+        }
+        gridTags.insert(result, for: entry.id, key: key, limit: Self.maxEntryCacheCount)
+        return result
+    }
+
+    func folderName(_ index: Int) -> String {
+        Self.memo(&folderNames, index) {
+            if let custom = inputs?.favoriteCategories?[index], custom != "Favorites \(index)" { return custom }
+            return L10n.Localizable.Struct.User.FavoriteCategory.default("\(index)")
+        }
+    }
+
     func favoriteLine(favorite: FavoriteMark, added age: GalleryEntry.Age?) -> String {
-        let names = inputs?.folderNames ?? []
-        let name = names.indices.contains(favorite.folder) ? names[favorite.folder] : ""
+        let name = folderName(favorite.folder)
         guard let age else { return name }
         let addedText = added(age)
         return name.isEmpty ? addedText : name + " · " + addedText
@@ -243,7 +284,7 @@ extension ListRowCache {
     func ratingLine(for entry: GalleryEntry, isHistory: Bool) -> AttributedString {
         let age: GalleryEntry.Age? = isHistory ? entry.openedAge : entry.postedAge
         let key = RatingKey(rating: entry.ratingText, uploader: entry.uploader, age: age, isHistory: isHistory)
-        if let stored = ratingLines[entry.id], stored.key == key { return stored.line }
+        if let cached = ratingLines.value(for: entry.id, key: key) { return cached }
         var rating = AttributedString(entry.ratingText)
         rating.font = Font.caption.weight(.bold)
         rating.foregroundColor = look.label
@@ -255,8 +296,7 @@ extension ListRowCache {
         }
         if let ageText { tail += ageText }
         let line = rating + AttributedString(tail)
-        if ratingLines.count >= Self.maxEntryCacheCount { ratingLines.removeAll(keepingCapacity: true) }
-        ratingLines[entry.id] = (key, line)
+        ratingLines.insert(line, for: entry.id, key: key, limit: Self.maxEntryCacheCount)
         return line
     }
 
@@ -267,7 +307,7 @@ extension ListRowCache {
             category: gallery.category, language: entry.languageCode, pages: gallery.pageCount,
             rating: entry.ratingText, age: age, rank: rank
         )
-        if let stored = factsLines[entry.id], stored.key == key { return stored.line }
+        if let cached = factsLines.value(for: entry.id, key: key) { return cached }
         var name = AttributedString(categoryName(key.category))
         name.swiftUI.foregroundColor = key.category.markColor
         name.swiftUI.font = Font.caption.weight(.semibold).monospacedDigit()
@@ -280,8 +320,7 @@ extension ListRowCache {
         var line = AttributedString(key.rank.map { L10n.Localizable.List.rank($0) + sep } ?? "")
         line.append(name)
         line.append(AttributedString(sep + rest.joined(separator: sep)))
-        if factsLines.count >= Self.maxEntryCacheCount { factsLines.removeAll(keepingCapacity: true) }
-        factsLines[entry.id] = (key, line)
+        factsLines.insert(line, for: entry.id, key: key, limit: Self.maxEntryCacheCount)
         return line
     }
 
@@ -291,7 +330,7 @@ extension ListRowCache {
             category: gallery.category, language: entry.languageCode, pages: gallery.pageCount,
             rating: entry.ratingText, opened: isHistory ? entry.openedAge : nil, isLarge: isLarge, isHistory: isHistory
         )
-        if let stored = gridFactsLines[entry.id], stored.key == key { return stored.line }
+        if let cached = gridFactsLines.value(for: entry.id, key: key) { return cached }
         var line = isLarge ? categoryName(gallery.category) : ""
         func add(_ part: String) {
             if !line.isEmpty { line += " · " }
@@ -304,8 +343,7 @@ extension ListRowCache {
             add(isLarge ? pages(gallery.pageCount) : shortPages(gallery.pageCount))
             add("★ " + entry.ratingText)
         }
-        if gridFactsLines.count >= Self.maxEntryCacheCount { gridFactsLines.removeAll(keepingCapacity: true) }
-        gridFactsLines[entry.id] = (key, line)
+        gridFactsLines.insert(line, for: entry.id, key: key, limit: Self.maxEntryCacheCount)
         return line
     }
 
@@ -361,11 +399,10 @@ extension ListRowCache {
                 parts.append(spokenAgo(entry.postedAge))
             }
         case .favorites:
+            parts.append(spokenRating(entry.ratingText))
             if let favorite = entry.favorite {
-                let names = inputs?.folderNames ?? []
-                if names.indices.contains(favorite.folder), !names[favorite.folder].isEmpty {
-                    parts.append(names[favorite.folder])
-                }
+                let name = folderName(favorite.folder)
+                if !name.isEmpty { parts.append(name) }
                 if let age = entry.addedAge { parts.append(spokenAdded(age)) }
             }
         }
@@ -388,10 +425,8 @@ extension ListRowCache {
             if let age = entry.openedAge { parts.append(spokenOpened(age)) }
         case .favorites:
             if let favorite = entry.favorite {
-                let names = inputs?.folderNames ?? []
-                if names.indices.contains(favorite.folder), !names[favorite.folder].isEmpty {
-                    parts.append(names[favorite.folder])
-                }
+                let name = folderName(favorite.folder)
+                if !name.isEmpty { parts.append(name) }
             }
         }
         return parts.joined(separator: ", ")

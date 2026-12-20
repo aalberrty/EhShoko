@@ -49,12 +49,12 @@ extension ReaderTranslationDisplayMode {
 }
 
 extension ReaderTranslationStatus {
-    func text(showsDone: Bool) -> String? {
+    var text: String? {
         switch self {
         case .gettingReady: Strings.Status.preparing
         case .translating(let page): Strings.Status.translating(page)
         case .failed(let page): Strings.Status.failed(page)
-        case .translated, .nothingToDraw: showsDone ? Self.doneText : nil
+        case .translated, .nothingToDraw: nil
         }
     }
 
@@ -70,7 +70,6 @@ extension ReaderTranslationStatus {
     }
 
     static var longWaitText: String { Strings.Status.Preparing.longWait }
-    static var doneText: String { "\(Strings.target) · \(Strings.Status.hold)" }
     static var retryTitle: String { L10n.Localizable.ErrorView.Button.retry }
 }
 
@@ -206,33 +205,48 @@ extension Duration {
 
 struct ReaderTranslationDownloadSheet: View {
     let translation: ReaderTranslationModel
+    let startsInSettings: Bool
     let close: () -> Void
 
-    @State private var router: StackRouter
+    @State private var router = StackRouter()
     @State private var model = ReaderTranslationDownloadModel(store: .forDownloadSheet())
     @State private var detent: PresentationDetent
 
     init(translation: ReaderTranslationModel, startsInSettings: Bool = false, close: @escaping () -> Void) {
         self.translation = translation
+        self.startsInSettings = startsInSettings
         self.close = close
-        let router = StackRouter()
-        if startsInSettings { router.push(.settings(.pageTranslation)) }
-        _router = State(initialValue: router)
         _detent = State(initialValue: startsInSettings ? .large : .medium)
     }
 
     var body: some View {
         NavigationStack(path: $router.path) {
-            ReaderTranslationDownloadPanel(model: model, translation: translation, close: close)
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Route.self) { route in
-                    if case .settings(let settingsRoute) = route {
-                        SettingsDestination(route: settingsRoute)
-                    }
+            Group {
+                if startsInSettings {
+                    SettingsDestination(route: .pageTranslation)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                SheetCloseButton(action: close)
+                            }
+                        }
+                } else {
+                    ReaderTranslationDownloadPanel(model: model, translation: translation, close: close)
+                        .toolbarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                SheetCloseButton(action: close)
+                            }
+                        }
                 }
+            }
+            .navigationDestination(for: Route.self) { route in
+                if case .settings(let settingsRoute) = route {
+                    SettingsDestination(route: settingsRoute)
+                }
+            }
         }
         .environment(router)
-        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDetents(startsInSettings ? [.large] : [.medium, .large], selection: $detent)
         .onChange(of: router.isAtRoot) { _, isAtRoot in
             if !isAtRoot { detent = .large }
         }
@@ -240,6 +254,7 @@ struct ReaderTranslationDownloadSheet: View {
             #if DEBUG
             await PageTranslationSample.prepare()
             #endif
+            guard !startsInSettings else { return }
             await model.load()
         }
     }
@@ -263,13 +278,14 @@ struct ReaderTranslationDownloadPanel: View {
     @Environment(StackRouter.self) private var router
     @Environment(\.look) private var look
     @Environment(\.onTint) private var onTint
+    @State private var actionHaptic = 0
 
     var body: some View {
         let content = model.content
         ScrollView {
             VStack(spacing: 0) {
                 header
-                if content.fraction != nil || content.line != nil {
+                if content.isIndeterminate || content.fraction != nil || content.line != nil {
                     progress(content).padding(.top, Tokens.Spacing.xLarge)
                 }
                 if let detail = content.detail {
@@ -283,10 +299,11 @@ struct ReaderTranslationDownloadPanel: View {
                 footnotes.padding(.top, Tokens.Spacing.medium)
             }
             .padding(.horizontal, Tokens.Spacing.xLarge + Tokens.Spacing.xSmall)
-            .padding(.top, Tokens.Spacing.xLarge)
+            .padding(.top, Tokens.Spacing.small)
             .padding(.bottom, Tokens.Spacing.large)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .sensoryFeedback(.impact(weight: .light), trigger: actionHaptic)
         .onChange(of: content, initial: true) { model.noteProgress() }
         .onChange(of: model.isReady) { _, isReady in
             if isReady, router.isAtRoot { close() }
@@ -317,19 +334,24 @@ struct ReaderTranslationDownloadPanel: View {
 
     private func progress(_ content: ReaderTranslationDownloadContent) -> some View {
         VStack(spacing: Tokens.Spacing.small) {
-            if let fraction = content.fraction {
+            if content.isIndeterminate {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            } else if let fraction = content.fraction {
                 ProgressView(value: fraction).progressViewStyle(.linear)
             }
-            HStack(alignment: .firstTextBaseline) {
-                if let line = content.line {
-                    Text(line.text).monospacedDigit().foregroundStyle(look.label)
+            if content.line != nil || (content.isTransferring && model.timeLeft != nil) {
+                HStack(alignment: .firstTextBaseline) {
+                    if let line = content.line {
+                        Text(line.text).monospacedDigit().foregroundStyle(look.label)
+                    }
+                    Spacer(minLength: Tokens.Spacing.small)
+                    if content.isTransferring, let timeLeft = model.timeLeft {
+                        Text(timeLeft.downloadRemainingText).monospacedDigit().foregroundStyle(look.secondaryLabel)
+                    }
                 }
-                Spacer(minLength: Tokens.Spacing.small)
-                if content.isTransferring, let timeLeft = model.timeLeft {
-                    Text(timeLeft.downloadRemainingText).monospacedDigit().foregroundStyle(look.secondaryLabel)
-                }
+                .font(.footnote)
             }
-            .font(.footnote)
         }
         .accessibilityElement(children: .combine)
     }
@@ -357,9 +379,11 @@ struct ReaderTranslationDownloadPanel: View {
     }
 
     private func prominentButton(_ action: ReaderTranslationDownloadContent.Action) -> some View {
-        Button { perform(action) } label: { buttonLabel(action) }
+        let isDisabled: Bool = if case .download = action { !model.store.isConnected } else { false }
+        return Button { perform(action) } label: { buttonLabel(action) }
             .buttonStyle(.borderedProminent)
             .foregroundStyle(onTint)
+            .disabled(isDisabled)
     }
 
     private func buttonLabel(_ action: ReaderTranslationDownloadContent.Action) -> some View {
@@ -385,7 +409,9 @@ struct ReaderTranslationDownloadPanel: View {
         switch action {
         case .openSettings: router.push(.settings(.pageTranslation))
         case .keepReading: close()
-        case .download, .pause, .resume, .retry: model.perform(action)
+        case .download, .pause, .resume, .retry:
+            actionHaptic += 1
+            model.perform(action)
         }
     }
 }
