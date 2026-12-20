@@ -1,14 +1,11 @@
 import EhFeatures
-import EhNetworking
 import SwiftUI
 import WebKit
 
-/// A site page in a web view (legacy `WebView`): web login, tags management and the settings
-/// page.
+/// A site page in a web view: web login, tags management and the settings page.
 ///
-/// The page loads with the app's cookies for its host, so pages that need an account see the
-/// session the app is using. With `onLoginFinished`, reaching the forum's post-login page
-/// hands the web view's site cookies back.
+/// The page loads with the app's cookies for its host. With `onLoginFinished`, the page is a
+/// web sign-in (`WebSignInFlow`) and hands the web view's site cookies back.
 ///
 /// Each web view has its own non-persistent data store, seeded from the app's cookies when it
 /// opens. The app's cookie store stays the only record of the session, so after a logout no web
@@ -26,14 +23,13 @@ struct AccountWebView: View {
     }
 }
 
-/// `AccountWebView` on iOS 26, over the SwiftUI `WebView`.
 @available(iOS 26, *)
 private struct WebPageAccountView: View {
     let url: URL
     let onLoginFinished: (([WebCookie]) -> Void)?
 
     @State private var session = WebSession()
-    @State private var didFinishLogin = false
+    @State private var signIn = WebSignInFlow()
     @Environment(\.dismiss) private var dismiss
 
     private var page: WebPage { session.page }
@@ -43,6 +39,11 @@ private struct WebPageAccountView: View {
         NavigationStack {
             WebView(page)
                 .ignoresSafeArea(edges: .bottom)
+                .overlay {
+                    if signIn.coversPage(at: page.url, isLoading: page.isLoading) {
+                        WebSignInCover()
+                    }
+                }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         SheetCloseButton { dismiss() }
@@ -58,9 +59,24 @@ private struct WebPageAccountView: View {
         }
         .task { await load() }
         .onChange(of: page.isLoading) { _, isLoading in
-            guard !isLoading, let url = page.url else { return }
-            Task { await finishLoginIfNeeded(at: url) }
+            guard !isLoading, let url = page.url, let onLoginFinished else { return }
+            signIn.loadDidEnd(at: url, in: signInWebView, finish: onLoginFinished)
         }
+        .onDisappear {
+            if let onLoginFinished {
+                signIn.close(store: cookieStore, finish: onLoginFinished)
+            }
+        }
+    }
+
+    private var signInWebView: WebSignInWebView {
+        WebSignInWebView(
+            cookieStore: cookieStore,
+            load: { [page] in _ = page.load(URLRequest(url: $0)) },
+            callJavaScript: { [page] body, arguments in
+                try await page.callJavaScript(body, arguments: arguments, contentWorld: .defaultClient)
+            }
+        )
     }
 
     private func load() async {
@@ -69,16 +85,8 @@ private struct WebPageAccountView: View {
         }
         page.load(URLRequest(url: url))
     }
-
-    private func finishLoginIfNeeded(at url: URL) async {
-        guard let onLoginFinished, !didFinishLogin, EhURL.isLoginCompletionURL(url) else { return }
-        didFinishLogin = true
-        let cookies = await cookieStore.allCookies()
-        onLoginFinished(cookies.map { WebCookie(name: $0.name, value: $0.value, domain: $0.domain) })
-    }
 }
 
-/// A page over a data store of its own that is never written to disk.
 @available(iOS 26, *)
 @MainActor
 private final class WebSession {

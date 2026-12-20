@@ -1,7 +1,7 @@
 import EhModels
 import Foundation
 
-/// What a gallery or image-page link points at (legacy `URLClient.analyzeURL`).
+/// What a gallery or image-page link points at.
 public struct EhLinkAnalysis: Sendable, Equatable {
     /// An image page (`/s/<key>/<gid>-<page>`) rather than a gallery page.
     public var isGalleryImageURL: Bool
@@ -9,29 +9,33 @@ public struct EhLinkAnalysis: Sendable, Equatable {
     public var pageIndex: Int?
     /// The comment a gallery link jumps to (`#c<id>`).
     public var commentID: String?
-
-    public init(isGalleryImageURL: Bool, pageIndex: Int? = nil, commentID: String? = nil) {
-        self.isGalleryImageURL = isGalleryImageURL
-        self.pageIndex = pageIndex
-        self.commentID = commentID
-    }
 }
 
 /// Pure helpers for recognising and rewriting the site's URLs, for deep links,
 /// clipboard detection and links inside comments.
 public enum EhURL {
+    /// The app's own scheme, which the share extension rewrites links to.
+    public static let appScheme = "ehshoko"
+
     /// Rewrites the app's own `ehshoko://` scheme to `https://`; other URLs are returned as is.
     public static func resolvingAppScheme(_ url: URL) -> URL {
-        guard url.scheme == "ehshoko" else { return url }
+        guard url.scheme == appScheme else { return url }
         return replacing(url) { $0.scheme = "https" } ?? url
+    }
+
+    /// A link the app can open (`isHandleable`) as the app's own link, which the shell opens
+    /// the way it opens a shared one (a link read from the clipboard, a pasted link); `nil`
+    /// for any other link. `resolvingAppScheme` turns it back.
+    public static func appLink(for url: URL) -> URL? {
+        guard isHandleable(url) else { return nil }
+        return replacing(url) { $0.scheme = appScheme }
     }
 
     /// Whether the app can open the link: an `https` gallery (`/g/<gid>/<token>`) or image
     /// page (`/s/<key>/<gid>-<page>`) on e-hentai.org or exhentai.org.
     ///
-    /// Legacy matched the URL string against `https://e-hentai.org/` and
-    /// `https://exhentai.org/`; checking scheme and host accepts the same links without
-    /// also accepting ones that merely mention the site in a query.
+    /// Scheme and host are checked, so a link that merely mentions the site in a query is
+    /// not accepted.
     public static func isHandleable(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https", galleryHost(of: url) != nil else { return false }
         let components = url.pathComponents
@@ -55,15 +59,6 @@ public enum EhURL {
             return String(last[..<range.lowerBound])
         }
         return components[2]
-    }
-
-    /// The gid and token of a gallery link (`/g/<gid>/<token>/`).
-    public static func galleryIdentifiers(of url: URL) -> (gid: String, token: String)? {
-        let components = url.pathComponents
-        guard components.count >= 4, components[1] == "g",
-              !components[2].isEmpty, !components[3].isEmpty
-        else { return nil }
-        return (components[2], components[3])
     }
 
     /// Classifies a link the app can open; a link it cannot open is reported as a plain

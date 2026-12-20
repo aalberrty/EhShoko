@@ -1,0 +1,44 @@
+import EhFeatures
+import SwiftUI
+
+/// Ledger's search surface: "Search" as the screen's own title, the
+/// copied-link card, then the groups (Tags while typing, Saved, Recent, and before typing
+/// Recently viewed), and the field above the keyboard with the scope on its magnifier, the
+/// Filters circle trailing and a row of namespace keys on top of the keyboard.
+///
+/// `SearchSurface` gives it the model and, in the environment, the field's controller.
+/// Everything here only lays out: what is typed goes from the field to the model, and every
+/// edit, search and focus goes through the controller. Under `command` it draws its own
+/// Cancel in the top bar, so the surface adds no Close.
+struct LedgerSearchView: View {
+    let model: SearchSurfaceModel
+
+    @Environment(\.look) private var look
+    @Environment(\.searchFieldController) private var field
+    @Environment(\.searchSurfacePresentation) private var presentation
+
+    var body: some View {
+        LedgerSearchList(model: model)
+            .background(look.background)
+            .toolbar {
+                // Under `tabs` the surface is the tab's root: there is nothing to cancel, and
+                // the keyboard goes away with a drag of the list or with Search.
+                if presentation.canClose {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(L10n.Localizable.Common.cancel) { field.close() }
+                    }
+                }
+            }
+            .searchSurfaceDrawsClose()
+            .searchFieldBar {
+                SearchFieldCapsule {
+                    SearchScopeMenu(model: model)
+                } field: {
+                    TagSearchField(model: model, prompt: model.scope.localizedPrompt, tokenStyle: .tint) {
+                        LedgerSearchKeys()
+                    }
+                }
+                SearchFiltersButton(model: model)
+            }
+    }
+}

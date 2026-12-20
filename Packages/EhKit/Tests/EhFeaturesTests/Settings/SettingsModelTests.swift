@@ -7,65 +7,6 @@ import EhTestSupport
 import Foundation
 import Testing
 
-@Suite struct AppIconModelTests {
-    @Test func selectingAnIconSetsTheAlternateIconAndRecordsWhatTheSystemReports() async {
-        let iconName = SettingsTestLock<String?>(nil)
-        let settings = SettingsStore.ephemeral()
-        let model = withDependencies {
-            $0.settings = settings
-            $0.applicationClient.setAlternateIconName = { name in
-                iconName.withLock { $0 = name }
-                return true
-            }
-            $0.applicationClient.alternateIconName = { iconName.withLock { $0 } }
-        } operation: { AppIconModel() }
-
-        await model.select(.ukiyoe)
-
-        #expect(iconName.withLock { $0 } == "AppIcon_Ukiyoe")
-        #expect(settings.appIconType == .ukiyoe)
-
-        await model.select(.default)
-
-        #expect(iconName.withLock { $0 } == "AppIcon_Default")
-        #expect(settings.appIconType == .default)
-    }
-
-    @Test func aRefusedChangeKeepsTheIconTheSystemShows() async {
-        let settings = SettingsStore.ephemeral()
-        let model = withDependencies {
-            $0.settings = settings
-            $0.applicationClient.setAlternateIconName = { _ in false }
-            $0.applicationClient.alternateIconName = { "AppIcon_Developer" }
-        } operation: { AppIconModel() }
-
-        await model.select(.notMyPresidnet)
-
-        #expect(settings.appIconType == .developer)
-    }
-
-    @Test func syncMapsThePrimaryAndUnknownIconsToDefault() {
-        let settings = SettingsStore.ephemeral()
-        let reported = SettingsTestLock<String?>("AppIcon_StandWithUkraine2022")
-        let model = withDependencies {
-            $0.settings = settings
-            $0.applicationClient.alternateIconName = { reported.withLock { $0 } }
-        } operation: { AppIconModel() }
-
-        model.syncWithSystem()
-        #expect(settings.appIconType == .standWithUkraine2022)
-
-        reported.withLock { $0 = nil }
-        model.syncWithSystem()
-        #expect(settings.appIconType == .default)
-
-        settings.appIconType = .ukiyoe
-        reported.withLock { $0 = "SomethingElse" }
-        model.syncWithSystem()
-        #expect(settings.appIconType == .default)
-    }
-}
-
 @Suite struct GeneralSettingsModelTests {
     @Test func appearingChecksThePasscodeAndMeasuresTheCache() async {
         let model = withDependencies {

@@ -18,10 +18,6 @@ struct PreferenceStorage: @unchecked Sendable {
     static func ephemeral() -> PreferenceStorage {
         PreferenceStorage(InMemoryDefaults())
     }
-
-    func contains(_ key: String) -> Bool {
-        defaults.object(forKey: key) != nil
-    }
 }
 
 /// `UserDefaults` backed by a dictionary. The typed accessors (`set(_:Bool, forKey:)`,
@@ -49,7 +45,7 @@ private final class InMemoryDefaults: UserDefaults, @unchecked Sendable {
 }
 
 /// Encodes and writes JSON preferences on a serial background queue, so JSON coding never
-/// runs on the main actor (performance rule 1) and writes land in the order they were made.
+/// runs on the main actor and writes land in the order they were made.
 final class JSONPreferenceWriter: Sendable {
     private let storage: PreferenceStorage
     private let queue = DispatchQueue(label: "EhCore.JSONPreferenceWriter", qos: .utility)
@@ -66,12 +62,6 @@ final class JSONPreferenceWriter: Sendable {
                 // Only plain value types are written here; their encoding cannot fail.
                 assertionFailure("Failed to encode preference \(key): \(error)")
             }
-        }
-    }
-
-    func removeValue(forKey key: String) {
-        queue.async { [storage] in
-            storage.defaults.removeObject(forKey: key)
         }
     }
 

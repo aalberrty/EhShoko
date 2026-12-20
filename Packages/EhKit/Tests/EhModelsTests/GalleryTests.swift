@@ -1,4 +1,5 @@
 import EhModels
+import EhTestSupport
 import Foundation
 import Testing
 
@@ -22,25 +23,18 @@ import Testing
         #expect(Self.gallery(title: "  Plain  ").trimmedTitle == "Plain")
     }
 
+    @Test func detailTitlePrefersTheJapaneseTitleWhenItHasOne() {
+        var detail = GalleryDetail.sample
+        #expect(detail.title(prefersJapanese: true) == "プレビュー")
+        #expect(detail.title(prefersJapanese: false) == "Preview")
+        detail.jpnTitle = nil
+        #expect(detail.title(prefersJapanese: true) == "Preview")
+    }
+
     @Test func language() {
         let tags = [Self.tag("language", ["translated", "chinese"])]
         #expect(Self.gallery(tags: tags).language == .chinese)
         #expect(Self.gallery().language == nil)
-    }
-
-    @Test func tagContents() {
-        let tags = [Self.tag("female", ["a", "b"]), Self.tag("male", ["c"])]
-        #expect(Self.gallery(tags: tags).tagContents(maximum: 0).map(\.text) == ["a", "b", "c"])
-        #expect(Self.gallery(tags: tags).tagContents(maximum: 2).map(\.text) == ["a", "b"])
-        #expect(Self.gallery(tags: tags).tagContents(maximum: 10).count == 3)
-    }
-
-    @Test(arguments: [(Float(3.5), 3, 1, 1), (4.0, 4, 0, 1), (0.5, 0, 1, 4), (5, 5, 0, 0)])
-    func ratingStars(rating: Float, filled: Int, half: Int, empty: Int) {
-        let gallery = Self.gallery(rating: rating)
-        #expect(gallery.filledCount == filled)
-        #expect(gallery.halfFilledCount == half)
-        #expect(gallery.notFilledCount == empty)
     }
 
     /// A refreshed gallery with the same id but new content must not compare equal, or
@@ -88,18 +82,14 @@ import Testing
         #expect(torrent.magnetURL == "magnet:?xt=urn:btih:abc")
     }
 
-    @Test func languageAbbreviations() {
-        #expect(Language.japanese.abbreviation == "JA")
-        #expect(Language.invalid.abbreviation == "N/A" && Language.other.abbreviation == "N/A")
-        #expect(Language.cebuano.abbreviation == "CEB")
-        #expect(Language.chinese.codes == ["zh-Hans", "zh-Hant"] && Language.thai.codes == nil)
+    @Test func languageCodes() {
+        #expect(Language.japanese.code == "JA")
+        #expect(Language.cebuano.code == "CEB")
         #expect(Language.allExcludedCases.count == 17)
     }
 
     @Test func toplistsAndFavorites() {
         #expect(ToplistsType.allCases.map(\.categoryIndex) == [15, 13, 12, 11])
         #expect(FavoritesType.all.index == -1 && FavoritesType.favorite7.index == 7)
-        #expect(FavoritesType.getTypeFrom(index: 3) == .favorite3)
-        #expect(FavoritesType.getTypeFrom(index: 42) == .all)
     }
 }

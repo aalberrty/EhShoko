@@ -20,25 +20,24 @@ extension PreviewConfig {
 /// Which preview page of a gallery lists a page.
 ///
 /// The site shows a gallery's pages on preview pages of a fixed size. Thumbnails and the links
-/// to the viewer pages are read from those, one preview page per request, so everything that
-/// asks for one (the previews grid, the reader, the reader's slider) finds it through this.
+/// to the viewer pages are read from those, one preview page per request.
 public struct PreviewPaging: Sendable, Equatable {
-    /// Legacy's layout when the detail page did not say: normal previews, four rows.
+    /// The layout when the detail page did not say: normal previews, four rows.
     public static let defaultConfig = PreviewConfig.normal(rows: 4)
 
     /// Pages listed on one preview page.
     public private(set) var batchSize: Int
 
-    /// `config` is the layout the detail page showed. Without one the legacy default applies
-    /// until a response shows otherwise, see `learn`.
+    /// `config` is the layout the detail page showed. Without one the default applies until a
+    /// response shows otherwise, see `learn`.
     public init(config: PreviewConfig?) {
         batchSize = max((config ?? Self.defaultConfig).batchSize, 1)
     }
 
     /// The 0-based preview page (the site's `p`) that lists the 1-based page `index`.
     ///
-    /// The legacy app divided the index itself, which put every index that is an exact
-    /// multiple of the batch size (40, 80, …) on the following preview page.
+    /// Dividing the index itself would put every index that is an exact multiple of the batch
+    /// size (40, 80, …) on the following preview page.
     public func previewPage(for index: Int) -> Int {
         (max(index, 1) - 1) / batchSize
     }
@@ -47,8 +46,8 @@ public struct PreviewPaging: Sendable, Equatable {
     /// it changed.
     ///
     /// The known layout can be missing (the gallery was opened before its detail page loaded)
-    /// or out of date (the account's thumbnail setting changed). A wrong size asks for the
-    /// wrong preview page, and legacy then left the page without an image for good.
+    /// or out of date (the account's thumbnail setting changed); a wrong size asks for the
+    /// wrong preview page.
     public mutating func learn(listed: some Collection<Int>, onPreviewPage number: Int, pageCount: Int) -> Bool {
         guard let lowest = listed.min(), let highest = listed.max() else { return false }
         var learned = batchSize

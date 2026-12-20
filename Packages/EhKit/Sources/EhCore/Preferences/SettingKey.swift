@@ -4,8 +4,7 @@ import Foundation
 /// One `UserDefaults` key per `Setting` field. The raw value is the field's name.
 ///
 /// Keys are `"settings.<field>"`, except `galleryHost`, which keeps the bare `"galleryHost"`
-/// key the legacy app already mirrored the host into, so an upgraded install keeps its host
-/// and code off the main actor can read it (see `GalleryHostProvider`).
+/// key that code off the main actor reads (see `GalleryHostProvider`).
 enum SettingKey: String, CaseIterable, Sendable {
     // Account
     case galleryHost, showsNewDawnGreeting
@@ -13,13 +12,23 @@ enum SettingKey: String, CaseIterable, Sendable {
     case enablesTagsExtension, translatesTags, showsTagsSearchSuggestion, showsImagesInTags
     case redirectsLinksToSelectedHost, detectsLinksFromClipboard, backgroundBlurRadius, autoLockPolicy
     // Appearance
-    case listDisplayMode, preferredColorScheme, accentColor, appIconType
+    case preferredColorScheme, accentColor
     case showsTagsInList, listTagsNumberMaximum, displaysJapaneseTitle
     // Reading
     case readingDirection, prefetchLimit, enablesLandscape, enablesDualPageMode, exceptCover
     case contentDividerHeight, maximumScaleFactor, doubleTapScaleFactor
     // Laboratory
     case bypassesSNIFiltering
+    // Experience
+    case designBar, designStart, designList, designGallery, designReader, designSearch
+    case designLibrary, designLook, designCustom
+    case wallDensity, ledgerShowsCovers, lastFavoriteFolder, lastPlace, experienceOfferShown
+    // Page translation
+    case pageTranslationDetector, pageTranslationReader, pageTranslationTranslator, pageTranslationRepaint
+    case pageTranslationTranslatesSoundEffects
+    case pageTranslationSourceAddress
+    case pageTranslationPendingDetector, pageTranslationPendingReader, pageTranslationPendingTranslator
+    case pageTranslationPendingRepaint
 
     var name: String {
         self == .galleryHost ? "galleryHost" : "settings.\(rawValue)"
@@ -30,7 +39,8 @@ enum SettingKey: String, CaseIterable, Sendable {
 /// themselves, enums as their raw value, colours as `[red, green, blue]`.
 protocol PreferenceValue: Equatable, Sendable {
     init?(propertyListValue: Any)
-    var propertyListValue: Any { get }
+    /// `nil` stores nothing and removes what is stored.
+    var propertyListValue: Any? { get }
 }
 
 extension Bool: PreferenceValue {
@@ -38,7 +48,7 @@ extension Bool: PreferenceValue {
         guard let value = propertyListValue as? Bool else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension Int: PreferenceValue {
@@ -46,7 +56,7 @@ extension Int: PreferenceValue {
         guard let value = propertyListValue as? Int else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension Double: PreferenceValue {
@@ -54,7 +64,7 @@ extension Double: PreferenceValue {
         guard let value = propertyListValue as? Double, value.isFinite else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension String: PreferenceValue {
@@ -62,7 +72,7 @@ extension String: PreferenceValue {
         guard let value = propertyListValue as? String else { return nil }
         self = value
     }
-    var propertyListValue: Any { self }
+    var propertyListValue: Any? { self }
 }
 
 extension PreferenceValue where Self: RawRepresentable, RawValue: PreferenceValue {
@@ -70,15 +80,51 @@ extension PreferenceValue where Self: RawRepresentable, RawValue: PreferenceValu
         guard let rawValue = RawValue(propertyListValue: propertyListValue) else { return nil }
         self.init(rawValue: rawValue)
     }
-    var propertyListValue: Any { rawValue.propertyListValue }
+    var propertyListValue: Any? { rawValue.propertyListValue }
 }
 
 extension GalleryHost: PreferenceValue {}
 extension AutoLockPolicy: PreferenceValue {}
-extension ListDisplayMode: PreferenceValue {}
 extension PreferredColorScheme: PreferenceValue {}
-extension AppIconType: PreferenceValue {}
 extension ReadingDirection: PreferenceValue {}
+extension BarStyle: PreferenceValue {}
+extension DesignStyle: PreferenceValue {}
+extension WallDensity: PreferenceValue {}
+extension GalleryListKind: PreferenceValue {}
+extension TextDetectorChoice: PreferenceValue {}
+extension TextReaderChoice: PreferenceValue {}
+extension TranslatorChoice: PreferenceValue {}
+extension RepaintChoice: PreferenceValue {}
+
+extension DesignChoices: PreferenceValue {
+    /// One dictionary of raw strings keyed by part. Any missing or unknown value makes the
+    /// whole value invalid, so a damaged mix is dropped rather than half restored.
+    init?(propertyListValue: Any) {
+        guard let raw = propertyListValue as? [String: String] else { return nil }
+        var choices = DesignChoices(preset: .shelf)
+        for part in DesignPart.allCases {
+            guard let value = raw[part.rawValue] else { return nil }
+            let option: DesignOption? = switch part {
+            case .bar: BarStyle(rawValue: value).map(DesignOption.bar)
+            default: DesignStyle(rawValue: value).map(DesignOption.style)
+            }
+            guard let option else { return nil }
+            choices[part] = option
+        }
+        self = choices
+    }
+
+    var propertyListValue: Any? {
+        var raw: [String: String] = [:]
+        for part in DesignPart.allCases {
+            switch self[part] {
+            case .bar(let style): raw[part.rawValue] = style.rawValue
+            case .style(let style): raw[part.rawValue] = style.rawValue
+            }
+        }
+        return raw
+    }
+}
 
 extension RGBColor: PreferenceValue {
     init?(propertyListValue: Any) {
@@ -88,7 +134,15 @@ extension RGBColor: PreferenceValue {
         else { return nil }
         self.init(red: components[0], green: components[1], blue: components[2])
     }
-    var propertyListValue: Any { [red, green, blue] }
+    var propertyListValue: Any? { [red, green, blue] }
+}
+
+extension Optional: PreferenceValue where Wrapped: PreferenceValue {
+    init?(propertyListValue: Any) {
+        guard let value = Wrapped(propertyListValue: propertyListValue) else { return nil }
+        self = value
+    }
+    var propertyListValue: Any? { flatMap(\.propertyListValue) }
 }
 
 extension PreferenceStorage {
@@ -97,11 +151,7 @@ extension PreferenceStorage {
         defaults.object(forKey: key.name).flatMap(Value.init(propertyListValue:)) ?? fallback
     }
 
-    func set<Value: PreferenceValue>(_ value: Value, for key: SettingKey) {
+    func set(_ value: some PreferenceValue, for key: SettingKey) {
         defaults.set(value.propertyListValue, forKey: key.name)
-    }
-
-    func contains(_ key: SettingKey) -> Bool {
-        contains(key.name)
     }
 }

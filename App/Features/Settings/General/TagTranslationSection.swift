@@ -3,7 +3,6 @@ import EhFeatures
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Tags section of Settings › General (legacy `GeneralSettingView`, "Tags").
 struct TagTranslationSection: View {
     @State private var model = TagTranslationSettingsModel()
     @State private var isImporting = false
@@ -51,16 +50,18 @@ struct TagTranslationSection: View {
                 }
             }
         } header: {
-            Text(L10n.Localizable.GeneralSettingView.Section.Title.tags)
+            Text(L10n.Localizable.GeneralSettingView.Section.Title.tags).settingsSectionHeader()
         } footer: {
             if let failure = model.failure {
                 Label {
                     Text(failure.alertText)
                 } icon: {
-                    Image(systemName: failure.symbol.rawValue).accessibilityHidden(true)
+                    Image(systemName: failure.symbol).accessibilityHidden(true)
                 }
+                .settingsFootnote()
             }
         }
+        .settingsRow()
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
             Task { await model.importCustomTranslations(from: url) }

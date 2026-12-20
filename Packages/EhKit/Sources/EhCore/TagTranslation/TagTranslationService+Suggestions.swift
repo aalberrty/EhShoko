@@ -14,13 +14,11 @@ extension TagTranslationService {
     /// Show `TagSuggestionEngine.normalizedSearchText(text)` in the search field, as legacy did.
     public func suggestions(for text: String) async -> [TagSuggestion] {
         guard !translations.isEmpty, let database = try? await database() else { return [] }
-        return await Self.suggestions(for: text, database: database, keys: translations)
+        return await Self.suggestions(for: text, database: database)
     }
 
     @concurrent
-    nonisolated static func suggestions(
-        for text: String, database: AppDatabase, keys table: [String: TagTranslationDisplay]
-    ) async -> [TagSuggestion] {
+    nonisolated static func suggestions(for text: String, database: AppDatabase) async -> [TagSuggestion] {
         var result = [TagSuggestion]()
         var seen = Set<String>()
         for keyword in TagSuggestionEngine.keywords(of: TagSuggestionEngine.normalizedSearchText(text)) {
@@ -29,8 +27,13 @@ extension TagTranslationService {
             let suggestions: [TagSuggestion]
             do {
                 if let namespace, term.isEmpty {
-                    let candidates = try await translations(in: namespace, database: database, keys: table)
-                    suggestions = TagSuggestionEngine.namespaceOnly(candidates, originalKeyword: keyword)
+                    // Legacy listed the whole namespace in dictionary (random) order.
+                    let candidates = try await database.tagTranslations(
+                        in: namespace, limit: TagSuggestionEngine.candidateLimit
+                    )
+                    suggestions = TagSuggestionEngine.namespaceOnly(
+                        candidates.map(\.translation), originalKeyword: keyword
+                    )
                 } else {
                     let candidates = try await database.searchTagTranslations(
                         matching: term, limit: TagSuggestionEngine.candidateLimit
@@ -45,17 +48,5 @@ extension TagTranslationService {
             TagSuggestionEngine.merge(suggestions, into: &result, seen: &seen)
         }
         return result
-    }
-
-    /// The first `candidateLimit` translations of `namespace` by key. Legacy listed the whole
-    /// namespace in dictionary (random) order.
-    private nonisolated static func translations(
-        in namespace: TagNamespace, database: AppDatabase, keys table: [String: TagTranslationDisplay]
-    ) async throws -> [TagTranslation] {
-        // No namespace's raw value is a prefix of another's, so the key prefix is unambiguous.
-        let keys = table.keys.filter { $0.hasPrefix(namespace.rawValue) }.sorted()
-            .prefix(TagSuggestionEngine.candidateLimit)
-        let stored = try await database.tagTranslations(keys: Array(keys))
-        return keys.compactMap { stored[$0]?.translation }.filter { $0.namespace == namespace }
     }
 }

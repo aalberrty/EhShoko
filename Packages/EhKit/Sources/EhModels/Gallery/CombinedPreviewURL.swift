@@ -11,16 +11,8 @@ public struct CombinedPreviewURL: Sendable, Equatable {
     public var height: Int
     public var offset: Int
 
-    public init(plainURL: URL, width: Int, height: Int, offset: Int) {
-        self.plainURL = plainURL
-        self.width = width
-        self.height = height
-        self.offset = offset
-    }
-
     /// The sheet URL with `spriteWidth`, `spriteHeight` and `spriteOffset` appended, in
-    /// that order (legacy built them from a dictionary, so its order varied between launches).
-    /// Takes strings because the parser reads them straight from the page's CSS.
+    /// that order. Takes strings because the parser reads them straight from the page's CSS.
     public static func url(plainURL: URL, width: String, height: String, offset: String) -> URL {
         guard var components = URLComponents(url: plainURL, resolvingAgainstBaseURL: false) else { return plainURL }
         components.queryItems = (components.queryItems ?? []) + [
@@ -32,8 +24,7 @@ public struct CombinedPreviewURL: Sendable, Equatable {
     }
 
     /// Reads a URL made by `url(plainURL:width:height:offset:)`. Returns `nil` unless all
-    /// three values are present and integers. The plain URL drops the whole query, as
-    /// legacy did.
+    /// three values are present and integers. The plain URL drops the whole query.
     public static func parse(_ url: URL) -> CombinedPreviewURL? {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let items = components.queryItems

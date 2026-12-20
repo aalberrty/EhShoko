@@ -2,8 +2,8 @@ import Foundation
 
 /// An opaque sRGB colour with components in `0...1`.
 ///
-/// Encodes as `{"red", "green", "blue"}`, the shape the legacy app used for SwiftUI colours,
-/// so persisted accent and tag colours keep decoding.
+/// Encodes as `{"red", "green", "blue"}`, the shape the old app stored its colours in, so
+/// persisted accent and tag colours keep decoding.
 public struct RGBColor: Codable, Sendable, Hashable {
     public var red: Double
     public var green: Double
@@ -25,12 +25,11 @@ public struct RGBColor: Codable, Sendable, Hashable {
         )
     }
 
-    /// The iOS system blue, the legacy default accent colour.
     public static let systemBlue = RGBColor(red: 0, green: 122 / 255, blue: 1)
 
     /// Whether dark text reads better on this colour than white text.
     ///
-    /// Same perceived-brightness rule the legacy parser used to pick tag text colours.
+    /// The perceived-brightness rule the old app used to pick tag text colours.
     public var isLight: Bool {
         (red * 0.299 + green * 0.587 + blue * 0.114) * 255 > 151
     }

@@ -5,6 +5,4 @@ public enum FilterRange: Int, Codable, Sendable, Hashable, CaseIterable, Identif
     case search
     case global
     case watched
-
-    public var id: Int { rawValue }
 }

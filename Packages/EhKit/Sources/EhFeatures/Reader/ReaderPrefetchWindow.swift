@@ -5,8 +5,7 @@ import CoreGraphics
 nonisolated public enum ReaderPrefetchWindow {
     /// How many pages beyond the visible ones the window reaches on each side.
     ///
-    /// Legacy prefetched `[page - 2 - limit / 2, page - 2]` and `[page + 2, page + 2 + limit / 2]`
-    /// whenever a page appeared, so its reach on each side was `limit / 2 + 2`.
+    /// It is `limit / 2 + 2`.
     public static func reach(forLimit limit: Int) -> Int {
         max(limit, 0) / 2 + 2
     }

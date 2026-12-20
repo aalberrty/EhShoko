@@ -5,11 +5,7 @@ import Testing
 
 @Suite struct AppRouterTests {
     private func makeGallery(gid: String = "1") -> Gallery {
-        Gallery(
-            gid: gid, token: "t", title: "Title", rating: 4, tags: [], category: .doujinshi,
-            uploader: nil, pageCount: 1, postedDate: Date(timeIntervalSince1970: 0),
-            coverURL: nil, galleryURL: nil
-        )
+        .stub(gid)
     }
 
     @Test func selectingAnotherTabOnlySwitches() {
@@ -21,6 +17,32 @@ import Testing
         #expect(router.selectedTab == .search)
         #expect(router.home.path == [.galleryList(.popular)])
         #expect(router.rootReselectionCount(for: .search) == 0)
+    }
+
+    @Test func leavingATabKeepsItsSidePaneButNotWhatItsGalleryWasOpenedToDo() {
+        let router = AppRouter()
+        let gallery = makeGallery()
+        router.select(.watched)
+        router.watched.open(gallery, intent: .comments(scrollTo: nil), inSidePane: true)
+        router.watched.side.push(.search(keyword: "artist:a"))
+        router.top.open(makeGallery(gid: "2"), intent: .read(page: 4), inSidePane: true)
+
+        router.select(.top)
+
+        #expect(router.watched.sideGallery == gallery)
+        #expect(router.watched.sideIntent == nil)
+        #expect(router.watched.side.path == [.search(keyword: "artist:a")])
+        // Only the tab that was left: the one coming in still has its own.
+        #expect(router.top.sideIntent == .read(page: 4))
+    }
+
+    @Test func reselectingATabKeepsWhatItsSidePaneGalleryWasOpenedToDo() {
+        let router = AppRouter()
+        router.home.open(makeGallery(), intent: .read(page: 2), inSidePane: true)
+
+        router.select(.home)
+
+        #expect(router.home.sideIntent == .read(page: 2))
     }
 
     @Test func reselectingATabWithPushedScreensPopsToRoot() {
@@ -57,7 +79,7 @@ import Testing
         router.select(.home)
 
         #expect(router.rootReselectionCount(for: .home) == 2)
-        #expect(router.rootReselectionCount(for: .favorites) == 0)
+        #expect(router.rootReselectionCount(for: .library) == 0)
     }
 
     @Test func presentingAGalleryStartsWithAnEmptyStack() {

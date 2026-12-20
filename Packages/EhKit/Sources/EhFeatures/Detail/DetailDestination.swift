@@ -1,14 +1,12 @@
 import EhModels
 import Foundation
 
-/// A screen the detail screen shows on top of itself. Only one is shown at a time.
-///
-/// Pushed destinations are not presented by the detail screen: its view hands them to the
-/// stack as `Route.detailChild`, so they are entries of the stack's path like every pushed screen.
+/// A screen the detail screen shows on top of itself. Only one is shown at a time. Pushed
+/// destinations are handed to the stack as `Route.detailChild`, not presented by the screen.
 nonisolated public enum DetailDestination: Hashable, Sendable {
     /// Pushed. `scrollTo` is a comment to scroll to and highlight once the list appears.
     case comments(scrollTo: String?)
-    /// Pushed: every page's preview.
+    /// Pushed.
     case previews
     /// Pushed.
     case galleryInfos
@@ -16,8 +14,6 @@ nonisolated public enum DetailDestination: Hashable, Sendable {
     case archives(archiveURL: URL)
     /// Sheet.
     case torrents
-    /// Sheet.
-    case postComment
     /// Sheet.
     case tagDetail(TagDetail)
     /// Full screen. `page` is 1-based; `nil` opens at the stored reading progress.
@@ -32,7 +28,7 @@ nonisolated public enum DetailDestination: Hashable, Sendable {
     public var presentation: Presentation {
         switch self {
         case .comments, .previews, .galleryInfos: .push
-        case .archives, .torrents, .postComment, .tagDetail: .sheet
+        case .archives, .torrents, .tagDetail: .sheet
         case .reader: .fullScreen
         }
     }
@@ -42,14 +38,23 @@ nonisolated extension DetailDestination: Identifiable {
     public var id: Self { self }
 }
 
+/// The control that opened the reader, so that the reader grows out of it and back into it.
+nonisolated public enum ReaderOrigin: Hashable, Sendable {
+    /// Read, Continue or Read again: the dock's pill. Also what opens the reader for a link.
+    case readButton
+    /// A page's preview on the page's strip of previews.
+    case preview(page: Int)
+}
+
 /// Something a detail screen should do as soon as it has opened, asked for by whoever opened
 /// it: a link to an image page opens the reader there, a link to a comment opens the comments
 /// at that comment. It travels in `Route.detail` into `GalleryDetailModel.init`.
 nonisolated public enum DetailIntent: Hashable, Sendable {
     case read(page: Int)
-    case comments(scrollTo: String)
+    /// Opens the comments, scrolled to a comment when one is given (the reader's closing page
+    /// opens them at the top).
+    case comments(scrollTo: String?)
 
-    /// What a link that opened a gallery pointed at inside it.
     public init(_ target: GalleryLinkTarget) {
         switch target {
         case .page(let page): self = .read(page: page)
@@ -58,7 +63,7 @@ nonisolated public enum DetailIntent: Hashable, Sendable {
     }
 }
 
-/// The keywords the detail screen searches for, exactly as legacy built them.
+/// The keywords the detail screen searches for.
 public nonisolated enum DetailSearchKeyword {
     /// An exact tag match, e.g. `f:"big breasts$"`; `temp` tags have no namespace.
     public static func tag(_ content: GalleryTag.Content, in tag: GalleryTag) -> String {

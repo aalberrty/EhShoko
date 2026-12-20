@@ -54,8 +54,7 @@ extension ReaderPageResolver {
         guard let learned = take(listed, previewPage: previewPage) else { return }
         for page in waiting where links[page] == nil {
             // Not listed. If the page size turned out different, the page is on another
-            // preview page and stays in the queue; otherwise it does not exist (legacy:
-            // "not found" for an empty list).
+            // preview page and stays in the queue; otherwise it does not exist.
             if !learned || paging.previewPage(for: page) == previewPage {
                 setFailed(page, .notFound, waitingFor: job)
             }
@@ -63,7 +62,7 @@ extension ReaderPageResolver {
     }
 
     private func mpvKeysDidLoad(_ keys: MPVKeys) {
-        // Legacy: the keys must cover the gallery, else "not found".
+        // The keys must cover the gallery, else the pages are not found.
         guard keys.imageKeys.count == pageCount else {
             fail(.mpvKeys, with: .notFound)
             return
@@ -76,7 +75,7 @@ extension ReaderPageResolver {
     private func imageDidLoad(_ image: PageImage, skipServerIdentifier: String?) {
         var image = image
         if image.originalImageURL == nil {
-            // A refetched page keeps the original it had (legacy merged with an empty list).
+            // A refetched page keeps the original it had.
             image.originalImageURL = images[image.index]?.originalImageURL
         }
         images[image.index] = image

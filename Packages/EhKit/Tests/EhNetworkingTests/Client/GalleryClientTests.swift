@@ -1,5 +1,5 @@
 import EhModels
-import EhNetworking
+@testable import EhNetworking
 import EhTestSupport
 import Foundation
 import Testing
@@ -19,8 +19,7 @@ struct GalleryClientTests {
     private let galleryURL = clientURL("https://e-hentai.org/g/3103480/0000000000/")
 
     @Test func galleryDetailRequestsAllCommentsAndParsesEverything() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detail))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.detail))
 
         let response = try await harness.client.galleryDetail(gid: "2725078", galleryURL: galleryURL)
 
@@ -40,8 +39,7 @@ struct GalleryClientTests {
     }
 
     @Test func galleryDetailWithGreeting() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detailWithGreeting))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.detailWithGreeting))
 
         let response = try await harness.client.galleryDetail(gid: "1", galleryURL: galleryURL)
 
@@ -61,17 +59,15 @@ struct GalleryClientTests {
     }
 
     @Test func galleryDetailOfBannedIP() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ipBanned))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
-        let error = await thrownError { try await harness.client.galleryDetail(gid: "1", galleryURL: galleryURL) }
-
-        #expect(error as? AppError == .ipBanned(.minutes(59, seconds: 48)))
+        await #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
+            try await harness.client.galleryDetail(gid: "1", galleryURL: galleryURL)
+        }
     }
 
     @Test func galleryFromGalleryLinkLoadsItOnce() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detail))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.detail))
 
         let gallery = try await harness.client.gallery(from: galleryURL)
 
@@ -99,17 +95,13 @@ struct GalleryClientTests {
     }
 
     @Test func galleryFromLinkWhosePageIsNotAGallery() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html><body><p>Nothing</p></body></html>"))
+        let harness = ClientHarness(reply: .html("<html><body><p>Nothing</p></body></html>"))
 
-        let error = await thrownError { try await harness.client.gallery(from: galleryURL) }
-
-        #expect(error as? AppError == .parseFailed)
+        await #expect(throws: AppError.parseFailed) { try await harness.client.gallery(from: galleryURL) }
     }
 
     @Test func archiveWithFunds() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html(clientArchiverPage))
+        let harness = ClientHarness(reply: .html(clientArchiverPage))
         let archiveURL = clientURL("https://e-hentai.org/archiver.php?gid=3103480&token=0000000000")
 
         let info = try await harness.client.archive(archiveURL: archiveURL)
@@ -120,8 +112,9 @@ struct GalleryClientTests {
     }
 
     @Test func archiveWithoutFunds() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<table><tr><td><p>780x</p><p>1 MiB</p><p>Free</p></td></tr></table>"))
+        let harness = ClientHarness(
+            reply: .html("<table><tr><td><p>780x</p><p>1 MiB</p><p>Free</p></td></tr></table>")
+        )
 
         let info = try await harness.client.archive(archiveURL: clientURL("https://e-hentai.org/archiver.php"))
 
@@ -150,35 +143,32 @@ struct GalleryClientTests {
         harness.transport.on(.path("/g/3103480/0000000000/"), reply: .fixture(ClientFixture.detail))
         harness.transport.on(.path("/archiver.php"), reply: .error(URLError(.timedOut)))
 
-        let error = await thrownError { try await harness.client.archiveFunds(galleryURL: galleryURL) }
-
-        #expect(error as? AppError == .networkingFailed)
+        await #expect(throws: AppError.networkingFailed) {
+            try await harness.client.archiveFunds(galleryURL: galleryURL)
+        }
         #expect(harness.requests.count == 2)
     }
 
     @Test func archiveFundsStopsWhenTheGalleryPageDoesNotParse() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html><body><p>Nothing</p></body></html>"))
+        let harness = ClientHarness(reply: .html("<html><body><p>Nothing</p></body></html>"))
 
-        let error = await thrownError { try await harness.client.archiveFunds(galleryURL: galleryURL) }
-
-        #expect(error as? AppError == .parseFailed)
+        await #expect(throws: AppError.parseFailed) {
+            try await harness.client.archiveFunds(galleryURL: galleryURL)
+        }
         #expect(harness.requests.count == 1)
     }
 
     @Test func archiveFundsOfBannedIP() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.ipBanned))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.ipBanned))
 
-        let error = await thrownError { try await harness.client.archiveFunds(galleryURL: galleryURL) }
-
-        #expect(error as? AppError == .ipBanned(.minutes(59, seconds: 48)))
+        await #expect(throws: AppError.ipBanned(.minutes(59, seconds: 48))) {
+            try await harness.client.archiveFunds(galleryURL: galleryURL)
+        }
         #expect(harness.requests.count == 1)
     }
 
     @Test func sendDownloadCommandPostsTheResolutionParameter() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html(
+        let harness = ClientHarness(reply: .html(
             #"<div id="db"><p>A 1280x resolution download has been queued for client MyClient.</p>"#
                 + #"<p>Downloads should start processing within a couple of minutes.</p></div>"#
         ))
@@ -193,8 +183,7 @@ struct GalleryClientTests {
     }
 
     @Test func torrents() async throws {
-        let harness = ClientHarness(host: .exhentai)
-        harness.transport.on(.any, reply: .html("""
+        let harness = ClientHarness(host: .exhentai, reply: .html("""
         <form method="post"><table>
         <tr><td>Posted: 2023-09-08 00:35</td><td>Size: 47.27 MiB</td><td>Seeds: 3</td><td>Peers: 1</td><td>Downloads: 120</td></tr>
         <tr><td>Uploader: someone</td></tr>
@@ -202,15 +191,14 @@ struct GalleryClientTests {
         </table></form>
         """))
 
-        let torrents = try await harness.client.torrents(gid: "1", token: "t")
+        let torrents = try await harness.client.torrents(gid: "1", token: "t", galleryURL: nil)
 
         #expect(line(try harness.onlyRequest()) == "GET https://exhentai.org/gallerytorrents.php?gid=1&t=t")
         #expect(torrents.map(\.hash) == ["abcdef0123456789"])
     }
 
     @Test func previewPageReturnsThumbnailsAndViewerLinksFromOneRequest() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .fixture(ClientFixture.detail))
+        let harness = ClientHarness(reply: .fixture(ClientFixture.detail))
 
         let listed = try await harness.client.previewPage(galleryURL: galleryURL, pageNumber: 2)
 
@@ -223,14 +211,11 @@ struct GalleryClientTests {
     }
 
     @Test func previewPageWithoutPreviewsIsAParseFailure() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<html><body>Nope</body></html>"))
+        let harness = ClientHarness(reply: .html("<html><body>Nope</body></html>"))
 
-        let error = await thrownError {
+        await #expect(throws: AppError.parseFailed) {
             try await harness.client.previewPage(galleryURL: galleryURL, pageNumber: 0)
         }
-
-        #expect(error as? AppError == .parseFailed)
     }
 
     @Test func dataReturnsTheBodyAsIs() async throws {

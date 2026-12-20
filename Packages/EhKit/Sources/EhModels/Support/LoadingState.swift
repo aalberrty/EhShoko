@@ -7,7 +7,6 @@ public enum LoadingState: Sendable, Hashable {
 }
 
 extension LoadingState {
-    public var isIdle: Bool { self == .idle }
     public var isLoading: Bool { self == .loading }
 
     /// The error when the state is `.failed`.

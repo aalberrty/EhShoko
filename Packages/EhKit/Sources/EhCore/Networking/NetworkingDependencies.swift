@@ -10,8 +10,11 @@ import Foundation
 enum LiveNetwork {
     static let transport = URLSessionTransport(cookieStorage: .shared)
 
-    /// The selected site, read on every call so a host switch applies to the next request.
+    /// The site in use, read on every call so a switch applies to the next request.
     static let hostProvider = GalleryHostProvider(defaults: .standard)
+
+    /// Where the live client reports ExHentai's refusals, so the site can go back to E-Hentai.
+    static let exhentaiRefusals = ExhentaiRefusals()
 }
 
 // MARK: Cookie store
@@ -28,8 +31,6 @@ extension CookieStore: DependencyKey {
     public static var testValue: CookieStore {
         CookieStore(storage: HTTPCookieStorage())
     }
-
-    public static var previewValue: CookieStore { testValue }
 }
 
 extension DependencyValues {
@@ -46,11 +47,12 @@ extension EhClient: DependencyKey {
     /// does not read `\.cookieStore` because a live value is cached on first use, and an
     /// override active at that moment would stick to the client for good.
     public static let liveValue = EhClient(
-        transport: RetryingTransport(LiveNetwork.transport),
+        transport: HeadStartTransport(RetryingTransport(LiveNetwork.transport)),
         cookies: .liveValue,
         host: LiveNetwork.hostProvider.currentHost,
         onFailure: { failure in
             AppLogger.liveValue.warning(failure.description, category: "Network")
+            LiveNetwork.exhentaiRefusals.report(failure)
         }
     )
 
@@ -58,10 +60,6 @@ extension EhClient: DependencyKey {
     /// `StubTransport` can never reach the network.
     public static var testValue: EhClient {
         EhClient(transport: UnimplementedTransport(), cookies: .testValue, host: { .ehentai })
-    }
-
-    public static var previewValue: EhClient {
-        EhClient(transport: OfflineTransport(), cookies: .testValue, host: { .ehentai })
     }
 }
 
@@ -80,12 +78,5 @@ struct UnimplementedTransport: HTTPTransport {
                 + "Install an EhClient with a StubTransport."
         )
         throw URLError(.unsupportedURL)
-    }
-}
-
-/// Fails every request quietly, for previews.
-struct OfflineTransport: HTTPTransport {
-    func send(_ request: URLRequest) async throws -> HTTPResponse {
-        throw URLError(.notConnectedToInternet)
     }
 }

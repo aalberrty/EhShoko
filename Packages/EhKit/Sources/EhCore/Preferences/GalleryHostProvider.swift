@@ -1,10 +1,10 @@
 import EhModels
 import Foundation
 
-/// Reads the selected gallery host from any thread.
+/// Reads the site in use from any thread.
 ///
 /// `SettingsStore` writes `galleryHost` synchronously to the shared `"galleryHost"` key, so a
-/// request built right after the user switches hosts already sees the new one. Hand this to
+/// request built right after the app switches sites already sees the new one. Hand this to
 /// code that builds URLs off the main actor instead of the main-actor `SettingsStore`.
 public struct GalleryHostProvider: Sendable {
     private let storage: PreferenceStorage

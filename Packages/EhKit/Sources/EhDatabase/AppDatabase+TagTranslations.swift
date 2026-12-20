@@ -1,3 +1,4 @@
+import EhModels
 import Foundation
 import GRDB
 
@@ -77,6 +78,18 @@ extension AppDatabase {
                 LIMIT :limit
                 """,
                 arguments: ["contains": "%\(escaped)%", "prefix": "\(escaped)%", "limit": limit]
+            )
+            .compactMap(StoredTagTranslation.init(row:))
+        }
+    }
+
+    /// The first `limit` translations of `namespace`, by lookup key. A key starts with its
+    /// namespace, and none is the start of another, so the key's index finds them.
+    public func tagTranslations(in namespace: TagNamespace, limit: Int) async throws -> [StoredTagTranslation] {
+        try await writer.read { db in
+            try Row.fetchAll(
+                db, sql: "SELECT * FROM \(Schema.tagTranslation) WHERE key > ? AND key < ? ORDER BY key LIMIT ?",
+                arguments: [namespace.rawValue, namespace.rawValue + "\u{10FFFF}", limit]
             )
             .compactMap(StoredTagTranslation.init(row:))
         }

@@ -137,7 +137,6 @@ final class LocalServer: Sendable {
 
     var record: Record { connections.record }
 
-    /// What arrived, as text.
     var receivedText: String { String(decoding: record.received, as: UTF8.self) }
 
     func stop() {
@@ -278,7 +277,7 @@ struct ClientHello {
 
 /// Waits until `condition` holds, for up to `timeout`. Loose on purpose: these tests do real
 /// socket I/O and must not fail on a busy machine.
-func eventually(timeout: Duration = .seconds(20), _ condition: () -> Bool) async -> Bool {
+func eventually(timeout: Duration = .seconds(120), _ condition: () -> Bool) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while !condition() {
         if ContinuousClock.now >= deadline { return false }

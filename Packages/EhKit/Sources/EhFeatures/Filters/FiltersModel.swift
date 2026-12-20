@@ -7,7 +7,6 @@ import Observation
 /// at once; open lists are not reloaded, their next load uses the new filter.
 @Observable
 public final class FiltersModel {
-    /// A page-range field.
     public enum Bound: Hashable, Sendable {
         case lower
         case upper
@@ -24,16 +23,13 @@ public final class FiltersModel {
         self.range = range
     }
 
-    /// The edited filter, read from and written to the store.
     public var filter: Filter {
         get { filterStore[range] }
         set { filterStore[range] = newValue }
     }
 
-    /// The categories the grid shows, in the site's order.
     public static let categories = Category.allFiltersCases
 
-    /// Excluded categories are left out of results (legacy: dimmed tiles).
     public func isExcluded(_ category: Category) -> Bool {
         guard let keyPath = Self.keyPath(for: category) else { return false }
         return filter[keyPath: keyPath]

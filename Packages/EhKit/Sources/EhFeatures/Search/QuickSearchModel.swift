@@ -9,21 +9,17 @@ import Observation
 @Observable
 public final class QuickSearchModel {
     public private(set) var words: [QuickSearchWord] = []
-    /// True until the database has delivered the words once.
     public private(set) var isLoading = true
     public var isEditing = false
 
-    /// The word form pushed inside the sheet, and the values it edits.
     public var editor: QuickSearchEditor?
     public var draft = QuickSearchWord.empty
-    /// The word awaiting confirmation in the delete dialog.
     public var pendingDeletion: QuickSearchWord?
 
     @ObservationIgnored @Dependency(\.database) private var database
 
     public init() {}
 
-    /// Keeps `words` current until the calling task is cancelled.
     public func observe() async {
         do {
             for try await words in database.observeQuickSearchWords() {
@@ -52,12 +48,12 @@ public final class QuickSearchModel {
         editor = .editWord(word.id)
     }
 
-    /// Legacy saved words with empty content, which then searched for nothing.
+    /// A word with empty content would search for nothing.
     public var canSaveDraft: Bool {
         !draft.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Saves the form and closes it. Does nothing while the content is empty.
+    /// Closes the form. Does nothing while the content is empty.
     public func saveDraft() async {
         guard canSaveDraft, let editor else { return }
         let word = QuickSearchWord(
@@ -90,7 +86,7 @@ public final class QuickSearchModel {
         await delete(ids: [word.id])
     }
 
-    /// Deletion from the list's edit mode, which legacy did not confirm.
+    /// Deletion from the list's edit mode, which does not confirm.
     public func delete(atOffsets offsets: IndexSet) async {
         await delete(ids: offsets.compactMap { words.indices.contains($0) ? words[$0].id : nil })
     }
@@ -122,7 +118,6 @@ public final class QuickSearchModel {
     }
 }
 
-/// The word form inside the Quick Search sheet.
 nonisolated public enum QuickSearchEditor: Hashable, Identifiable, Sendable {
     case newWord
     case editWord(UUID)

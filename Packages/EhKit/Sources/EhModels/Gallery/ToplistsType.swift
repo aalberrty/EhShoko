@@ -7,8 +7,6 @@ public enum ToplistsType: Int, Codable, Sendable, Hashable, CaseIterable, Identi
     case pastYear
     case allTime
 
-    public var id: Int { rawValue }
-
     /// The site's `tl` query value for this toplist.
     public var categoryIndex: Int {
         switch self {

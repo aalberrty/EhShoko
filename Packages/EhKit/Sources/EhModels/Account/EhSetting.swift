@@ -5,156 +5,62 @@ import Foundation
 /// The `capable…` members describe what the user's account level allows; the rest are
 /// the current values.
 public struct EhSetting: Sendable, Equatable {
-    public let ehProfiles: [EhProfile]
-    public let isCapableOfCreatingNewProfile: Bool
-    public let capableLoadThroughHathSetting: LoadThroughHathSetting
-    public let capableImageResolution: ImageResolution
-    public let capableSearchResultCount: SearchResultCount
-    public let capableThumbnailConfigRowCount: ThumbnailRowCount
-    public let capableThumbnailConfigSizes: [ThumbnailSize]
+    public var ehProfiles: [EhProfile] = []
+    public var isCapableOfCreatingNewProfile: Bool = true
+    public var capableLoadThroughHathSetting: LoadThroughHathSetting = .anyClient
+    public var capableImageResolution: ImageResolution = .auto
+    public var capableSearchResultCount: SearchResultCount = .fifty
+    public var capableThumbnailConfigRowCount: ThumbnailRowCount = .forty
+    public var capableThumbnailConfigSizes: [ThumbnailSize] = []
 
-    public var loadThroughHathSetting: LoadThroughHathSetting
-    public var browsingCountry: BrowsingCountry
-    public let literalBrowsingCountry: String
-    public var imageResolution: ImageResolution
-    public var imageSizeWidth: Float
-    public var imageSizeHeight: Float
-    public var galleryName: GalleryName
-    public var archiverBehavior: ArchiverBehavior
-    public var displayMode: DisplayMode
-    public var showSearchRangeIndicator: Bool
-    public var enableGalleryThumbnailSelector: Bool
-    public var disabledCategories: [Bool]
-    public var favoriteCategories: [String]
-    public var favoritesSortOrder: FavoritesSortOrder
-    public var ratingsColor: String
-    public var tagFilteringThreshold: Float
-    public var tagWatchingThreshold: Float
-    public var showFilteredRemovalCount: Bool
-    public var excludedLanguages: [Bool]
-    public var excludedUploaders: String
-    public var searchResultCount: SearchResultCount
-    public var thumbnailLoadTiming: ThumbnailLoadTiming
-    public var thumbnailConfigSize: ThumbnailSize
-    public var thumbnailConfigRows: ThumbnailRowCount
-    public var coverScaleFactor: Float
-    public var viewportVirtualWidth: Float
-    public var commentsSortOrder: CommentsSortOrder
-    public var commentVotesShowTiming: CommentVotesShowTiming
-    public var tagsSortOrder: TagsSortOrder
-    public var galleryPageNumbering: GalleryPageNumbering
+    public var loadThroughHathSetting: LoadThroughHathSetting = .anyClient
+    /// Where images load from (the form's `co`): the value of the selected option, sent back
+    /// as the page gave it.
+    public var hahRegion: String = ""
+    /// The options the page offers for `hahRegion`: H@H regions, or countries on older pages.
+    public var hahRegions: [SiteOption] = []
+    /// The country the site detected (the paragraph's first bold text), or empty.
+    public var detectedCountry: String = ""
+    /// The H@H region the site loads images from for `detectedCountry` (the paragraph's second
+    /// bold text), or empty.
+    public var detectedRegion: String = ""
+    public var imageResolution: ImageResolution = .auto
+    public var imageSizeWidth: Float = 0
+    public var imageSizeHeight: Float = 0
+    public var galleryName: GalleryName = .default
+    public var archiverBehavior: ArchiverBehavior = .autoSelectOriginalAutoStart
+    public var displayMode: DisplayMode = .compact
+    public var showSearchRangeIndicator: Bool = true
+    public var enableGalleryThumbnailSelector: Bool = false
+    public var disabledCategories: [Bool] = Array(repeating: false, count: 10)
+    public var favoriteCategories: [String] = Array(repeating: "", count: 10)
+    public var favoritesSortOrder: FavoritesSortOrder = .favoritedTime
+    public var ratingsColor: String = ""
+    public var tagFilteringThreshold: Float = 0
+    public var tagWatchingThreshold: Float = 0
+    public var showFilteredRemovalCount: Bool = true
+    public var excludedLanguages: [Bool] = Array(repeating: false, count: 50)
+    public var excludedUploaders: String = ""
+    public var searchResultCount: SearchResultCount = .fifty
+    public var thumbnailLoadTiming: ThumbnailLoadTiming = .onPageLoad
+    public var thumbnailConfigSize: ThumbnailSize = .normal
+    public var thumbnailConfigRows: ThumbnailRowCount = .ten
+    public var coverScaleFactor: Float = 0
+    public var viewportVirtualWidth: Float = 0
+    public var commentsSortOrder: CommentsSortOrder = .recent
+    public var commentVotesShowTiming: CommentVotesShowTiming = .always
+    public var tagsSortOrder: TagsSortOrder = .alphabetical
+    public var galleryPageNumbering: GalleryPageNumbering = .none
     public var useOriginalImages: Bool?
     public var useMultiplePageViewer: Bool?
     public var multiplePageViewerStyle: MultiplePageViewerStyle?
     public var multiplePageViewerShowThumbnailPane: Bool?
 
-    public init(
-        ehProfiles: [EhProfile],
-        isCapableOfCreatingNewProfile: Bool,
-        capableLoadThroughHathSetting: LoadThroughHathSetting,
-        capableImageResolution: ImageResolution,
-        capableSearchResultCount: SearchResultCount,
-        capableThumbnailConfigRowCount: ThumbnailRowCount,
-        capableThumbnailConfigSizes: [ThumbnailSize],
-        loadThroughHathSetting: LoadThroughHathSetting,
-        browsingCountry: BrowsingCountry,
-        literalBrowsingCountry: String,
-        imageResolution: ImageResolution,
-        imageSizeWidth: Float,
-        imageSizeHeight: Float,
-        galleryName: GalleryName,
-        archiverBehavior: ArchiverBehavior,
-        displayMode: DisplayMode,
-        showSearchRangeIndicator: Bool,
-        enableGalleryThumbnailSelector: Bool,
-        disabledCategories: [Bool],
-        favoriteCategories: [String],
-        favoritesSortOrder: FavoritesSortOrder,
-        ratingsColor: String,
-        tagFilteringThreshold: Float,
-        tagWatchingThreshold: Float,
-        showFilteredRemovalCount: Bool,
-        excludedLanguages: [Bool],
-        excludedUploaders: String,
-        searchResultCount: SearchResultCount,
-        thumbnailLoadTiming: ThumbnailLoadTiming,
-        thumbnailConfigSize: ThumbnailSize,
-        thumbnailConfigRows: ThumbnailRowCount,
-        coverScaleFactor: Float,
-        viewportVirtualWidth: Float,
-        commentsSortOrder: CommentsSortOrder,
-        commentVotesShowTiming: CommentVotesShowTiming,
-        tagsSortOrder: TagsSortOrder,
-        galleryPageNumbering: GalleryPageNumbering,
-        useOriginalImages: Bool? = nil,
-        useMultiplePageViewer: Bool? = nil,
-        multiplePageViewerStyle: MultiplePageViewerStyle? = nil,
-        multiplePageViewerShowThumbnailPane: Bool? = nil
-    ) {
-        self.ehProfiles = ehProfiles
-        self.isCapableOfCreatingNewProfile = isCapableOfCreatingNewProfile
-        self.capableLoadThroughHathSetting = capableLoadThroughHathSetting
-        self.capableImageResolution = capableImageResolution
-        self.capableSearchResultCount = capableSearchResultCount
-        self.capableThumbnailConfigRowCount = capableThumbnailConfigRowCount
-        self.capableThumbnailConfigSizes = capableThumbnailConfigSizes
-        self.loadThroughHathSetting = loadThroughHathSetting
-        self.browsingCountry = browsingCountry
-        self.literalBrowsingCountry = literalBrowsingCountry
-        self.imageResolution = imageResolution
-        self.imageSizeWidth = imageSizeWidth
-        self.imageSizeHeight = imageSizeHeight
-        self.galleryName = galleryName
-        self.archiverBehavior = archiverBehavior
-        self.displayMode = displayMode
-        self.showSearchRangeIndicator = showSearchRangeIndicator
-        self.enableGalleryThumbnailSelector = enableGalleryThumbnailSelector
-        self.disabledCategories = disabledCategories
-        self.favoriteCategories = favoriteCategories
-        self.favoritesSortOrder = favoritesSortOrder
-        self.ratingsColor = ratingsColor
-        self.tagFilteringThreshold = tagFilteringThreshold
-        self.tagWatchingThreshold = tagWatchingThreshold
-        self.showFilteredRemovalCount = showFilteredRemovalCount
-        self.excludedLanguages = excludedLanguages
-        self.excludedUploaders = excludedUploaders
-        self.searchResultCount = searchResultCount
-        self.thumbnailLoadTiming = thumbnailLoadTiming
-        self.thumbnailConfigSize = thumbnailConfigSize
-        self.thumbnailConfigRows = thumbnailConfigRows
-        self.coverScaleFactor = coverScaleFactor
-        self.viewportVirtualWidth = viewportVirtualWidth
-        self.commentsSortOrder = commentsSortOrder
-        self.commentVotesShowTiming = commentVotesShowTiming
-        self.tagsSortOrder = tagsSortOrder
-        self.galleryPageNumbering = galleryPageNumbering
-        self.useOriginalImages = useOriginalImages
-        self.useMultiplePageViewer = useMultiplePageViewer
-        self.multiplePageViewerStyle = multiplePageViewerStyle
-        self.multiplePageViewerShowThumbnailPane = multiplePageViewerShowThumbnailPane
-    }
+    /// Placeholder values: the parser reads every option from the page.
+    public init() {}
 }
 
 extension EhSetting {
-    public static let empty = EhSetting(
-        ehProfiles: [.empty], isCapableOfCreatingNewProfile: true,
-        capableLoadThroughHathSetting: .anyClient, capableImageResolution: .auto,
-        capableSearchResultCount: .fifty, capableThumbnailConfigRowCount: .forty,
-        capableThumbnailConfigSizes: [], loadThroughHathSetting: .anyClient,
-        browsingCountry: .autoDetect, literalBrowsingCountry: "", imageResolution: .auto,
-        imageSizeWidth: 0, imageSizeHeight: 0, galleryName: .default,
-        archiverBehavior: .autoSelectOriginalAutoStart, displayMode: .compact,
-        showSearchRangeIndicator: true, enableGalleryThumbnailSelector: false,
-        disabledCategories: Array(repeating: false, count: 10),
-        favoriteCategories: Array(repeating: "", count: 10), favoritesSortOrder: .favoritedTime,
-        ratingsColor: "", tagFilteringThreshold: 0, tagWatchingThreshold: 0,
-        showFilteredRemovalCount: true, excludedLanguages: Array(repeating: false, count: 50),
-        excludedUploaders: "", searchResultCount: .fifty, thumbnailLoadTiming: .onPageLoad,
-        thumbnailConfigSize: .normal, thumbnailConfigRows: .ten, coverScaleFactor: 0,
-        viewportVirtualWidth: 0, commentsSortOrder: .recent, commentVotesShowTiming: .always,
-        tagsSortOrder: .alphabetical, galleryPageNumbering: .none
-    )
-
     /// The site's form names for the category checkboxes, in `Category.allFiltersCases` order.
     public static let categoryNames = Category.allFiltersCases.map(\.rawValue).map { value in
         value.lowercased().replacingOccurrences(of: " ", with: "")
@@ -172,12 +78,10 @@ extension EhSetting {
         254, 1278, 2302, 255, 1279, 2303
     ]
 
-    /// Whether `name` is one of the names the app gives its own profile.
     public static func verifyAppProfileName(with name: String?) -> Bool {
         ["EhShoko", "EhShoko (Default)"].contains(name ?? "")
     }
 
-    /// The profile the app created for itself, if any.
     public var appProfile: EhProfile? {
         ehProfiles.first(where: { EhSetting.verifyAppProfileName(with: $0.name) })
     }
@@ -194,11 +98,22 @@ extension EhSetting {
     public var capableThumbnailConfigRowCounts: [ThumbnailRowCount] {
         ThumbnailRowCount.allCases.filter { $0 <= capableThumbnailConfigRowCount }
     }
-
-    /// The country the site detected, matched against `BrowsingCountry.englishName`.
-    public var literalBrowsingCountryValue: BrowsingCountry? {
-        BrowsingCountry.allCases.first(where: { $0.englishName == literalBrowsingCountry })
-    }
 }
 
 public typealias FavoritesSortOrder = EhSetting.FavoritesSortOrder
+
+extension EhSetting {
+    /// One option of a list on the settings page, as the site sends it.
+    public struct SiteOption: Sendable, Hashable, Identifiable {
+        public let value: String
+        /// The site's own (English) name for it.
+        public let text: String
+
+        public var id: String { value }
+
+        public init(value: String, text: String) {
+            self.value = value
+            self.text = text
+        }
+    }
+}

@@ -60,14 +60,6 @@ import Testing
         #expect(try await database.rowCount("galleryPage") == 0)
     }
 
-    @Test func fetchesRange() async throws {
-        let database = try await TestDatabase.inMemory()
-        try await database.upsertPages((1...20).map { GalleryPage(gid: "1", index: $0, imageURL: SampleData.url("\($0)")) })
-        let pages = try await database.pages(gid: "1", in: 5...8)
-        #expect(pages.map(\.index) == [5, 6, 7, 8])
-        #expect(try await database.pages(gid: "1", in: 19...30).map(\.index) == [19, 20])
-    }
-
     @Test func deletesOneGalleryPages() async throws {
         let database = try await TestDatabase.inMemory()
         try await database.upsertPages([

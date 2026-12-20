@@ -10,55 +10,40 @@ struct ClientErrorTests {
         .cannotConnectToHost, .badServerResponse, .secureConnectionFailed, .unknown
     ])
     func urlErrorsBecomeNetworkingFailed(code: URLError.Code) async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(code)))
+        let harness = ClientHarness(reply: .error(URLError(code)))
 
-        let error = await thrownError { try await harness.client.ehSetting() }
-
-        #expect(error as? AppError == .networkingFailed)
+        await #expect(throws: AppError.networkingFailed) { try await harness.client.ehSetting() }
     }
 
     @Test func cancelledURLErrorBecomesCancellationError() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(.cancelled)))
+        let harness = ClientHarness(reply: .error(URLError(.cancelled)))
 
-        let error = await thrownError { try await harness.client.ehSetting() }
-
-        #expect(error is CancellationError)
+        await #expect(throws: CancellationError.self) { try await harness.client.ehSetting() }
     }
 
     @Test func parserFailurePassesThrough() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .html("<p></p>"))
+        let harness = ClientHarness(reply: .html("<p></p>"))
 
-        let error = await thrownError { try await harness.client.ehSetting() }
-
-        #expect(error as? AppError == .parseFailed)
+        await #expect(throws: AppError.parseFailed) { try await harness.client.ehSetting() }
     }
 
     @Test func decodingErrorBecomesParseFailed() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .handler { _ in
+        let harness = ClientHarness(reply: .handler { _ in
             throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "test"))
         })
 
-        let error = await thrownError { try await harness.client.greeting() }
-
-        #expect(error as? AppError == .parseFailed)
+        await #expect(throws: AppError.parseFailed) { try await harness.client.greeting() }
     }
 
     @Test func foreignErrorBecomesUnknown() async {
         // No route: the stub throws its own `Unmatched` error.
         let harness = ClientHarness()
 
-        let error = await thrownError { try await harness.client.greeting() }
-
-        #expect(error as? AppError == .unknown)
+        await #expect(throws: AppError.unknown) { try await harness.client.greeting() }
     }
 
     @Test func cancellationWhileSuspended() async throws {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .suspendUntilCancelled)
+        let harness = ClientHarness(reply: .suspendUntilCancelled)
 
         let task = Task { try await harness.client.galleryDetail(gid: "1", galleryURL: clientURL("https://e-hentai.org/g/1/a/")) }
         try await waitUntil { harness.requests.count == 1 }
@@ -84,8 +69,7 @@ struct ClientErrorTests {
     }
 
     @Test func failureOfACancelledTaskIsReportedAsCancellation() async {
-        let harness = ClientHarness()
-        harness.transport.on(.any, reply: .error(URLError(.timedOut)))
+        let harness = ClientHarness(reply: .error(URLError(.timedOut)))
 
         let task = Task {
             withUnsafeCurrentTask { $0?.cancel() }
@@ -125,7 +109,7 @@ struct ClientHostTests {
             return HTTPResponse(data: body, response: response)
         })
 
-        let image = try await harness.client.mpvPageImage(gid: "1", index: 1, mpvKey: "m", imageKey: "i")
+        let image = try await harness.client.mpvPageImage(gid: "1", index: 1, mpvKey: "m", imageKey: "i", mpvURL: nil)
 
         #expect(harness.requests.first?.url?.host() == "e-hentai.org")
         #expect(image.image.originalImageURL?.host() == "e-hentai.org")

@@ -35,9 +35,6 @@ public struct GalleryState: Codable, Sendable, Equatable, CustomStringConvertibl
         self.thumbnailURLs = thumbnailURLs
     }
 
-    public static let empty = GalleryState(gid: "")
-    public static let preview = GalleryState(gid: "")
-
     public var description: String {
         let params: [String: Any] = [
             "gid": gid,

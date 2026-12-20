@@ -4,7 +4,7 @@ import EhModels
 import Foundation
 import Observation
 
-/// The privacy blur and the auto-lock (legacy `AppLockReducer`).
+/// The privacy blur and the auto-lock.
 ///
 /// The app blurs whenever its scene is not active. When it becomes active again after at least
 /// the auto-lock threshold, it stays blurred, shows the lock and asks for device-owner
@@ -53,9 +53,8 @@ public final class AppLockModel {
         isPasscodeSet = await Self.canAuthenticate(biometrics)
     }
 
-    /// Locks right away if auto-lock is on, as legacy did after loading the settings (it treated
-    /// the app as inactive since the distant past). Returns whether it locked. Call after
-    /// `checkPasscode()`.
+    /// Locks right away if auto-lock is on, as if the app had been inactive since the distant
+    /// past. Returns whether it locked. Call after `checkPasscode()`.
     @discardableResult
     func lockAtLaunch() -> Bool {
         inactiveSince = .distantPast
@@ -113,8 +112,8 @@ public final class AppLockModel {
         guard policy != .never, let since = inactiveSince,
               now.timeIntervalSince(since) >= Double(policy.rawValue)
         else { return false }
-        // Without a passcode the device cannot authenticate its owner, and legacy then kept the
-        // app locked for good. Blurring without locking avoids locking the user out.
+        // Without a passcode the device cannot authenticate its owner: blurring without locking
+        // avoids locking the user out for good.
         return isPasscodeSet
     }
 

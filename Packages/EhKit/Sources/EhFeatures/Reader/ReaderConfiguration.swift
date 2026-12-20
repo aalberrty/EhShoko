@@ -14,7 +14,6 @@ nonisolated public enum ReaderDirection: Sendable, Hashable, CaseIterable {
 }
 
 /// Everything the reader engine needs to know about how to present a gallery.
-/// Defaults match the legacy `Setting` defaults.
 nonisolated public struct ReaderConfiguration: Sendable, Equatable {
     public var direction: ReaderDirection
     /// Shows two pages side by side in the paged directions while the view is wider than tall.
@@ -27,7 +26,7 @@ nonisolated public struct ReaderConfiguration: Sendable, Equatable {
     public var maximumZoomScale: CGFloat
     /// Scale a double tap zooms to; clamped to `maximumZoomScale`.
     public var doubleTapZoomScale: CGFloat
-    /// Legacy "preload limit". See `ReaderPrefetchWindow` for how it maps to pages.
+    /// The "preload limit". See `ReaderPrefetchWindow` for how it maps to pages.
     public var prefetchLimit: Int
     public var isLiveTextEnabled: Bool
 

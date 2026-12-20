@@ -8,7 +8,6 @@ import Observation
 public final class ToplistsModel {
     public private(set) var type: ToplistsType = .yesterday
     public private(set) var list: GalleryListModel
-    /// The local title filter, shared by every period.
     public var titleFilter = "" {
         didSet { list.titleFilter = titleFilter }
     }
@@ -41,7 +40,7 @@ public final class ToplistsModel {
         isJumpPagePresented = true
     }
 
-    /// Jumps to the typed page. Returns `false` for anything but a page of the current list.
+    /// Returns `false` for anything but a page of the current list.
     @discardableResult
     public func confirmJumpPage() -> Bool {
         guard list.jumpToPage(jumpPageText) else { return false }

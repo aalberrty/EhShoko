@@ -69,26 +69,13 @@ public struct GalleryDetail: Codable, Sendable, Equatable {
 }
 
 extension GalleryDetail {
-    public static let empty = GalleryDetail(
-        gid: "", title: "", isFavorited: false, visibility: .yes, rating: 0, userRating: 0,
-        ratingCount: 0, category: .private, language: .japanese, uploader: "", postedDate: .now,
-        coverURL: nil, favoritedCount: 0, pageCount: 0, sizeCount: 0, sizeType: "", torrentCount: 0
-    )
-
-    public static let preview = GalleryDetail(
-        gid: "", title: "Preview", jpnTitle: "プレビュー", isFavorited: true, visibility: .yes,
-        rating: 3.5, userRating: 4.0, ratingCount: 1919, category: .doujinshi, language: .japanese,
-        uploader: "Anonymous", postedDate: .distantPast,
-        coverURL: URL(string: "https://example.com/cover.jpg"),
-        favoritedCount: 514, pageCount: 114, sizeCount: 514, sizeType: "MB", torrentCount: 101
-    )
-
     /// The title up to the first `|`, with bracketed groups removed.
     public var trimmedTitle: String {
         TitleTrimming.trimmed(title)
     }
-}
 
-extension GalleryDetail: DateFormattable {
-    public var originalDate: Date { postedDate }
+    /// The title the app shows: the Japanese title when preferred and the gallery has one.
+    public func title(prefersJapanese: Bool) -> String {
+        prefersJapanese ? jpnTitle ?? title : title
+    }
 }

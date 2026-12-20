@@ -40,7 +40,3 @@ public struct GalleryTorrent: Identifiable, Codable, Sendable, Hashable {
         "magnet:?xt=urn:btih:\(hash)"
     }
 }
-
-extension GalleryTorrent: DateFormattable {
-    public var originalDate: Date { postedDate }
-}

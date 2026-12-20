@@ -53,13 +53,13 @@ import Testing
         let harness = try await AccountHarness()
         let model = harness.make { EhSettingModel() }
         let profiles = [EhProfile(value: 1, name: "Default", isSelected: false), EhProfile(value: 4, name: "Other", isSelected: false)]
-        let setting = EhSetting(copying: .empty, profiles: profiles)
+        let setting = EhSetting(profiles: profiles)
 
         model.apply(setting)
         #expect(model.selectedProfile?.value == 1)
         #expect(model.editingProfileName == "Default")
 
-        model.apply(EhSetting(copying: .empty, profiles: []))
+        model.apply(EhSetting(profiles: []))
         #expect(model.selectedProfile == nil)
         #expect(model.editingProfileName.isEmpty)
         await model.renameSelectedProfile()
@@ -133,11 +133,11 @@ import Testing
         let harness = try await AccountHarness()
         let model = harness.make { EhSettingModel() }
         let profiles = [EhProfile(value: 1, name: "Default", isSelected: false), EhProfile(value: 3, name: "Other", isSelected: true)]
-        model.apply(EhSetting(copying: .empty, profiles: profiles))
+        model.apply(EhSetting(profiles: profiles))
         harness.transport.on(.settingsPost, reply: AccountFixture.settings)
 
         await model.setSelectedProfileAsDefault()
-        model.apply(EhSetting(copying: .empty, profiles: profiles))
+        model.apply(EhSetting(profiles: profiles))
         await model.deleteSelectedProfile()
 
         let bodies = harness.requests("POST", path: "/uconfig.php").map(AccountHarness.body(of:))
@@ -169,30 +169,8 @@ import Testing
 }
 
 private extension EhSetting {
-    init(copying base: EhSetting, profiles: [EhProfile]) {
-        self.init(
-            ehProfiles: profiles, isCapableOfCreatingNewProfile: base.isCapableOfCreatingNewProfile,
-            capableLoadThroughHathSetting: base.capableLoadThroughHathSetting,
-            capableImageResolution: base.capableImageResolution,
-            capableSearchResultCount: base.capableSearchResultCount,
-            capableThumbnailConfigRowCount: base.capableThumbnailConfigRowCount,
-            capableThumbnailConfigSizes: base.capableThumbnailConfigSizes,
-            loadThroughHathSetting: base.loadThroughHathSetting, browsingCountry: base.browsingCountry,
-            literalBrowsingCountry: base.literalBrowsingCountry, imageResolution: base.imageResolution,
-            imageSizeWidth: base.imageSizeWidth, imageSizeHeight: base.imageSizeHeight,
-            galleryName: base.galleryName, archiverBehavior: base.archiverBehavior,
-            displayMode: base.displayMode, showSearchRangeIndicator: base.showSearchRangeIndicator,
-            enableGalleryThumbnailSelector: base.enableGalleryThumbnailSelector,
-            disabledCategories: base.disabledCategories, favoriteCategories: base.favoriteCategories,
-            favoritesSortOrder: base.favoritesSortOrder, ratingsColor: base.ratingsColor,
-            tagFilteringThreshold: base.tagFilteringThreshold, tagWatchingThreshold: base.tagWatchingThreshold,
-            showFilteredRemovalCount: base.showFilteredRemovalCount, excludedLanguages: base.excludedLanguages,
-            excludedUploaders: base.excludedUploaders, searchResultCount: base.searchResultCount,
-            thumbnailLoadTiming: base.thumbnailLoadTiming, thumbnailConfigSize: base.thumbnailConfigSize,
-            thumbnailConfigRows: base.thumbnailConfigRows, coverScaleFactor: base.coverScaleFactor,
-            viewportVirtualWidth: base.viewportVirtualWidth, commentsSortOrder: base.commentsSortOrder,
-            commentVotesShowTiming: base.commentVotesShowTiming, tagsSortOrder: base.tagsSortOrder,
-            galleryPageNumbering: base.galleryPageNumbering
-        )
+    init(profiles: [EhProfile]) {
+        self.init()
+        ehProfiles = profiles
     }
 }

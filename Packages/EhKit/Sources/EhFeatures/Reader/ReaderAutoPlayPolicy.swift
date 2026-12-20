@@ -1,4 +1,6 @@
-/// How often auto-play turns the page (legacy `AutoPlayPolicy`).
+import EhModels
+
+/// How often auto-play turns the page.
 nonisolated public enum ReaderAutoPlayPolicy: Int, Sendable, Hashable, CaseIterable, Identifiable {
     case off = -1
     case oneSecond = 1
@@ -7,13 +9,11 @@ nonisolated public enum ReaderAutoPlayPolicy: Int, Sendable, Hashable, CaseItera
     case fourSeconds = 4
     case fiveSeconds = 5
 
-    public var id: Int { rawValue }
-
     /// Seconds between page turns, or `nil` when off.
     public var seconds: Int? { rawValue > 0 ? rawValue : nil }
 }
 
-/// What the context menu of a page offers (legacy `ReadingView` context menu).
+/// What the context menu of a page offers.
 nonisolated public enum ReaderImageAction: Sendable, Hashable, CaseIterable {
     /// Fetch the page's image again through another image server.
     case reload

@@ -104,13 +104,6 @@ extension EhSetting.ThumbnailLoadTiming {
         case .onPageLoad: L10n.Localizable.Enum.EhSetting.ThumbnailLoadTiming.Value.onPageLoad
         }
     }
-
-    var localizedDescription: String {
-        switch self {
-        case .onMouseOver: L10n.Localizable.Enum.EhSetting.ThumbnailLoadTiming.Description.onMouseOver
-        case .onPageLoad: L10n.Localizable.Enum.EhSetting.ThumbnailLoadTiming.Description.onPageLoad
-        }
-    }
 }
 
 extension EhSetting.ThumbnailSize {
@@ -180,13 +173,5 @@ extension EhSetting.GalleryPageNumbering {
         case .pageNumberOnly: L10n.Localizable.Enum.EhSetting.GalleryPageNumbering.Value.pageNumberOnly
         case .pageNumberAndName: L10n.Localizable.Enum.EhSetting.GalleryPageNumbering.Value.pageNumberAndName
         }
-    }
-}
-
-
-extension EhSetting {
-    /// The detected country's localized name, when it matches a known country.
-    var localizedLiteralBrowsingCountry: String? {
-        literalBrowsingCountryValue?.localizedName
     }
 }

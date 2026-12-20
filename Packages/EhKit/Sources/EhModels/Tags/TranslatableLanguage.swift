@@ -1,8 +1,7 @@
 import Foundation
 
 /// The languages the tag translation database is available in.
-/// Persisted in Swift's synthesized enum form, e.g. `{"simplifiedChinese":{}}`.
-public enum TranslatableLanguage: Codable, Sendable, Hashable, CaseIterable {
+public enum TranslatableLanguage: Sendable, Hashable, CaseIterable {
     case english
     case japanese
     case simplifiedChinese
@@ -10,11 +9,6 @@ public enum TranslatableLanguage: Codable, Sendable, Hashable, CaseIterable {
 }
 
 extension TranslatableLanguage {
-    /// The first translatable language matching the user's most preferred language.
-    public static var current: TranslatableLanguage? {
-        Locale.preferredLanguages.first.flatMap(matching(preferredLanguage:))
-    }
-
     /// The translatable language whose code appears in `preferredLanguage`, e.g. `zh-Hans-CN`.
     public static func matching(preferredLanguage: String) -> TranslatableLanguage? {
         allCases.first { preferredLanguage.contains($0.languageCode) }

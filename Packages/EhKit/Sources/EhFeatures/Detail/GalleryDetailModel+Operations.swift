@@ -3,32 +3,50 @@ import Foundation
 
 // Server operations and the screens the detail screen opens.
 //
-// Legacy behaviour kept here: every operation is offered only to a logged-in user; on success
-// the screen gives a success haptic and fetches the whole page again, on failure an error
-// haptic, and nothing else. Ratings and votes go through the site's API, which takes the
-// member id and gid as numbers; when either is not a number legacy silently did nothing.
+// Every operation is offered only to a logged-in user; on success the screen gives a success
+// haptic and fetches the whole page again, on failure an error haptic, and nothing else.
+// Ratings and votes go through the site's API, which takes the member id and gid as numbers;
+// when either is not a number nothing happens. Each operation goes to the site of the
+// gallery's address, which differs from the selected site once the gallery was found on
+// exhentai.org.
 extension GalleryDetailModel {
     // MARK: Favourites
 
-    /// Adds the gallery to favourites folder `category` (0...9).
+    /// Adds the gallery to favourites folder `category` (0...9). It becomes the folder a
+    /// one-tap Favourite uses.
     public func favorite(category: Int) {
-        guard isLoggedIn else { return }
-        let client = client
+        addFavorite(folder: category, kind: .chosen)
+    }
+
+    /// Into the folder used last.
+    public func quickFavorite() {
+        addFavorite(folder: settings.lastFavoriteFolder, kind: .quick)
+    }
+
+    private func addFavorite(folder: Int, kind: FavoriteReport.Kind) {
+        guard isLoggedIn, FavoriteReport.folders.contains(folder) else { return }
         let gid = gallery.gid
-        let token = gallery.token
-        perform("favorite") { try await client.addFavorite(gid: gid, token: token, category: category) }
+        perform("favorite") { [client, gallery] in
+            try await client.addFavorite(
+                gid: gid, token: gallery.token, category: folder, galleryURL: gallery.galleryURL
+            )
+        } onSuccess: { model in
+            if kind == .chosen, model.settings.lastFavoriteFolder != folder {
+                model.settings.lastFavoriteFolder = folder
+            }
+            model.favoriteReport = model.reportCounter.next(gid: gid, folder: folder, kind: kind)
+        }
     }
 
     public func unfavorite() {
         guard isLoggedIn else { return }
-        let client = client
-        let gid = gallery.gid
-        perform("favorite") { try await client.removeFavorite(gid: gid) }
+        perform("favorite") { [client, gallery] in
+            try await client.removeFavorite(gid: gallery.gid, galleryURL: gallery.galleryURL)
+        }
     }
 
     // MARK: Rating
 
-    /// Shows or hides the rating stars ("Give a rating").
     public func toggleRatingControl() {
         guard isLoggedIn else { return }
         showsRatingControl.toggle()
@@ -45,37 +63,36 @@ extension GalleryDetailModel {
             self?.showsRatingControl = false
         }
         guard canUseAPI else { return }
-        let client = client
-        let gid = gallery.gid
-        let token = gallery.token
-        let apiKey = apiKey
-        perform("rate") { try await client.rate(gid: gid, token: token, apiKey: apiKey, rating: halfStars) }
+        perform("rate") { [client, gallery, apiKey] in
+            try await client.rate(
+                gid: gallery.gid, token: gallery.token, apiKey: apiKey, rating: halfStars, galleryURL: gallery.galleryURL
+            )
+        }
     }
 
     // MARK: Comments
 
-    /// Posts a new comment. Empty text is ignored, as the sheet's Confirm button is disabled.
+    /// Empty text is ignored.
     public func postComment(_ text: String) {
         guard isLoggedIn, !text.isEmpty, let galleryURL = gallery.galleryURL else { return }
-        let client = client
-        perform("comment") { try await client.postComment(text, galleryURL: galleryURL) }
+        perform("comment") { [client] in try await client.postComment(text, galleryURL: galleryURL) }
     }
 
     public func editComment(id commentID: String, text: String) {
         guard isLoggedIn, !text.isEmpty, let galleryURL = gallery.galleryURL else { return }
-        let client = client
-        perform("comment") { try await client.editComment(id: commentID, content: text, galleryURL: galleryURL) }
+        perform("comment") { [client] in
+            try await client.editComment(id: commentID, content: text, galleryURL: galleryURL)
+        }
     }
 
     /// `vote` is 1 (up) or -1 (down).
     public func voteComment(id commentID: String, vote: Int) {
         guard canUseAPI, Int(commentID) != nil else { return }
-        let client = client
-        let gid = gallery.gid
-        let token = gallery.token
-        let apiKey = apiKey
-        perform("voteComment") {
-            try await client.voteComment(gid: gid, token: token, commentID: commentID, apiKey: apiKey, vote: vote)
+        perform("voteComment") { [client, gallery, apiKey] in
+            try await client.voteComment(
+                gid: gallery.gid, token: gallery.token, commentID: commentID, apiKey: apiKey, vote: vote,
+                galleryURL: gallery.galleryURL
+            )
         }
     }
 
@@ -84,24 +101,29 @@ extension GalleryDetailModel {
     /// `vote` is 1 (up) or -1 (down); withdrawing sends the opposite of the current vote.
     public func voteTag(_ chip: DetailTagChip, vote: Int) {
         guard isLoggedIn, canUseAPI else { return }
-        let client = client
-        let gid = gallery.gid
-        let token = gallery.token
-        let apiKey = apiKey
-        let tag = chip.voteKeyword
-        perform("voteTag") { try await client.voteTag(gid: gid, token: token, tag: tag, apiKey: apiKey, vote: vote) }
+        perform("voteTag") { [client, gallery, apiKey] in
+            try await client.voteTag(
+                gid: gallery.gid, token: gallery.token, tag: chip.voteKeyword, apiKey: apiKey, vote: vote,
+                galleryURL: gallery.galleryURL
+            )
+        }
     }
 
     // MARK: Destinations
 
-    /// Opens the reader. With a page, that page also becomes the stored reading progress, as
-    /// legacy did when a preview was tapped.
+    /// Opens the reader from a page's preview, or, without a page, where the stored progress
+    /// says. With a page, that page also becomes the stored reading progress.
     public func openReader(page: Int? = nil) {
+        openReader(page: page, from: page.map(ReaderOrigin.preview) ?? .readButton)
+    }
+
+    func openReader(page: Int?, from origin: ReaderOrigin) {
         if let page {
-            let database = database
-            let gid = gallery.gid
-            Task { try? await database.updateReadingProgress(gid: gid, progress: page) }
+            Task { [database, gid = gallery.gid] in
+                try? await database.updateReadingProgress(gid: gid, progress: page)
+            }
         }
+        readerOrigin = origin
         destination = .reader(page: page)
     }
 
@@ -115,11 +137,6 @@ extension GalleryDetailModel {
         destination = .torrents
     }
 
-    public func showPostComment() {
-        guard isLoggedIn else { return }
-        destination = .postComment
-    }
-
     public func showTagDetail(_ detail: TagDetail) {
         destination = .tagDetail(detail)
     }
@@ -131,13 +148,11 @@ extension GalleryDetailModel {
         set { replaceDestination(of: .push, with: newValue) }
     }
 
-    /// The sheet, as a binding target for `sheet(item:)`.
     public var sheetDestination: DetailDestination? {
         get { destination?.presentation == .sheet ? destination : nil }
         set { replaceDestination(of: .sheet, with: newValue) }
     }
 
-    /// The reader, as a binding target for `fullScreenCover(item:)`.
     public var fullScreenDestination: DetailDestination? {
         get { destination?.presentation == .fullScreen ? destination : nil }
         set { replaceDestination(of: .fullScreen, with: newValue) }
@@ -158,17 +173,22 @@ extension GalleryDetailModel {
         Int(gallery.gid) != nil && Int(client.cookies.memberID(for: settings.galleryHost)) != nil
     }
 
-    /// Runs one operation: success → success haptic and a fresh page; failure → error haptic.
-    func perform(_ key: String, _ operation: @escaping @Sendable () async throws -> Void) {
-        tasks.run(key) { [weak self] in
+    /// Success runs `onSuccess`, gives the success haptic and fetches a fresh page; failure gives
+    /// the error haptic.
+    func perform(
+        _ key: String, _ operation: @escaping @Sendable () async throws -> Void,
+        onSuccess: ((GalleryDetailModel) -> Void)? = nil
+    ) {
+        lastOperation = tasks.run(key) { [weak self] in
             let outcome = await Outcome.of(operation)
-            self?.finishOperation(outcome)
+            self?.finishOperation(outcome, onSuccess: onSuccess)
         }
     }
 
-    private func finishOperation(_ outcome: Outcome<Void>) {
+    private func finishOperation(_ outcome: Outcome<Void>, onSuccess: ((GalleryDetailModel) -> Void)?) {
         switch outcome {
         case .success:
+            onSuccess?(self)
             feedback = feedbackCounter.next(.success)
             refetch()
         case .failure:

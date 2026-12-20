@@ -1,10 +1,9 @@
-import EhFeatures
+@testable import EhFeatures
 import EhModels
 import EhNetworking
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct CommentsModelTests {
     private func makeModel(
         _ env: DetailEnvironment, scrollTo commentID: String? = nil
@@ -68,6 +67,18 @@ import Testing
         }
     }
 
+    @Test func summaryDropsBlankLines() {
+        let comment = GalleryComment(
+            votedUp: false, votedDown: false, votable: false, editable: false, score: nil, author: "A",
+            contents: [
+                CommentContent(type: .plainText, text: "\nfirst line\n\n \nsecond line\n"),
+                CommentContent(type: .plainText, text: "\nthird")
+            ],
+            commentID: "1", commentDate: .now
+        )
+        #expect(CommentItem(comment: comment, detector: nil).summary == "first line\nsecond line\nthird")
+    }
+
     // MARK: Composing and voting
 
     @Test func composingNeedsLogin() async throws {
@@ -95,7 +106,7 @@ import Testing
 
         model.submit("New", for: .edit(commentID: "77", text: "Old"))
         #expect(model.composer == nil)
-        await pollUntil { detail.feedback?.isSuccess == true }
+        await eventually { detail.feedback?.isSuccess == true }
         #expect(formBody(try #require(env.requests("POST", path: DetailEnvironment.detailPath).first))
             .contains("edit_comment=77"))
     }
@@ -109,7 +120,7 @@ import Testing
         model.vote(uploaderComment, up: true)
         let votable = try #require(model.comments.first { $0.comment.votable })
         model.vote(votable, up: false)
-        await pollUntil { detail.feedback?.isSuccess == true }
+        await eventually { detail.feedback?.isSuccess == true }
         let votes = env.requests("POST", path: "/api.php").map(jsonBody)
         #expect(votes.count == 1)
         #expect(votes.first?["comment_id"] as? Int == Int(votable.id))
@@ -144,7 +155,7 @@ import Testing
         let (_, model) = await makeModel(env)
         let stack = StackRouter()
         model.openLink(URL(string: "https://example.com/page")!, on: stack)
-        await pollUntil { env.openedURLs.all.count == 1 }
+        await eventually { env.openedURLs.all.count == 1 }
         #expect(stack.isAtRoot)
     }
 
@@ -157,17 +168,17 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/s/0123456789/999-5")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
         // The pushed gallery is the stored one, which also carries its last open date.
-        guard case .detail(let pushed, let intent) = stack.path.first, stack.path.count == 1 else {
+        guard case .detail(let pushed, let intent, _) = stack.path.first, stack.path.count == 1 else {
             Issue.record("Expected one detail route, got \(stack.path)")
             return
         }
         #expect(pushed.gid == other.gid)
         #expect(intent == .read(page: 5))
         #expect(env.transport.requests.count == requestsBefore)
-        await pollUntil { (try? await env.database.state(gid: "999"))?.readingProgress == 5 }
+        await eventually { (try? await env.database.state(gid: "999"))?.readingProgress == 5 }
     }
 
     @Test func unknownGalleryIsResolvedThenPushedWithTheCommentIntent() async throws {
@@ -179,9 +190,9 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/31338/cafe/#c5143504")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
-        guard case .detail(let gallery, let intent) = try #require(stack.path.first) else {
+        guard case .detail(let gallery, let intent, _) = try #require(stack.path.first) else {
             Issue.record("Expected a detail route, got \(stack.path)")
             return
         }
@@ -194,20 +205,23 @@ import Testing
         #expect(env.requests("GET", path: "/g/31338/cafe/").count == 1)
     }
 
-    @Test func redirectMovesAnUnknownGalleryLinkToTheSelectedHost() async throws {
+    @Test(arguments: [(true, "exhentai.org"), (false, "e-hentai.org")])
+    func anUnknownGalleryLinkMovesToTheSelectedHostOnlyWhenRedirecting(
+        redirects: Bool, host: String
+    ) async throws {
         let env = try await DetailEnvironment()
         env.settings.galleryHost = .exhentai
-        env.settings.redirectsLinksToSelectedHost = true
+        env.settings.redirectsLinksToSelectedHost = redirects
         let (_, model) = await makeModel(env)
         env.transport.on(.path("/g/31338/cafe/"), reply: .fixture("Parser/Gallery/GalleryDetail.html"))
         let requestsBefore = env.transport.requests.count
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/31338/cafe/")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
         let resolved = env.transport.requests.dropFirst(requestsBefore).compactMap(\.url)
-        #expect(resolved.map { $0.host() } == ["exhentai.org"])
+        #expect(resolved.map { $0.host() } == [host])
     }
 
     @Test func redirectMovesAStoredGalleryToTheSelectedHost() async throws {
@@ -219,28 +233,13 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/999/tok/")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
+        await eventually { !stack.isAtRoot }
 
-        guard case .detail(let gallery, _) = try #require(stack.path.first) else {
+        guard case .detail(let gallery, _, _) = try #require(stack.path.first) else {
             Issue.record("Expected a detail route, got \(stack.path)")
             return
         }
         #expect(gallery.galleryURL?.absoluteString == "https://exhentai.org/g/999/tok/")
-    }
-
-    @Test func redirectOffKeepsTheLinkedHost() async throws {
-        let env = try await DetailEnvironment()
-        env.settings.galleryHost = .exhentai
-        let (_, model) = await makeModel(env)
-        env.transport.on(.path("/g/31338/cafe/"), reply: .fixture("Parser/Gallery/GalleryDetail.html"))
-        let requestsBefore = env.transport.requests.count
-
-        let stack = StackRouter()
-        model.openLink(URL(string: "https://e-hentai.org/g/31338/cafe/")!, on: stack)
-        await pollUntil { !stack.isAtRoot }
-
-        let resolved = env.transport.requests.dropFirst(requestsBefore).compactMap(\.url)
-        #expect(resolved.map { $0.host() } == ["e-hentai.org"])
     }
 
     @Test func resolutionFailureShowsTheError() async throws {
@@ -250,7 +249,7 @@ import Testing
 
         let stack = StackRouter()
         model.openLink(URL(string: "https://e-hentai.org/g/31337/beef/")!, on: stack)
-        await pollUntil { model.linkState == .failed(.networkingFailed) }
+        await eventually { model.linkState == .failed(.networkingFailed) }
 
         #expect(stack.isAtRoot)
         model.dismissLinkState()

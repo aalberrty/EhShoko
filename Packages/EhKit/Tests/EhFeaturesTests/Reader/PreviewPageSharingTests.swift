@@ -32,7 +32,7 @@ import Testing
         let harness = try ReaderModelHarness(site: site, database: env.database)
         let model = await harness.startedModel()
         model.pagesNeeded([1, 2, 3])
-        await readerEventually { (1...3).allSatisfy { model.pageState(at: $0) == .image(site.image($0)) } }
+        await eventually { (1...3).allSatisfy { model.pageState(at: $0) == .image(site.image($0)) } }
 
         // The detail response listed the viewer links: no `?p=0` in front of the first page.
         // (The three viewer pages are requested at once, so they arrive in any order.)
@@ -64,9 +64,12 @@ import Testing
         let harness = try ReaderModelHarness(site: site, database: env.database)
         let model = await harness.startedModel()
         model.pagesNeeded([1])
-        await readerEventually { model.pageState(at: 1) == .image(site.mpvImage(1)) }
+        await eventually { model.pageState(at: 1) == .image(site.mpvImage(1)) }
 
-        #expect(Array(site.started.prefix(3)) == ["detail", "mpv", "dispatch:1"])
+        // The reader asks for the pages around the first one at once, so their dispatches start
+        // in any order; what matters is that the viewer comes straight after the detail page.
+        #expect(Array(site.started.prefix(2)) == ["detail", "mpv"])
+        #expect(site.started.contains("dispatch:1"))
         #expect(site.count(of: "links:0") == 0)
     }
 
@@ -80,14 +83,14 @@ import Testing
         }
         await grid.load()
         grid.thumbnailAppeared(300)
-        await pollUntil { grid.preview(at: 300) != nil }
+        await eventually { grid.preview(at: 300) != nil }
         #expect(site.started == ["links:7"])
-        await pollUntil { (try? await env.database.pages(gid: site.gid))?.count == 40 }
+        await eventually { (try? await env.database.pages(gid: site.gid))?.count == 40 }
 
         let harness = try ReaderModelHarness(site: site, database: env.database)
         let model = await harness.startedModel(initialPage: 300)
         model.pagesNeeded([300])
-        await readerEventually { model.pageState(at: 300) == .image(site.image(300)) }
+        await eventually { model.pageState(at: 300) == .image(site.image(300)) }
 
         #expect(site.started == ["links:7", "page:300"])
         // The grid's thumbnails are the slider's too.
@@ -105,7 +108,7 @@ import Testing
         model.sliderEditingChanged(true)
         model.setSliderPage(500)
         await harness.clock.advance(by: ReaderModel.previewDelay)
-        await readerEventually { model.previewURLs[500] != nil }
+        await eventually { model.previewURLs[500] != nil }
         #expect(site.count(of: "links:12") == 1)
 
         // Letting go jumps there; the engine reports the new page and the pages it needs.
@@ -113,7 +116,7 @@ import Testing
         #expect(harness.engineLog.last == "scroll:500")
         model.currentPageDidChange(500)
         model.pagesNeeded([499, 500, 501])
-        await readerEventually { (499...501).allSatisfy { model.pageState(at: $0) == .image(site.image($0)) } }
+        await eventually { (499...501).allSatisfy { model.pageState(at: $0) == .image(site.image($0)) } }
 
         #expect(site.count(of: "links:12") == 1)
         let requests = site.started.filter { $0 != "links:0" }
@@ -137,7 +140,7 @@ import Testing
         model.sliderEditingChanged(true)
         model.setSliderPage(500)
         await harness.clock.advance(by: ReaderModel.previewDelay)
-        await readerEventually { site.inFlight.contains("links:12") }
+        await eventually { site.inFlight.contains("links:12") }
 
         // The reader arrives while the strip's request is still on its way.
         model.sliderEditingChanged(false)
@@ -153,7 +156,7 @@ import Testing
         model.pagesNeeded([500])
 
         site.release("links:12")
-        await readerEventually { model.pageState(at: 500) == .image(site.image(500)) }
+        await eventually { model.pageState(at: 500) == .image(site.image(500)) }
         #expect(model.previewURLs[500] == site.preview(500))
         #expect(site.count(of: "links:12") == 1)
     }
@@ -163,7 +166,7 @@ import Testing
         let site = harness.site
         let model = await harness.startedModel(initialPage: 90)
         model.pagesNeeded([90])
-        await readerEventually { model.pageState(at: 90) == .image(site.image(90)) }
+        await eventually { model.pageState(at: 90) == .image(site.image(90)) }
         #expect(site.started == ["links:2", "page:90"])
 
         // The thumbnails came with the links.
@@ -186,15 +189,15 @@ import Testing
         let model = await harness.startedModel(initialPage: 90)
         site.hold("links:2")
         model.pagesNeeded([90])
-        await readerEventually { site.inFlight.contains("links:2") }
+        await eventually { site.inFlight.contains("links:2") }
 
         model.pagesNoLongerNeeded([90])
 
-        await readerEventually { site.cancelled == ["links:2"] }
+        await eventually { site.cancelled == ["links:2"] }
         // Nothing is left behind: the page is fetched again when it is needed again.
         site.release("links:2")
         model.pagesNeeded([90])
-        await readerEventually { model.pageState(at: 90) == .image(site.image(90)) }
+        await eventually { model.pageState(at: 90) == .image(site.image(90)) }
         #expect(site.count(of: "links:2") == 2)
     }
 }

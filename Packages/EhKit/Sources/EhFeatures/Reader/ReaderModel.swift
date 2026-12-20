@@ -16,19 +16,27 @@ public struct ReaderEngineCommands {
     public var scrollToPage: (Int) -> Void
     /// Goes to the next page or spread; `false` at the end of the gallery.
     public var advance: () -> Bool
+    /// A page's translation overlay changed: the engine asks `translationOverlay(at:)` again.
+    public var reloadTranslation: (Int) -> Void
+    /// What shows over the pages: applied to the page views that exist and to new ones.
+    public var setTranslationDisplay: (ReaderTranslationDisplay) -> Void
 
     public init(
         reloadPage: @escaping (Int) -> Void, reloadData: @escaping () -> Void,
-        scrollToPage: @escaping (Int) -> Void, advance: @escaping () -> Bool
+        scrollToPage: @escaping (Int) -> Void, advance: @escaping () -> Bool,
+        reloadTranslation: @escaping (Int) -> Void = { _ in },
+        setTranslationDisplay: @escaping (ReaderTranslationDisplay) -> Void = { _ in }
     ) {
         self.reloadPage = reloadPage
         self.reloadData = reloadData
         self.scrollToPage = scrollToPage
         self.advance = advance
+        self.reloadTranslation = reloadTranslation
+        self.setTranslationDisplay = setTranslationDisplay
     }
 }
 
-/// The reader of one gallery (legacy `ReadingReducer` and the handlers of `ReadingView`).
+/// The reader of one gallery.
 ///
 /// It is the engine's host: it answers what each page is (`pageState(at:)`,
 /// `aspectRatio(at:)`), takes the engine's events (the `…Did…` methods), and tells the engine
@@ -45,6 +53,11 @@ public final class ReaderModel {
         case settings
         /// The share sheet for a page's image, which was written to this file.
         case share(URL)
+        /// The page translation models' download, after Translate was pressed without them.
+        case translationDownload
+        /// Settings › Translation, from the note that says why this device cannot translate
+        /// pages.
+        case translationSettings
 
         public var id: Self { self }
     }
@@ -74,23 +87,52 @@ public final class ReaderModel {
     public internal(set) var showsSliderPreview = false
     public internal(set) var autoPlay: ReaderAutoPlayPolicy = .off
     public var isLiveTextEnabled = false
+    /// The note a press of Translate shows on a device that cannot translate pages: why not.
+    public var translationNote: PageTranslationDeviceRefusal?
     public var destination: Destination? {
         didSet {
-            // Legacy: any sheet turns auto-play off.
+            // Any sheet turns auto-play off.
             if destination != nil { setAutoPlay(.off) }
         }
     }
     public var notice: Notice?
     /// Slider thumbnails by page, as stored (a sprite-sheet tile carries its crop in the URL).
     public internal(set) var previewURLs: [Int: URL] = [:]
-    /// How many thumbnails the preview strip shows; the view sets it for its size.
+    /// How many thumbnails the preview strip shows: a parameter of the controls design, which
+    /// sets it for its strip (9 or 11) and its size.
     public var previewStripLength = 3
     /// How long the first page took to appear after the reader opened.
     public private(set) var timeToFirstPage: Duration?
+    /// Whether the closing page after the last page is current. It is not a page:
+    /// `currentPage` stays the last page meanwhile. The engine reports it
+    /// (`trailerVisibilityDidChange(_:)`); without a closing page it stays `false`.
+    public internal(set) var isAtEnd = false
+    /// How many pages have failed: those that could not be resolved and those whose image did
+    /// not load. "Retry failed pages" and a failed page's "Reload all" are for these.
+    ///
+    /// Observable, unlike the page states it sums up, for the controls: it changes when a page
+    /// fails or recovers, not as pages resolve one after another. The engine reads
+    /// `pageSummary` instead.
+    public internal(set) var failedPageCount = 0
+    /// Whether the current page has its image, which Save, Copy and Share need. On the closing
+    /// page, the last page's. It changes when the reader moves and when that page resolves.
+    public internal(set) var currentPageHasImage = false
+    /// The titles split into the parts of the site's convention, parsed off the main actor once
+    /// they are known (`parsedTitle(prefersJapanese:)`); `nil` until then.
+    public internal(set) var parsedTitles: ReaderParsedTitles?
+    /// The gallery's detail page, for its titles: the opener's, else what is stored. A list's
+    /// gallery carries neither the detail's title nor its Japanese title.
+    var detail: GalleryDetail?
+    /// Page translation in this reader.
+    public let translation: ReaderTranslationModel
 
     // MARK: Engine
 
     @ObservationIgnored public var engine: ReaderEngineCommands?
+    /// Whether the engine shows a closing page after the last page. The screen sets it when it
+    /// connects such an engine; auto-play then makes its last advance onto the closing page
+    /// instead of stopping on the last page.
+    @ObservationIgnored public var hasTrailer = false
 
     // MARK: Internals
 
@@ -106,8 +148,13 @@ public final class ReaderModel {
     @ObservationIgnored var staleCandidates: Set<Int> = []
     /// Pages whose image failed to download or decode, as the engine reported.
     @ObservationIgnored var failedImagePages: Set<Int> = []
+    /// `failedPageCount` and `currentPageHasImage` outside observation: what the engine reads,
+    /// and what the model compares a new value with before it publishes one.
+    @ObservationIgnored public internal(set) var pageSummary = ReaderPageSummary()
     @ObservationIgnored private var openedAt: ContinuousClock.Instant?
-    @ObservationIgnored private var isClosed = false
+    /// `ReaderOpen`, from `start()` until the first page is shown.
+    @ObservationIgnored private var openSignpost: PerformanceInterval?
+    @ObservationIgnored private(set) var isClosed = false
     @ObservationIgnored var autoPlayTask: Task<Void, Never>?
     @ObservationIgnored var previewDebounce: Task<Void, Never>?
     @ObservationIgnored var actionTasks: [Int: Task<Void, Never>] = [:]
@@ -124,13 +171,17 @@ public final class ReaderModel {
     @ObservationIgnored @Dependency(\.continuousClock) var clock
     @ObservationIgnored @Dependency(\.appLogger) private var logger
 
-    /// - Parameter initialPage: 1-based; `nil` opens at the stored reading progress.
-    public init(gallery: Gallery, initialPage: Int? = nil) {
+    /// - Parameters:
+    ///   - initialPage: 1-based; `nil` opens at the stored reading progress.
+    ///   - detail: The gallery's detail page when the opener has it (the gallery page does);
+    ///     otherwise `start()` reads the stored one.
+    public init(gallery: Gallery, initialPage: Int? = nil, detail: GalleryDetail? = nil) {
         @Dependency(\.ehClient) var client
         @Dependency(\.database) var database
         @Dependency(\.continuousClock) var clock
         @Dependency(\.appLogger) var logger
         self.gallery = gallery
+        self.detail = detail
         pageCount = max(gallery.pageCount, 0)
         requestedPage = initialPage
         let previews = ReaderPreviewLoader(galleryURL: gallery.galleryURL, client: client)
@@ -141,8 +192,10 @@ public final class ReaderModel {
             try await previews.page(number)
         }
         writer = ReaderPageWriter(gid: gallery.gid, database: database, clock: clock, logger: logger)
+        translation = ReaderTranslationModel(gid: gallery.gid, pageCount: pageCount)
         resolver.onEvent = { [weak self] in self?.handle($0) }
         previews.onLoad = { [weak self] in self?.previewPageDidLoad($0, previewPage: $1) }
+        translation.host = self
     }
 
     // MARK: Lifecycle
@@ -151,6 +204,7 @@ public final class ReaderModel {
     public func start() async {
         guard !isReady, !isClosed else { return }
         openedAt = .now
+        openSignpost = PerformanceSignposts.begin(.readerOpen)
         if settings.enablesLandscape {
             application.setOrientationLock(.unlocked)
         }
@@ -165,29 +219,36 @@ public final class ReaderModel {
         guard !isClosed, !isReady else { return }
         restore(pages: pages, state: state)
         isReady = true
+        // Only the title needs it, so it is read once the engine can show the first page.
+        if detail == nil, let stored = try? await database.detail(gid: gid), !isClosed {
+            detail = stored
+        }
+        await parseTitles()
     }
 
     /// Stops all work and saves what is left to save. Call it when the reader goes away.
     public func close() {
         guard !isClosed else { return }
         isClosed = true
+        openSignpost?.end("closed")
         setAutoPlay(.off)
         previewDebounce?.cancel()
         resolver.stop()
         previews.stop()
+        translation.close()
         for task in actionTasks.values {
             task.cancel()
         }
         actionTasks = [:]
         writer.flush()
         removeSharedFile()
-        // Legacy: back to portrait on everything but the iPad.
+        // Back to portrait on everything but the iPad.
         if !application.isPad() {
             application.setOrientationLock(.portrait)
         }
     }
 
-    /// The landscape setting applies at once while reading (legacy `onChange` of the setting).
+    /// The landscape setting applies at once while reading.
     public func enablesLandscapeDidChange(_ isEnabled: Bool) {
         guard !isClosed, !application.isPad() else { return }
         application.setOrientationLock(isEnabled ? .unlocked : .portrait)
@@ -227,9 +288,10 @@ public final class ReaderModel {
         sliderPage = page
         resolver.setFocus(page)
         if requestedPage != nil, page != savedProgress {
-            // Opened on a chosen page (legacy saved it before presenting the reader).
+            // Opened on a chosen page.
             writer.setProgress(page)
         }
+        refreshCurrentPageHasImage()
     }
 
     // MARK: Engine data source
@@ -252,8 +314,11 @@ public final class ReaderModel {
         }
         resolver.setFocus(page)
         writer.setProgress(page)
-        // Legacy kept turning at the end; there is nowhere to go from the last page.
-        if autoPlay != .off, page >= pageCount {
+        refreshCurrentPageHasImage()
+        translation.currentPageDidChange()
+        // There is nowhere to go from the last page. With a closing page, auto-play stops there
+        // instead (`trailerVisibilityDidChange`).
+        if autoPlay != .off, page >= pageCount, !hasTrailer {
             setAutoPlay(.off)
         }
     }
@@ -268,7 +333,9 @@ public final class ReaderModel {
 
     /// A page's image is on screen, decoded at `pixelSize`.
     public func imageDidLoad(page: Int, pixelSize: CGSize) {
-        failedImagePages.remove(page)
+        if failedImagePages.remove(page) != nil {
+            refreshFailedPageCount()
+        }
         staleCandidates.remove(page)
         noteFirstPage()
         guard pixelSize.width > 0, pixelSize.height > 0 else { return }
@@ -293,6 +360,7 @@ public final class ReaderModel {
             resolver.resolveAgain(page)
         } else {
             failedImagePages.insert(page)
+            refreshFailedPageCount()
         }
     }
 
@@ -304,6 +372,7 @@ public final class ReaderModel {
         } else {
             resolver.retry(page)
         }
+        refreshFailedPageCount()
     }
 
     public func togglePanel() {
@@ -313,16 +382,24 @@ public final class ReaderModel {
     // MARK: Resolver events
 
     private func handle(_ event: ReaderPageResolver.Event) {
+        // The summaries first: the engine reads the failed-page count as it reloads the page.
         switch event {
         case .resolved(let image):
-            failedImagePages.remove(image.index)
+            let wasFailed = failedImagePages.remove(image.index) != nil
             staleCandidates.remove(image.index)
             writer.add(GalleryPage(
                 gid: gallery.gid, index: image.index,
                 imageURL: image.imageURL, originalImageURL: image.originalImageURL
             ))
+            if wasFailed {
+                refreshFailedPageCount()
+            }
+            pageDidChange(image.index)
             engine?.reloadPage(image.index)
+            translation.pageDidResolve(image.index)
         case .failed(let page, _), .updated(let page):
+            refreshFailedPageCount()
+            pageDidChange(page)
             engine?.reloadPage(page)
         }
     }
@@ -331,6 +408,8 @@ public final class ReaderModel {
         guard timeToFirstPage == nil, let openedAt else { return }
         let elapsed = ContinuousClock.now - openedAt
         timeToFirstPage = elapsed
+        openSignpost?.end()
+        translationFirstPageDidShow()
         let milliseconds = Int(elapsed / .milliseconds(1))
         // The timing only. The log files are in Documents, which the Files app shows: a line
         // that named the gallery would be a dated list of everything read.

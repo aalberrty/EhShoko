@@ -1,10 +1,9 @@
-import EhModels
+@testable import EhModels
 import Foundation
 import Testing
 @testable import EhParser
 
 struct GalleryImageURLParserTests {
-    // Legacy `GalleryImageURLParserTests.testGalleryNormalImageURLParser`.
     @Test func normalImageURL() throws {
         let inputIndex = 1
         let (index, imageURL, originalImageURL) = try Parser.parseGalleryNormalImageURL(
@@ -15,7 +14,6 @@ struct GalleryImageURLParserTests {
         #expect(originalImageURL?.absoluteString == "https://e-hentai.org/fullimg.php?gid=0000000&page=1&key=000000000")
     }
 
-    // Legacy `GalleryImageURLParserTests.testSkipServerIdentifierParser`.
     @Test func skipServerIdentifier() throws {
         let identifier = try Parser.parseSkipServerIdentifier(doc: parserFixture("Gallery/GalleryNormalImageURL.html"))
         #expect(identifier == "00000-000000")
@@ -24,15 +22,6 @@ struct GalleryImageURLParserTests {
     @Test func galleryURLFromImagePage() throws {
         let url = try Parser.parseGalleryURL(doc: parserFixture("Gallery/GalleryNormalImageURL.html"))
         #expect(url.absoluteString == "https://e-hentai.org/g/0000000/898683e1d1/")
-    }
-
-    @Test func renewedThumbnailURLCarriesSkipServerIdentifier() throws {
-        let thumbnailURL = try #require(URL(string: "https://e-hentai.org/s/abc/0000000-1"))
-        let (renewed, imageURL) = try Parser.parseRenewedThumbnailURL(
-            doc: parserFixture("Gallery/GalleryNormalImageURL.html"), thumbnailURL: thumbnailURL, index: 1
-        )
-        #expect(renewed.absoluteString == "https://e-hentai.org/s/abc/0000000-1?nl=00000-000000")
-        #expect(imageURL.absoluteString.hasSuffix("/87052610_5090394_0.jpg"))
     }
 
     @Test func refetchedImageURLSkipsTheStoredOne() throws {
@@ -54,7 +43,7 @@ struct GalleryImageURLParserTests {
 
 struct GalleryPreviewParserTests {
     @Test func spriteSheetPreviewURLs() throws {
-        let previews = try Parser.parsePreviewURLs(doc: parserFixture("Gallery/GalleryDetail.html"))
+        let previews = try Parser.parsePreviewPage(doc: parserFixture("Gallery/GalleryDetail.html")).previewURLs
         #expect(previews.count == 40)
         #expect(Set(previews.keys) == Set(1...40))
         #expect(previews[1]?.absoluteString
@@ -62,7 +51,7 @@ struct GalleryPreviewParserTests {
     }
 
     @Test func spriteSheetPreviewsDecodeToTheirTile() throws {
-        let previews = try Parser.parsePreviewURLs(doc: parserFixture("Gallery/GalleryDetail.html"))
+        let previews = try Parser.parsePreviewPage(doc: parserFixture("Gallery/GalleryDetail.html")).previewURLs
         let sheet = try #require(URL(string: "https://sunvxqrqcj.hath.network/cm/azlrrht402sk9g3kpk/3103480-0.jpg"))
         #expect(CombinedPreviewURL.parse(try #require(previews[1]))
             == CombinedPreviewURL(plainURL: sheet, width: 100, height: 145, offset: 0))
@@ -71,10 +60,9 @@ struct GalleryPreviewParserTests {
     }
 
     @Test func previewPageHoldsBothHalvesOfTheSamePage() throws {
-        let doc = try parserFixture("Gallery/GalleryDetail.html")
-        let listed = try Parser.parsePreviewPage(doc: doc)
-        #expect(listed.previewURLs == (try Parser.parsePreviewURLs(doc: doc)))
-        #expect(listed.pageURLs == (try Parser.parsePageURLs(doc: doc)))
+        let listed = try Parser.parsePreviewPage(doc: parserFixture("Gallery/GalleryDetail.html"))
+        #expect(Set(listed.previewURLs.keys) == Set(1...40))
+        #expect(Set(listed.pageURLs.keys) == Set(1...40))
         #expect(listed.indices == Set(1...40))
         #expect(throws: AppError.parseFailed) { try Parser.parsePreviewPage(doc: html("<p></p>")) }
     }
@@ -84,15 +72,14 @@ struct GalleryPreviewParserTests {
             #"<div id="gdt"><a href="https://e-hentai.org/s/a/1-1"><div title="Page 1: a.jpg" style="background:transparent url(https://p.example/1.jpg) 0 0 no-repeat"></div></a>"#
             + #"<a href="https://e-hentai.org/s/b/1-2"><div title="Page 2: b.jpg" style="background:transparent url(https://p.example/2.jpg) 0 0 no-repeat"></div></a></div>"#
         )
-        let previews = try Parser.parsePreviewURLs(doc: doc)
-        #expect(previews.mapValues(\.absoluteString) == [1: "https://p.example/1.jpg", 2: "https://p.example/2.jpg"])
-        let pageURLs = try Parser.parsePageURLs(doc: doc)
-        #expect(pageURLs.mapValues(\.absoluteString) == [1: "https://e-hentai.org/s/a/1-1", 2: "https://e-hentai.org/s/b/1-2"])
-        #expect(try Parser.parsePreviewPage(doc: doc) == PreviewPage(previewURLs: previews, pageURLs: pageURLs))
+        let listed = try Parser.parsePreviewPage(doc: doc)
+        #expect(listed.previewURLs.mapValues(\.absoluteString) == [1: "https://p.example/1.jpg", 2: "https://p.example/2.jpg"])
+        #expect(listed.pageURLs.mapValues(\.absoluteString)
+            == [1: "https://e-hentai.org/s/a/1-1", 2: "https://e-hentai.org/s/b/1-2"])
     }
 
     @Test func pageURLs() throws {
-        let pageURLs = try Parser.parsePageURLs(doc: parserFixture("Gallery/GalleryDetail.html"))
+        let pageURLs = try Parser.parsePreviewPage(doc: parserFixture("Gallery/GalleryDetail.html")).pageURLs
         #expect(pageURLs.count == 40)
         #expect(pageURLs[1]?.absoluteString == "https://e-hentai.org/mpv/3103480/0000000000/#page1")
         #expect(pageURLs[40]?.absoluteString == "https://e-hentai.org/mpv/3103480/0000000000/#page40")
@@ -128,7 +115,6 @@ struct GalleryPreviewParserTests {
 }
 
 struct GalleryMPVParserTests {
-    // Legacy `GalleryMPVKeysParserTests.testExample`.
     @Test func mpvKeys() throws {
         let (mpvKey, mpvImageKeys) = try Parser.parseMPVKeys(doc: parserFixture("Gallery/GalleryMPVKeys.html"))
         #expect(mpvKey == "00000000000")

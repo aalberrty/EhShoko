@@ -45,37 +45,24 @@ extension AppDatabase {
         }
     }
 
-    /// The stored pages of a gallery whose index is in `range`, by index.
-    public func pages(gid: String, in range: ClosedRange<Int>) async throws -> [GalleryPage] {
-        try await writer.read { db in
-            try Row.fetchAll(
-                db,
-                sql: """
-                SELECT * FROM \(Schema.galleryPage)
-                WHERE gid = ? AND pageIndex BETWEEN ? AND ? ORDER BY pageIndex
-                """,
-                arguments: [gid, range.lowerBound, range.upperBound]
-            )
-            .map(GalleryPage.init(row:))
-        }
-    }
-
     public func deletePages(gid: String) async throws {
         try await writer.write { db in
             try db.execute(sql: "DELETE FROM \(Schema.galleryPage) WHERE gid = ?", arguments: [gid])
         }
     }
 
-    /// Deletes every stored page of every gallery (logout, clearing the image caches).
+    /// Deletes every stored page of every gallery and every list's stored page (logout, clearing
+    /// the image caches).
     public func deleteAllPages() async throws {
         try await writer.write { db in
             try db.execute(sql: "DELETE FROM \(Schema.galleryPage)")
+            try db.execute(sql: "DELETE FROM \(Schema.listPage)")
         }
     }
 
     /// Deletes the pages of every gallery not opened within `interval` before `now`, and pages
-    /// with no `gallery` row at all. Image URLs expire on the site, so legacy dropped them
-    /// after a week (`removeExpiredImageURLs`).
+    /// with no `gallery` row at all. Image URLs expire on the site, so they are dropped after
+    /// a week.
     public func deleteExpiredPages(notOpenedWithin interval: TimeInterval, now: Date = .now) async throws {
         let cutoff = now.addingTimeInterval(-interval)
         try await writer.write { db in

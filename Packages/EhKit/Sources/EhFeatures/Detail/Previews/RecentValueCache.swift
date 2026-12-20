@@ -4,9 +4,8 @@ import Synchronization
 /// value and everyone after it gets that one; when more than `capacity` keys are held, the
 /// one used longest ago goes.
 ///
-/// Made for the tiles of a preview sprite sheet. The image loader hands each of a sheet's
-/// twenty tiles the sheet's bytes, and each tile would otherwise decode the whole sheet to
-/// cut its own piece out of it.
+/// Made for the tiles of a preview sprite sheet: the loader hands each of a sheet's twenty tiles
+/// the sheet's bytes, and each would otherwise decode the whole sheet to cut out its piece.
 public nonisolated final class RecentValueCache<Key: Hashable & Sendable, Value: Sendable>: Sendable {
     private struct State {
         var values: [Key: Value] = [:]

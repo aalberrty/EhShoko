@@ -5,7 +5,7 @@ import Foundation
 
 /// The launch work that touches disk, as replaceable steps. `AppModel` decides the order.
 public struct LaunchClient: Sendable {
-    /// Cookie housekeeping (legacy `AppDelegateReducer.onLaunchFinish`). Runs off the main actor.
+    /// Cookie housekeeping. Runs off the main actor.
     public var prepareCookies: @Sendable () async -> Void
     /// Opens, creating or migrating it if needed, the app database.
     public var openDatabase: @Sendable () async throws -> AppDatabase
@@ -13,30 +13,14 @@ public struct LaunchClient: Sendable {
     public var dropDatabase: @Sendable () async throws -> Void
     /// Makes the database available to everything that reads `\.database`.
     public var installDatabase: @Sendable (AppDatabase) -> Void
-    /// The one-time import of the old app's data into the database and the stores.
-    public var importLegacyData: @MainActor @Sendable (AppDatabase) async -> LegacyImportReport
     /// Deletes the stored page URLs of galleries not opened within `pageLifetime`; the site's
-    /// image URLs expire (legacy `removeExpiredImageURLs`).
+    /// image URLs expire.
     public var expirePages: @Sendable (AppDatabase) async throws -> Void
+    /// Deletes the files of the translators the app no longer offers.
+    public var removeRetiredModels: @Sendable () async -> Void
 
-    /// Legacy kept page URLs for a week after a gallery was last opened.
+    /// Page URLs are kept for a week after a gallery was last opened.
     public static let pageLifetime: TimeInterval = 7 * 24 * 60 * 60
-
-    public init(
-        prepareCookies: @escaping @Sendable () async -> Void,
-        openDatabase: @escaping @Sendable () async throws -> AppDatabase,
-        dropDatabase: @escaping @Sendable () async throws -> Void,
-        installDatabase: @escaping @Sendable (AppDatabase) -> Void,
-        importLegacyData: @escaping @MainActor @Sendable (AppDatabase) async -> LegacyImportReport,
-        expirePages: @escaping @Sendable (AppDatabase) async throws -> Void
-    ) {
-        self.prepareCookies = prepareCookies
-        self.openDatabase = openDatabase
-        self.dropDatabase = dropDatabase
-        self.installDatabase = installDatabase
-        self.importLegacyData = importLegacyData
-        self.expirePages = expirePages
-    }
 }
 
 extension LaunchClient: DependencyKey {
@@ -46,25 +30,10 @@ extension LaunchClient: DependencyKey {
             await CookieHousekeeping.run(cookies)
         },
         openDatabase: { try await AppDatabase.open(at: LiveDatabase.defaultURL) },
-        dropDatabase: {
-            try await DatabaseFiles.delete(at: LiveDatabase.defaultURL)
-            // The rebuilt database is empty, so the history import may run again if the old
-            // store is still there.
-            LegacyImportLedger(defaults: .standard).forget(.database)
-        },
+        dropDatabase: { try await DatabaseFiles.delete(at: LiveDatabase.defaultURL) },
         installDatabase: { LiveDatabase.install($0) },
-        importLegacyData: { database in
-            @Dependency(\.settings) var settings
-            @Dependency(\.filterStore) var filters
-            @Dependency(\.userStore) var user
-            let migrator = LegacyMigrator(
-                store: LegacyStore(applicationSupportDirectory: .applicationSupportDirectory),
-                defaults: .standard,
-                importTagTranslations: LiveLegacyTagTranslations.importBlob
-            )
-            return await migrator.run(database: database, settings: settings, filters: filters, user: user)
-        },
-        expirePages: { try await $0.deleteExpiredPages(notOpenedWithin: pageLifetime) }
+        expirePages: { try await $0.deleteExpiredPages(notOpenedWithin: pageLifetime) },
+        removeRetiredModels: { await ModelStoreLayout.applicationSupport.removeRetiredArtifacts() }
     )
 
     public static let testValue = LaunchClient(
@@ -72,18 +41,8 @@ extension LaunchClient: DependencyKey {
         openDatabase: unimplemented("LaunchClient.openDatabase"),
         dropDatabase: unimplemented("LaunchClient.dropDatabase"),
         installDatabase: unimplemented("LaunchClient.installDatabase"),
-        importLegacyData: unimplemented("LaunchClient.importLegacyData", placeholder: .nothingToImport),
-        expirePages: unimplemented("LaunchClient.expirePages")
-    )
-
-    /// An in-memory database and nothing to import.
-    public static let previewValue = LaunchClient(
-        prepareCookies: {},
-        openDatabase: { try await AppDatabase.inMemory() },
-        dropDatabase: {},
-        installDatabase: { _ in },
-        importLegacyData: { _ in .nothingToImport },
-        expirePages: { _ in }
+        expirePages: unimplemented("LaunchClient.expirePages"),
+        removeRetiredModels: unimplemented("LaunchClient.removeRetiredModels")
     )
 }
 
@@ -96,15 +55,17 @@ extension DependencyValues {
 
 /// Cookie fixes applied on every launch.
 enum CookieHousekeeping {
-    /// Legacy ran these in the order remove `yay`, sync ExHentai cookies, ignore offensive,
-    /// fill the other host. Filling the other host first means credentials copied from
-    /// e-hentai.org reach s.exhentai.org in the same launch instead of the next one.
+    /// Filling the other host comes before syncing the ExHentai cookies, so credentials copied
+    /// from e-hentai.org reach s.exhentai.org in the same launch instead of the next one. The
+    /// forum's copy of the login comes last, so that the launch's account upkeep can ask
+    /// ExHentai for `igneous` through the forum.
     @concurrent
     static func run(_ cookies: CookieStore) async {
         cookies.removeYay()
         cookies.fulfillAnotherHostField()
         cookies.syncExCookies()
         cookies.ignoreOffensive()
+        cookies.shareForumCookies()
     }
 }
 

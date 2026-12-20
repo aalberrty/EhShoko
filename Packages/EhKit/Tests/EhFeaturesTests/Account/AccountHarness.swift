@@ -15,12 +15,26 @@ import Synchronization
     let storage = InMemoryCookieStorage()
     let settings = SettingsStore(storage: .ephemeral())
     let user = UserStore(storage: .ephemeral())
+    let pictures = AccountPictureStore(
+        directory: FileManager.default.temporaryDirectory.appending(
+            path: "AccountHarness-\(UUID().uuidString)", directoryHint: .isDirectory
+        )
+    )
     let database: AppDatabase
     let copiedTexts = Recorder<String>()
     let diskCacheClears = Recorder<Void>()
+    /// The client reports ExHentai's refusals here, as the live client does.
+    let refusals = ExhentaiRefusals()
     private(set) var session: AccountSession!
 
     var cookies: CookieStore { CookieStore(storage: storage) }
+
+    var client: EhClient {
+        EhClient(
+            transport: transport, cookies: cookies, host: settings.galleryHostProvider.currentHost,
+            onFailure: refusals.report
+        )
+    }
 
     init() async throws {
         database = try await TestDatabase.inMemory()
@@ -30,11 +44,11 @@ import Synchronization
     func make<Model>(_ build: () -> Model) -> Model {
         withDependencies { values in
             values.cookieStore = cookies
-            values.ehClient = EhClient(
-                transport: transport, cookies: cookies, host: settings.galleryHostProvider.currentHost
-            )
+            values.ehClient = client
+            values.exhentaiRefusals = refusals
             values.settings = settings
             values.userStore = user
+            values.accountPictures = pictures
             values.database = database
             values.imageCacheClient = ImageCacheClient(
                 diskCacheSize: { 0 },

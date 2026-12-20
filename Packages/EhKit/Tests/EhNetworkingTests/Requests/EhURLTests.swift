@@ -1,5 +1,5 @@
 import EhModels
-import EhNetworking
+@testable import EhNetworking
 import Foundation
 import Testing
 
@@ -16,6 +16,18 @@ private typealias T = RequestTesting
     @Test(arguments: ["https://e-hentai.org/g/1/a/", "http://exhentai.org/", "other://x/y"])
     func otherSchemesAreUntouched(string: String) {
         #expect(EhURL.resolvingAppScheme(T.url(string)).absoluteString == string)
+    }
+
+    @Test func aGalleryLinkBecomesTheAppsOwnAndBack() throws {
+        let string = "https://exhentai.org/s/abcdef1234/2345678-3?nl=1#c12"
+        let link = try #require(EhURL.appLink(for: T.url(string)))
+        #expect(link.absoluteString == "ehshoko://exhentai.org/s/abcdef1234/2345678-3?nl=1#c12")
+        #expect(EhURL.resolvingAppScheme(link).absoluteString == string)
+    }
+
+    @Test(arguments: ["https://e-hentai.org/", "https://example.com/g/1/abc/", "ehshoko://e-hentai.org/g/1/abc/"])
+    func otherLinksHaveNoAppLink(string: String) {
+        #expect(EhURL.appLink(for: T.url(string)) == nil)
     }
 
     // MARK: Handleable
@@ -43,7 +55,7 @@ private typealias T = RequestTesting
         "https://example.com/g/2345678/0a1b2c3d4e/",
         "http://e-hentai.org/g/2345678/0a1b2c3d4e/",
         "ehshoko://e-hentai.org/g/2345678/0a1b2c3d4e/",
-        // Legacy matched the string, so a query mentioning the site passed; not any more.
+        // A query that mentions the site does not make another host handleable.
         "https://example.com/g/2345678/0a1b2c3d4e/?from=https://e-hentai.org/"
     ])
     func unhandleableLinks(string: String) {
@@ -77,14 +89,6 @@ private typealias T = RequestTesting
         #expect(EhURL.galleryID(of: T.url("https://e-hentai.org/g/2345678/0a1b2c3d4e/")) == "2345678")
         #expect(EhURL.galleryID(of: T.url("https://exhentai.org/s/abcdef1234/2345678-3")) == "2345678")
         #expect(EhURL.galleryID(of: T.url("https://e-hentai.org/g/2345678")) == nil)
-    }
-
-    @Test func galleryIdentifiers() throws {
-        let ids = try #require(EhURL.galleryIdentifiers(of: T.url("https://exhentai.org/g/2345678/0a1b2c3d4e/")))
-        #expect(ids.gid == "2345678")
-        #expect(ids.token == "0a1b2c3d4e")
-        #expect(EhURL.galleryIdentifiers(of: T.url("https://exhentai.org/s/abcdef1234/2345678-3")) == nil)
-        #expect(EhURL.galleryIdentifiers(of: T.url("https://exhentai.org/g/2345678/")) == nil)
     }
 
     // MARK: Analysis

@@ -67,8 +67,7 @@ nonisolated public enum ReaderGeometry {
     /// Frames of the pages of one spread inside a viewport, in on-screen order.
     ///
     /// A single page is fitted and centred. Two pages are each fitted into their half and then
-    /// pushed together so that they meet in the middle like an open book, which is what the
-    /// legacy `HStack` of two `scaledToFit` images produced.
+    /// pushed together so that they meet in the middle like an open book.
     public static func spreadPageFrames(
         aspectRatios: [CGFloat?], in viewport: CGSize, displayScale: CGFloat
     ) -> [CGRect] {
@@ -114,5 +113,16 @@ nonisolated public enum ReaderGeometry {
         let lower = min(max(first, 0), slotCount - 1)
         let upper = min(max(last, 0), slotCount - 1)
         return lower...max(lower, upper)
+    }
+
+    // MARK: Pages on screen
+
+    /// The pages of a strip that are on screen, nearest first: the current page, the pages
+    /// after it, which the reader is moving towards, and last the pages before it, nearest
+    /// first. A current page that is not among them leaves them in reading order.
+    public static func pagesNearestFirst(visible: ClosedRange<Int>?, current: Int) -> [Int] {
+        guard let visible else { return [] }
+        guard visible.contains(current) else { return Array(visible) }
+        return Array(current...visible.upperBound) + (visible.lowerBound..<current).reversed()
     }
 }

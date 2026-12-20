@@ -66,21 +66,6 @@ import Testing
         #expect(end.before == "big bre" && end.match == "asts" && end.after.isEmpty)
     }
 
-    @Test func translatorLookup() {
-        let translation = TagTranslation(namespace: .female, key: "big breasts", value: "巨乳")
-        let translator = TagTranslator(translations: ["femalebig breasts": translation])
-        let display: (TagTranslation) -> String = { $0.value }
-
-        let prefixed = translator.lookup(word: "female:big breasts", returnOriginal: false, display: display)
-        #expect(prefixed.0 == "female:巨乳" && prefixed.1 == translation)
-
-        let original = translator.lookup(word: "female:big breasts", returnOriginal: true, display: display)
-        #expect(original.0 == "female:big breasts" && original.1 == nil)
-
-        let bare = translator.lookup(word: "big breasts", returnOriginal: false, display: display)
-        #expect(bare.0 == "big breasts" && bare.1 == nil)
-    }
-
     @Test func namespaceAbbreviations() {
         #expect(TagNamespace.abbreviations["female"] == "f")
         #expect(TagNamespace.abbreviations["cosplayer"] == "cos")
@@ -113,5 +98,27 @@ import Testing
             namespace: .female, key: "big breasts", value: "巨乳", description: "intro", linksString: "links"
         ))
         #expect(translations["femaleglasses"]?.description == nil)
+    }
+}
+
+@Suite struct TagWeaknessDecodingTests {
+    @Test func storedTagsWithoutTheFieldAreStrong() throws {
+        let json = #"{"rawNamespace":"female","text":"glasses","isVotedUp":true,"isVotedDown":false}"#
+        let content = try decodeJSON(GalleryTag.Content.self, json)
+        #expect(!content.isWeak)
+        #expect(content.isVotedUp)
+    }
+
+    @Test func aMalformedValueIsStrongRatherThanLosingTheTag() throws {
+        let json = #"{"rawNamespace":"female","text":"glasses","isWeak":"yes"}"#
+        #expect(try !decodeJSON(GalleryTag.Content.self, json).isWeak)
+    }
+
+    @Test func weaknessRoundTrips() throws {
+        let content = GalleryTag.Content(
+            rawNamespace: "female", text: "maid", isVotedUp: false, isVotedDown: false, backgroundColor: nil, isWeak: true
+        )
+        #expect(try roundTrip(content) == content)
+        #expect(try roundTrip(content).isWeak)
     }
 }

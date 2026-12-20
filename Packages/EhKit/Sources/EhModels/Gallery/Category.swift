@@ -14,8 +14,6 @@ public enum Category: String, Codable, Sendable, Hashable, CaseIterable, Identif
     case misc = "Misc"
     case `private` = "Private"
 
-    public var id: String { rawValue }
-
     /// The order the favorites page lists categories in.
     public static let allFavoritesCases: [Self] = [.misc] + allCases.dropLast(2)
     /// Every category a search filter can toggle (all but `.private`).

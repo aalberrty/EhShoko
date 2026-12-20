@@ -12,6 +12,9 @@ public struct GalleryDetailResponse: Sendable {
     public let state: GalleryState
     public let apiKey: String
     public let greeting: Greeting?
+    /// The address the page was loaded from, which the client sets: the one asked for, or
+    /// the same gallery on exhentai.org when E-Hentai did not show it. `nil` from the parser.
+    public var galleryURL: URL?
 
     /// The gallery's first preview page, which the detail page is: the thumbnails and the
     /// viewer links of the pages it lists.
@@ -72,19 +75,6 @@ extension Parser {
 // MARK: Image URL refetch
 
 extension Parser {
-    /// For legacy `GalleryNormalImageURLRefetchRequest`: from a single image page, the same
-    /// page's URL with its skip-server identifier (`nl`) appended, and the image URL it showed.
-    public static func parseRenewedThumbnailURL(
-        doc: HTMLDocument, thumbnailURL: URL, index: Int
-    ) throws -> (renewedThumbnailURL: URL, imageURL: URL) {
-        let identifier = try parseSkipServerIdentifier(doc: doc)
-        let imageURL = try parseGalleryNormalImageURL(doc: doc, index: index).1
-        let renewedURL = thumbnailURL.appendingQueryItems([
-            URLQueryItem(name: QueryKey.skipServerIdentifier, value: identifier)
-        ])
-        return (renewedURL, imageURL)
-    }
-
     /// Picks the refetched image URL: the first page load's image unless it is the one that
     /// already failed (`storedImageURL`), in which case the reloaded page's image.
     public static func refetchedImageURL(first: URL, reloaded: URL, storedImageURL: URL) -> URL {
@@ -110,9 +100,9 @@ extension Parser {
         return postedDate
     }
 
-    /// Decodes an EhTagTranslation `db.raw.json` into translations keyed as `TagTranslator`
-    /// stores them. Legacy then converted them to Traditional Chinese for that language;
-    /// that conversion (OpenCC) is left to the caller.
+    /// Decodes an EhTagTranslation `db.raw.json` into translations keyed by namespace and tag
+    /// (`"femalebig breasts"`). Legacy then converted them to Traditional Chinese for that
+    /// language; that conversion (OpenCC) is left to the caller.
     public static func parseTagTranslations(data: Data) throws -> [String: TagTranslation] {
         guard let response = try? JSONDecoder().decode(EhTagTranslationDatabaseResponse.self, from: data)
         else { throw AppError.parseFailed }

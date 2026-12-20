@@ -13,8 +13,10 @@ struct ClientHarness {
     let failures = FailureLog()
     private let selectedHost: HostBox
 
-    init(host: GalleryHost = .ehentai) {
+    /// - Parameter reply: When given, what every request is answered with.
+    init(host: GalleryHost = .ehentai, reply: StubTransport.Reply? = nil) {
         selectedHost = HostBox(host)
+        if let reply { transport.on(.any, reply: reply) }
     }
 
     var client: EhClient {
@@ -104,12 +106,20 @@ func jsonBody(_ request: URLRequest) throws -> [String: Any] {
     return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
 }
 
-/// The error an operation threw, or `nil` when it succeeded.
-func thrownError<T>(_ operation: () async throws -> T) async -> (any Error)? {
-    do {
-        _ = try await operation()
-        return nil
-    } catch {
-        return error
+extension StubTransport.Reply {
+    /// An answer that ends on another address than the one asked for, as after a redirect.
+    static func redirected(to url: String, status: Int, headers: [String: String], body: Data) -> Self {
+        .handler { _ in
+            let response = try #require(HTTPURLResponse(
+                url: clientURL(url), statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers
+            ))
+            return HTTPResponse(data: body, response: response)
+        }
     }
+
+    /// The forum's challenge, met on the way to ExHentai.
+    static let forumChallenge = redirected(
+        to: "https://forums.e-hentai.org/remoteapi.php?ex=abc", status: 403,
+        headers: SitePages.challengeHeaders, body: Data(SitePages.challenge.utf8)
+    )
 }

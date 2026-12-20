@@ -1,80 +1,30 @@
-import EhCore
 import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Every option group of the settings page, in the site's order.
-///
 /// This view reads `model.setting` and hands each section only the values it shows. Sections
 /// are `Equatable`, so an edit re-renders the section that changed and leaves the others.
 struct EhSettingForm: View {
     let model: EhSettingModel
     let perform: (@escaping () async -> Void) -> Void
-    @Environment(SettingsStore.self) private var settings
 
     var body: some View {
         if let setting = model.setting {
-            let editor = EhSettingEditor(model: model)
             Form {
-                EhProfileSection(
-                    model: model, profiles: setting.ehProfiles,
-                    canCreate: setting.isCapableOfCreatingNewProfile, perform: perform
-                )
-                ImageLoadSection(
-                    editor: editor, value: setting.loadThroughHathSetting,
-                    options: setting.capableLoadThroughHathSettings,
-                    country: setting.browsingCountry,
-                    detectedCountry: setting.localizedLiteralBrowsingCountry ?? setting.literalBrowsingCountry
-                )
-                ImageSizeSection(
-                    editor: editor, resolution: setting.imageResolution,
-                    resolutions: setting.capableImageResolutions, useOriginalImages: setting.useOriginalImages,
-                    width: setting.imageSizeWidth, height: setting.imageSizeHeight
-                )
-                GalleryNameSection(editor: editor, value: setting.galleryName)
-                ArchiverSection(editor: editor, value: setting.archiverBehavior)
-                FrontPageSection(
-                    editor: editor, host: settings.galleryHost, disabledCategories: setting.disabledCategories,
-                    displayMode: setting.displayMode, showsRangeIndicator: setting.showSearchRangeIndicator
-                )
-                OptionalUISection(editor: editor, isOn: setting.enableGalleryThumbnailSelector)
-                FavoritesSection(
-                    editor: editor, host: settings.galleryHost,
-                    names: setting.favoriteCategories, sortOrder: setting.favoritesSortOrder
-                )
-                SearchResultCountSection(
-                    editor: editor, value: setting.searchResultCount, options: setting.capableSearchResultCounts
-                )
-                ThumbnailSection(
-                    editor: editor, timing: setting.thumbnailLoadTiming, size: setting.thumbnailConfigSize,
-                    sizes: setting.capableThumbnailConfigSizes, rows: setting.thumbnailConfigRows,
-                    rowOptions: setting.capableThumbnailConfigRowCounts
-                )
-                CoverScalingSection(editor: editor, value: setting.coverScaleFactor)
-                RatingsSection(editor: editor, value: setting.ratingsColor)
-                TagWatchingSection(editor: editor, value: setting.tagWatchingThreshold)
-                TagFilteringSection(editor: editor, value: setting.tagFilteringThreshold)
-                FilteredRemovalSection(editor: editor, isOn: setting.showFilteredRemovalCount)
-                ExcludedLanguagesSection(editor: editor, values: setting.excludedLanguages)
-                ExcludedUploadersSection(editor: editor, text: setting.excludedUploaders)
-                ViewportSection(editor: editor, value: setting.viewportVirtualWidth)
-                CommentsSection(editor: editor, order: setting.commentsSortOrder, timing: setting.commentVotesShowTiming)
-                TagsSection(editor: editor, value: setting.tagsSortOrder)
-                PageLabelingSection(editor: editor, value: setting.galleryPageNumbering)
-                MultiPageViewerSection(
-                    editor: editor, isOn: setting.useMultiplePageViewer,
-                    style: setting.multiplePageViewerStyle, showsPane: setting.multiplePageViewerShowThumbnailPane
-                )
+                SiteAccountSection()
+                Group {
+                    EhSettingSections(model: model, setting: setting, perform: perform)
+                }
+                .settingsRow()
             }
+            .settingsFormStyle()
             .scrollDismissesKeyboard(.interactively)
         }
     }
 }
 
-/// Writes a section's edits back into `model.setting`.
-///
-/// Equal whenever the model is the same, so a section's equality depends only on the values
-/// it shows.
+/// Equal whenever the model is the same, so a section's equality depends only on the values it
+/// shows.
 struct EhSettingEditor: Equatable {
     let model: EhSettingModel
 
@@ -82,12 +32,12 @@ struct EhSettingEditor: Equatable {
         lhs.model === rhs.model
     }
 
-    /// A binding that shows `value` (the section's copy) and writes to `keyPath`.
+    /// Shows `value` (the section's copy) and writes to `keyPath`.
     func binding<Value>(_ keyPath: WritableKeyPath<EhSetting, Value>, _ value: Value) -> Binding<Value> {
         Binding(get: { value }, set: { model.setting?[keyPath: keyPath] = $0 })
     }
 
-    /// A binding to an option that only some accounts have; `nil` when the page omits it.
+    /// `nil` when the page omits the option, which only some accounts have.
     func binding<Value>(_ keyPath: WritableKeyPath<EhSetting, Value?>, _ value: Value?) -> Binding<Value>? {
         value.map { value in
             Binding(get: { value }, set: { model.setting?[keyPath: keyPath] = $0 })
@@ -97,7 +47,6 @@ struct EhSettingEditor: Equatable {
 
 // MARK: Shared rows
 
-/// A form section with the site's group title as header and its explanation as footer.
 struct EhSettingSection<Content: View>: View {
     let title: String
     var description: String?
@@ -107,21 +56,50 @@ struct EhSettingSection<Content: View>: View {
         Section {
             content
         } header: {
-            Text(title)
+            Text(title).settingsSectionHeader()
         } footer: {
             if let description {
-                Text(LocalizedStringKey(description))
+                Text(LocalizedStringKey(description)).settingsFootnote()
             }
         }
     }
 }
 
-/// A menu picker over a list of options.
+/// The section of one setting. Everything in it but `value` is fixed, so it is drawn again only
+/// when that changes.
+struct SingleSettingSection<Value: Equatable, Control: View>: View, Equatable {
+    let editor: EhSettingEditor
+    let keyPath: WritableKeyPath<EhSetting, Value>
+    let value: Value
+    let title: String
+    var description: String?
+    @ViewBuilder let control: (Binding<Value>) -> Control
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.editor == rhs.editor && lhs.value == rhs.value
+    }
+
+    var body: some View {
+        EhSettingSection(title: title, description: description) {
+            control(editor.binding(keyPath, value))
+        }
+    }
+}
+
 struct OptionPicker<Value: Hashable>: View {
     let title: String
     let selection: Binding<Value>
     let options: [Value]
     let name: (Value) -> String
+
+    /// `options` is left out where every case is offered.
+    init(title: String, selection: Binding<Value>, options: [Value]? = nil, name: @escaping (Value) -> String)
+    where Value: CaseIterable {
+        self.title = title
+        self.selection = selection
+        self.options = options ?? Array(Value.allCases)
+        self.name = name
+    }
 
     var body: some View {
         Picker(title, selection: selection) {
@@ -133,7 +111,6 @@ struct OptionPicker<Value: Hashable>: View {
     }
 }
 
-/// A whole-number slider with its current value (legacy `ValuePicker`).
 struct ValueSlider: View {
     let title: String
     let value: Binding<Float>
@@ -146,7 +123,9 @@ struct ValueSlider: View {
                 .monospacedDigit()
                 .foregroundStyle(.tint)
         }
-        Slider(value: value, in: range, step: 1) {
+        // Continuous, rounded in the binding: on iOS 26 a stepped slider draws a tick for every
+        // step, and these ranges have up to 65,536 of them, which never finishes laying out.
+        Slider(value: wholeNumber, in: range) {
             Text(title)
         } minimumValueLabel: {
             Text(verbatim: format(range.lowerBound)).font(.callout.weight(.medium))
@@ -154,6 +133,10 @@ struct ValueSlider: View {
             Text(verbatim: format(range.upperBound)).font(.callout.weight(.medium))
         }
         .accessibilityValue(Text(verbatim: format(value.wrappedValue)))
+    }
+
+    private var wholeNumber: Binding<Float> {
+        Binding(get: { value.wrappedValue }, set: { value.wrappedValue = $0.rounded() })
     }
 
     private func format(_ number: Float) -> String {

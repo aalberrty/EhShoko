@@ -3,14 +3,13 @@ import SwiftUI
 
 /// The reader engine as a SwiftUI view.
 ///
-/// Data flows one way in each direction, which is what keeps SwiftUI and the engine from
-/// fighting over the scroll position:
+/// Data flows one way in each direction, which keeps SwiftUI and the engine from fighting over
+/// the scroll position:
 /// - Down, as values: `configuration`. Changing it reconfigures the engine in place.
-/// - Down, as commands: `ReaderEngineProxy`. "Go to page 37" is something that happens once,
-///   not a state to keep in sync, so there is no page binding. A binding would be written by
-///   the engine while it scrolls and read back on the next update as an order to scroll.
+/// - Down, as commands: `ReaderEngineProxy`. "Go to page 37" happens once and is not a state to
+///   keep in sync, so there is no page binding: the engine would write it while scrolling and
+///   read it back on the next update as an order to scroll.
 /// - Up, as events: the delegate, including the current page.
-///
 /// ```swift
 /// @State private var reader = ReaderEngineProxy()
 ///
@@ -26,9 +25,17 @@ struct ReaderEngineView: UIViewControllerRepresentable {
     /// Held weakly by the engine: whoever owns the reader's state keeps these alive.
     var dataSource: any ReaderEngineDataSource
     var delegate: any ReaderEngineDelegate
+    #if DEBUG || HARNESS
+    /// The reader harness's record of the engine's own decisions. Only read when the engine
+    /// is created.
+    var probe: ((ReaderEngineProbeEvent) -> Void)?
+    #endif
 
     func makeUIViewController(context: Context) -> ReaderEngineViewController {
         let controller = ReaderEngineViewController(configuration: configuration, initialPage: initialPage)
+        #if DEBUG || HARNESS
+        controller.probe = probe
+        #endif
         controller.delegate = delegate
         controller.dataSource = dataSource
         proxy.attach(to: controller)
@@ -45,19 +52,15 @@ struct ReaderEngineView: UIViewControllerRepresentable {
 }
 
 /// Sends commands to a `ReaderEngineView`. Create one, keep it in `@State`, and pass it to the
-/// view. Commands sent before the view exists are not lost: a page to go to is remembered and
-/// applied when the engine attaches, and reloads are unnecessary then because a new engine
-/// reads everything anyway.
+/// view. Commands sent before the view exists are remembered and applied when the engine
+/// attaches (reloads are unnecessary then: a new engine reads everything anyway).
 final class ReaderEngineProxy {
     private weak var engine: ReaderEngineViewController?
     private var pendingPage: Int?
+    private var translationDisplay = ReaderTranslationDisplay.original
 
     init() {}
 
-    /// The page the reader is on, or `nil` while there is no reader.
-    var currentPage: Int? { engine?.currentPage }
-
-    /// Goes to a page (1-based).
     func scrollToPage(_ page: Int, animated: Bool = false) {
         guard let engine else {
             pendingPage = page
@@ -66,8 +69,8 @@ final class ReaderEngineProxy {
         engine.scrollToPage(page, animated: animated)
     }
 
-    /// Goes to the next page or spread. Returns `false` at the end of the gallery, which is
-    /// where auto-play should stop.
+    /// Goes to the next page or spread, or from the last page onto the trailer. Returns
+    /// `false` at the end, which is where auto-play should stop.
     @discardableResult
     func advance(animated: Bool = true) -> Bool {
         engine?.advance(animated: animated) ?? false
@@ -78,21 +81,29 @@ final class ReaderEngineProxy {
         engine?.reloadPage(page)
     }
 
-    func reloadPages(_ pages: some Sequence<Int>) {
-        guard let engine else { return }
-        for page in pages {
-            engine.reloadPage(page)
-        }
-    }
-
-    /// Tells the engine that the page count or everything about the pages changed.
     func reloadData() {
         engine?.reloadData()
     }
 
+    /// Tells the engine that a page's translation changed: it asks for the page's overlay again.
+    func reloadTranslation(_ page: Int) {
+        engine?.reloadTranslation(page)
+    }
+
+    /// What shows over the pages: the original, or their translations.
+    func setTranslationDisplay(_ display: ReaderTranslationDisplay) {
+        translationDisplay = display
+        engine?.setTranslationDisplay(display)
+    }
+
+    #if DEBUG || HARNESS
+    var inspectedEngine: ReaderEngineViewController? { engine }
+    #endif
+
     fileprivate func attach(to controller: ReaderEngineViewController) {
         guard engine !== controller else { return }
         engine = controller
+        controller.setTranslationDisplay(translationDisplay)
         if let pendingPage {
             self.pendingPage = nil
             controller.scrollToPage(pendingPage, animated: false)

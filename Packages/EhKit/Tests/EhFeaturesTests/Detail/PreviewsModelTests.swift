@@ -19,7 +19,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct PreviewsModelTests {
     private func makeModel(
         _ env: DetailEnvironment, pageCount: Int = 156, known: [Int: URL] = [:]
@@ -45,7 +44,7 @@ import Testing
         await model.load()
 
         model.thumbnailAppeared(40)
-        await pollUntil { model.preview(at: 40) != nil }
+        await eventually { model.preview(at: 40) != nil }
 
         #expect(previewRequests(env) == ["0"])
         #expect(model.preview(at: 1) != nil)
@@ -59,12 +58,12 @@ import Testing
         await model.load()
 
         model.thumbnailAppeared(2)
-        await pollUntil { model.preview(at: 2) != nil }
+        await eventually { model.preview(at: 2) != nil }
 
         // On screen a known preview is never replaced.
         #expect(model.preview(at: 1)?.source == .image(known))
         // Everything the preview page lists is stored, with the link to its viewer page.
-        await pollUntil {
+        await eventually {
             (try? await env.database.pages(gid: DetailEnvironment.gid))?.count == 40
         }
         let stored = try await env.database.pages(gid: DetailEnvironment.gid)
@@ -86,7 +85,7 @@ import Testing
 
         // With 40 to a page, page 25 would be on the first preview page; the site shows 20.
         model.thumbnailAppeared(25)
-        await pollUntil { model.preview(at: 25) != nil }
+        await eventually { model.preview(at: 25) != nil }
 
         #expect(site.started == ["links:0", "links:1"])
         #expect(!model.hasFailed(at: 25))
@@ -112,7 +111,7 @@ import Testing
         model.thumbnailAppeared(1)
         #expect(env.transport.requests.isEmpty)
         await model.load()
-        await pollUntil { model.preview(at: 1) != nil }
+        await eventually { model.preview(at: 1) != nil }
         #expect(previewRequests(env) == ["0"])
     }
 
@@ -124,7 +123,7 @@ import Testing
         let model = makeModel(env)
         await model.load()
         model.thumbnailAppeared(41)
-        await pollUntil { model.hasFailed(at: 41) }
+        await eventually { model.hasFailed(at: 41) }
         #expect(model.hasFailed(at: 80))
         #expect(!model.hasFailed(at: 81))
 
@@ -149,7 +148,7 @@ import Testing
         let model = makeModel(env)
         await model.load()
         model.thumbnailAppeared(10)
-        await pollUntil { model.hasFailed(at: 10) }
+        await eventually { model.hasFailed(at: 10) }
 
         // The fixture is the gallery's first preview page.
         env.serveDetail()
@@ -157,7 +156,7 @@ import Testing
 
         #expect(!model.hasFailed(at: 10))
         #expect(model.readerDestination == nil)
-        await pollUntil { model.preview(at: 10) != nil }
+        await eventually { model.preview(at: 10) != nil }
         #expect(previewRequests(env) == ["0", "0"])
         // With its preview back, a tap opens the reader again.
         model.select(10)
@@ -171,7 +170,7 @@ import Testing
         let model = makeModel(env)
         await model.load()
         model.thumbnailAppeared(90)
-        await pollUntil { model.hasFailed(at: 90) }
+        await eventually { model.hasFailed(at: 90) }
         // What the page did list is kept.
         #expect(model.preview(at: 1) != nil)
 
@@ -182,7 +181,7 @@ import Testing
         #expect(previewRequests(env) == ["2"])
 
         model.select(90)
-        await pollUntil { previewRequests(env) == ["2", "2"] }
+        await eventually { previewRequests(env) == ["2", "2"] }
         #expect(model.readerDestination == nil)
     }
 
@@ -192,7 +191,7 @@ import Testing
         let model = makeModel(env)
         await model.load()
         model.thumbnailAppeared(90)
-        await pollUntil { previewRequests(env) == ["2"] }
+        await eventually { previewRequests(env) == ["2"] }
         model.thumbnailDisappeared(90)
         await readerSettle()
         // A request that was taken back is not a failure: the page loads when it is shown again.
@@ -200,7 +199,7 @@ import Testing
 
         env.serveDetail()
         model.thumbnailAppeared(90)
-        await pollUntil { previewRequests(env).count == 2 }
+        await eventually { previewRequests(env).count == 2 }
     }
 
     @Test func tappingAPreviewOpensTheReaderThere() async throws {
@@ -208,6 +207,6 @@ import Testing
         let model = makeModel(env)
         model.select(33)
         #expect(model.readerDestination == .reader(page: 33))
-        await pollUntil { (try? await env.database.state(gid: DetailEnvironment.gid))?.readingProgress == 33 }
+        await eventually { (try? await env.database.state(gid: DetailEnvironment.gid))?.readingProgress == 33 }
     }
 }

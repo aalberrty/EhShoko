@@ -21,20 +21,6 @@ private typealias T = RequestTesting
         )
     }
 
-    @Test func reverseIsAPlainGET() {
-        let imagePage = T.url("https://exhentai.org/s/abcdef1234/2345678-3")
-        T.expectGET(T.eh.galleryReverse(url: imagePage), "https://exhentai.org/s/abcdef1234/2345678-3")
-        T.expectGET(T.eh.galleryReverse(url: ehGallery), "https://e-hentai.org/g/2345678/0a1b2c3d4e/")
-    }
-
-    @Test func archiveIsAPlainGET() {
-        let archive = T.url("https://exhentai.org/archiver.php?gid=2345678&token=0a1b2c3d4e")
-        T.expectGET(
-            T.ex.galleryArchive(archiveURL: archive),
-            "https://exhentai.org/archiver.php?gid=2345678&token=0a1b2c3d4e"
-        )
-    }
-
     @Test(arguments: GalleryHost.allCases)
     func archiveFundsAlwaysReadTheEHentaiGalleryPage(host: GalleryHost) throws {
         let fromEx = try #require(T.builder(host).galleryArchiveFunds(galleryURL: exGallery))
@@ -58,17 +44,6 @@ private typealias T = RequestTesting
 }
 
 @Suite struct ReaderRequestTests {
-    @Test func mpvKeysAndImagePagesArePlainGETs() {
-        T.expectGET(
-            T.eh.mpvKeys(mpvURL: T.url("https://exhentai.org/mpv/2345678/0a1b2c3d4e/")),
-            "https://exhentai.org/mpv/2345678/0a1b2c3d4e/"
-        )
-        T.expectGET(
-            T.eh.galleryNormalImageURL(thumbnailURL: T.url("https://e-hentai.org/s/abcdef1234/2345678-3")),
-            "https://e-hentai.org/s/abcdef1234/2345678-3"
-        )
-    }
-
     @Test func refetchAddsSkipServerIdentifier() {
         T.expectGET(
             T.ex.galleryNormalImageURLRefetch(
@@ -88,7 +63,7 @@ private typealias T = RequestTesting
             request, T.origin(host) + "/api.php",
             body: #"{"gid":2345678,"imgkey":"imgkey3","method":"imagedispatch","mpvkey":"mpvkey1","page":3}"#
         )
-        let json = try T.json(request)
+        let json = try jsonBody(request)
         #expect(json["gid"] as? Int == 2345678)
         #expect(json["page"] as? Int == 3)
         #expect(json["nl"] == nil)
@@ -101,14 +76,6 @@ private typealias T = RequestTesting
         T.expectJSONPOST(
             request, "https://exhentai.org/api.php",
             body: #"{"gid":1,"imgkey":"i","method":"imagedispatch","mpvkey":"m","nl":"41234-55","page":10}"#
-        )
-    }
-
-    @Test(arguments: GalleryHost.allCases)
-    func mpvOriginalImageURLIsRelativeToTheHost(host: GalleryHost) {
-        #expect(
-            T.builder(host).mpvOriginalImageURL(path: "fullimg/2345678/3/abcdef/03.jpg").absoluteString
-                == T.origin(host) + "/fullimg/2345678/3/abcdef/03.jpg"
         )
     }
 }

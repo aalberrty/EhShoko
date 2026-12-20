@@ -72,8 +72,7 @@ final class ReaderPageWriter {
         flushProgress()
     }
 
-    /// Forgets page changes that were not written yet and deletes the gallery's stored pages
-    /// (legacy `removeImageURLs(gid:)`).
+    /// Forgets page changes that were not written yet and deletes the gallery's stored pages.
     func deletePages() {
         pageTimer?.cancel()
         pageTimer = nil

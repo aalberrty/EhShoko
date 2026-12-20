@@ -5,10 +5,8 @@ import EhNetworking
 import Foundation
 import Observation
 
-/// The archives sheet: the Hentai@Home download options and the account's funds.
-///
-/// Funds are written to `UserStore`, the only copy of the user, and the sheet reads them from
-/// there; legacy wrote them to storage behind its in-memory user, which later overwrote them.
+/// The archives sheet: the Hentai@Home download options and the account's funds. Funds are
+/// written to `UserStore`, the only copy of the user, and the sheet reads them from there.
 @Observable
 public final class ArchivesModel {
     public let gallery: Gallery
@@ -20,7 +18,6 @@ public final class ArchivesModel {
     /// Counts selections, for the view's haptic.
     public private(set) var selectionCount = 0
     public private(set) var download: DownloadState?
-    /// The last download command's result, for the view's haptic.
     public private(set) var feedback: OperationFeedback?
 
     public enum DownloadState: Equatable, Sendable {
@@ -55,16 +52,12 @@ public final class ArchivesModel {
 
     // MARK: Loading
 
-    /// Fetches the archive page; call from the sheet's `.task`.
-    ///
-    /// The page usually shows the funds. When it does not and both sites are logged in with the
-    /// same account, they are read through E-Hentai instead (legacy `fetchArchiveFunds`).
+    /// Call from the sheet's `.task`. The page usually shows the funds. When it does not and
+    /// both sites are logged in with the same account, they are read through E-Hentai instead.
     public func load() async {
         guard !loadingState.isLoading else { return }
         loadingState = .loading
-        let client = client
-        let archiveURL = archiveURL
-        let outcome = await Outcome.of { try await client.archive(archiveURL: archiveURL) }
+        let outcome = await Outcome.of { [client, archiveURL] in try await client.archive(archiveURL: archiveURL) }
         switch outcome {
         case .cancelled:
             loadingState = .idle
@@ -88,8 +81,7 @@ public final class ArchivesModel {
     }
 
     private func loadFunds(galleryURL: URL) async {
-        let client = client
-        let outcome = await Outcome.of { try await client.archiveFunds(galleryURL: galleryURL) }
+        let outcome = await Outcome.of { [client] in try await client.archiveFunds(galleryURL: galleryURL) }
         if case .success(let funds) = outcome {
             userStore.updateGalleryFunds(galleryPoints: funds.galleryPoints, credits: funds.credits)
         }
@@ -104,13 +96,10 @@ public final class ArchivesModel {
         selectionCount += 1
     }
 
-    /// Asks the user's H@H client to download the selected archive.
     public func sendDownloadCommand() {
         guard let resolution = selection, download != .communicating else { return }
         download = .communicating
-        let client = client
-        let archiveURL = archiveURL
-        tasks.run("download") { [weak self] in
+        tasks.run("download") { [weak self, client, archiveURL] in
             let outcome = await Outcome.of {
                 try await client.sendDownloadCommand(archiveURL: archiveURL, resolution: resolution)
             }
@@ -118,7 +107,6 @@ public final class ArchivesModel {
         }
     }
 
-    /// Called when the result HUD hides itself.
     public func dismissDownloadResult() {
         if case .finished = download {
             download = nil
@@ -140,7 +128,6 @@ public final class ArchivesModel {
         feedback = feedbackCounter.next(result.isSuccess ? .success : .failure)
     }
 
-    /// The site's messages, as in legacy `Constant.strings` (`website.response.*`).
     static func result(for message: String) -> DownloadResult {
         switch message {
         case "You must have a H@H client assigned to your account to use this feature.":

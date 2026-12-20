@@ -24,25 +24,18 @@ import Testing
         #expect(user.greeting?.gainedGP == nil)
         #expect(user.greeting?.updateTime == Date(timeIntervalSinceReferenceDate: 700000000))
         #expect(user.favoriteCategories == [0: "Favorites 0", 3: "Stories"])
-        #expect(try decodeJSON(User.self, "{}") == User.empty)
+        #expect(try decodeJSON(User.self, "{}") == User())
     }
 
     @Test func userRoundTrips() throws {
-        let user = User(displayName: "a", greeting: .mock, favoriteCategories: [1: "x"])
+        let greeting = Greeting(gainedEXP: 10, gainedCredits: 10000, gainedGP: 10000, gainedHath: 10)
+        let user = User(displayName: "a", greeting: greeting, favoriteCategories: [1: "x"])
         #expect(try roundTrip(user) == user)
-    }
-
-    @Test func customFavoriteCategoryName() {
-        let user = User(favoriteCategories: [0: "Favorites 0", 1: "Stories"])
-        #expect(user.customFavoriteCategoryName(index: 0) == nil)
-        #expect(user.customFavoriteCategoryName(index: 1) == "Stories")
-        #expect(user.customFavoriteCategoryName(index: 2) == nil)
     }
 
     @Test func greeting() throws {
         #expect(Greeting().gainedNothing)
         #expect(!Greeting(gainedHath: 1).gainedNothing)
-        #expect(try roundTrip(Greeting.mock) == .mock)
     }
 
     @Test func decodesLegacyQuickSearchWords() throws {
@@ -50,36 +43,6 @@ import Testing
         let words = try decodeJSON([QuickSearchWord].self, json)
         #expect(words == [QuickSearchWord(id: UUID(uuidString: Self.uuid)!, name: "Mine", content: #"f:"big breasts$""#)])
         #expect(try roundTrip(words) == words)
-    }
-
-    @Test func decodesLegacyTagTranslator() throws {
-        let json = """
-        { "language": { "simplifiedChinese": {} }, "hasCustomTranslations": true,
-          "updatedDate": 700000000,
-          "translations": { "femalebig breasts": { "namespace": "female", "key": "big breasts",
-            "value": "巨乳", "description": "胸部很大", "linksString": "[维基](https://x.org)" } } }
-        """
-        let translator = try decodeJSON(TagTranslator.self, json)
-        #expect(translator.language == .simplifiedChinese)
-        #expect(translator.hasCustomTranslations)
-        #expect(translator.updatedDate == Date(timeIntervalSinceReferenceDate: 700000000))
-        let translation = try #require(translator.translations["femalebig breasts"])
-        #expect(translation == TagTranslation(
-            namespace: .female, key: "big breasts", value: "巨乳",
-            description: "胸部很大", linksString: "[维基](https://x.org)"
-        ))
-        #expect(try roundTrip(translator) == translator)
-    }
-
-    @Test func tagTranslatorToleratesMissingKeys() throws {
-        let translator = try decodeJSON(TagTranslator.self, "{}")
-        #expect(translator == TagTranslator())
-        #expect(translator.updatedDate == .distantPast)
-    }
-
-    @Test func translatableLanguageUsesSynthesizedForm() throws {
-        let data = try JSONEncoder().encode(TranslatableLanguage.traditionalChinese)
-        #expect(String(decoding: data, as: UTF8.self) == #"{"traditionalChinese":{}}"#)
     }
 
     @Test func decodesLegacyGalleryTags() throws {

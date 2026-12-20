@@ -1,5 +1,5 @@
 import Dependencies
-import EhCore
+@testable import EhCore
 import EhDatabase
 import EhFeatures
 import EhModels
@@ -10,11 +10,15 @@ import Synchronization
 
 /// Dependencies for list tests: a client on a `StubTransport`, its own cookies (logged in unless
 /// asked otherwise), its own filter store and an in-memory database.
-@MainActor
 final class ListTestEnvironment {
     let transport = StubTransport()
+    /// One for every model of a test, as in the app.
+    private lazy var headStart = HeadStartTransport(transport)
     let cookies = CookieStore(storage: InMemoryCookieStorage())
     let filterStore = FilterStore(defaults: UserDefaults(suiteName: "ListTests-\(UUID().uuidString)")!)
+    let userStore = UserStore(defaults: UserDefaults(suiteName: "ListTestsUser-\(UUID().uuidString)")!)
+    /// The site in use is E-Hentai unless a test moves it.
+    let settings = SettingsStore(storage: .ephemeral())
     let database: AppDatabase
 
     init(loggedIn: Bool = true) throws {
@@ -30,16 +34,36 @@ final class ListTestEnvironment {
     /// Builds a model with these dependencies; its `@Dependency` properties keep them.
     func make<Model>(_ build: () -> Model) -> Model {
         withDependencies {
-            $0.ehClient = EhClient(transport: transport, cookies: cookies, host: { .ehentai })
+            $0.ehClient = EhClient(
+                transport: headStart, cookies: cookies, host: settings.galleryHostProvider.currentHost
+            )
             $0.cookieStore = cookies
+            $0.settings = settings
             $0.filterStore = filterStore
+            $0.userStore = userStore
             $0.database = database
         } operation: {
             build()
         }
     }
 
-    /// Query value `name` of request `index`.
+    /// A model of `source`, with every request answered by the fixture at `path`.
+    func list(
+        _ source: GalleryListSource = .frontpage, serving path: String = ListFixture.frontpage
+    ) -> GalleryListModel {
+        transport.on(.any, reply: .fixture(path))
+        return make { GalleryListModel(source: source) }
+    }
+
+    /// The same, once its first page has loaded.
+    func loadedList(
+        _ source: GalleryListSource = .frontpage, serving path: String = ListFixture.frontpage
+    ) async -> GalleryListModel {
+        let model = list(source, serving: path)
+        await model.loadIfNeeded()
+        return model
+    }
+
     func query(_ name: String, ofRequest index: Int) -> String? {
         let requests = transport.requests
         guard requests.indices.contains(index), let url = requests[index].url else { return nil }
@@ -79,7 +103,6 @@ nonisolated enum ListFixture {
         return .html(html)
     }
 
-    /// A page without galleries and without a next page.
     static let lastEmptyPage = StubTransport.Reply.html("<html><body></body></html>")
 }
 
@@ -93,20 +116,10 @@ extension Gallery {
     }
 }
 
-/// Lets other tasks on the main actor run until `condition` holds (or gives up).
-@MainActor
-func waitUntil(_ condition: () -> Bool) async {
-    for _ in 0..<1000 where !condition() {
-        await Task.yield()
-        try? await Task.sleep(for: .milliseconds(1))
-    }
-}
-
-/// Stands in for `PagedGalleryList`'s `.task(id: model.loadTrigger) { await model.loadIfNeeded() }`:
+/// Stands in for the list wrapper's `.task(id: feed.source.feedLoadTrigger) { await feed.source.feedLoad() }`:
 /// like SwiftUI, it runs the load when first rendered and again only when the id changed. Tests
 /// that switch lists render through it instead of calling `loadIfNeeded()`, so a switch the view
 /// would not notice leaves the new list unloaded here too.
-@MainActor
 struct ListScreenTask {
     private var lastTrigger: GalleryListModel.LoadTrigger?
 
@@ -140,4 +153,24 @@ extension Fixture {
         else { throw URLError(.badURL) }
         return HTTPResponse(data: try Fixture.data(path), response: response)
     }
+}
+
+extension GalleryListModel {
+    enum Phase: Equatable {
+        case notLoggedIn
+        case loading
+        /// The first page failed, or came back empty (`.notFound`).
+        case failed(AppError)
+        case content
+    }
+
+    var phase: Phase {
+        if needsLogin { return .notLoggedIn }
+        if let error = loadingState.failed { return .failed(error) }
+        return entries.isEmpty ? .loading : .content
+    }
+}
+
+extension Array where Element == GalleryEntry {
+    var galleries: [Gallery] { map(\.gallery) }
 }

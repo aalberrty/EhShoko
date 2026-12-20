@@ -1,57 +1,74 @@
+import EhModels
 import UIKit
 
-/// What a page shows while it has no image: its number, and a spinner, a progress bar or a
-/// retry button underneath (the legacy placeholder, rebuilt without SwiftUI).
+/// What a page shows while it has no image, the same in every reader design: "PAGE 23" over a
+/// spinner while its URL is resolved; a progress ring, the percentage and "Loading · 1.4 MB of 2.3
+/// MB" while it downloads; a short card when it failed (`ReaderPageFailureCard`). It keeps the
+/// page's full height, and in a very long page its content stays near the top. It is content, never
+/// glass, in the look's colours and title face (`ReaderPageStyle`).
 final class ReaderPageStatusView: UIView {
     enum Mode: Equatable {
-        /// The image URL is being resolved.
         case resolving
-        /// The image is downloading or decoding.
         case loading
-        /// Resolving or loading failed.
         case failed
     }
 
     var onRetry: (() -> Void)?
+    var onRetryAllFailed: (() -> Void)?
 
-    private let numberLabel = UILabel()
+    private let kickerLabel = ReaderPageKickerLabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
-    private let progressView = UIProgressView(progressViewStyle: .default)
-    private let retryButton = UIButton(type: .system)
+    private let ring = ReaderProgressRing()
+    private let percentLabel = UILabel()
+    private let bytesLabel = UILabel()
+    private var failureCard: ReaderPageFailureCard?
     private var mode: Mode?
+    private var page = 0
+    private var percent = -1
+    private var failureReason: String?
+    private var failedPageCount = 0
 
     /// In a very long page the middle can be screens away, so the content stays near the top.
     private static let maximumCenterY: CGFloat = 400
-    private static let indicatorHeight: CGFloat = 44
-    private static let spacing: CGFloat = 16
+    private static let ringSize: CGFloat = 44
+    private static let margin: CGFloat = 20
+    private static let percentFormatter: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .percent
+        formatter.maximumFractionDigits = 0
+        return formatter
+    }()
+    private static let byteFormatter: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .file
+        formatter.allowsNonnumericFormatting = false
+        return formatter
+    }()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .readerBackground
-
-        let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .largeTitle)
-        numberLabel.font = UIFont(descriptor: descriptor.withSymbolicTraits(.traitBold) ?? descriptor, size: 0)
-        numberLabel.adjustsFontForContentSizeCategory = true
-        numberLabel.textColor = .systemGray
-        numberLabel.textAlignment = .center
-        addSubview(numberLabel)
+        // The card has to fit in the page it stands for, which in the vertical strip is as tall
+        // as a page's image: beyond this size its text would push Retry out of the page.
+        maximumContentSizeCategory = .accessibilityMedium
 
         spinner.hidesWhenStopped = true
-        addSubview(spinner)
+        ring.isHidden = true
+        for label in [percentLabel, bytesLabel] {
+            label.textAlignment = .center
+            label.isHidden = true
+        }
+        bytesLabel.numberOfLines = 0
+        [kickerLabel, spinner, ring, percentLabel, bytesLabel].forEach(addSubview)
 
-        progressView.isHidden = true
-        addSubview(progressView)
-
-        let symbol = UIImage(
-            systemName: "exclamationmark.arrow.triangle.2.circlepath",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 30, weight: .medium)
+        applyStyle()
+        registerForTraitChanges(
+            [
+                ReaderPageStyleTrait.self, UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self,
+                UITraitPreferredContentSizeCategory.self
+            ],
+            action: #selector(traitsDidChange)
         )
-        retryButton.setImage(symbol, for: .normal)
-        retryButton.tintColor = .systemGray
-        retryButton.accessibilityLabel = L10n.Localizable.ErrorView.Button.retry
-        retryButton.isHidden = true
-        retryButton.addAction(UIAction { [weak self] _ in self?.onRetry?() }, for: .primaryActionTriggered)
-        addSubview(retryButton)
     }
 
     @available(*, unavailable)
@@ -59,55 +76,156 @@ final class ReaderPageStatusView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
+    // MARK: State
+
     func setPageNumber(_ page: Int) {
-        numberLabel.text = String(page)
+        self.page = page
+        kickerLabel.show(page: page, traits: traitCollection)
         setNeedsLayout()
     }
 
     func setMode(_ newMode: Mode) {
         guard newMode != mode else { return }
         mode = newMode
-        retryButton.isHidden = newMode != .failed
-        progressView.isHidden = newMode != .loading
+        kickerLabel.isHidden = newMode == .failed
+        ring.isHidden = newMode != .loading
+        percentLabel.isHidden = newMode != .loading
+        bytesLabel.isHidden = true
         if newMode == .loading {
-            progressView.setProgress(0, animated: false)
+            resetProgress()
         }
         if newMode == .resolving {
             spinner.startAnimating()
         } else {
             spinner.stopAnimating()
         }
+        failureCard?.isHidden = newMode != .failed
+        updateFailureCard()
+        setNeedsLayout()
     }
 
-    func setProgress(_ fraction: Float) {
-        progressView.setProgress(fraction, animated: false)
+    /// The bytes line appears with the first report: a download reports only once the server has
+    /// said how large the image is.
+    func setProgress(_ progress: ImageLoadProgress) {
+        ring.setProgress(CGFloat(progress.fraction), animated: true)
+        let newPercent = Int(progress.fraction * 100)
+        if newPercent != percent {
+            setProgressText(percent: newPercent)
+        }
+        let bytes = L10n.Localizable.Reader.Page.loading(
+            Self.byteFormatter.string(fromByteCount: progress.receivedBytes),
+            Self.byteFormatter.string(fromByteCount: progress.expectedBytes)
+        )
+        guard bytes != bytesLabel.text || bytesLabel.isHidden else { return }
+        bytesLabel.text = bytes
+        if bytesLabel.isHidden {
+            bytesLabel.isHidden = mode != .loading
+            setNeedsLayout()
+        }
     }
 
-    /// Stops the spinner while the view is hidden or waiting in the reuse pool.
+    func setFailureReason(_ text: String?) {
+        guard text != failureReason else { return }
+        failureReason = text
+        updateFailureCard()
+    }
+
+    func setFailedPageCount(_ count: Int) {
+        guard count != failedPageCount else { return }
+        failedPageCount = count
+        updateFailureCard()
+    }
+
     func pause() {
         mode = nil
         spinner.stopAnimating()
     }
 
+    private func resetProgress() {
+        ring.setProgress(0, animated: false)
+        setProgressText(percent: 0)
+        bytesLabel.text = nil
+    }
+
+    private func setProgressText(percent newPercent: Int) {
+        percent = newPercent
+        percentLabel.text = Self.percentFormatter.string(from: NSNumber(value: Double(newPercent) / 100))
+    }
+
+    /// The card is made for the page's first failure: few pages fail, and its two buttons cost
+    /// more to make than the rest of the page view.
+    private func updateFailureCard() {
+        guard mode == .failed else { return }
+        let card = failureCard ?? ReaderPageFailureCard(
+            onRetry: { [weak self] in self?.onRetry?() },
+            onRetryAllFailed: { [weak self] in self?.onRetryAllFailed?() }
+        )
+        if failureCard == nil {
+            failureCard = card
+            card.applyStyle(traits: traitCollection)
+            addSubview(card)
+        }
+        card.show(page: page, reason: failureReason, failedPageCount: failedPageCount, traits: traitCollection)
+        setNeedsLayout()
+    }
+
+    // MARK: Style
+
+    @objc private func traitsDidChange() {
+        applyStyle()
+        setNeedsLayout()
+    }
+
+    private func applyStyle() {
+        let traits = traitCollection
+        let style = traits.readerPageStyle
+        let look = style.look
+        let secondary = look.uiSecondaryLabel.resolvedColor(with: traits)
+
+        kickerLabel.show(page: page, traits: traits)
+        spinner.color = secondary
+        percentLabel.font = .monospacedDigitSystemFont(
+            ofSize: UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits).pointSize, weight: .semibold
+        )
+        percentLabel.textColor = look.uiLabel.resolvedColor(with: traits)
+        bytesLabel.font = .preferredFont(forTextStyle: .footnote, compatibleWith: traits)
+        bytesLabel.textColor = secondary
+        ring.trackColor = UIColor(look.fill).resolvedColor(with: traits)
+        ring.progressColor = look.pageTint(for: style.accent).uiTint.resolvedColor(with: traits)
+        failureCard?.applyStyle(traits: traits)
+        updateFailureCard()
+    }
+
+    // MARK: Layout
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        let labelHeight = numberLabel.sizeThatFits(bounds.size).height
-        let groupHeight = labelHeight + Self.spacing + Self.indicatorHeight
         let centerY = min(bounds.midY, Self.maximumCenterY)
-        let top = max(centerY - groupHeight / 2, 0)
-        numberLabel.frame = CGRect(x: 0, y: top, width: bounds.width, height: labelHeight)
+        if mode == .failed {
+            failureCard?.layOut(in: bounds, centerY: centerY)
+        } else {
+            layoutIndicator(centerY: centerY)
+        }
+    }
 
-        let indicatorCenter = CGPoint(x: bounds.midX, y: top + labelHeight + Self.spacing + Self.indicatorHeight / 2)
-        spinner.center = indicatorCenter
-        retryButton.bounds = CGRect(x: 0, y: 0, width: 64, height: Self.indicatorHeight)
-        retryButton.center = indicatorCenter
+    private func layoutIndicator(centerY: CGFloat) {
+        let width = bounds.width
+        let fitting = CGSize(width: max(width - 2 * Self.margin, 0), height: .greatestFiniteMagnitude)
+        let kickerHeight = kickerLabel.sizeThatFits(bounds.size).height
+        let isLoading = mode == .loading
+        let percentHeight = isLoading ? percentLabel.sizeThatFits(fitting).height + 8 : 0
+        let bytesHeight = isLoading && !bytesLabel.isHidden ? bytesLabel.sizeThatFits(fitting).height + 2 : 0
+        let groupHeight = kickerHeight + 14 + Self.ringSize + percentHeight + bytesHeight
+        var y = max(centerY - groupHeight / 2, 0)
 
-        let progressWidth = min(bounds.width / 2, 280)
-        let fitting = CGSize(width: progressWidth, height: .greatestFiniteMagnitude)
-        let progressHeight = progressView.sizeThatFits(fitting).height
-        progressView.frame = CGRect(
-            x: bounds.midX - progressWidth / 2, y: indicatorCenter.y - progressHeight / 2,
-            width: progressWidth, height: progressHeight
-        )
+        kickerLabel.frame = CGRect(x: 0, y: y, width: width, height: kickerHeight)
+        y += kickerHeight + 14
+        let indicator = CGRect(x: bounds.midX - Self.ringSize / 2, y: y, width: Self.ringSize, height: Self.ringSize)
+        spinner.center = CGPoint(x: indicator.midX, y: indicator.midY)
+        ring.frame = indicator
+        y += Self.ringSize + 8
+        percentLabel.frame = CGRect(x: 0, y: y, width: width, height: max(percentHeight - 8, 0))
+        y += max(percentHeight - 8, 0) + 2
+        bytesLabel.frame = CGRect(x: Self.margin, y: y, width: fitting.width, height: max(bytesHeight - 2, 0))
     }
 }

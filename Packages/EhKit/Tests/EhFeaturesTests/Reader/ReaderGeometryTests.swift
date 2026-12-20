@@ -3,8 +3,6 @@ import Testing
 @testable import EhFeatures
 
 @Suite struct ReaderGeometryTests {
-    // MARK: Zoom
-
     @Test func doubleTapTogglesBetweenOneAndTheConfiguredScale() {
         let configuration = ReaderConfiguration(maximumZoomScale: 3, doubleTapZoomScale: 2)
         #expect(ReaderGeometry.doubleTapScale(current: 1, configuration: configuration) == 2)
@@ -49,8 +47,6 @@ import Testing
         )
         #expect(rect == CGRect(x: -120, y: 4_700, width: 400, height: 800))
     }
-
-    // MARK: Fitting
 
     @Test func aspectFitUsesTheTighterDimension() {
         let square = CGSize(width: 400, height: 400)
@@ -98,8 +94,6 @@ import Testing
         #expect(none.isEmpty)
     }
 
-    // MARK: Paging
-
     @Test func slotsRunRightToLeftWhenReadingRightToLeft() {
         #expect(ReaderGeometry.slot(forSpread: 0, spreadCount: 5, rightToLeft: false) == 0)
         #expect(ReaderGeometry.slot(forSpread: 0, spreadCount: 5, rightToLeft: true) == 4)
@@ -132,5 +126,15 @@ import Testing
         #expect(ReaderGeometry.slots(fromX: -120, toX: 280, pageWidth: 400, slotCount: 6, margin: 1) == 0...1)
         #expect(ReaderGeometry.slots(fromX: 2_100, toX: 2_500, pageWidth: 400, slotCount: 6, margin: 1) == 4...5)
         #expect(ReaderGeometry.slots(fromX: 0, toX: 400, pageWidth: 400, slotCount: 0, margin: 1) == nil)
+    }
+
+    @Test func pagesOnScreenStartWithTheCurrentPageThenThoseAfterIt() {
+        #expect(ReaderGeometry.pagesNearestFirst(visible: 5...5, current: 5) == [5])
+        #expect(ReaderGeometry.pagesNearestFirst(visible: 4...7, current: 5) == [5, 6, 7, 4])
+        #expect(ReaderGeometry.pagesNearestFirst(visible: 3...6, current: 6) == [6, 5, 4, 3])
+        #expect(ReaderGeometry.pagesNearestFirst(visible: 3...6, current: 3) == [3, 4, 5, 6])
+        // The strip reports its pages before its current page: reading order until then.
+        #expect(ReaderGeometry.pagesNearestFirst(visible: 6...7, current: 5) == [6, 7])
+        #expect(ReaderGeometry.pagesNearestFirst(visible: nil, current: 5).isEmpty)
     }
 }

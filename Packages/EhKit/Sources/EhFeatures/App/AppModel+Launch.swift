@@ -5,28 +5,24 @@ import EhModels
 import Foundation
 import Observation
 
-// The launch sequence (legacy `AppDelegateReducer.onLaunchFinish`, `MigrationReducer`,
-// `SettingReducer.loadUserSettings`).
-//
-// Only what the first screen depends on blocks it: the database (opened alongside the cookie
-// housekeeping), the one-time import and the settings that change how requests are sent.
+// The launch sequence. Only what the first screen depends on blocks it: the database (opened
+// alongside the cookie housekeeping) and the settings that change how requests are sent.
 // Everything else runs concurrently once the tabs are up, as child tasks of `launch`, so it is
 // cancelled with the view's `.task`.
 
 extension AppModel {
-    /// Legacy waited this long after "Drop the database" before dropping, showing the loading state.
+    /// How long the loading state shows after "Drop the database" before the database is dropped.
     static let dropDelay: Duration = .milliseconds(500)
 
     /// Runs the launch sequence. Call from the root view's `.task(id: launchAttempt)`.
     ///
-    /// - Parameter isRegularWidth: whether the window is regular width; lists default to the
-    ///   thumbnail mode there (legacy: iPad-width screens).
-    public func launch(isRegularWidth: Bool) async {
+    /// `firstLists` are the lists the first screen loads as it appears: they are asked for while
+    /// that screen is still being built.
+    public func launch(firstLists: [GalleryListKind] = []) async {
         guard launchState != .ready else { return }
         launchState = .launching
         guard await dropDatabaseIfRequested() else { return }
 
-        settings.registerDefaultListDisplayMode(isRegularWidth ? .thumbnail : .detail)
         applyDomainFronting(settings.bypassesSNIFiltering)
         application.setOrientationLock(application.isPad() ? .unlocked : .portrait)
 
@@ -45,18 +41,17 @@ extension AppModel {
             return
         }
         launchClient.installDatabase(database)
-
-        let report = await launchClient.importLegacyData(database)
-        if report.outcome != .nothingToImport {
-            logger.log(report.outcome == .completed ? .info : .error, report.description, category: Self.logCategory)
-        }
         guard !Task.isCancelled else { return }
+        // The cookies are tidied by now, and every list reads the site.
+        account.chooseSite()
 
         await sharedStoresCreated
+        router.home.requestAhead(firstLists.map(\.source))
         await passcodeChecked
         lock.lockAtLaunch()
         links.isAcceptingLinks = true
         launchState = .ready
+        PerformanceSignposts.launchReady()
         // Scene changes were ignored until now; catch up with the current phase, which also
         // starts the authentication or the unlock follow-ups when the scene is active.
         if let scenePhase {
@@ -110,9 +105,8 @@ extension AppModel {
         _ = (filterStore, userStore, tagTranslationService, accountSession)
     }
 
-    /// Opens the database while the cookie housekeeping runs, as legacy did both at once, and
-    /// while the image cache gets its limits: all three are done before the first screen,
-    /// which shows images, exists.
+    /// Opens the database while the cookie housekeeping runs and the image cache gets its
+    /// limits: all three are done before the first screen, which shows images, exists.
     private func openDatabase() async throws -> AppDatabase {
         async let cookiesPrepared: Void = launchClient.prepareCookies()
         async let imageCacheConfigured: Void = configureImageCache()
@@ -122,8 +116,7 @@ extension AppModel {
         return database
     }
 
-    /// The memory budget used to be set by the reader's image pipeline, so it applied only
-    /// once the reader had been used, and the disk cache had no limit.
+    /// Sets the image cache's memory and disk limits.
     private func configureImageCache() async {
         guard !hasConfiguredImageCache else { return }
         hasConfiguredImageCache = true
@@ -131,11 +124,15 @@ extension AppModel {
     }
 
     private func runPostLaunchWork(database: AppDatabase) async {
-        syncAppIcon()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.expirePages(in: database) }
             group.addTask { await self.account.refresh() }
             group.addTask { await self.prepareTagTranslations() }
+            group.addTask { await self.launchClient.removeRetiredModels() }
+            // The app lock keeps no front page; one kept before it was turned on goes here.
+            if settings.autoLockPolicy != .never {
+                group.addTask { try? await database.deleteListPages() }
+            }
         }
     }
 
@@ -154,16 +151,6 @@ extension AppModel {
         await tagTranslations.load()
         if settings.enablesTagsExtension {
             await tagTranslations.fetchUpdates()
-        }
-    }
-
-    /// The stored choice can disagree with the icon the system actually shows (an imported
-    /// setting, a switch that failed); the system wins. Legacy: `SettingReducer.syncAppIconType`.
-    func syncAppIcon() {
-        guard let name = application.alternateIconName() else { return }
-        let icon = AppIconType.allCases.first { name.contains($0.filename) } ?? .default
-        if settings.appIconType != icon {
-            settings.appIconType = icon
         }
     }
 

@@ -13,10 +13,14 @@ extension EhClient {
     /// every failure through `EhClientError.resolve`, which explains a body that failed to
     /// parse by the response the operation last received (`OperationTrace`). Failures decided
     /// by the server's answer are reported to `onFailure`, once per operation.
+    ///
+    /// With `siteOf`, a gallery's or a viewer page's address, the builder is for that address's
+    /// site when it is one of the two: a gallery found on exhentai.org while E-Hentai is
+    /// selected is acted on where it is, with that site's cookies.
     func perform<T>(
-        function: String = #function, _ body: (EhRequestBuilder) async throws -> T
+        function: String = #function, siteOf url: URL? = nil, _ body: (EhRequestBuilder) async throws -> T
     ) async throws -> T {
-        let builder = EhRequestBuilder(host: host())
+        let builder = EhRequestBuilder(host: url.flatMap(EhURL.galleryHost(of:)) ?? host())
         let trace = OperationTrace()
         do {
             return try await OperationTrace.$current.withValue(trace) {
@@ -32,12 +36,13 @@ extension EhClient {
     }
 
     /// Sends a request and records it in the operation's trace. Statuses are not checked
-    /// here: the site reports most errors inside its pages, and legacy parsed every body
-    /// whatever the status. A status only explains a body that then fails to parse.
+    /// here: the site reports most errors inside its pages, so every body is parsed whatever
+    /// the status. A status only explains a body that then fails to parse.
     func send(_ request: URLRequest) async throws -> HTTPResponse {
         let trace = OperationTrace.current
         trace?.willSend(request)
         let response = try await transport.send(request)
+        ResponseArrival.observer?()
         trace?.didReceive(response, for: request)
         return response
     }
@@ -54,7 +59,12 @@ extension EhClient {
         return response.data
     }
 
-    /// Sends a request whose response legacy ignored (favourites, ratings, comments, votes).
+    /// A page that is asked for by its address alone.
+    func body(_ url: URL) async throws -> Data {
+        try await body(RequestEncoding.get(url))
+    }
+
+    /// Sends a request whose response is ignored (favourites, ratings, comments, votes).
     /// Only transport failures surface.
     func fire(_ request: URLRequest) async throws {
         _ = try await send(request)
@@ -66,8 +76,19 @@ extension EhClient {
     }
 }
 
-/// Converts an id the API sends as a number. Legacy callers skipped the operation when this
-/// failed (no login, malformed gid); the client reports it instead of pretending success.
+extension AppError {
+    /// The site would not let the session see the page: ExHentai's refusal, a login prompt,
+    /// or a challenge only a browser passes. Not a statement about the gallery.
+    var isAccessRefusal: Bool {
+        switch self {
+        case .exhentaiAccessDenied, .loginRequired, .challenged: true
+        default: false
+        }
+    }
+}
+
+/// Converts an id the API sends as a number. A failure (no login, malformed gid) is reported
+/// instead of pretending success.
 func number(_ string: String) throws -> Int {
     guard let value = Int(string) else { throw AppError.unknown }
     return value
@@ -98,13 +119,19 @@ enum EhClientError {
     /// | `URLError.httpTooManyRedirects` from exhentai.org | `AppError.exhentaiAccessDenied` |
     /// | any other `URLError` | `AppError.networkingFailed` |
     /// | `AppError.parseFailed` or `DecodingError` | the last response's classification, \* |
-    /// | `AppError` from `body` (refused session, login prompt) | unchanged |
+    /// | `AppError` from `body` (challenge, refused session, login prompt) | unchanged |
+    /// | `AppError.expunged` from a page of e-hentai.org | `AppError.notOnEhentai`, \*\* |
     /// | any other `AppError` (parser, client) | unchanged |
     /// | anything else | `AppError.unknown` |
     ///
     /// \* `ResponseClassifier.classifyParseFailure`: `.exhentaiAccessDenied`, `.loginRequired`,
     /// `.ipBanned`, or `.serverError` for a 4xx or 5xx status; `.parseFailed` when nothing is
     /// recognised or no response was received.
+    ///
+    /// \*\* E-Hentai answers a gallery that is only on ExHentai with the same notice as a
+    /// removed one ("This gallery has been removed or is unavailable.", status 404), so the
+    /// notice says only that E-Hentai does not show it. ExHentai shows every gallery, and its
+    /// notice stays a removal. A copyright claim names its reason and stays what it is.
     static func resolve(_ error: any Error, trace: OperationTrace?) -> Resolution {
         if error is CancellationError || Task.isCancelled {
             return Resolution(error: CancellationError())
@@ -120,6 +147,8 @@ enum EhClientError {
                 return Resolution(error: classified, reason: "classified from a parse failure")
             }
             return Resolution(error: AppError.parseFailed, reason: "unrecognised response")
+        case AppError.expunged where trace?.lastResponse?.host == ResponseClassifier.ehentaiHost:
+            return Resolution(error: AppError.notOnEhentai, reason: "removal notice from e-hentai.org")
         case let appError as AppError:
             return Resolution(error: appError, reason: reason(recognising: appError))
         default:
@@ -141,7 +170,7 @@ enum EhClientError {
     /// How an `AppError` that describes the server's answer was recognised; `nil` for the rest.
     private static func reason(recognising error: AppError) -> String? {
         switch error {
-        case .exhentaiAccessDenied, .loginRequired: "recognised before parsing"
+        case .exhentaiAccessDenied, .loginRequired, .challenged: "recognised before parsing"
         case .ipBanned: "ban page"
         default: nil
         }

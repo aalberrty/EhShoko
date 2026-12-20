@@ -10,16 +10,50 @@
 		E10000000000000000000B01 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000F02 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E10000000000000000000B02 /* EhKit in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D01 /* EhKit */; };
 		E10000000000000000000B03 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D02 /* Kingfisher */; };
-		E10000000000000000000B04 /* SFSafeSymbols in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000D03 /* SFSafeSymbols */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXAggregateTarget section */
+		E10000000000000000000A04 /* BuildNumber */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = E10000000000000000000905 /* Build configuration list for PBXAggregateTarget "BuildNumber" */;
+			buildPhases = (
+				E10000000000000000000E31 /* Build Number From Pull Request */,
+			);
+			dependencies = (
+			);
+			name = BuildNumber;
+			productName = BuildNumber;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXContainerItemProxy section */
+		E10000000000000000000C03 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000A01;
+			remoteInfo = EhShoko;
+		};
 		E10000000000000000000C01 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = E10000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = E10000000000000000000A02;
 			remoteInfo = ShareExtension;
+		};
+		E10000000000000000000C05 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000A04;
+			remoteInfo = BuildNumber;
+		};
+		E10000000000000000000C07 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000A04;
+			remoteInfo = BuildNumber;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -40,6 +74,7 @@
 /* Begin PBXFileReference section */
 		E10000000000000000000F01 /* EhShoko.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EhShoko.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000F02 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10000000000000000000F06 /* EhShokoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EhShokoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000F03 /* EhShoko-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "EhShoko-Info.plist"; sourceTree = "<group>"; };
 		E10000000000000000000F04 /* EhShoko.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = EhShoko.entitlements; sourceTree = "<group>"; };
 		E10000000000000000000F05 /* ShareExtension-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ShareExtension-Info.plist"; sourceTree = "<group>"; };
@@ -56,6 +91,11 @@
 			path = ShareExtension;
 			sourceTree = "<group>";
 		};
+		E10000000000000000000503 /* UITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = UITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -65,11 +105,17 @@
 			files = (
 				E10000000000000000000B02 /* EhKit in Frameworks */,
 				E10000000000000000000B03 /* Kingfisher in Frameworks */,
-				E10000000000000000000B04 /* SFSafeSymbols in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E10000000000000000000E12 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000000000000000000E22 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -85,6 +131,7 @@
 				E10000000000000000000501 /* App */,
 				E10000000000000000000502 /* ShareExtension */,
 				E10000000000000000000403 /* Configuration */,
+				E10000000000000000000503 /* UITests */,
 				E10000000000000000000402 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -94,6 +141,7 @@
 			children = (
 				E10000000000000000000F01 /* EhShoko.app */,
 				E10000000000000000000F02 /* ShareExtension.appex */,
+				E10000000000000000000F06 /* EhShokoUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -123,6 +171,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				E10000000000000000000C06 /* PBXTargetDependency */,
 				E10000000000000000000C02 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -132,7 +181,6 @@
 			packageProductDependencies = (
 				E10000000000000000000D01 /* EhKit */,
 				E10000000000000000000D02 /* Kingfisher */,
-				E10000000000000000000D03 /* SFSafeSymbols */,
 			);
 			productName = EhShoko;
 			productReference = E10000000000000000000F01 /* EhShoko.app */;
@@ -149,6 +197,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				E10000000000000000000C08 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				E10000000000000000000502 /* ShareExtension */,
@@ -159,6 +208,29 @@
 			productName = ShareExtension;
 			productReference = E10000000000000000000F02 /* ShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
+		};
+		E10000000000000000000A03 /* EhShokoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10000000000000000000904 /* Build configuration list for PBXNativeTarget "EhShokoUITests" */;
+			buildPhases = (
+				E10000000000000000000E21 /* Sources */,
+				E10000000000000000000E22 /* Frameworks */,
+				E10000000000000000000E23 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E10000000000000000000C04 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E10000000000000000000503 /* UITests */,
+			);
+			name = EhShokoUITests;
+			packageProductDependencies = (
+			);
+			productName = EhShokoUITests;
+			productReference = E10000000000000000000F06 /* EhShokoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -174,6 +246,13 @@
 						CreatedOnToolsVersion = 26.2;
 					};
 					E10000000000000000000A02 = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					E10000000000000000000A03 = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = E10000000000000000000A01;
+					};
+					E10000000000000000000A04 = {
 						CreatedOnToolsVersion = 26.2;
 					};
 				};
@@ -195,7 +274,6 @@
 			packageReferences = (
 				E10000000000000000000601 /* XCLocalSwiftPackageReference "Packages/EhKit" */,
 				E10000000000000000000602 /* XCRemoteSwiftPackageReference "Kingfisher" */,
-				E10000000000000000000603 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = E10000000000000000000402 /* Products */;
@@ -204,6 +282,8 @@
 			targets = (
 				E10000000000000000000A01 /* EhShoko */,
 				E10000000000000000000A02 /* ShareExtension */,
+				E10000000000000000000A03 /* EhShokoUITests */,
+				E10000000000000000000A04 /* BuildNumber */,
 			);
 		};
 /* End PBXProject section */
@@ -223,7 +303,38 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10000000000000000000E23 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		E10000000000000000000E31 /* Build Number From Pull Request */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Number From Pull Request";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(CONFIGURATION_TEMP_DIR)/BuildNumber.h",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Scripts/build_number.sh\" --header \"$CONFIGURATION_TEMP_DIR/BuildNumber.h\" \"$SRCROOT\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		E10000000000000000000E01 /* Sources */ = {
@@ -240,6 +351,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10000000000000000000E21 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -247,6 +365,21 @@
 			isa = PBXTargetDependency;
 			target = E10000000000000000000A02 /* ShareExtension */;
 			targetProxy = E10000000000000000000C01 /* PBXContainerItemProxy */;
+		};
+		E10000000000000000000C04 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000A01 /* EhShoko */;
+			targetProxy = E10000000000000000000C03 /* PBXContainerItemProxy */;
+		};
+		E10000000000000000000C06 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000A04 /* BuildNumber */;
+			targetProxy = E10000000000000000000C05 /* PBXContainerItemProxy */;
+		};
+		E10000000000000000000C08 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000A04 /* BuildNumber */;
+			targetProxy = E10000000000000000000C07 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -351,6 +484,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEPLOYMENT_POSTPROCESSING = YES;
 				ENABLE_NS_ASSERTIONS = NO;
 				APP_BUNDLE_ID = app.ehshoko;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -383,12 +517,13 @@
 				CODE_SIGN_ENTITLEMENTS = Configuration/EhShoko.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 158;
 				DEVELOPMENT_TEAM = RYCYM2Y5FL;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Configuration/EhShoko-Info.plist";
-				MARKETING_VERSION = 3.0;
+				INFOPLIST_PREFIX_HEADER = "$(CONFIGURATION_TEMP_DIR)/BuildNumber.h";
+				INFOPLIST_PREPROCESS = YES;
+				MARKETING_VERSION = 1.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -411,12 +546,13 @@
 				CODE_SIGN_ENTITLEMENTS = Configuration/EhShoko.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 158;
 				DEVELOPMENT_TEAM = RYCYM2Y5FL;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Configuration/EhShoko-Info.plist";
-				MARKETING_VERSION = 3.0;
+				INFOPLIST_PREFIX_HEADER = "$(CONFIGURATION_TEMP_DIR)/BuildNumber.h";
+				INFOPLIST_PREPROCESS = YES;
+				MARKETING_VERSION = 1.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -436,18 +572,17 @@
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 158;
 				DEVELOPMENT_TEAM = RYCYM2Y5FL;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Configuration/ShareExtension-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = ShareExtension;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_PREFIX_HEADER = "$(CONFIGURATION_TEMP_DIR)/BuildNumber.h";
+				INFOPLIST_PREPROCESS = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).shareExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = ShareExtension_Dev;
@@ -464,18 +599,17 @@
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 158;
 				DEVELOPMENT_TEAM = RYCYM2Y5FL;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = "Configuration/ShareExtension-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = ShareExtension;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INFOPLIST_PREFIX_HEADER = "$(CONFIGURATION_TEMP_DIR)/BuildNumber.h";
+				INFOPLIST_PREPROCESS = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).shareExtension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = ShareExtension_Dev;
@@ -484,6 +618,54 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E10000000000000000000807 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = RYCYM2Y5FL;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = EhShoko;
+			};
+			name = Debug;
+		};
+		E10000000000000000000808 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = RYCYM2Y5FL;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = EhShoko;
+			};
+			name = Release;
+		};
+		E10000000000000000000809 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		E1000000000000000000080A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
 		};
@@ -517,6 +699,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		E10000000000000000000904 /* Build configuration list for PBXNativeTarget "EhShokoUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10000000000000000000807 /* Debug */,
+				E10000000000000000000808 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10000000000000000000905 /* Build configuration list for PBXAggregateTarget "BuildNumber" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10000000000000000000809 /* Debug */,
+				E1000000000000000000080A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -535,14 +735,6 @@
 				minimumVersion = 8.15.0;
 			};
 		};
-		E10000000000000000000603 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/SFSafeSymbols/SFSafeSymbols";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 7.0.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -554,11 +746,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E10000000000000000000602 /* XCRemoteSwiftPackageReference "Kingfisher" */;
 			productName = Kingfisher;
-		};
-		E10000000000000000000D03 /* SFSafeSymbols */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E10000000000000000000603 /* XCRemoteSwiftPackageReference "SFSafeSymbols" */;
-			productName = SFSafeSymbols;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

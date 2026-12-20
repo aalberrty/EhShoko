@@ -44,8 +44,6 @@ struct CookieStoreTests {
         #expect(store.cookie(named: "missing", for: eh) == .empty)
         let mystery = store.cookie(named: CookieName.igneous, for: eh)
         #expect(mystery.status == .mystery)
-        #expect(mystery.isInvalid)
-        #expect(!store.cookie(named: "valid", for: eh).isInvalid)
     }
 
     @Test func didLoginNeedsMemberIDAndPassHash() {
@@ -105,9 +103,9 @@ struct CookieStoreTests {
         #expect(state.memberID == CookieState(
             key: CookieName.ipbMemberId, value: CookieValue(rawValue: "7", status: .valid), editingText: "7"
         ))
+        #expect(state.passHash.key == CookieName.ipbPassHash)
         #expect(state.passHash.editingText == "p")
         #expect(state.igneous == CookieState(key: CookieName.igneous, value: .empty, editingText: ""))
-        #expect(state.allCases.map(\.key) == [CookieName.igneous, CookieName.ipbMemberId, CookieName.ipbPassHash])
     }
 
     @Test func cookiesDescription() {
@@ -205,33 +203,6 @@ struct CookieStoreTests {
         #expect(cookie.path == "/")
         let expires = try #require(cookie.expiresDate)
         #expect(abs(expires.timeIntervalSinceNow - CookieStore.oneYear) < 60)
-    }
-
-    @Test func setCookiesWritesEveryHostURLAndTrims() {
-        var state = CookiesState.empty(.exhentai)
-        state.memberID = CookieState(key: CookieName.ipbMemberId, value: .empty, editingText: " 9 ")
-        state.passHash = CookieState(key: CookieName.ipbPassHash, value: .empty, editingText: "h")
-        state.igneous = CookieState(key: CookieName.igneous, value: .empty, editingText: "i")
-
-        store.setCookies(state: state)
-
-        for url in [ex, sex] {
-            #expect(values(CookieName.ipbMemberId, on: url) == ["9"])
-            #expect(values(CookieName.ipbPassHash, on: url) == ["h"])
-            #expect(values(CookieName.igneous, on: url) == ["i"])
-        }
-        #expect(values(CookieName.ipbMemberId, on: eh).isEmpty)
-    }
-
-    @Test func setCookiesCanKeepSpaces() {
-        var state = CookiesState.empty(.ehentai)
-        state.memberID = CookieState(key: CookieName.ipbMemberId, value: .empty, editingText: " 9 ")
-        state.passHash = CookieState(key: CookieName.ipbPassHash, value: .empty, editingText: "h")
-        state.igneous = CookieState(key: CookieName.igneous, value: .empty, editingText: "i")
-
-        store.setCookies(state: state, trimsSpaces: false)
-
-        #expect(values(CookieName.ipbMemberId, on: eh) == [" 9 "])
     }
 
     @Test func setCredentialsFromLoginResponse() throws {

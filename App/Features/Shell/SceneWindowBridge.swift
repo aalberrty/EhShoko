@@ -7,12 +7,13 @@ import UIKit
 /// scene, and shows the privacy blur and the lock in a window of its own above them.
 ///
 /// Why a window: UIKit presents sheets and full-screen covers above the root view, so no SwiftUI
-/// overlay on the root can cover them; legacy had every sheet apply the blur itself. A window at
+/// overlay on the root can cover them. A window at
 /// a higher level covers the whole scene (tabs, every sheet and cover, alerts, the reader)
 /// without any feature doing anything. It shows a snapshot of the main window, blurred with
 /// `autoBlur(radius:)`, and swallows every touch while it is up.
 struct SceneWindowBridge: UIViewRepresentable {
     let colorScheme: PreferredColorScheme
+    let look: Look
     let accentColor: RGBColor
     let lock: AppLockModel
     let isPrivacyOverlayVisible: Bool
@@ -34,7 +35,11 @@ struct SceneWindowBridge: UIViewRepresentable {
     func updateUIView(_ view: AnchorView, context: Context) {
         context.coordinator.update(
             style: colorScheme.userInterfaceStyle,
-            tint: UIColor(accentColor.color),
+            // The look's tint, not the stored colour: a user who never chose an accent gets
+            // the look's own, in UIKit's alerts and menus too.
+            tint: look.tint(for: accentColor).uiTint,
+            look: look,
+            accentColor: accentColor,
             showsPrivacyOverlay: isPrivacyOverlayVisible
         )
     }
@@ -60,10 +65,14 @@ struct SceneWindowBridge: UIViewRepresentable {
         private let snapshot = PrivacySnapshot()
         private weak var hostWindow: UIWindow?
         private var overlayWindow: UIWindow?
+        private weak var overlayController: PrivacyOverlayController?
         private var pendingHide: Task<Void, Never>?
 
         private var style: UIUserInterfaceStyle = .unspecified
         private var tint: UIColor?
+        private var look: Look = .shelf
+        // Set by the first `update`, before any overlay exists.
+        private var accentColor = RGBColor.systemBlue
         private var showsOverlay = false
         private var wasLocked = false
 
@@ -78,16 +87,28 @@ struct SceneWindowBridge: UIViewRepresentable {
             apply()
         }
 
-        func update(style: UIUserInterfaceStyle, tint: UIColor, showsPrivacyOverlay: Bool) {
+        func update(
+            style: UIUserInterfaceStyle, tint: UIColor, look: Look, accentColor: RGBColor, showsPrivacyOverlay: Bool
+        ) {
             self.style = style
             self.tint = tint
+            if look != self.look || accentColor != self.accentColor {
+                self.look = look
+                self.accentColor = accentColor
+                // The overlay's window is outside the root, so it gets the new look from here.
+                overlayController?.rootView = overlayView
+            }
             showsOverlay = showsPrivacyOverlay
             apply()
         }
 
+        private var overlayView: PrivacyOverlayView {
+            PrivacyOverlayView(lock: lock, snapshot: snapshot, unlock: unlock, look: look, accentColor: accentColor)
+        }
+
         private func apply() {
             guard let hostWindow, let scene = hostWindow.windowScene else { return }
-            // Legacy set the style on the window; sheets and covers live in it and follow.
+            // Sheets and covers live in the window and follow its style.
             for window in [hostWindow, overlayWindow].compactMap(\.self) {
                 if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
                 if window.tintColor != tint { window.tintColor = tint }
@@ -130,12 +151,10 @@ struct SceneWindowBridge: UIViewRepresentable {
             window.windowLevel = Self.overlayLevel
             window.overrideUserInterfaceStyle = style
             window.tintColor = tint
-            let root = PrivacyOverlayController(
-                rootView: PrivacyOverlayView(lock: lock, snapshot: snapshot, unlock: unlock),
-                snapshot: snapshot
-            )
+            let root = PrivacyOverlayController(rootView: overlayView, snapshot: snapshot)
             root.view.backgroundColor = .clear
             window.rootViewController = root
+            overlayController = root
             window.isHidden = true
             overlayWindow = window
             return window

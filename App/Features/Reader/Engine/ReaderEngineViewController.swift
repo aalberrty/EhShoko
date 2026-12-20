@@ -1,12 +1,12 @@
 import EhFeatures
+import EhModels
 import UIKit
 
 /// The reader engine. Shows the pages of a `ReaderEngineDataSource` in the configured reading
 /// direction, loads their images, and reports what happens to a `ReaderEngineDelegate`.
 ///
-/// It keeps no copy of the host's page states. It asks for a page when the page gets a view
-/// and when the host says the page changed (`reloadPage(_:)`), so a change to one page touches
-/// that page's view and nothing else.
+/// It keeps no copy of the host's page states: it asks for a page when the page gets a view and
+/// when the host says the page changed (`reloadPage(_:)`).
 final class ReaderEngineViewController: UIViewController {
     weak var dataSource: (any ReaderEngineDataSource)? {
         didSet {
@@ -19,13 +19,35 @@ final class ReaderEngineViewController: UIViewController {
     weak var delegate: (any ReaderEngineDelegate)?
 
     private(set) var configuration: ReaderConfiguration
-    /// The page the reader is on (1-based).
     private(set) var currentPage: Int
 
     private var pageCount = 0
+    private var failedPageCount = 0
     private var registry = ReaderPageRegistry()
-    private var content: (any ReaderContentView)?
+    private(set) var content: (any ReaderContentView)?
     private var viewportSize = CGSize.zero
+
+    // The trailer: what follows the last page and is not a page. Its code is in
+    // `ReaderEngineViewController+Trailer.swift`, which is why these are not private.
+
+    private(set) var hasTrailer = false
+    var isTrailerCurrent = false
+    /// Whether a new layout shows the trailer rather than the last page: the reader was last
+    /// on the trailer alone. Beside the last page it keeps its value, so that rotating there
+    /// and back returns to whichever of the two the reader came from.
+    var staysOnTrailer = false
+    var trailer: ReaderTrailerView?
+    /// Whether the reader's first page has been shown, or has failed. A layout alone does not make
+    /// the trailer's content before that, so it cannot hold the first page back.
+    var hasSettledFirstPage = false
+    /// Page translation: what shows over the pages, and the pages the reader is on. Its
+    /// code is in `ReaderEngineViewController+Translation.swift`.
+    var translation = ReaderEngineTranslation()
+
+    #if DEBUG || HARNESS
+    /// The reader harness's record of what the engine decides by itself. `nil` in the reader.
+    var probe: ((ReaderEngineProbeEvent) -> Void)?
+    #endif
     private let prefetcher = ReaderPrefetcher()
     private let gestures = ReaderGestureController()
 
@@ -52,7 +74,6 @@ final class ReaderEngineViewController: UIViewController {
 
     // MARK: Commands
 
-    /// Applies a new configuration. The reader stays on its current page.
     func apply(_ newConfiguration: ReaderConfiguration) {
         guard newConfiguration != configuration else { return }
         let liveTextChanged = newConfiguration.isLiveTextEnabled != configuration.isLiveTextEnabled
@@ -63,28 +84,41 @@ final class ReaderEngineViewController: UIViewController {
         }
     }
 
-    /// Reads the page count and every page afresh, and stays on the current page.
     func reloadData() {
         pageCount = max(dataSource?.pageCount ?? 0, 0)
+        hasTrailer = pageCount > 0 && dataSource?.hasTrailer == true
+        if !hasTrailer {
+            discardTrailer()
+        }
         let dataSource = dataSource
         registry.reset(pageCount: pageCount) { dataSource?.aspectRatio(at: $0) }
         if pageCount > 0, currentPage > pageCount {
             contentDidChangeCurrentPage(pageCount)
         }
         prefetcher.reset()
-        // Page numbers may stand for different images now, so no view is carried over.
+        failedPageCount = dataSource?.failedPageCount ?? 0
+        // Page numbers may stand for different images now, so no view is carried over. The
+        // trailer is not a page: its view stays, and the new content places it again.
+        trailer?.removeFromSuperview()
         content?.removeFromSuperview()
         content = nil
         updateContent()
     }
 
-    /// Reads one page afresh after its state or aspect ratio changed. Also clears a failed
-    /// image load, so this is how a retry starts. Pages without a view cost nothing.
+    /// Reads one page afresh. Also clears a failed image load, so this is how a retry starts.
+    /// Pages without a view cost nothing.
     func reloadPage(_ page: Int) {
         guard page >= 1, page <= pageCount else { return }
-        registry.setFailedImage(nil, forPage: page)
+        registry.clearFailedImage(forPage: page)
         setAspectRatio(dataSource?.aspectRatio(at: page), forPage: page)
-        content?.pageView(forPage: page)?.setContent(pageContent(for: page))
+        updateFailedPageCount()
+        if let pageView = content?.pageView(forPage: page) {
+            let shown = pageContent(for: page)
+            pageView.setContent(shown)
+            if shown.isResolutionFailure, content?.visiblePages?.contains(page) == true {
+                firstPageDidSettle()
+            }
+        }
         prefetcher.pageDidChange(page)
     }
 
@@ -96,15 +130,23 @@ final class ReaderEngineViewController: UIViewController {
             content.scroll(toPage: page, animated: animated)
             // Immediate for a jump; an animated scroll reports pages as it passes them.
             contentDidChangeCurrentPage(content.currentPage)
+            contentDidChangeTrailer(content.trailerState)
         } else {
             contentDidChangeCurrentPage(page)
         }
     }
 
-    /// Goes to the next page, or the next spread with dual pages. Returns `false` at the end.
+    /// Goes to the next page, or spread, or from the last page onto a trailer that is not beside
+    /// it. Returns `false` at the end.
     @discardableResult
     func advance(animated: Bool) -> Bool {
         content?.advance(by: 1, animated: animated) ?? false
+    }
+
+    override func preferredContentSizeDidChange(forChildContentContainer container: any UIContentContainer) {
+        super.preferredContentSizeDidChange(forChildContentContainer: container)
+        guard container === trailer?.controller else { return }
+        (content as? ReaderStripView)?.trailerFittingHeightDidChange()
     }
 
     // MARK: View
@@ -134,26 +176,33 @@ final class ReaderEngineViewController: UIViewController {
             paged.apply(configuration)
             let spreads = ReaderSpreadLayout(
                 pageCount: pageCount, isDualPage: configuration.usesDualPage(in: viewportSize),
-                exceptCover: configuration.exceptCover
+                exceptCover: configuration.exceptCover, hasTrailer: hasTrailer
             )
             paged.setLayout(
                 viewportSize: viewportSize, spreads: spreads,
-                rightToLeft: configuration.direction == .rightToLeft, showing: currentPage
+                rightToLeft: configuration.direction == .rightToLeft, showing: currentPage,
+                onTrailer: staysOnTrailer
             )
         } else {
             let strip = (content as? ReaderStripView) ?? install(
-                ReaderStripView(configuration: configuration, pageCount: pageCount, showing: currentPage)
+                ReaderStripView(
+                    configuration: configuration, pageCount: pageCount, showing: currentPage,
+                    hasTrailer: hasTrailer, onTrailer: staysOnTrailer
+                )
             )
             strip.apply(configuration)
             strip.setViewportSize(viewportSize)
         }
         if let content {
             contentDidChangeCurrentPage(content.currentPage)
+            contentDidChangeTrailer(content.trailerState)
         }
         updatePrefetch()
     }
 
     private func install<Content: ReaderContentView>(_ newContent: Content) -> Content {
+        // The other reading mode takes the trailer's view over when it tiles its place.
+        trailer?.removeFromSuperview()
         content?.removeFromSuperview()
         newContent.host = self
         view.insertSubview(newContent, at: 0)
@@ -164,14 +213,26 @@ final class ReaderEngineViewController: UIViewController {
     // MARK: Pages
 
     private func pageContent(for page: Int) -> ReaderPageContent {
-        switch dataSource?.pageState(at: page) ?? .pending {
+        #if DEBUG || HARNESS
+        probe?(.pageContent(page: page))
+        #endif
+        return switch dataSource?.pageState(at: page) ?? .pending {
         case .pending:
             .pending
         case .failed:
-            .resolutionFailed
+            .resolutionFailed(dataSource?.failureReason(at: page))
         case .image(let url):
-            registry.hasFailedImage(page: page, url: url) ? .imageFailed : .image(url)
+            registry.imageFailure(page: page, url: url).map { ReaderPageContent.imageFailed($0.reason) } ?? .image(url)
         }
+    }
+
+    /// Hands a new failed-page count to the pages on screen, whose failure cards offer to reload
+    /// them all. A page view made later gets it when it is configured.
+    private func updateFailedPageCount() {
+        let count = dataSource?.failedPageCount ?? 0
+        guard count != failedPageCount else { return }
+        failedPageCount = count
+        content?.forEachPageView { $0.setFailedPageCount(count) }
     }
 
     private func setAspectRatio(_ ratio: CGFloat?, forPage page: Int) {
@@ -181,6 +242,9 @@ final class ReaderEngineViewController: UIViewController {
     }
 
     private func updatePrefetch() {
+        #if DEBUG || HARNESS
+        probe?(.prefetch(visible: content?.visiblePages, loaded: content?.loadedPages))
+        #endif
         prefetcher.update(
             visible: content?.visiblePages, loaded: content?.loadedPages,
             pageCount: pageCount, limit: configuration.prefetchLimit
@@ -227,14 +291,26 @@ extension ReaderEngineViewController: ReaderContentHost {
     }
 
     func configure(_ pageView: ReaderPageView, forPage page: Int, request: ReaderDecodeRequest) {
+        #if DEBUG || HARNESS
+        probe?(.configure(page: page, request: request))
+        #endif
         pageView.delegate = self
+        pageView.setFailedPageCount(failedPageCount)
+        let shown = pageContent(for: page)
+        if shown.isFailure {
+            // A page that arrives with its failure never reports an image. Only the flag: the
+            // tiling pass that asked for this view places the trailer when it is done.
+            hasSettledFirstPage = true
+        }
         pageView.configure(
-            page: page, content: pageContent(for: page), request: request,
-            isLiveTextEnabled: configuration.isLiveTextEnabled
+            page: page, content: shown, request: request, isLiveTextEnabled: configuration.isLiveTextEnabled
         )
+        configureTranslation(of: pageView)
     }
 
     func contentDidChangeCurrentPage(_ page: Int) {
+        // First, so that a host that follows both hears of a turned spread as one change.
+        reportPagesOnScreen()
         guard page != currentPage else { return }
         currentPage = page
         delegate?.readerDidChangeCurrentPage(page)
@@ -242,6 +318,7 @@ extension ReaderEngineViewController: ReaderContentHost {
 
     func contentDidChangeVisiblePages() {
         updatePrefetch()
+        reportPagesOnScreen()
     }
 }
 
@@ -251,25 +328,35 @@ extension ReaderEngineViewController: ReaderPageViewDelegate {
     func pageView(_ pageView: ReaderPageView, didLoadImageWithPixelSize pixelSize: CGSize) {
         let page = pageView.page
         guard page >= 1, page <= pageCount, pixelSize.width > 0, pixelSize.height > 0 else { return }
-        registry.setFailedImage(nil, forPage: page)
+        registry.clearFailedImage(forPage: page)
         setAspectRatio(pixelSize.width / pixelSize.height, forPage: page)
         if registry.shouldReport(pixelSize: pixelSize, forPage: page) {
             delegate?.readerDidLoadImage(page: page, pixelSize: pixelSize)
+            updateFailedPageCount()
         }
+        firstPageDidSettle()
     }
 
-    func pageViewDidFailToLoadImage(_ pageView: ReaderPageView) {
+    func pageView(_ pageView: ReaderPageView, didFailToLoadImageFor reason: ReaderImageFailure?) {
         let page = pageView.page
         guard page >= 1, page <= pageCount else { return }
         // Remembered, so the page still shows the retry button when it scrolls back in.
         if case .image(let url) = dataSource?.pageState(at: page) {
-            registry.setFailedImage(url, forPage: page)
+            registry.setFailedImage(url, reason: reason, forPage: page)
         }
         delegate?.readerDidFailToLoadImage(page: page)
+        updateFailedPageCount()
+        if content?.visiblePages?.contains(page) == true {
+            firstPageDidSettle()
+        }
     }
 
     func pageViewDidRequestRetry(_ pageView: ReaderPageView) {
         delegate?.readerDidRequestRetry(page: pageView.page)
+    }
+
+    func pageViewDidRequestRetryAllFailed(_ pageView: ReaderPageView) {
+        delegate?.readerDidRequestRetryAllFailed()
     }
 
     func contextMenu(for pageView: ReaderPageView) -> UIMenu? {

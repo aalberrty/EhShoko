@@ -37,10 +37,7 @@ private enum DatabaseKey: DependencyKey {
 
     // An empty in-memory database: isolated per test, so a test that does not care about
     // persistence needs no setup, and one that does seeds its own.
-    static var testValue: AppDatabase { makeInMemory() }
-    static var previewValue: AppDatabase { makeInMemory() }
-
-    private static func makeInMemory() -> AppDatabase {
+    static var testValue: AppDatabase {
         do {
             return try AppDatabase.makeInMemory()
         } catch {

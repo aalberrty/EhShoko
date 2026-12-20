@@ -6,7 +6,6 @@ import EhTestSupport
 import Foundation
 import Testing
 
-@MainActor
 @Suite struct GalleryDetailLoadingTests {
     @Test func initDoesNoWork() async throws {
         let env = try await DetailEnvironment()
@@ -18,12 +17,7 @@ import Testing
 
     @Test func showsStoredContentThenTheFreshPage() async throws {
         let env = try await DetailEnvironment()
-        let stored = GalleryDetail(
-            gid: DetailEnvironment.gid, title: "Stored title", isFavorited: false, visibility: .yes, rating: 3,
-            userRating: 2.5, ratingCount: 1, category: .nonH, language: .japanese, uploader: "Stored uploader",
-            postedDate: .now, coverURL: nil, favoritedCount: 1, pageCount: 156, sizeCount: 1, sizeType: "MiB",
-            torrentCount: 0
-        )
+        let stored = DetailEnvironment.storedDetail(title: "Stored title")
         try await env.database.saveDetail(stored, state: GalleryState(gid: DetailEnvironment.gid, tags: [
             GalleryTag(rawNamespace: "female", contents: [
                 .init(rawNamespace: "female", text: "stored", isVotedUp: false, isVotedDown: false, backgroundColor: nil)
@@ -42,7 +36,7 @@ import Testing
         let loading = Task { await model.load() }
 
         // The request is already out while the stored content is prepared.
-        await pollUntil {
+        await eventually {
             model.detail?.title == "Stored title" && model.loadingState == .loading && !model.tagRows.isEmpty
         }
         #expect(model.userRating == 5)
@@ -60,6 +54,24 @@ import Testing
         #expect(model.previewConfig == .normal(rows: 4))
         #expect(model.apiKey == "000000000000000000")
         #expect(env.userStore.apikey == "000000000000000000")
+    }
+
+    /// A tap asks for the page before its screen exists, and the screen's model takes the
+    /// answer. The side pane's gallery tapped again keeps its page, so nothing is asked.
+    @Test(arguments: [false, true])
+    func openingAGalleryAsksForItsPageOnce(inSidePane: Bool) async throws {
+        let env = try await DetailEnvironment()
+        env.serveDetail()
+        let router = env.with { StackRouter() }
+
+        router.open(DetailEnvironment.gallery, inSidePane: inSidePane)
+        await eventually { env.detailFetchCount == 1 }
+        let model = env.makeDetailModel()
+        await model.load()
+        #expect(model.detail != nil)
+
+        if inSidePane { router.open(DetailEnvironment.gallery, inSidePane: true) }
+        #expect(env.detailFetchCount == 1)
     }
 
     @Test func recordsTheVisitInTheHistory() async throws {
@@ -98,7 +110,7 @@ import Testing
 
         env.serveDetail()
         model.refetch()
-        await pollUntil { model.detail != nil && model.loadingState == .idle }
+        await eventually { model.detail != nil && model.loadingState == .idle }
         #expect(model.detail?.title == "[Artist] mks")
     }
 
@@ -108,7 +120,8 @@ import Testing
             .path(DetailEnvironment.detailPath),
             reply: .html(#"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#)
         )
-        let model = env.makeDetailModel()
+        // ExHentai's notice is a removal; E-Hentai's is not (`GalleryDetailExhentaiTests`).
+        let model = env.makeDetailModel(gallery: DetailEnvironment.exhentaiGallery)
         await model.load()
         #expect(model.loadingState == .failed(.expunged("This gallery has been removed or is unavailable.")))
         #expect(model.loadingState.failed?.isRetryable == false)
@@ -132,19 +145,8 @@ import Testing
         await model.load()
         #expect(env.detailFetchCount == 1)
     }
-
-    @Test func titlePrefersJapaneseWhenAsked() async throws {
-        let env = try await DetailEnvironment()
-        let model = env.makeDetailModel()
-        #expect(model.title(prefersJapanese: true) == "List title")
-        env.serveDetail()
-        await model.load()
-        #expect(model.title(prefersJapanese: true) == "[アーティスト] mks")
-        #expect(model.title(prefersJapanese: false) == "[Artist] mks")
-    }
 }
 
-@MainActor
 @Suite struct GalleryDetailGreetingTests {
     @Test func greetingIsStoredAndAnnouncedWhenEnabled() async throws {
         let env = try await DetailEnvironment()
@@ -173,19 +175,18 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailIntentTests {
     @Test func readIntentOpensTheReaderAtThePage() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .read(page: 12))
-        await pollUntil { model.destination == .reader(page: 12) }
+        await eventually { model.destination == .reader(page: 12) }
         #expect(model.fullScreenDestination == .reader(page: 12))
     }
 
     @Test func commentsIntentAsksToPushTheComments() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .comments(scrollTo: "5143504"))
-        await pollUntil { model.destination == .comments(scrollTo: "5143504") }
+        await eventually { model.destination == .comments(scrollTo: "5143504") }
         #expect(model.pushedDestination == .comments(scrollTo: "5143504"))
     }
 
@@ -198,7 +199,7 @@ import Testing
     @Test func theIntentRunsOnlyOnce() async throws {
         let env = try await DetailEnvironment()
         let model = await env.loadedDetailModel(intent: .read(page: 3))
-        await pollUntil { model.destination == .reader(page: 3) }
+        await eventually { model.destination == .reader(page: 3) }
         // Back from the reader, then the screen appears again (e.g. after popping a child).
         model.fullScreenDestination = nil
         await model.load()
@@ -206,7 +207,6 @@ import Testing
     }
 }
 
-@MainActor
 @Suite struct GalleryDetailTagTranslationTests {
     private func seedTranslation(_ env: DetailEnvironment) async throws {
         let translation = TagTranslation(
@@ -239,7 +239,7 @@ import Testing
         env.settings.translatesTags = true
         let model = await env.loadedDetailModel()
         let chip = try #require(model.tagRows.first?.chips.first)
-        await pollUntil { model.translation(for: chip) != nil }
+        await eventually { model.translation(for: chip) != nil }
         let translation = model.translation(for: chip)
         #expect(chip.content.chipText(translation: translation, showsImages: true) == "非H图集 🐱")
         #expect(chip.content.chipText(translation: translation, showsImages: false) == "非H图集 ")

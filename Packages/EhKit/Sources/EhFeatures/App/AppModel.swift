@@ -5,14 +5,14 @@ import Foundation
 import Observation
 
 /// The app around the features: the launch sequence, the scene lifecycle, the app lock, links
-/// from outside the app and the daily greeting.
+/// from outside the app, the daily greeting and the offer after install.
 ///
 /// The shell owns one with `@State` and renders `launchState`. Feature screens are created only
 /// once it is `.ready`, which is after the database has been installed for `\.database`.
 @Observable
 public final class AppModel {
     public enum LaunchState: Equatable, Sendable {
-        /// Opening the database and importing the old app's data.
+        /// Opening the database.
         case launching
         /// The tabs are shown; post-launch work may still be running.
         case ready
@@ -50,6 +50,8 @@ public final class AppModel {
     public let router: AppRouter
     public let lock: AppLockModel
     public let links: DeepLinkModel
+    /// The offer after install, which the shell presents.
+    public let experienceOffer: ExperienceOfferModel
     let greeting: GreetingModel
 
     @ObservationIgnored var scenePhase: ScenePhase?
@@ -75,12 +77,13 @@ public final class AppModel {
         self.router = router
         lock = AppLockModel()
         links = DeepLinkModel(router: router)
+        experienceOffer = ExperienceOfferModel(router: router, lock: lock)
         greeting = GreetingModel(router: router)
     }
 
     // MARK: Database failure
 
-    /// Drops the database and runs the launch sequence again (legacy "Drop the database").
+    /// Drops the database and runs the launch sequence again ("Drop the database").
     public func dropDatabase() {
         isConfirmingDatabaseDrop = false
         dropsDatabaseBeforeLaunch = true
@@ -90,8 +93,7 @@ public final class AppModel {
 
     // MARK: Scene phase
 
-    /// Feeds the scene phase to the lock. Ignored until the launch has decided the initial lock,
-    /// as legacy ignored it until the settings had loaded.
+    /// Feeds the scene phase to the lock. Ignored until the launch has decided the initial lock.
     public func scenePhaseChanged(to phase: ScenePhase) {
         scenePhase = phase
         guard launchState == .ready else { return }
@@ -135,26 +137,30 @@ public final class AppModel {
         activationRequest = ActivationRequest(id: activationCount, work: work)
     }
 
-    /// Legacy `AppReducer` `.appLock(.unlockApp)`: the greeting, then the clipboard.
+    /// The greeting, then the clipboard. Then the offer after install, so that it queues
+    /// behind the greeting; a link being opened, from the clipboard or from outside, goes first.
     private func runUnlockFollowUps() async {
         links.checkClipboard()
         await greeting.fetchIfNeeded()
+        guard !Task.isCancelled else { return }
+        experienceOffer.offerIfDue(
+            isReady: launchState == .ready, isUnlocked: !lock.isLocked, isOpeningLink: links.request != nil
+        )
     }
 
     // MARK: Tabs
 
-    /// Selects a tab through the router and gives the legacy soft haptic on re-selection: always
-    /// for Home and Search; for Favorites when it pops or (logged in) reloads; for Settings when
-    /// it pops.
+    /// Selects a tab through the router and gives the soft haptic on re-selection when
+    /// it acts: always for Home, Top and Search, which pop or reload; for Watched and Library
+    /// when they pop or, signed in, reload (signed out their root only explains itself).
     public func selectTab(_ tab: AppTab) {
         let isReselection = tab == router.selectedTab
         let wasAtRoot = router.stack(for: tab).isAtRoot
         router.select(tab)
         guard isReselection else { return }
         let givesFeedback = switch tab {
-        case .home, .search: true
-        case .favorites: !wasAtRoot || cookies.didLogin
-        case .settings: !wasAtRoot
+        case .home, .top, .search: true
+        case .watched, .library: !wasAtRoot || cookies.didLogin
         }
         if givesFeedback {
             tabReselectionFeedback += 1

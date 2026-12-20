@@ -1,0 +1,75 @@
+import EhCore
+import EhFeatures
+import EhModels
+import SwiftUI
+
+/// The choices are in the tint where they differ from what the app uses now. A tap on a line
+/// opens that page's step.
+struct DesignSetupSummary: View {
+    let model: DesignSetupModel
+    let open: (DesignPart) -> Void
+
+    var body: some View {
+        let draft = model.draft
+        VStack(spacing: 0) {
+            DesignSetupHeading(title: draft.localizedStateName, caption: draft.localizedSetupSentence)
+            DesignPictures(choices: draft, width: 86, height: 137.6, captionWeight: .medium)
+            DesignSetupLines(model: model, open: open)
+                .padding(.top, Tokens.Spacing.large)
+            Text(model.hasChanges
+                 ? L10n.Localizable.Settings.Design.Setup.nothingYet
+                 : L10n.Localizable.Settings.Design.Setup.noChanges)
+                .settingsFootnote()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Tokens.Spacing.large)
+                .padding(.top, Tokens.Spacing.small)
+        }
+    }
+}
+
+private struct DesignSetupLines: View {
+    let model: DesignSetupModel
+    let open: (DesignPart) -> Void
+
+    @Environment(\.look) private var look
+
+    private static let cornerRadius: CGFloat = 20
+
+    var body: some View {
+        let draft = model.draft
+        VStack(spacing: 0) {
+            ForEach(Array(DesignSetupModel.parts.enumerated()), id: \.element) { index, part in
+                if index > 0 {
+                    Rectangle()
+                        .fill(look.separator)
+                        .frame(height: 1 / 3)
+                        .padding(.leading, Tokens.Spacing.large)
+                }
+                line(part, choice: draft[part], differs: model.differsFromCurrent(part))
+            }
+        }
+        .background(look.raised, in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))
+    }
+
+    private func line(_ part: DesignPart, choice: DesignOption, differs: Bool) -> some View {
+        Button {
+            open(part)
+        } label: {
+            HStack(spacing: Tokens.Spacing.small) {
+                Text(part.localizedName)
+                    .foregroundStyle(look.label)
+                Spacer(minLength: Tokens.Spacing.small)
+                Text(choice.localizedName)
+                    .fontWeight(differs ? .semibold : .regular)
+                    .foregroundStyle(differs ? AnyShapeStyle(.tint) : AnyShapeStyle(look.secondaryLabel))
+                    .multilineTextAlignment(.trailing)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, Tokens.Spacing.large)
+            .frame(minHeight: 40)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}

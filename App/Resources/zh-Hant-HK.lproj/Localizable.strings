@@ -31,7 +31,6 @@
 // MARK: Common value
 "common.value.stars" = "%@ 顆星";
 "common.value.pages" = "%@ 頁";
-"common.value.times" = "%@ 次";
 "common.value.day" = "%@ 天";
 "common.value.days" = "%@ 天";
 "common.value.hour" = "%@ 小時";
@@ -41,16 +40,15 @@
 "common.value.second" = "%@ 秒";
 "common.value.seconds" = "%@ 秒";
 "common.value.records" = "%@ 筆";
+"common.close" = "關閉";
+"common.cancel" = "取消";
+"common.back" = "返回";
 
 // MARK: TabItem
 "tab_item.title.home" = "主頁";
-"tab_item.title.favorites" = "收藏";
-"tab_item.title.search" = "搜尋";
-"tab_item.title.setting" = "設定";
 
 // MARK: ToolbarItem
 "toolbar_item.button.filters" = "過濾";
-"toolbar_item.button.jump_page" = "前往頁面";
 "toolbar_item.button.quick_search" = "快速搜尋";
 
 // MARK: JumpPage
@@ -61,7 +59,6 @@
 // MARK: AlertView
 "loading_view.title.loading" = "正在載入…";
 "loading_view.title.preparing_database" = "正在準備資料…";
-"not_login_view.title.need_login" = "登入 E-Hentai 帳户後即可查看。";
 "not_login_view.button.login" = "登入";
 "error_view.button.retry" = "再試一次";
 "error_view.button.drop_database" = "刪除資料庫";
@@ -74,13 +71,17 @@
 "error_view.title.ip_banned" = "由於短時間內載入過多頁面，看起來像是自動下載，網站已暫時封鎖你的 IP 位址。封鎖將於 %@後解除。";
 "error_view.title.copyright_claim" = "因 %@ 提出著作權主張，此畫廊已下架。";
 "error_view.title.gallery_unavailable" = "此畫廊已被移除或無法檢視。";
-"error_view.title.exhentai_access_denied" = "ExHentai 不接受你的登入。登入可能已過期，或此帳户沒有 ExHentai 的存取權限。請在「設定 › 帳户」重新登入，或在該處切換至 E-Hentai。";
+"error_view.title.exhentai_access_denied" = "ExHentai 不接受你的登入。登入可能已過期，或此帳户沒有 ExHentai 的存取權限。EhShoko 暫時使用 E-Hentai，下次開啟 App 或在「設定 › 帳户」登入時會再次嘗試 ExHentai。";
 "error_view.title.login_required" = "此頁面需要登入，但你尚未登入或登入已過期。請在「設定 › 帳户」重新登入。";
 "error_view.title.server_error" = "伺服器傳回了錯誤 %@，而不是頁面。伺服器可能暫時無法存取。";
 "error_view.headline.parse_failed" = "無法讀取頁面";
 "error_view.headline.exhentai_access_denied" = "ExHentai 拒絕了登入";
 "error_view.headline.login_required" = "需要登入";
 "error_view.headline.server_error" = "伺服器錯誤";
+"error_view.headline.challenge" = "需要瀏覽器驗證";
+"error_view.headline.not_on_ehentai" = "E-Hentai 上不存在";
+"error_view.title.challenge" = "網站要求進行只有網頁才能完成的驗證，因此無法載入。請在「設定 › 帳户」透過網頁重新登入，然後再試一次。";
+"error_view.title.not_on_ehentai" = "E-Hentai 上不存在此畫廊，可嘗試使用可存取 ExHentai 的帳户開啟。";
 
 // MARK: ConfirmationDialog
 "confirmation_dialog.title.drop_database" = "EhShoko 儲存的所有內容都會被清除。\n要刪除資料庫嗎？";
@@ -97,7 +98,6 @@
 "confirmation_dialog.button.reset" = "重設";
 
 // MARK: SubSection
-"sub_section.button.show_all" = "查看全部";
 
 // MARK: NewDawnView
 "new_dawn_view.title.first" = "新的一天";
@@ -110,13 +110,7 @@
 
 // MARK: HomeView
 "home_view.title.home" = "主頁";
-"home_view.section.title.frontpage" = "最新";
-"home_view.section.title.toplists" = "排行榜";
-"home_view.section.title.other" = "更多";
 // HomeMiscGridType
-"enum.home_misc_grid_type.title.popular" = "熱門";
-"enum.home_misc_grid_type.title.watched" = "訂閱";
-"enum.home_misc_grid_type.title.history" = "瀏覽記錄";
 
 // MARK: FrontpageView
 "frontpage_view.title.frontpage" = "最新";
@@ -134,19 +128,15 @@
 "history_view.title.history" = "瀏覽記錄";
 
 // MARK: FavoritesView
-"favorites_view.title.favorites" = "收藏";
 // FavoriteCategory
 "struct.user.favorite_category.default" = "收藏夾 %@";
-"struct.user.favorite_category.all" = "全部";
 
 // MARK: SearchView
 "search_view.title.search" = "搜尋";
-"search_view.section.title.recently_searched" = "最近搜尋";
 "search_view.section.title.recently_seen" = "最近瀏覽";
 "search_view.section.title.quick_search" = "快速搜尋";
 // Searchable
 "searchable.prompt.filter" = "依標題過濾";
-"searchable.title.matches_count" = "%d 個相符項目";
 
 // MARK: QuickSearchView
 "quick_search_view.title.quick_search" = "快速搜尋";
@@ -159,15 +149,12 @@
 // MARK: SettingView
 "setting_view.title.setting" = "設定";
 // SettingStateRoute
-"enum.setting_state_route.value.account" = "帳户";
 "enum.setting_state_route.value.general" = "一般";
-"enum.setting_state_route.value.appearance" = "外觀";
 "enum.setting_state_route.value.reading" = "閱讀";
 "enum.setting_state_route.value.laboratory" = "實驗室";
 "enum.setting_state_route.value.about" = "關於 EhShoko";
 
 // MARK: AccountSettingView
-"account_setting_view.title.account" = "帳户";
 "account_setting_view.title.shows_new_dawn_greeting" = "顯示每日獎勵";
 "account_setting_view.button.login" = "登入";
 "account_setting_view.button.logout" = "登出";
@@ -183,6 +170,11 @@
 "login_view.title.login" = "登入";
 "login_view.title.username" = "用户名稱";
 "login_view.title.password" = "密碼";
+"login_view.button.web_login" = "在網頁上登入";
+"login_view.challenge.title" = "論壇要求進行瀏覽器驗證";
+"login_view.challenge.body" = "E-Hentai 論壇現在會對每次登入進行只有網頁才能完成的驗證。請改為在論壇網頁上登入，EhShoko 會沿用該登入。";
+"login_view.failed.not_accepted" = "論壇未接受此次登入。請檢查用户名稱和密碼後再試一次，或在網頁上登入。";
+"login_view.web.finishing" = "正在完成登入…";
 
 // MARK: GeneralSettingView
 "general_setting_view.title.general" = "一般";
@@ -192,7 +184,7 @@
 "general_setting_view.title.translates_tags" = "翻譯標籤";
 "general_setting_view.title.shows_tags_search_suggestion" = "搜尋時建議標籤";
 "general_setting_view.title.shows_images_in_tags" = "在標籤中顯示影像";
-"general_setting_view.title.redirects_links_to_the_selected_host" = "在所選網站開啟連結";
+"general_setting_view.title.redirects_links_to_the_selected_host" = "在目前使用的網站開啟連結";
 "general_setting_view.title.detects_links_from_clipboard" = "檢查剪貼板中的連結";
 "general_setting_view.title.background_blur_radius" = "在 App 切換器中模糊顯示";
 "general_setting_view.button.logs" = "記錄";
@@ -213,33 +205,15 @@
 "logs_view.title.latest" = "目前";
 
 // MARK: AppearanceSettingView
-"appearance_setting_view.title.appearance" = "外觀";
 "appearance_setting_view.title.theme" = "主題";
-"appearance_setting_view.title.tint_color" = "強調色";
-"appearance_setting_view.title.display_mode" = "版面配置";
 "appearance_setting_view.title.shows_tags_in_list" = "列表中顯示標籤";
 "appearance_setting_view.title.maximum_number_of_tags" = "顯示的標籤數";
 "appearance_setting_view.title.displays_japanese_title" = "優先顯示日文標題";
-"appearance_setting_view.button.app_icon" = "App 圖示";
 "appearance_setting_view.menu.title.infite" = "不限";
-"appearance_setting_view.section.title.list" = "列表";
-"appearance_setting_view.section.title.gallery" = "畫廊";
 // PreferredColorScheme
 "enum.preferred_color_scheme.value.automatic" = "自動";
 "enum.preferred_color_scheme.value.light" = "淺色";
 "enum.preferred_color_scheme.value.dark" = "深色";
-// AppIconType
-"enum.app_icon_type.value.default" = "預設";
-"enum.app_icon_type.value.ukiyoe" = "浮世繪";
-"enum.app_icon_type.value.developer" = "開發者";
-"enum.app_icon_type.value.stand_with_ukraine_2022" = "聲援烏克蘭（2022）";
-"enum.app_icon_type.value.not_my_president" = "NOT MY PRESIDENT";
-// ListDisplayMode
-"enum.list_display_mode.value.detail" = "詳細";
-"enum.list_display_mode.value.thumbnail" = "封面";
-
-// MARK: AppIconView
-"app_icon_view.title.app_icon" = "App 圖示";
 
 // MARK: reading_settingView
 "reading_setting_view.title.reading" = "閱讀";
@@ -261,34 +235,17 @@
 
 // MARK: AboutView
 "about_view.title.ehShoko" = "EhShoko";
-"about_view.button.website" = "網站";
-"about_view.button.altStore_source" = "AltStore 來源";
 "about_view.title.version" = "版本";
 "about_view.section.title.special_thanks" = "鳴謝";
-"about_view.section.title.code_level_contributors" = "程式貢獻者";
-"about_view.section.title.translation_contributors" = "譯者";
 "about_view.section.title.acknowledgements" = "開源軟件";
 
 // MARK: DetailView
-"detail_view.button.read" = "閱讀";
-"detail_view.button.post_comment" = "撰寫留言";
-"detail_view.toolbar_item.button.archives" = "存檔";
-"detail_view.toolbar_item.button.torrents" = "種子";
 "detail_view.toolbar_item.button.share" = "分享";
 "detail_view.context_menu.button.detail" = "標籤詳細資訊";
 "detail_view.context_menu.button.withdraw_vote" = "撤回投票";
 "detail_view.context_menu.button.vote_up" = "投贊成票";
 "detail_view.context_menu.button.vote_down" = "投反對票";
-"detail_view.description_section.title.favorited" = "收藏數";
-"detail_view.description_section.title.language" = "語言";
-"detail_view.description_section.title.ratings" = "%@ 人評分";
-"detail_view.description_section.title.page_count" = "篇幅";
-"detail_view.description_section.title.file_size" = "大小";
-"detail_view.description_section.description.favorited" = "次";
-"detail_view.description_section.description.page_count" = "頁";
 "detail_view.action_section.button.give_a_rating" = "評分";
-"detail_view.action_section.button.similar_gallery" = "相似畫廊";
-"detail_view.section.title.previews" = "預覽";
 "detail_view.section.title.comments" = "留言";
 
 // MARK: ArchivesView
@@ -296,7 +253,6 @@
 "archives_view.button.download_to_hath_client" = "傳送到 H@H 客戶端";
 // HathArchive
 "struct.hath_archive.price.free" = "免費";
-"struct.hath_archive.price.not_available" = "無法使用";
 // ArchiveResolution
 "enum.archive_resolution.value.original" = "原圖";
 
@@ -354,7 +310,6 @@
 "reading_view.context_menu.button.save" = "儲存到「相片」";
 "reading_view.context_menu.button.save_original" = "儲存原圖";
 "reading_view.context_menu.button.share" = "分享";
-"reading_view.toolbar_item.title.auto_play" = "自動播放";
 "reading_view.toolbar_item.title.dual_page_mode" = "雙頁並排";
 "reading_view.toolbar_item.title.except_the_cover" = "封面單獨顯示";
 "reading_view.toolbar_item.button.retry_all_failed_images" = "重試失敗的頁面";
@@ -377,13 +332,16 @@
 "filters_view.title.set_minimum_rating" = "依評分限制";
 "filters_view.title.minimum_rating" = "最低評分";
 "filters_view.title.set_pages_range" = "依頁數限制";
-"filters_view.title.pages_range" = "頁數範圍";
 "filters_view.title.disable_language_filter" = "忽略語言過濾";
 "filters_view.title.disable_uploader_filter" = "忽略上傳者過濾";
 "filters_view.title.disable_tags_filter" = "忽略標籤過濾";
-"filters_view.button.reset_filters" = "重設過濾條件";
 "filters_view.section.title.advanced" = "進階";
 "filters_view.section.title.default_filter" = "你的預設過濾";
+"filters_view.section.title.narrow_down" = "縮小範圍";
+"filters_view.title.pages_separator" = "至";
+"filters_view.title.any" = "不限";
+"filters_view.title.options_on" = "已開啟 %d 項";
+"filters_view.section.footer.separate_filters" = "列表、訂閱和搜尋各有自己的過濾條件。變更即時生效。";
 // FilterRange
 "enum.filter_range.value.search" = "搜尋";
 "enum.filter_range.value.global" = "列表";
@@ -401,8 +359,8 @@
 
 "eh_setting_view.section.title.image_load_settings" = "影像載入";
 "eh_setting_view.title.load_images_through_the_hath_network" = "透過 H@H 載入影像";
-"eh_setting_view.title.browsing_country" = "國家或地區";
-"eh_setting_view.description.browsing_country" = "網站判斷你正從 **%@** 連線（或透過當地的 VPN 或代理伺服器），因此會從該地區的 H@H 客戶端載入影像。如果判斷有誤，或你想使用其他地區（例如使用分流 VPN 時），請在下方選擇國家或地區。";
+"eh_setting_view.title.hah_region" = "H@H 區域";
+"eh_setting_view.description.hah_region" = "網站判斷你位於 **%1$@**（或正在使用當地的 VPN），因此會從 **%2$@** H@H 區域載入影像。如果判斷有誤，或你想使用其他區域（例如使用分流 VPN 時），請在下方選擇區域。";
 // EhSetting.LoadThroughHathSetting
 "enum.eh_setting.load_through_hath_setting.value.any_client" = "任何客戶端";
 "enum.eh_setting.load_through_hath_setting.value.default_port_only" = "僅限預設連接埠的客戶端";
@@ -415,7 +373,6 @@
 
 "eh_setting_view.section.title.image_size_settings" = "影像大小";
 "eh_setting_view.title.image_resolution" = "解像度";
-"eh_setting_view.description.image_resolution" = "影像通常會縮放為 1280 像素寬以供瀏覽。你可以在這裏選擇其他寬度。目前，超過 1280 的寬度僅限捐助者、擁有 Hath Perk 的用户，以及用户 ID 小於 3,000,000 的帳户使用。";
 "eh_setting_view.title.image_size" = "最大尺寸";
 "eh_setting_view.description.image_size" = "網站會自動縮小影像以符合螢幕。你也可以在這裏限制影像的最大顯示尺寸，影像本身不會重新取樣。設為 0 表示不限制。";
 "eh_setting_view.title.horizontal" = "寬度";
@@ -425,14 +382,12 @@
 
 "eh_setting_view.section.title.gallery_name_display" = "畫廊標題";
 "eh_setting_view.title.gallery_name" = "標題";
-"eh_setting_view.description.gallery_name" = "許多畫廊同時有英文或羅馬拼音標題與日文標題。請選擇預設顯示哪一個。";
 // EhSetting.GalleryName
 "enum.eh_setting.gallery_name.value.default" = "預設標題";
 "enum.eh_setting.gallery_name.value.japanese" = "日文標題（如有）";
 
 "eh_setting_view.section.title.archiver_settings" = "存檔工具";
 "eh_setting_view.title.archiver_behavior" = "行為";
-"eh_setting_view.description.archiver_behavior" = "預設情況下，存檔工具會先請你確認費用並選擇原圖或重新取樣版本，然後提供下載連結。你可以在這裏變更此行為。";
 // EhSetting.ArchiverBehavior
 "enum.eh_setting.archiver_behavior.value.manual_select_manual_start" = "手動選擇、手動開始（預設）";
 "enum.eh_setting.archiver_behavior.value.manual_select_auto_start" = "手動選擇、自動開始";
@@ -443,7 +398,6 @@
 
 "eh_setting_view.section.title.front_page_settings" = "最新與搜尋";
 "eh_setting_view.title.display_mode" = "版面配置";
-"eh_setting_view.description.display_mode" = "網站在最新頁面與搜尋結果中使用的版面配置。";
 "eh_setting_view.section.title.show_search_range_indicator" = "結果範圍";
 "eh_setting_view.title.show_search_range_indicator" = "顯示結果範圍";
 "eh_setting_view.description.gallery_category" = "選擇最新頁面與搜尋預設顯示的類別。變暗的類別會被隱藏。";
@@ -455,13 +409,10 @@
 "enum.eh_setting.display_mode.value.minimalPlus" = "簡潔+";
 
 "eh_setting_view.section.title.optional_UI_elements" = "選用元素";
-"eh_setting_view.description.optional_UI_elements" = "網站介面中部分較舊的元素預設為關閉，可在此開啟。";
 "eh_setting_view.title.enable_gallery_thumbnail_selector" = "在畫廊頁面顯示縮圖選擇器";
 
 "eh_setting_view.section.title.favorites" = "收藏";
-"eh_setting_view.description.favorite_categories" = "可在此重新命名收藏夾。";
 "eh_setting_view.title.favorites_sort_order" = "排序方式";
-"eh_setting_view.description.favorites_sort_order" = "收藏中畫廊的預設排序。2016 年 3 月之前加入的收藏沒有記錄時間，因此無論如何設定，都會依發佈時間排序。";
 // EhSetting.FavoritesSortOrder
 "enum.eh_setting.favorites_sort_order.value.last_update_time" = "更新時間";
 "enum.eh_setting.favorites_sort_order.value.favorited_time" = "收藏時間";
@@ -480,11 +431,9 @@
 "eh_setting_view.description.tag_watching_threshold" = "當新畫廊至少有一個正權重的訂閱標籤，且其訂閱標籤的權重總和達到此值或更高時，就會出現在「訂閱」中。可輸入 0 到 9999 之間的值。";
 
 "eh_setting_view.section.title.filtered_removal_count" = "過濾數量";
-"eh_setting_view.description.filtered_removal_count" = "顯示一行文字，說明你的預設過濾從頁面中移除了多少個畫廊。";
 "eh_setting_view.title.show_filtered_removal_count" = "顯示過濾數量";
 
 "eh_setting_view.section.title.excluded_languages" = "隱藏的語言";
-"eh_setting_view.description.excluded_languages" = "在此選擇的語言的畫廊不會出現在列表與搜尋結果中，無論你搜尋什麼。";
 // EhSetting.ExcludedLanguagesCategory
 "enum.eh_setting.excluded_languages_category.value.original" = "原文";
 "enum.eh_setting.excluded_languages_category.value.translated" = "翻譯";
@@ -496,19 +445,14 @@
 
 "eh_setting_view.section.title.search_result_count" = "每頁結果數";
 "eh_setting_view.title.result_count" = "結果數";
-"eh_setting_view.description.result_count" = "最新頁面、搜尋與種子搜尋中每頁顯示的結果數。\n（需要 Hath Perk：Paging Enlargement。）";
 
 "eh_setting_view.section.title.thumbnail_settings" = "縮圖";
 "eh_setting_view.title.thumbnail_load_timing" = "縮圖載入";
-"eh_setting_view.description.thumbnail_load_timing" = "網站列表檢視中，游標停留時跳出的縮圖在何時載入。";
-"eh_setting_view.description.thumbnail_configuration" = "開啟任何畫廊時使用的縮圖大小與行數。";
 "eh_setting_view.title.thumbnail_size" = "大小";
 "eh_setting_view.title.thumbnail_row_count" = "行數";
 // EhSetting.ThumbnailLoadTiming
 "enum.eh_setting.thumbnail_load_timing.value.on_mouse_over" = "游標停留時";
 "enum.eh_setting.thumbnail_load_timing.value.on_page_load" = "隨頁面載入";
-"enum.eh_setting.thumbnail_load_timing.description.on_mouse_over" = "頁面載入較快，但縮圖可能要稍候片刻才會出現。";
-"enum.eh_setting.thumbnail_load_timing.description.on_page_load" = "頁面載入較慢，但縮圖會立即出現。";
 // EhSetting.ThumbnailSize
 "enum.eh_setting.thumbnail_size.value.normal" = "標準";
 "enum.eh_setting.thumbnail_size.value.large" = "大";
@@ -517,7 +461,6 @@
 
 "eh_setting_view.section.title.cover_scaling" = "封面大小";
 "eh_setting_view.title.scale_factor" = "縮放比例";
-"eh_setting_view.description.cover_scale_factor" = "在縮圖與延伸版面中，封面可以 75%% 至 150%% 的大小顯示。";
 
 "eh_setting_view.section.title.viewport_override" = "頁面寬度";
 "eh_setting_view.title.virtual_width" = "寬度";
@@ -542,10 +485,6 @@
 
 "eh_setting_view.section.title.gallery_page_thumbnail_labeling" = "縮圖標註";
 "eh_setting_view.title.show_label_below_gallery_thumbnails" = "標註";
-
-"eh_setting_view.section.title.hath_local_network_host" = "區域網絡中的 H@H 客戶端";
-"eh_setting_view.title.ip_address_port" = "IP 位址與連接埠";
-"eh_setting_view.description.ip_address_port" = "如果你的 H@H 客戶端在區域網絡中執行，與你瀏覽時使用同一個公用 IP，而路由器無法將要求轉回自己的位址，請使用此設定。\n如果客戶端在你用來瀏覽的裝置上執行，請輸入回送位址（127.0.0.1:連接埠）。如果在區域網絡中的另一台裝置上執行，請輸入該裝置的區域網絡 IP 位址。部分瀏覽器會阻止網站存取區域網絡位址，可能需要允許本網站才能運作。";
 
 "eh_setting_view.section.title.original_images" = "載入原始檔案而非重新取樣的版本。如果你在上方選擇了「自動」以外的寬度且影像比它更寬，或原圖超過 10 MiB（一年以前的畫廊為 4 MiB），仍會使用重新取樣的版本。";
 "eh_setting_view.title.use_original_images" = "使用原圖";
@@ -590,324 +529,410 @@
 "enum.tag_namespace.value.other" = "其他";
 "enum.tag_namespace.value.temp" = "臨時";
 
-// MARK: Language
-"enum.language.value.invalid" = "未知";
-"enum.language.value.other" = "其他";
-"enum.language.value.afrikaans" = "南非荷蘭文";
-"enum.language.value.albanian" = "阿爾巴尼亞文";
-"enum.language.value.arabic" = "阿拉伯文";
-"enum.language.value.bengali" = "孟加拉文";
-"enum.language.value.bosnian" = "波斯尼亞文";
-"enum.language.value.bulgarian" = "保加利亞文";
-"enum.language.value.burmese" = "緬甸文";
-"enum.language.value.catalan" = "加泰隆尼亞文";
-"enum.language.value.cebuano" = "宿霧文";
-"enum.language.value.chinese" = "中文";
-"enum.language.value.croatian" = "克羅地亞文";
-"enum.language.value.czech" = "捷克文";
-"enum.language.value.danish" = "丹麥文";
-"enum.language.value.dutch" = "荷蘭文";
-"enum.language.value.english" = "英文";
-"enum.language.value.esperanto" = "世界語";
-"enum.language.value.estonian" = "愛沙尼亞文";
-"enum.language.value.finnish" = "芬蘭文";
-"enum.language.value.french" = "法文";
-"enum.language.value.georgian" = "格魯吉亞文";
-"enum.language.value.german" = "德文";
-"enum.language.value.greek" = "希臘文";
-"enum.language.value.hebrew" = "希伯來文";
-"enum.language.value.hindi" = "印地文";
-"enum.language.value.hmong" = "苗語";
-"enum.language.value.hungarian" = "匈牙利文";
-"enum.language.value.indonesian" = "印尼文";
-"enum.language.value.italian" = "意大利文";
-"enum.language.value.japanese" = "日文";
-"enum.language.value.kazakh" = "哈薩克文";
-"enum.language.value.khmer" = "高棉文";
-"enum.language.value.korean" = "韓文";
-"enum.language.value.kurdish" = "庫德文";
-"enum.language.value.lao" = "老撾文";
-"enum.language.value.latin" = "拉丁文";
-"enum.language.value.mongolian" = "蒙古文";
-"enum.language.value.ndebele" = "地畢列文";
-"enum.language.value.nepali" = "尼泊爾文";
-"enum.language.value.norwegian" = "挪威文";
-"enum.language.value.oromo" = "奧羅莫文";
-"enum.language.value.pashto" = "普什圖文";
-"enum.language.value.persian" = "波斯文";
-"enum.language.value.polish" = "波蘭文";
-"enum.language.value.portuguese" = "葡萄牙文";
-"enum.language.value.punjabi" = "旁遮普文";
-"enum.language.value.romanian" = "羅馬尼亞文";
-"enum.language.value.russian" = "俄文";
-"enum.language.value.sango" = "桑戈文";
-"enum.language.value.serbian" = "塞爾維亞文";
-"enum.language.value.shona" = "修納文";
-"enum.language.value.slovak" = "斯洛伐克文";
-"enum.language.value.slovenian" = "斯洛文尼亞文";
-"enum.language.value.somali" = "索馬里文";
-"enum.language.value.spanish" = "西班牙文";
-"enum.language.value.swahili" = "史瓦希里文";
-"enum.language.value.swedish" = "瑞典文";
-"enum.language.value.tagalog" = "他加祿文";
-"enum.language.value.thai" = "泰文";
-"enum.language.value.tigrinya" = "提格利尼亞文";
-"enum.language.value.turkish" = "土耳其文";
-"enum.language.value.ukrainian" = "烏克蘭文";
-"enum.language.value.urdu" = "烏爾都文";
-"enum.language.value.vietnamese" = "越南文";
-"enum.language.value.zulu" = "祖魯文";
+// MARK: Selectable designs: shell and bars
+"shell.tab.watched" = "訂閱";
+"shell.tab.top" = "排行榜";
+"shell.tab.library" = "資料庫";
+"shell.place.home" = "主頁";
+"shell.place.index" = "索引";
+"shell.place.favorites" = "收藏";
+"shell.continue.title" = "繼續";
+"shell.continue.reading" = "繼續閱讀";
+"shell.continue.page" = "繼續閱讀 · 第 %1$d 頁，共 %2$d 頁";
+"shell.continue.progress" = "第 %1$d 頁，共 %2$d 頁 · %3$d%%";
+"shell.search.prompt" = "搜尋";
+"shell.search.prompt.favorites" = "搜尋收藏";
+"shell.search.prompt.watched" = "搜尋訂閱";
+"shell.search.prompt.link" = "搜尋或貼上連結";
+"shell.bar.accessibility" = "導覽";
+"shell.account.button" = "帳户與設定";
+"shell.library.favorites" = "收藏";
 
-// MARK: BrowsingCountry
-"enum.browsing_country.name.auto_detect" = "自動";
-"enum.browsing_country.name.afghanistan" = "阿富汗";
-"enum.browsing_country.name.aland_islands" = "奧蘭群島";
-"enum.browsing_country.name.albania" = "阿爾巴尼亞";
-"enum.browsing_country.name.algeria" = "阿爾及利亞";
-"enum.browsing_country.name.american_samoa" = "美屬薩摩亞";
-"enum.browsing_country.name.andorra" = "安道爾";
-"enum.browsing_country.name.angola" = "安哥拉";
-"enum.browsing_country.name.anguilla" = "安奎拉";
-"enum.browsing_country.name.antarctica" = "南極洲";
-"enum.browsing_country.name.antigua_and_barbuda" = "安提瓜和巴布達";
-"enum.browsing_country.name.argentina" = "阿根廷";
-"enum.browsing_country.name.armenia" = "亞美尼亞";
-"enum.browsing_country.name.aruba" = "阿魯巴";
-"enum.browsing_country.name.asia_pacific_region" = "亞太地區";
-"enum.browsing_country.name.australia" = "澳洲";
-"enum.browsing_country.name.austria" = "奧地利";
-"enum.browsing_country.name.azerbaijan" = "亞塞拜疆";
-"enum.browsing_country.name.bahamas" = "巴哈馬";
-"enum.browsing_country.name.bahrain" = "巴林";
-"enum.browsing_country.name.bangladesh" = "孟加拉";
-"enum.browsing_country.name.barbados" = "巴巴多斯";
-"enum.browsing_country.name.belarus" = "白俄羅斯";
-"enum.browsing_country.name.belgium" = "比利時";
-"enum.browsing_country.name.belize" = "伯利茲";
-"enum.browsing_country.name.benin" = "貝寧";
-"enum.browsing_country.name.bermuda" = "百慕達";
-"enum.browsing_country.name.bhutan" = "不丹";
-"enum.browsing_country.name.bolivia" = "玻利維亞";
-"enum.browsing_country.name.bonaire_saint_eustatius_and_saba" = "荷蘭加勒比區";
-"enum.browsing_country.name.bosnia_and_herzegovina" = "波斯尼亞和黑塞哥維那";
-"enum.browsing_country.name.botswana" = "博茨瓦納";
-"enum.browsing_country.name.bouvet_island" = "鮑威特島";
-"enum.browsing_country.name.brazil" = "巴西";
-"enum.browsing_country.name.british_indian_ocean_territory" = "查戈斯群島";
-"enum.browsing_country.name.brunei_darussalam" = "汶萊";
-"enum.browsing_country.name.bulgaria" = "保加利亞";
-"enum.browsing_country.name.burkina_faso" = "布基納法索";
-"enum.browsing_country.name.burundi" = "布隆迪";
-"enum.browsing_country.name.cambodia" = "柬埔寨";
-"enum.browsing_country.name.cameroon" = "喀麥隆";
-"enum.browsing_country.name.canada" = "加拿大";
-"enum.browsing_country.name.cape_verde" = "佛得角";
-"enum.browsing_country.name.cayman_islands" = "開曼群島";
-"enum.browsing_country.name.central_african_republic" = "中非共和國";
-"enum.browsing_country.name.chad" = "乍得";
-"enum.browsing_country.name.chile" = "智利";
-"enum.browsing_country.name.china" = "中國大陸";
-"enum.browsing_country.name.christmas_island" = "聖誕島";
-"enum.browsing_country.name.cocos_islands" = "科科斯（基林）群島";
-"enum.browsing_country.name.colombia" = "哥倫比亞";
-"enum.browsing_country.name.comoros" = "科摩羅";
-"enum.browsing_country.name.congo" = "剛果（布拉薩）";
-"enum.browsing_country.name.the_democratic_republic_of_the_congo" = "剛果（金夏沙）";
-"enum.browsing_country.name.cook_islands" = "庫克群島";
-"enum.browsing_country.name.costa_rica" = "哥斯達黎加";
-"enum.browsing_country.name.cote_d_ivoire" = "科特迪瓦";
-"enum.browsing_country.name.croatia" = "克羅地亞";
-"enum.browsing_country.name.cuba" = "古巴";
-"enum.browsing_country.name.curacao" = "庫拉索";
-"enum.browsing_country.name.cyprus" = "塞浦路斯";
-"enum.browsing_country.name.czech_republic" = "捷克";
-"enum.browsing_country.name.denmark" = "丹麥";
-"enum.browsing_country.name.djibouti" = "吉布提";
-"enum.browsing_country.name.dominica" = "多米尼克";
-"enum.browsing_country.name.dominican_republic" = "多米尼加共和國";
-"enum.browsing_country.name.ecuador" = "厄瓜多爾";
-"enum.browsing_country.name.egypt" = "埃及";
-"enum.browsing_country.name.el_salvador" = "薩爾瓦多";
-"enum.browsing_country.name.equatorial_guinea" = "赤道幾內亞";
-"enum.browsing_country.name.eritrea" = "厄立特里亞";
-"enum.browsing_country.name.estonia" = "愛沙尼亞";
-"enum.browsing_country.name.ethiopia" = "埃塞俄比亞";
-"enum.browsing_country.name.europe" = "歐洲";
-"enum.browsing_country.name.falkland_islands" = "福克蘭群島";
-"enum.browsing_country.name.faroe_islands" = "法羅群島";
-"enum.browsing_country.name.fiji" = "斐濟";
-"enum.browsing_country.name.finland" = "芬蘭";
-"enum.browsing_country.name.france" = "法國";
-"enum.browsing_country.name.french_guiana" = "法屬圭亞那";
-"enum.browsing_country.name.french_polynesia" = "法屬波利尼西亞";
-"enum.browsing_country.name.french_southern_territories" = "法屬南部領地";
-"enum.browsing_country.name.gabon" = "加蓬";
-"enum.browsing_country.name.gambia" = "岡比亞";
-"enum.browsing_country.name.georgia" = "格魯吉亞";
-"enum.browsing_country.name.germany" = "德國";
-"enum.browsing_country.name.ghana" = "加納";
-"enum.browsing_country.name.gibraltar" = "直布羅陀";
-"enum.browsing_country.name.greece" = "希臘";
-"enum.browsing_country.name.greenland" = "格陵蘭";
-"enum.browsing_country.name.grenada" = "格林納達";
-"enum.browsing_country.name.guadeloupe" = "瓜地洛普";
-"enum.browsing_country.name.guam" = "關島";
-"enum.browsing_country.name.guatemala" = "危地馬拉";
-"enum.browsing_country.name.guernsey" = "根息";
-"enum.browsing_country.name.guinea" = "幾內亞";
-"enum.browsing_country.name.guinea_bissau" = "幾內亞比紹";
-"enum.browsing_country.name.guyana" = "圭亞那";
-"enum.browsing_country.name.haiti" = "海地";
-"enum.browsing_country.name.heard_island_and_mc_donald_islands" = "赫德島及麥唐納群島";
-"enum.browsing_country.name.vatican_city_state" = "梵蒂岡";
-"enum.browsing_country.name.honduras" = "洪都拉斯";
-"enum.browsing_country.name.hong_kong" = "香港";
-"enum.browsing_country.name.hungary" = "匈牙利";
-"enum.browsing_country.name.iceland" = "冰島";
-"enum.browsing_country.name.india" = "印度";
-"enum.browsing_country.name.indonesia" = "印尼";
-"enum.browsing_country.name.iran" = "伊朗";
-"enum.browsing_country.name.iraq" = "伊拉克";
-"enum.browsing_country.name.ireland" = "愛爾蘭";
-"enum.browsing_country.name.isle_of_man" = "馬恩島";
-"enum.browsing_country.name.israel" = "以色列";
-"enum.browsing_country.name.italy" = "意大利";
-"enum.browsing_country.name.jamaica" = "牙買加";
-"enum.browsing_country.name.japan" = "日本";
-"enum.browsing_country.name.jersey" = "澤西島";
-"enum.browsing_country.name.jordan" = "約旦";
-"enum.browsing_country.name.kazakhstan" = "哈薩克";
-"enum.browsing_country.name.kenya" = "肯尼亞";
-"enum.browsing_country.name.kiribati" = "吉里巴斯";
-"enum.browsing_country.name.kuwait" = "科威特";
-"enum.browsing_country.name.kyrgyzstan" = "吉爾吉斯";
-"enum.browsing_country.name.lao_peoples_democratic_republic" = "老撾";
-"enum.browsing_country.name.latvia" = "拉脫維亞";
-"enum.browsing_country.name.lebanon" = "黎巴嫩";
-"enum.browsing_country.name.lesotho" = "萊索托";
-"enum.browsing_country.name.liberia" = "利比里亞";
-"enum.browsing_country.name.libya" = "利比亞";
-"enum.browsing_country.name.liechtenstein" = "列支敦士登";
-"enum.browsing_country.name.lithuania" = "立陶宛";
-"enum.browsing_country.name.luxembourg" = "盧森堡";
-"enum.browsing_country.name.macau" = "澳門";
-"enum.browsing_country.name.macedonia" = "北馬其頓";
-"enum.browsing_country.name.madagascar" = "馬達加斯加";
-"enum.browsing_country.name.malawi" = "馬拉維";
-"enum.browsing_country.name.malaysia" = "馬來西亞";
-"enum.browsing_country.name.maldives" = "馬爾代夫";
-"enum.browsing_country.name.mali" = "馬里";
-"enum.browsing_country.name.malta" = "馬耳他";
-"enum.browsing_country.name.marshall_islands" = "馬紹爾群島";
-"enum.browsing_country.name.martinique" = "馬丁尼克";
-"enum.browsing_country.name.mauritania" = "毛里塔尼亞";
-"enum.browsing_country.name.mauritius" = "毛里裘斯";
-"enum.browsing_country.name.mayotte" = "馬約特";
-"enum.browsing_country.name.mexico" = "墨西哥";
-"enum.browsing_country.name.micronesia" = "密克羅尼西亞";
-"enum.browsing_country.name.moldova" = "摩爾多瓦";
-"enum.browsing_country.name.monaco" = "摩納哥";
-"enum.browsing_country.name.mongolia" = "蒙古";
-"enum.browsing_country.name.montenegro" = "黑山";
-"enum.browsing_country.name.montserrat" = "蒙特塞拉特";
-"enum.browsing_country.name.morocco" = "摩洛哥";
-"enum.browsing_country.name.mozambique" = "莫桑比克";
-"enum.browsing_country.name.myanmar" = "緬甸";
-"enum.browsing_country.name.namibia" = "納米比亞";
-"enum.browsing_country.name.nauru" = "瑙魯";
-"enum.browsing_country.name.nepal" = "尼泊爾";
-"enum.browsing_country.name.netherlands" = "荷蘭";
-"enum.browsing_country.name.new_caledonia" = "新喀里多尼亞";
-"enum.browsing_country.name.new_zealand" = "紐西蘭";
-"enum.browsing_country.name.nicaragua" = "尼加拉瓜";
-"enum.browsing_country.name.niger" = "尼日爾";
-"enum.browsing_country.name.nigeria" = "尼日利亞";
-"enum.browsing_country.name.niue" = "紐埃島";
-"enum.browsing_country.name.norfolk_island" = "諾福克島";
-"enum.browsing_country.name.north_korea" = "北韓";
-"enum.browsing_country.name.northern_mariana_islands" = "北馬利安納群島";
-"enum.browsing_country.name.norway" = "挪威";
-"enum.browsing_country.name.oman" = "阿曼";
-"enum.browsing_country.name.pakistan" = "巴基斯坦";
-"enum.browsing_country.name.palau" = "帛琉";
-"enum.browsing_country.name.palestinian_territory" = "巴勒斯坦領土";
-"enum.browsing_country.name.panama" = "巴拿馬";
-"enum.browsing_country.name.papua_new_guinea" = "巴布亞新畿內亞";
-"enum.browsing_country.name.paraguay" = "巴拉圭";
-"enum.browsing_country.name.peru" = "秘魯";
-"enum.browsing_country.name.philippines" = "菲律賓";
-"enum.browsing_country.name.pitcairn_islands" = "皮特凱恩島";
-"enum.browsing_country.name.poland" = "波蘭";
-"enum.browsing_country.name.portugal" = "葡萄牙";
-"enum.browsing_country.name.puerto_rico" = "波多黎各";
-"enum.browsing_country.name.qatar" = "卡塔爾";
-"enum.browsing_country.name.reunion" = "留尼旺";
-"enum.browsing_country.name.romania" = "羅馬尼亞";
-"enum.browsing_country.name.russian_federation" = "俄羅斯";
-"enum.browsing_country.name.rwanda" = "盧旺達";
-"enum.browsing_country.name.saint_barthelemy" = "聖巴泰勒米";
-"enum.browsing_country.name.saint_helena" = "聖赫勒拿島";
-"enum.browsing_country.name.saint_kitts_and_nevis" = "聖基茨和尼維斯";
-"enum.browsing_country.name.saint_lucia" = "聖盧西亞";
-"enum.browsing_country.name.saint_martin" = "法屬聖馬丁";
-"enum.browsing_country.name.saint_pierre_and_miquelon" = "聖皮埃與密克隆群島";
-"enum.browsing_country.name.saint_vincent_and_the_grenadines" = "聖文森特和格林納丁斯";
-"enum.browsing_country.name.samoa" = "薩摩亞";
-"enum.browsing_country.name.san_marino" = "聖馬力諾";
-"enum.browsing_country.name.sao_tome_and_principe" = "聖多美和普林西比";
-"enum.browsing_country.name.saudi_arabia" = "沙地阿拉伯";
-"enum.browsing_country.name.senegal" = "塞內加爾";
-"enum.browsing_country.name.serbia" = "塞爾維亞";
-"enum.browsing_country.name.seychelles" = "塞舌爾";
-"enum.browsing_country.name.sierra_leone" = "塞拉利昂";
-"enum.browsing_country.name.singapore" = "新加坡";
-"enum.browsing_country.name.sint_maarten" = "荷屬聖馬丁";
-"enum.browsing_country.name.slovakia" = "斯洛伐克";
-"enum.browsing_country.name.slovenia" = "斯洛文尼亞";
-"enum.browsing_country.name.solomon_islands" = "所羅門群島";
-"enum.browsing_country.name.somalia" = "索馬里";
-"enum.browsing_country.name.south_africa" = "南非";
-"enum.browsing_country.name.south_georgia_and_the_south_sandwich_islands" = "南佐治亞島與南桑威奇群島";
-"enum.browsing_country.name.south_korea" = "南韓";
-"enum.browsing_country.name.south_sudan" = "南蘇丹";
-"enum.browsing_country.name.spain" = "西班牙";
-"enum.browsing_country.name.sri_lanka" = "斯里蘭卡";
-"enum.browsing_country.name.sudan" = "蘇丹";
-"enum.browsing_country.name.suriname" = "蘇里南";
-"enum.browsing_country.name.svalbard_and_jan_mayen" = "斯瓦爾巴特群島及揚馬延島";
-"enum.browsing_country.name.swaziland" = "斯威士蘭";
-"enum.browsing_country.name.sweden" = "瑞典";
-"enum.browsing_country.name.switzerland" = "瑞士";
-"enum.browsing_country.name.syrian_arab_republic" = "敘利亞";
-"enum.browsing_country.name.taiwan" = "台灣";
-"enum.browsing_country.name.tajikistan" = "塔吉克";
-"enum.browsing_country.name.tanzania" = "坦桑尼亞";
-"enum.browsing_country.name.thailand" = "泰國";
-"enum.browsing_country.name.timor_leste" = "東帝汶";
-"enum.browsing_country.name.togo" = "多哥";
-"enum.browsing_country.name.tokelau" = "托克勞群島";
-"enum.browsing_country.name.tonga" = "湯加";
-"enum.browsing_country.name.trinidad_and_tobago" = "千里達和多巴哥";
-"enum.browsing_country.name.tunisia" = "突尼西亞";
-"enum.browsing_country.name.turkey" = "土耳其";
-"enum.browsing_country.name.turkmenistan" = "土庫曼";
-"enum.browsing_country.name.turks_and_caicos_islands" = "特克斯和凱科斯群島";
-"enum.browsing_country.name.tuvalu" = "圖瓦盧";
-"enum.browsing_country.name.uganda" = "烏干達";
-"enum.browsing_country.name.ukraine" = "烏克蘭";
-"enum.browsing_country.name.united_arab_emirates" = "阿拉伯聯合酋長國";
-"enum.browsing_country.name.united_kingdom" = "英國";
-"enum.browsing_country.name.united_states" = "美國";
-"enum.browsing_country.name.united_states_minor_outlying_islands" = "美國本土外小島嶼";
-"enum.browsing_country.name.uruguay" = "烏拉圭";
-"enum.browsing_country.name.uzbekistan" = "烏茲別克";
-"enum.browsing_country.name.vanuatu" = "瓦努阿圖";
-"enum.browsing_country.name.venezuela" = "委內瑞拉";
-"enum.browsing_country.name.vietnam" = "越南";
-"enum.browsing_country.name.virgin_islands_british" = "英屬維爾京群島";
-"enum.browsing_country.name.virgin_islands_US" = "美屬維爾京群島";
-"enum.browsing_country.name.wallis_and_futuna" = "瓦利斯群島和富圖那群島";
-"enum.browsing_country.name.western_sahara" = "西撒哈拉";
-"enum.browsing_country.name.yemen" = "也門";
-"enum.browsing_country.name.zambia" = "贊比亞";
-"enum.browsing_country.name.zimbabwe" = "津巴布韋";
+// MARK: Selectable designs: first screens
+"start.shelf.popular" = "目前熱門";
+"start.shelf.see_all" = "查看全部";
+"start.shelf.popular_failed" = "無法載入熱門";
+"start.ledger.lists" = "列表";
+"start.ledger.quick_searches" = "快速搜尋";
+"start.ledger.favorites_total" = "共 %@";
+"start.ledger.sign_in_favorites" = "登入以查看你的收藏";
+"start.ledger.sign_in" = "登入";
+
+// MARK: Selectable designs: lists
+"list.pages" = "%d 頁";
+"list.pages.short" = "%d 頁";
+"list.filter.summary" = "%1$d / %2$d";
+"list.filter.summary.categories" = "%1$d / %2$d 個類別";
+"list.filter.min_rating" = "★ %d+";
+"list.filter.pages.at_least" = "%d 頁以上";
+"list.filter.pages.range" = "%1$d–%2$d 頁";
+"list.sorted.favorited" = "依收藏時間排序";
+"list.sorted.posted" = "依發佈時間排序";
+"list.sort" = "排序";
+"list.added" = "%@加入";
+"list.opened" = "%@開啟";
+"list.rank" = "第 %d 名";
+"list.page.divider" = "第 %d 頁";
+"list.page.menu" = "%1$@ · 第 %2$d 頁，共 %3$d 頁";
+"list.page.next" = "下一頁";
+"list.page.previous" = "上一頁";
+"list.page.jump" = "前往頁面…";
+"list.find" = "在此列表中尋找";
+"list.empty" = "沒有畫廊";
+"list.galleries" = "%d 個畫廊";
+"list.gallery" = "%d 個畫廊";
+"list.empty.ledger" = "這裏還沒有任何內容";
+"list.more.failed" = "無法載入更多";
+"list.offline.title" = "你已離線";
+"list.offline.body" = "正在顯示已載入的內容。瀏覽記錄和讀過的頁面仍可開啟。";
+"list.offline.short" = "離線 · 顯示已載入的內容";
+"list.offline.history" = "開啟瀏覽記錄";
+"list.cover.missing" = "封面未儲存";
+"list.day.today" = "今天";
+"list.day.yesterday" = "昨天";
+"list.density.columns" = "%d 欄";
+"list.density.hint" = "雙指開合切換為 %1$d 或 %2$d";
+"list.density.large" = "大封面";
+"list.density.medium" = "中封面";
+"list.density.small" = "小封面";
+"list.covers.hide" = "隱藏封面";
+"list.covers.show" = "顯示封面";
+"list.action.read" = "閱讀";
+"list.action.favorite" = "收藏";
+"list.action.unfavorite" = "取消收藏";
+"list.action.move" = "移動";
+"list.action.remove" = "移除";
+"list.action.more" = "更多";
+"list.action.search_artist" = "搜尋 %@";
+"list.favorited.hud" = "已加入 %@";
+"list.signin.watched.title" = "登入以查看訂閱";
+"list.signin.watched.body" = "「訂閱」會匯集符合你帳户中所訂閱標籤的新畫廊。";
+"list.signin.favorites.title" = "登入以查看你的收藏";
+"list.signin.cookies" = "改用 Cookie";
+"list.signin.note" = "收藏、評分、留言和 ExHentai 同樣需要帳户。瀏覽、搜尋和閱讀不需要帳户。";
+"list.search.empty.title" = "沒有符合的畫廊";
+"list.search.empty.body" = "在目前的搜尋過濾條件下，沒有同時符合所有關鍵字的結果。可以放寬其中一項：";
+"list.search.empty.filters" = "搜尋過濾：%@";
+"list.search.loosen.rating" = "取消 ★ %d+ 的評分下限";
+"list.search.loosen.categories" = "包含全部 %d 個類別";
+"list.search.loosen.term" = "去掉 %@ 再搜尋";
+"list.search.empty.note" = "搜尋有自己的過濾條件，與列表和「訂閱」分開。";
+
+// MARK: Selectable designs: gallery page
+"gallery.read" = "閱讀";
+"gallery.continue" = "繼續閱讀";
+"gallery.continue.page" = "第 %1$d 頁，共 %2$d 頁";
+"gallery.continue.short" = "%1$d / %2$d";
+"gallery.uploaded_by" = "由 %1$@ 上傳 · %2$@";
+"gallery.figure.rating" = "評分";
+"gallery.figure.pages" = "頁數";
+"gallery.figure.pages.read" = "已讀 %d";
+"gallery.figure.language" = "語言";
+"gallery.figure.translated" = "翻譯";
+"gallery.figure.size" = "大小";
+"gallery.figure.favorited" = "收藏";
+"gallery.figure.people" = "人";
+"gallery.figure.person" = "人";
+"gallery.figure.votes" = "%d 票";
+"gallery.figure.vote" = "%d 票";
+"gallery.figure.posted" = "發佈";
+"gallery.figure.uploader" = "上傳者";
+"gallery.figure.parody" = "原作";
+"gallery.action.rate" = "評分";
+"gallery.action.archive" = "存檔";
+"gallery.action.torrents" = "種子";
+"gallery.action.torrents.count" = "種子 · %d";
+"gallery.action.info" = "資訊";
+"gallery.action.similar" = "相似畫廊";
+"gallery.previews" = "預覽";
+"gallery.previews.columns" = "欄數";
+"gallery.tags" = "標籤";
+"gallery.tags.count" = "標籤 · %d";
+"gallery.all" = "全部 %d";
+"gallery.tags.vote" = "投票";
+"gallery.tags.more" = "+%d";
+"gallery.comments.uploader" = "上傳者";
+"gallery.comments.write" = "撰寫留言";
+"gallery.offline" = "離線 · 顯示已儲存的頁面";
+
+// MARK: Selectable designs: reader
+"reader.page.of" = "第 %1$d 頁，共 %2$d 頁";
+"reader.pages.of" = "第 %1$d–%2$d 頁，共 %3$d 頁";
+"reader.autoplay" = "自動播放";
+"reader.autoplay.every" = "每 %d 秒";
+"reader.settings" = "設定";
+"reader.page.label" = "第 %d 頁";
+"reader.page.failed" = "此頁面未能載入";
+"reader.page.reload_failed" = "重新載入全部 %d 個失敗的頁面";
+"reader.page.loading" = "載入中 · %1$@ / %2$@";
+"reader.page.reason.timed_out" = "圖片伺服器逾時。";
+"reader.page.reason.status" = "圖片伺服器傳回了錯誤 %d。";
+"reader.page.reason.unreadable" = "無法讀取圖片。";
+"reader.live_text" = "原況文字";
+"reader.action.save" = "儲存";
+
+// MARK: Selectable designs: search
+"search.scope.everywhere" = "全部";
+"search.scope.favorites" = "收藏";
+"search.scope.watched" = "訂閱";
+"search.suggestions" = "建議";
+"search.titles_for" = "在標題中搜尋「%@」";
+"search.group.tags" = "標籤";
+"search.group.saved" = "已儲存";
+"search.group.recent" = "最近";
+"search.link.title" = "開啟複製的連結";
+"search.link.body" = "剪貼板中有一個連結";
+"search.link.open" = "開啟";
+"search.hint" = "依標題或標籤搜尋";
+"search.scope.signin" = "登入後可在此搜尋";
+"search.scope" = "搜尋範圍";
+"search.token.excluded" = "不含 %@";
+"search.key.insert" = "插入 %@";
+"search.key.exclude" = "排除";
+"search.key.exact" = "完全符合";
+
+// MARK: Selectable designs: library
+"library.all" = "全部";
+"library.all.title" = "全部收藏";
+"library.summary" = "%2$d 個收藏夾中共 %1$@ 個畫廊";
+"library.order.favorited" = "最近收藏的在前";
+"library.order.posted" = "最近發佈的在前";
+
+// MARK: Selectable designs: settings
+"settings.account.signed_in" = "已登入";
+"settings.account.signed_in.credits" = "已登入 · %@ Credits";
+"settings.account.signed_out" = "未登入";
+"settings.account.site" = "網站帳户設定";
+"settings.account.cookies" = "Cookie";
+"settings.design.custom" = "自訂";
+"settings.design.preset" = "預設";
+"settings.design.own_mix" = "你自己的搭配";
+"settings.design.every_page" = "所有頁面均為 %@";
+"settings.design.from" = "%1$@ 用 %2$@";
+"settings.design.changed" = "有 %1$d 個頁面與 %2$@ 不同";
+"settings.design.pages" = "頁面";
+"settings.design.part.bar" = "底部列";
+"settings.design.part.start" = "起始畫面";
+"settings.design.part.list" = "列表";
+"settings.design.part.gallery" = "畫廊頁面";
+"settings.design.part.reader" = "閱讀器";
+"settings.design.part.search" = "搜尋";
+"settings.design.part.library" = "資料庫";
+"settings.design.part.look" = "配色與字體";
+"settings.design.bar.tabs" = "分頁列";
+"settings.design.bar.command" = "選單與搜尋";
+"settings.design.desc.look.shelf" = "系統配色，靛藍";
+"settings.design.desc.look.wall" = "單色，色彩取自封面";
+"settings.design.desc.look.ledger" = "暖色紙張，襯線標題";
+"settings.design.desc.bar.tabs" = "四個分頁和搜尋，上方是繼續閱讀";
+"settings.design.desc.bar.command" = "列表選單、寬搜尋框、過濾";
+"settings.design.desc.start.shelf" = "主頁：繼續閱讀、熱門、最新";
+"settings.design.desc.start.wall" = "直接進入列表";
+"settings.design.desc.start.ledger" = "列表、收藏夾、搜尋的索引";
+"settings.design.desc.list.shelf" = "詳細的列表行";
+"settings.design.desc.list.wall" = "封面牆，雙指開合調整密度";
+"settings.design.desc.list.ledger" = "緊湊的列表行，或僅顯示標題";
+"settings.design.desc.gallery.shelf" = "數據、操作方塊、分組標籤";
+"settings.design.desc.gallery.wall" = "以封面本身顏色為背景的封面卡片";
+"settings.design.desc.gallery.ledger" = "資訊表格，標籤以文字顯示";
+"settings.design.desc.reader.shelf" = "上方工具列和下方面板";
+"settings.design.desc.reader.wall" = "底部一組控制項";
+"settings.design.desc.reader.ledger" = "可上拉的控制面板";
+"settings.design.desc.search.shelf" = "頂部是範圍，輸入框在鍵盤上方";
+"settings.design.desc.search.wall" = "固定在底部";
+"settings.design.desc.search.ledger" = "命名空間按鍵，分組結果";
+"settings.design.desc.library.shelf" = "列表上方的收藏夾按鈕";
+"settings.design.desc.library.wall" = "以封面堆疊表示收藏夾";
+"settings.design.desc.library.ledger" = "收藏夾格狀排列和簡潔列表";
+"settings.row.about.desc" = "版本 %1$@（%2$@）";
+
+// MARK: Selectable designs: Experience, the wizard, the offer, the tip and the closing page
+"settings.design" = "體驗";
+"settings.design.customise" = "自訂";
+"settings.design.look" = "外觀";
+"settings.design.accent" = "強調色";
+"settings.design.accent.own" = "跟隨配色";
+"settings.design.accent.custom" = "自訂…";
+"settings.design.lists.header" = "列表中";
+"settings.design.lists.tags_note" = "Ledger 的列表行不顯示標籤。";
+"settings.design.gallery.header" = "此頁面";
+"settings.design.caption.bar" = "在各列表間切換，以及進入搜尋、繼續閱讀和設定的方式。";
+"settings.design.caption.start" = "最先看到的內容，位於第一個列表之前或上方。";
+"settings.design.caption.list" = "所有畫廊列表：最新、訂閱、排行榜、瀏覽記錄、收藏夾和搜尋結果。";
+"settings.design.caption.gallery" = "畫廊頁面及其開啟的內容：留言、預覽、標籤詳情。";
+"settings.design.caption.reader" = "閱讀器的控制列。三種設計的翻頁方式相同。";
+"settings.design.caption.search" = "輸入搜尋的地方：輸入框、建議、快速搜尋和最近搜尋。";
+"settings.design.caption.library" = "收藏夾的顯示方式。";
+"settings.design.caption.look" = "整個 App 的配色、字體和強調色，與各頁面的選擇無關。";
+"settings.design.setup" = "逐步設定";
+"settings.design.setup.title" = "體驗設定";
+"settings.design.setup.step" = "%1$d / %2$d";
+"settings.design.setup.summary" = "摘要";
+"settings.design.setup.start.title" = "從一個預設開始";
+"settings.design.setup.start.body" = "看看每一種的操作方式，選一種作為起點，或保留現有設定。";
+"settings.design.setup.start.keep" = "保留現有設定";
+"settings.design.setup.start.replace" = "在此選擇預設會取代你在後面步驟中的選擇。";
+"settings.design.setup.so_far" = "目前：%@";
+"settings.design.setup.with_colours" = "%1$@，配色來自 %2$@";
+"settings.design.setup.custom_changed" = "自訂 · 有 %1$d 個頁面與 %2$@ 不同";
+"settings.design.setup.custom_changed.one" = "自訂 · 有 1 個頁面與 %@ 不同";
+"settings.design.setup.current" = "目前";
+"settings.design.setup.next" = "下一步";
+"settings.design.setup.skip" = "略過";
+"settings.design.setup.back_to_summary" = "返回摘要";
+"settings.design.setup.apply" = "套用";
+"settings.design.setup.nothing_yet" = "尚未做任何更動。輕按某一行可返回對應步驟。";
+"settings.design.setup.no_changes" = "這就是你現在的設定。";
+"settings.design.setup.differ.one" = "有一個頁面與 %1$@ 不同：%2$@。";
+"settings.design.setup.differ.many" = "有 %1$d 個頁面與 %2$@ 不同：%3$@。";
+"settings.design.setup.discard.title" = "捨棄所做的更動？";
+"settings.design.setup.discard.confirm" = "捨棄";
+"settings.design.setup.discard.keep" = "繼續編輯";
+"settings.design.stage.shelf.1" = "捲動時，分頁列會收起";
+"settings.design.stage.shelf.2" = "輕按分頁切換列表";
+"settings.design.stage.shelf.3" = "輕按封面開啟畫廊";
+"settings.design.stage.shelf.4" = "閱讀：上方工具列，下方面板";
+"settings.design.stage.wall.1" = "雙指張開放大封面";
+"settings.design.stage.wall.2" = "滑動工具列切換到下一個列表";
+"settings.design.stage.wall.3" = "工具列變為操作按鈕";
+"settings.design.stage.wall.4" = "閱讀：拖移快速翻頁";
+"settings.design.stage.ledger.1" = "從索引進入列表";
+"settings.design.stage.ledger.2" = "滑動列表行顯示操作";
+"settings.design.stage.ledger.3" = "畫廊像一頁文件";
+"settings.design.stage.ledger.4" = "閱讀：上拉控制面板";
+"settings.design.stage.pause" = "暫停";
+"settings.design.stage.play" = "播放";
+"settings.design.stage.a11y.shelf" = "底部是分頁列，上方有「繼續閱讀」列。捲動時分頁列會收起。輕按封面開啟畫廊，閱讀器上方有工具列，下方有面板。";
+"settings.design.stage.a11y.shelf.still" = "底部是分頁列，上方有「繼續閱讀」列。輕按封面開啟畫廊，閱讀器上方有工具列，下方有面板。";
+"settings.design.stage.a11y.wall" = "一整面封面牆，底部只有一條工具列。雙指開合改變封面大小，滑動工具列切換列表，進入畫廊後工具列變為操作按鈕。閱讀器只有一條可拖移翻頁的工具列。";
+"settings.design.stage.a11y.ledger" = "從列表索引進入緊湊的列表。滑動列表行顯示操作。畫廊像一頁文件，閱讀器的控制列是可以上拉的面板。";
+"offer.title" = "選擇你的體驗";
+"offer.body" = "EhShoko 提供三種風格。看看每一種，選一種，或自己搭配。隨時可以在設定中更改。";
+"offer.use" = "使用 %@";
+"offer.not_now" = "稍後再說";
+"tip.favorite.title" = "按住可選擇收藏夾";
+"tip.favorite.message" = "輕按會儲存到上次使用的收藏夾：%@。";
+"reader.end" = "結尾";
+"reader.closing.kicker" = "已讀完 · 共 %d 頁";
+"reader.closing.rating.yours" = "你的評分 · 平均 %1$@（%2$d 人）";
+"reader.closing.rating.none" = "為此畫廊評分 · 平均 %1$@（%2$d 人）";
+"reader.closing.signin" = "登入後可評分和收藏";
+"reader.closing.failed" = "載入失敗";
+"reader.closing.favorited" = "已收藏";
+"reader.closing.comments" = "留言 · %d";
+"reader.closing.gallery" = "畫廊頁面";
+"reader.closing.more" = "%@ 的更多作品";
+"gallery.read_again" = "重新閱讀";
+
+// MARK: Page translation
+"reader.translate" = "翻譯";
+"reader.translate.target" = "简体中文";
+"reader.translate.original" = "原文";
+"reader.translate.translated" = "譯文";
+"reader.translate.compare" = "比較";
+"reader.translate.switch" = "翻譯為%@";
+"reader.translate.group" = "翻譯 · 在此 %@ 上";
+"reader.translate.status.preparing" = "正在準備翻譯…";
+"reader.translate.status.preparing.long_wait" = "更新後首次準備最多需要一分鐘。";
+"reader.translate.status.translating" = "正在翻譯第 %d 頁…";
+"reader.translate.status.hold" = "按住「翻譯」可查看原文";
+"reader.translate.status.failed" = "無法翻譯第 %d 頁";
+"reader.translate.status.downloading" = "正在下載翻譯模型 · %1$@ / %2$@";
+"reader.translate.wipe.original" = "原文";
+"reader.translate.wipe.translated" = "译文";
+"reader.translate.a11y.on" = "翻譯已開啟";
+"reader.translate.a11y.off" = "翻譯已關閉";
+"reader.translate.a11y.cached" = "已翻譯 %d 頁";
+"reader.translate.a11y.cached.one" = "已翻譯 1 頁";
+"reader.translate.a11y.wipe" = "比較原文與譯文";
+"reader.translate.unavailable" = "此裝置性能無法滿足翻譯功能所需";
+"translation.download.title" = "在此 %@ 上翻譯頁面";
+"translation.download.body" = "頁面上的日文會直接重繪為简体中文。只需下載一次，之後可離線使用，任何內容都不會離開你的裝置。";
+"translation.download.start" = "下載（%@）";
+"translation.download.progress" = "%1$@ / %2$@";
+"translation.download.remaining" = "大約還剩 %@";
+"translation.download.pause" = "暫停";
+"translation.download.resume" = "繼續";
+"translation.download.keep_reading" = "繼續閱讀";
+"translation.download.footer" = "下載完成後，將在此畫廊中開始翻譯。";
+"translation.download.preparing" = "正在準備模型，此後僅在更新後才會再次進行。";
+"translation.download.offline" = "沒有網絡連線。恢復連線後會繼續下載。";
+"translation.download.failed" = "下載已停止";
+"translation.download.checksum" = "有檔案與校驗碼不符，已刪除";
+"translation.download.no_space" = "空間不足：需要 %1$@，可用 %2$@";
+"translation.download.no_source" = "請先在「設定」中填寫模型來源";
+"translation.download.open_settings" = "打開設定";
+"translation.download.nc" = "其中部分模型僅限非商業用途免費使用。署名資訊見「模型與授權」。";
+"translation.check.reason.chip" = "此裝置的 %@ 晶片太慢，無法翻譯頁面。";
+"translation.check.reason.missed" = "在測試頁上漏掉了對白框。";
+"translation.check.reason.misread" = "在測試頁上認錯了文字。";
+"translation.check.reason.untranslated" = "測試頁上有文字沒有被翻譯。";
+"translation.check.reason.misplaced" = "在測試頁上，譯文畫錯了位置。";
+"translation.check.reason.slow" = "翻譯測試頁耗時過長。";
+"translation.check.reason.memory" = "翻譯測試頁佔用的記憶體過多。";
+"translation.check.reason.interrupted" = "檢查在完成前中斷了，可能是記憶體不足。";
+"translation.check.reason.models" = "檢查時無法載入模型。";
+"translation.check.figure.chip" = "在搭載 A12X 的 iPad 上測得：平均每頁 %1$@，額外記憶體 %2$@。";
+"translation.check.figure.missed" = "%2$d 個對白框中找到了 %1$d 個。";
+"translation.check.figure.misread" = "%2$d 個對白框中正確辨識了 %1$d 個。";
+"translation.check.figure.untranslated" = "%2$d 個對白框中翻譯了 %1$d 個。";
+"translation.check.figure.misplaced" = "%2$d 個對白框中有 %1$d 個畫在了正確位置。";
+"translation.check.figure.slow" = "測試頁在此裝置上耗時 %1$@，在 %3$@ 上為 %2$@。上限為後者的 %4$d 倍。";
+"translation.check.figure.memory" = "檢查額外佔用了 %1$@ 記憶體，上限為 %2$@。";
+"settings.translation" = "頁面翻譯";
+"settings.translation.headline" = "日文 → %1$@，在此 %2$@ 上";
+"settings.translation.status.none" = "未下載";
+"settings.translation.status.downloading" = "正在下載 · %1$@ / %2$@";
+"settings.translation.status.paused" = "已暫停 · %1$@ / %2$@";
+"settings.translation.status.preparing" = "正在準備";
+"settings.translation.status.ready" = "已就緒 · 可離線使用";
+"settings.translation.status.no_source" = "請先在下方填寫私人模型來源";
+"settings.translation.status.unavailable" = "此裝置性能無法滿足此功能所需";
+"settings.translation.status.checking" = "正在檢查此裝置能否翻譯";
+"settings.translation.status.waiting_heat" = "正在等待此裝置降溫";
+"settings.translation.status.waiting_low_power" = "正在等待低耗電模式關閉";
+"settings.translation.check.again" = "重新檢查";
+"settings.translation.models" = "模型";
+"settings.translation.detector" = "尋找文字";
+"settings.translation.reader" = "識別文字";
+"settings.translation.translator" = "翻譯";
+"settings.translation.repaint" = "重繪畫面";
+"settings.translation.default" = "預設";
+"settings.translation.installed" = "已安裝";
+"settings.translation.needs" = "需要 %@";
+"settings.translation.sound_effects" = "翻譯畫中的擬聲詞";
+"settings.translation.sound_effects.unavailable" = "%@ 不區分擬聲詞與其他文字，因此此設定不起作用。";
+"settings.translation.figure.found_balloon" = "找到的對白框文字";
+"settings.translation.figure.read_exact" = "準確識別的行";
+"settings.translation.figure.right" = "完全譯對的行";
+"settings.translation.figure.time_page" = "每頁所需時間";
+"settings.translation.figure.time_block" = "每個文字區塊所需時間";
+"settings.translation.figure.time_tile" = "每個畫面圖塊所需時間";
+"settings.translation.figure.memory" = "記憶體";
+"settings.translation.figure.picture" = "與參考圖一致的畫面";
+"settings.translation.value.tally" = "%1$d / %2$d";
+"settings.translation.value.seconds" = "%@ 秒";
+"settings.translation.value.milliseconds" = "%@ 毫秒";
+"settings.translation.value.not_measured" = "未測量";
+"settings.translation.basis.mac" = "在 Mac 上";
+"settings.translation.compare.rank" = "第 %1$d 名，共 %2$d 個";
+"settings.translation.measured.footer" = "準確度來自我們自己對 %1$d 頁的測試。速度和記憶體在 %2$@ 上測得。你的頁面和裝置會有所不同。";
+"settings.translation.storage" = "儲存空間";
+"settings.translation.storage.models" = "此 %@ 上的模型";
+"settings.translation.storage.pages" = "已翻譯的頁面";
+"settings.translation.storage.clear_pages" = "清除已翻譯的頁面";
+"settings.translation.storage.delete_all" = "刪除所有模型";
+"settings.translation.storage.delete_all.message" = "在重新下載模型之前，頁面翻譯將無法使用。";
+"settings.translation.source" = "私人模型來源";
+"settings.translation.source.address" = "位址";
+"settings.translation.source.address.invalid" = "無效";
+"settings.translation.source.token" = "存取權杖";
+"settings.translation.source.token.kept" = "已儲存";
+"settings.translation.licences" = "模型與授權";
+"settings.translation.credit.author" = "作者";
+"settings.translation.credit.licence" = "授權條款";
+"settings.translation.credit.source" = "來源";
+"settings.translation.credit.changes" = "本項目所做的修改";
+"settings.translation.credit.nc" = "僅限非商業用途";
+"settings.translation.not_public" = "未收錄於公開模型庫";
+"settings.translation.not_public.why" = "其授權不允許本項目發佈。可透過私人來源選用。";

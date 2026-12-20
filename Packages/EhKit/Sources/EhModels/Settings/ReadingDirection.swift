@@ -4,6 +4,4 @@ public enum ReadingDirection: Int, Codable, Sendable, Hashable, CaseIterable, Id
     case vertical
     case rightToLeft
     case leftToRight
-
-    public var id: Int { rawValue }
 }

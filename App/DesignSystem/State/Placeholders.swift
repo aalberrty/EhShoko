@@ -1,29 +1,19 @@
 import SwiftUI
 
-/// Stand-in for a cover or preview while it loads (legacy `Placeholder(style: .activity)`).
-///
-/// With an aspect ratio it sizes itself like the image it replaces; with `nil` it fills whatever
-/// it is proposed. `.activity` shows a spinner, which Core Animation drives off the render loop
-/// and stays cheap in long lists; `.shimmer` sweeps a highlight and suits short, skeleton-like
-/// screens.
+/// Stand-in for a picture while it loads: it has the size of the picture it replaces, or fills
+/// what it is proposed without an aspect ratio. The spinner is driven by Core Animation off the
+/// render loop, so it stays cheap in long lists.
 struct ImagePlaceholder: View {
     enum Style {
         case activity
-        case shimmer
         case plain
         /// The load failed: a static fill with a photo symbol.
         case failure
     }
 
-    private let aspectRatio: CGFloat?
-    private let cornerRadius: CGFloat
-    private let style: Style
-
-    init(aspectRatio: CGFloat? = Tokens.Aspect.cover, cornerRadius: CGFloat = Tokens.Radius.image, style: Style = .activity) {
-        self.aspectRatio = aspectRatio
-        self.cornerRadius = cornerRadius
-        self.style = style
-    }
+    let aspectRatio: CGFloat?
+    var cornerRadius = Tokens.Radius.image
+    let style: Style
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -37,74 +27,53 @@ struct ImagePlaceholder: View {
                     Image(systemName: "photo")
                         .font(.title2)
                         .foregroundStyle(.tertiary)
-                case .shimmer, .plain:
+                case .plain:
                     EmptyView()
                 }
             }
-            .shimmering(style == .shimmer)
             .accessibilityHidden(true)
     }
 }
 
 extension View {
-    /// Sweeps a soft highlight across the view while `isActive`. Stops under Reduce Motion.
-    func shimmering(_ isActive: Bool = true) -> some View {
-        modifier(ShimmerModifier(isActive: isActive))
+    /// Sweeps a soft highlight across the view. Stops under Reduce Motion.
+    func shimmering() -> some View {
+        modifier(ShimmerModifier())
     }
 }
 
 private struct ShimmerModifier: ViewModifier {
-    let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        if isActive, !reduceMotion {
-            content.overlay { ShimmerHighlight().mask(content) }
-        } else {
+        if reduceMotion {
             content
+        } else {
+            content.overlay { ShimmerHighlight().mask(content) }
         }
     }
 }
 
+/// The sweep runs on a keyframe timeline of its own, which animates this view alone. An endless
+/// `withAnimation` from `onAppear` would carry whatever else changes in the same update: a
+/// scroll view whose first layout held placeholders (Shelf's grid on an iPad) then slid its top
+/// inset, and its content with it, up and down for good.
 private struct ShimmerHighlight: View {
-    @State private var phase: CGFloat = -1
-
     var body: some View {
         LinearGradient(
             colors: [.clear, .white.opacity(0.35), .clear],
             startPoint: .leading, endPoint: .trailing
         )
-        // `visualEffect` reads the size without a GeometryReader and without affecting layout.
-        .visualEffect { [phase] content, proxy in
-            content.offset(x: proxy.size.width * phase)
+        .keyframeAnimator(initialValue: CGFloat(-1), repeating: true) { content, phase in
+            // `visualEffect` reads the size without a GeometryReader and without affecting layout.
+            content.visualEffect { content, proxy in
+                content.offset(x: proxy.size.width * phase)
+            }
+        } keyframes: { _ in
+            MoveKeyframe(-1)
+            LinearKeyframe(1, duration: 1.4)
         }
         .blendMode(.plusLighter)
         .allowsHitTesting(false)
-        .onAppear {
-            withAnimation(.linear(duration: 1.4).repeatForever(autoreverses: false)) {
-                phase = 1
-            }
-        }
     }
-}
-
-private struct PlaceholdersPreview: View {
-    var body: some View {
-        VStack(spacing: Tokens.Spacing.large) {
-            HStack(spacing: Tokens.Spacing.small) {
-                ImagePlaceholder().frame(width: 72)
-                ImagePlaceholder(style: .shimmer).frame(width: 72)
-                ImagePlaceholder(style: .plain).frame(width: 72)
-                ImagePlaceholder(style: .failure).frame(width: 72)
-            }
-            Text(verbatim: "Skeleton title line")
-                .font(.headline)
-                .redacted(reason: .placeholder)
-                .shimmering()
-        }
-    }
-}
-
-#Preview {
-    SchemePreview { PlaceholdersPreview() }
 }

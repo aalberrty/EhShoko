@@ -92,19 +92,11 @@ struct RetryingTransportTests {
         #expect(stub.requests.count == 2)
     }
 
-    @Test func cancelledErrorIsNotRetried() async {
-        stub.on(.any, replies: .error(URLError(.cancelled)), .status(200))
+    @Test(arguments: [URLError.Code.cancelled, .badURL])
+    func errorsThatAreNotRetriedAreThrownAtOnce(code: URLError.Code) async {
+        stub.on(.any, replies: .error(URLError(code)), .status(200))
 
-        await #expect(throws: URLError(.cancelled)) {
-            try await transport().send(makeRequest())
-        }
-        #expect(stub.requests.count == 1)
-    }
-
-    @Test func nonRetryableErrorIsThrownImmediately() async {
-        stub.on(.any, replies: .error(URLError(.badURL)), .status(200))
-
-        await #expect(throws: URLError(.badURL)) {
+        await #expect(throws: URLError(code)) {
             try await transport().send(makeRequest())
         }
         #expect(stub.requests.count == 1)

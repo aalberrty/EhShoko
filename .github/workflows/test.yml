@@ -5,6 +5,10 @@ on:
     paths-ignore:
       - '**.md'
   workflow_dispatch:
+# Only the newest push of a branch is worth testing.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
 env:
    SCHEME_NAME: 'EhShoko'
    DEVELOPER_DIR: /Applications/Xcode_26.6.app
@@ -24,6 +28,8 @@ jobs:
           command: xcodebuild -downloadPlatform iOS
       - name: Show Xcode version
         run: xcodebuild -version
+      - name: Check the build number rule
+        run: Scripts/test_build_number.sh
       - name: Run package tests
         run: swift test --package-path Packages/EhKit
       - name: Build app for simulator
@@ -32,4 +38,9 @@ jobs:
           -scheme ${{ env.SCHEME_NAME }}
           -destination 'generic/platform=iOS Simulator'
           -skipMacroValidation
+          -derivedDataPath build/DerivedData
           CODE_SIGNING_ALLOWED=NO
+      # A strong link to a library the oldest supported iOS lacks stops the app in dyld at
+      # launch, though it builds.
+      - name: Check the app's links for the oldest iOS
+        run: python3 -I Scripts/check_os_links.py build/DerivedData/Build/Products/Debug-iphonesimulator/EhShoko.app

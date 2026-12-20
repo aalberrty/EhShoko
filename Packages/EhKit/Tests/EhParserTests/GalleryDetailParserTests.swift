@@ -1,10 +1,10 @@
 import EhModels
 import Foundation
+import Kanna
 import Testing
 @testable import EhParser
 
 struct GalleryDetailParserTests {
-    // Legacy `GalleryDetailParserTests.testExample`.
     @Test func detailAndState() throws {
         let (detail, state) = try Parser.parseGalleryDetail(doc: parserFixture("Gallery/GalleryDetail.html"), gid: "2725078")
         #expect(detail.gid == "2725078")
@@ -65,7 +65,7 @@ struct GalleryDetailParserTests {
 
         let uploaderComment = try #require(comments.first)
         #expect(uploaderComment.commentID == "0")
-        // Legacy keeps the "&nbsp; &nbsp;" that follows the author link.
+        // The "&nbsp; &nbsp;" that follows the author link stays in the name.
         let authorSuffix = "\u{00A0} \u{00A0} "
         #expect(uploaderComment.author == "Pokom" + authorSuffix)
         #expect(uploaderComment.score == nil)
@@ -135,20 +135,22 @@ struct GalleryDetailParserTests {
 }
 
 struct GalleryDetailFailureTests {
-    @Test func copyrightClaim() throws {
-        let doc = try html(
-            #"<div class="d"><p>This gallery is unavailable due to a copyright claim by Owner Inc.Sorry about that.</p></div>"#
+    /// A preview page (`?p=`) shows the same notice as the gallery page.
+    @Test(arguments: [
+        (
+            #"<div class="d"><p>This gallery is unavailable due to a copyright claim by "#
+                + #"Owner Inc.Sorry about that.</p></div>"#,
+            AppError.copyrightClaim("Owner Inc")
+        ),
+        (
+            #"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#,
+            AppError.expunged("This gallery has been removed or is unavailable.")
         )
-        #expect(throws: AppError.copyrightClaim("Owner Inc")) {
-            try Parser.parseGalleryDetail(doc: doc, gid: "1")
-        }
-    }
-
-    @Test func expunged() throws {
-        let doc = try html(#"<div class="d"><p>This gallery has been removed or is unavailable.</p></div>"#)
-        #expect(throws: AppError.expunged("This gallery has been removed or is unavailable.")) {
-            try Parser.parseGalleryDetail(doc: doc, gid: "1")
-        }
+    ])
+    func aNoticeIsThrownForTheGalleryAndItsPreviewPages(notice: String, error: AppError) throws {
+        let doc = try html(notice)
+        #expect(throws: error) { try Parser.parseGalleryDetail(doc: doc, gid: "1") }
+        #expect(throws: error) { try Parser.parsePreviewPage(doc: doc) }
     }
 
     @Test func ipBanned() throws {
@@ -175,5 +177,40 @@ struct GalleryDetailFailureTests {
         #expect(try DetailParser.parseVisibility(value: "Yes") == .yes)
         #expect(try DetailParser.parseVisibility(value: "No (Expunged)") == .no(reason: "Expunged"))
         #expect(throws: AppError.parseFailed) { try DetailParser.parseVisibility(value: "No") }
+    }
+}
+
+/// The site marks weak tags with the `gtl` (dashed) and `gtw` (dotted) border classes; `gt` is a
+/// strong tag.
+struct TagWeaknessParserTests {
+    @Test func theDetailFixtureHasOnlyStrongTags() throws {
+        let (_, state) = try Parser.parseGalleryDetail(doc: parserFixture("Gallery/GalleryDetail.html"), gid: "2725078")
+        #expect(!state.tags.isEmpty)
+        #expect(state.tags.flatMap(\.contents).allSatisfy { !$0.isWeak })
+    }
+
+    @Test func dashedAndDottedTagsAreWeak() throws {
+        let html = """
+        <html><body><div id="taglist"><table>\
+        <tr><td class="tc">female:</td><td>\
+        <div id="td_female:glasses" class="gt" style="opacity:1.0"><a id="ta_female:glasses" class="">glasses</a></div>\
+        <div id="td_female:twintails" class="gtl" style="opacity:1.0"><a id="ta_female:twintails" class="">twintails</a></div>\
+        <div id="td_female:maid" class="gtw" style="opacity:1.0"><a id="ta_female:maid" class="tup">maid</a></div>\
+        </td></tr></table></div></body></html>
+        """
+        let doc = try #require(try? Kanna.HTML(html: html, encoding: .utf8))
+        let node = try #require(doc.at_xpath("//div [@id='taglist']"))
+        let contents = try DetailParser.parseGalleryTags(node: node).flatMap(\.contents)
+        #expect(contents.map(\.text) == ["glasses", "twintails", "maid"])
+        #expect(contents.map(\.isWeak) == [false, true, true])
+        #expect(contents[2].isVotedUp)
+    }
+
+    @Test func theClassIsMatchedWhole() {
+        #expect(DetailParser.isWeakTag(divClass: "gtl"))
+        #expect(DetailParser.isWeakTag(divClass: "gtw extra"))
+        #expect(!DetailParser.isWeakTag(divClass: "gt"))
+        #expect(!DetailParser.isWeakTag(divClass: "gtlx"))
+        #expect(!DetailParser.isWeakTag(divClass: nil))
     }
 }

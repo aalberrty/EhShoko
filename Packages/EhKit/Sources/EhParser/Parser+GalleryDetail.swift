@@ -32,21 +32,26 @@ extension Parser {
             return (detail.detail, state)
         }
 
-        if let reason = doc.at_xpath("//div [@class='d']")?.at_xpath("//p")?.text {
-            if let rangeA = reason.range(of: "copyright claim by "),
-               let rangeB = reason.range(of: ".Sorry about that."),
-               rangeA.upperBound <= rangeB.lowerBound
-            {
-                let owner = String(reason[rangeA.upperBound..<rangeB.lowerBound])
-                throw AppError.copyrightClaim(owner)
-            } else {
-                throw AppError.expunged(reason)
-            }
+        if let notice = parseGalleryNotice(doc: doc) {
+            throw notice
         } else if let banInterval = parseBanInterval(doc: doc) {
             throw AppError.ipBanned(banInterval)
         } else {
             throw AppError.parseFailed
         }
+    }
+
+    /// The notice a gallery's pages show in place of the gallery: `copyrightClaim` with the
+    /// claimant, or `expunged` with the notice's text.
+    public static func parseGalleryNotice(doc: HTMLDocument) -> AppError? {
+        guard let reason = doc.at_xpath("//div [@class='d']")?.at_xpath("//p")?.text else { return nil }
+        if let rangeA = reason.range(of: "copyright claim by "),
+           let rangeB = reason.range(of: ".Sorry about that."),
+           rangeA.upperBound <= rangeB.lowerBound
+        {
+            return .copyrightClaim(String(reason[rangeA.upperBound..<rangeB.lowerBound]))
+        }
+        return .expunged(reason)
     }
 
     /// The API key embedded in a gallery detail page's script.
@@ -178,7 +183,7 @@ enum DetailParser {
     }
 
     static func parseCoverURL(node: Kanna.XMLElement?) throws -> URL {
-        guard let coverHTML = node?.at_xpath("//div [@id='gd1']")?.innerHTML,
+        guard let coverHTML = node?.at_xpath("//div [@id='gd1']")?.toHTML,
               let rangeA = coverHTML.range(of: "url("), let rangeB = coverHTML.range(of: ")"),
               rangeA.upperBound <= rangeB.lowerBound,
               let url = URL(string: .init(coverHTML[rangeA.upperBound..<rangeB.lowerBound]))
@@ -203,7 +208,8 @@ enum DetailParser {
                         rawNamespace: namespace, text: text,
                         isVotedUp: aClass == "tup",
                         isVotedDown: aClass == "tdn",
-                        backgroundColor: nil
+                        backgroundColor: nil,
+                        isWeak: isWeakTag(divClass: divLink.className)
                     )
                 )
             }
@@ -212,6 +218,12 @@ enum DetailParser {
         }
 
         return tags
+    }
+
+    /// The site's tag border: `gt` solid (a strong tag), `gtl` dashed and `gtw` dotted (weak).
+    static func isWeakTag(divClass: String?) -> Bool {
+        guard let divClass else { return false }
+        return divClass.split(separator: " ").contains { $0 == "gtl" || $0 == "gtw" }
     }
 
     static func parseArcAndTor(node: Kanna.XMLElement?) throws -> (URL?, Int) {
@@ -255,15 +267,14 @@ enum DetailParser {
         var infoPanel = Array(repeating: "", count: 8)
         for gddLink in object {
             guard let gdt1Text = gddLink.at_xpath("//td [@class='gdt1']")?.text,
-                  let gdt2Text = gddLink.at_xpath("//td [@class='gdt2']")?.text
+                  let gdt2Node = gddLink.at_xpath("//td [@class='gdt2']"), let gdt2Text = gdt2Node.text
             else { continue }
-            let aHref = gddLink.at_xpath("//td [@class='gdt2']")?.at_xpath("//a")?["href"]
 
             if gdt1Text.contains("Posted") {
                 infoPanel[0] = gdt2Text
             }
             if gdt1Text.contains("Parent") {
-                infoPanel[1] = aHref ?? "None"
+                infoPanel[1] = gdt2Node.at_xpath("//a")?["href"] ?? "None"
             }
             if gdt1Text.contains("Visible") {
                 infoPanel[2] = gdt2Text

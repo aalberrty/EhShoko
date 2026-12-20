@@ -6,15 +6,13 @@ import Observation
 
 /// Tag suggestions under a server search field.
 ///
-/// Keystrokes are debounced and each new one cancels the lookup in flight, so only the text
-/// the user paused on is ranked, and the ranking runs off the main actor in the source.
+/// Each keystroke cancels the lookup in flight, and one that follows at once is not looked up:
+/// a lookup takes about ten milliseconds, off the main actor in the source.
 @Observable
 public final class TagSuggestionModel {
-    /// Legacy lists at most 10 suggestions.
     public static let displayLimit = 10
-    public static let debounce: Duration = .milliseconds(200)
+    public static let debounce: Duration = .milliseconds(50)
 
-    /// The first ``displayLimit`` suggestions for the current text.
     public private(set) var suggestions: [SearchTagSuggestion] = []
     /// How many suggestions matched in total (the "N matches" header).
     public private(set) var matchCount = 0
@@ -26,7 +24,7 @@ public final class TagSuggestionModel {
 
     public init() {}
 
-    /// The settings that turn suggestions on. A missing dictionary is checked per lookup.
+    /// A missing dictionary is checked per lookup.
     public var isEnabled: Bool {
         settings.enablesTagsExtension && settings.showsTagsSearchSuggestion
     }
@@ -56,7 +54,6 @@ public final class TagSuggestionModel {
         }
     }
 
-    /// Stops the lookup in flight, e.g. when the field goes away.
     public func cancel() {
         lookup?.cancel()
         lookup = nil
@@ -69,14 +66,8 @@ public final class TagSuggestionModel {
 
     // MARK: Text
 
-    /// Legacy normalisation while typing: runs of spaces become one, and the full-width colon
-    /// that CJK keyboards type becomes `:`.
+    /// Runs of spaces become one, and the full-width colon that CJK keyboards type becomes `:`.
     nonisolated public static func normalize(_ text: String) -> String {
         TagSuggestionEngine.normalizedSearchText(text)
-    }
-
-    /// `text` with the fragment `suggestion` matched replaced by its tag keyword and a space.
-    nonisolated public static func complete(_ text: String, with suggestion: TagSuggestion) -> String {
-        TagSuggestionEngine.autoComplete(suggestion, in: text)
     }
 }

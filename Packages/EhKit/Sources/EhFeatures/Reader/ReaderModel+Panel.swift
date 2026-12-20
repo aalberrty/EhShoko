@@ -14,7 +14,7 @@ extension ReaderModel {
     public func sliderEditingChanged(_ isEditing: Bool) {
         guard isEditing != showsSliderPreview else { return }
         showsSliderPreview = isEditing
-        // Legacy: showing or hiding the strip turns auto-play off.
+        // Showing or hiding the strip turns auto-play off.
         setAutoPlay(.off)
         previewDebounce?.cancel()
         previewDebounce = nil
@@ -22,6 +22,22 @@ extension ReaderModel {
             loadStripPreviews()
         } else {
             jump(to: sliderPage)
+        }
+    }
+
+    /// Ends a scrub without going anywhere: the strip comes down and the slider returns to
+    /// the page being read.
+    ///
+    /// Wall's capsule scrubs from a touch anywhere on it, so a touch that lifts where it
+    /// landed has chosen no page: letting go as usual would leave the closing page for the
+    /// last page on a mere tap. It also serves a touch the system took away.
+    public func cancelSliderEditing() {
+        guard showsSliderPreview else { return }
+        showsSliderPreview = false
+        previewDebounce?.cancel()
+        previewDebounce = nil
+        if sliderPage != currentPage {
+            sliderPage = currentPage
         }
     }
 
@@ -45,8 +61,21 @@ extension ReaderModel {
         return Array((sliderPage - reach)...(sliderPage + reach))
     }
 
+    /// Loads the thumbnails the strip lacks around the slider's page, for a strip that shows
+    /// outside a scrub. Shelf's panel shows its strip whenever the controls show, so it calls
+    /// this when the panel appears, when the reader moves on and when a preview page arrives
+    /// (which can show that the strip's pages are listed on another preview page). Each
+    /// preview page is requested once, so calling it again costs nothing.
+    ///
+    /// During a scrub it does nothing: the scrub loads them itself, where the slider rests.
+    public func loadStripThumbnails() {
+        guard !showsSliderPreview else { return }
+        loadStripPreviews()
+    }
+
     private func jump(to page: Int) {
-        guard page != currentPage else { return }
+        // On the closing page `currentPage` is still the last page, which is then a place to go.
+        guard page != currentPage || isAtEnd else { return }
         engine?.scrollToPage(page)
     }
 
@@ -106,7 +135,6 @@ extension ReaderModel {
                 }
                 guard let self, !Task.isCancelled else { return }
                 if engine?.advance() != true {
-                    // Legacy kept the timer running at the end of the gallery.
                     autoPlayTask = nil
                     autoPlay = .off
                     return
@@ -121,7 +149,7 @@ extension ReaderModel {
         destination = .settings
     }
 
-    /// Legacy "Reload all images": forgets every URL of the gallery, in memory and stored,
+    /// "Reload all images": forgets every URL of the gallery, in memory and stored,
     /// and resolves the pages from scratch.
     public func reloadAllImages() {
         resolver.reset()
@@ -131,16 +159,19 @@ extension ReaderModel {
         staleCandidates = []
         sizedPages = []
         writer.deletePages()
+        refreshPageSummary()
         engine?.reloadData()
     }
 
-    /// Legacy "Retry all failed images": every failed page and preview goes back to idle.
+    /// "Retry all failed images": every failed page and preview goes back to idle.
     /// A page whose image failed loads the same URL again; a page that failed to resolve is
-    /// resolved when it is in reach.
+    /// resolved when it is in reach. The menus' "Retry failed pages" and a failed page's
+    /// "Reload all" send it.
     public func retryAllFailedImages() {
-        resolver.retryAllFailed()
         let pages = failedImagePages
         failedImagePages = []
+        resolver.retryAllFailed()
+        refreshFailedPageCount()
         for page in pages.sorted() {
             engine?.reloadPage(page)
         }

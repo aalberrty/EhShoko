@@ -1,18 +1,22 @@
 import SwiftUI
 
 extension View {
-    /// Shows a centred glass HUD while `configuration` is non-nil (replaces `TTProgressHUD`).
-    ///
-    /// HUDs with an `autoDismissDelay` set the binding back to `nil` themselves, unless it changed
-    /// in the meantime. A loading HUD blocks touches to the content underneath, as legacy did.
-    /// VoiceOver announces the title and caption.
+    /// Shows a centred glass HUD while `configuration` is non-nil. A loading HUD blocks touches
+    /// to the content underneath; any other sets the binding back to `nil` after a second, unless
+    /// it changed in the meantime. VoiceOver announces the title and caption.
     func hud(_ configuration: Binding<HUDConfiguration?>) -> some View {
         modifier(HUDModifier(configuration: configuration))
+    }
+
+    /// A HUD for a model's state, which `dismiss` clears.
+    func hud(_ configuration: @autoclosure @escaping () -> HUDConfiguration?, dismiss: @escaping () -> Void) -> some View {
+        hud(Binding(get: { configuration() }, set: { if $0 == nil { dismiss() } }))
     }
 }
 
 private struct HUDModifier: ViewModifier {
     @Binding var configuration: HUDConfiguration?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -25,20 +29,21 @@ private struct HUDModifier: ViewModifier {
                                 Color.clear.contentShape(.rect).ignoresSafeArea()
                             }
                         }
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        // Reduce Motion: it fades in place.
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
                 }
             }
             .animation(.spring(duration: 0.3), value: configuration)
             .task(id: configuration) { await dismissAfterDelay() }
             .onChange(of: configuration, initial: true) { _, newValue in
-                guard let announcement = newValue?.announcement, !announcement.isEmpty else { return }
+                guard let announcement = newValue?.announcement else { return }
                 AccessibilityNotification.Announcement(announcement).post()
             }
     }
 
     private func dismissAfterDelay() async {
-        guard let shown = configuration, let delay = shown.autoDismissDelay else { return }
-        try? await Task.sleep(for: delay)
+        guard let shown = configuration, shown.kind != .loading else { return }
+        try? await Task.sleep(for: .seconds(1))
         guard !Task.isCancelled, configuration == shown else { return }
         configuration = nil
     }
@@ -54,9 +59,7 @@ private struct HUDCard: View {
                 .font(.largeTitle)
                 .imageScale(.large)
                 .symbolEffect(.bounce, value: bounce)
-            if let title = configuration.title {
-                Text(title).font(.headline)
-            }
+            Text(configuration.title).font(.headline)
             if let caption = configuration.caption {
                 Text(caption).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -84,53 +87,4 @@ private struct HUDCard: View {
             Image(systemName: name).foregroundStyle(.tint)
         }
     }
-}
-
-private struct HUDPreview: View {
-    @State private var configuration: HUDConfiguration?
-
-    private let presets: [(String, HUDConfiguration)] = [
-        ("loading", .loading),
-        ("communicating", .communicating),
-        ("success", .copiedToClipboard),
-        ("saved", .savedToPhotoLibrary),
-        ("error", .error),
-        ("error + caption", .error(caption: L10n.Localizable.ErrorView.Title.network)),
-        ("symbol", .symbol("heart.fill", title: L10n.Localizable.Hud.Title.success)),
-    ]
-
-    var body: some View {
-        List {
-            ForEach(presets, id: \.0) { name, preset in
-                Button(name) { configuration = preset }
-            }
-            Button(role: .destructive) { configuration = nil } label: { Text(verbatim: "dismiss") }
-        }
-        .hud($configuration)
-    }
-}
-
-private struct HUDStaticPreview: View {
-    var body: some View {
-        HStack(spacing: Tokens.Spacing.medium) {
-            HUDCard(configuration: .loading)
-            HUDCard(configuration: .copiedToClipboard)
-            HUDCard(configuration: .error)
-        }
-        .scaleEffect(0.6)
-        .padding(.vertical, Tokens.Spacing.xLarge)
-        .background(LinearGradient(colors: [.orange, .purple], startPoint: .leading, endPoint: .trailing))
-    }
-}
-
-#Preview("Interactive") {
-    HUDPreview()
-}
-
-#Preview("Interactive, dark") {
-    HUDPreview().preferredColorScheme(.dark)
-}
-
-#Preview("Static") {
-    SchemePreview { HUDStaticPreview() }
 }

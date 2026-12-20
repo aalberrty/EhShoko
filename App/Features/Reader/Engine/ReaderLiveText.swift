@@ -1,9 +1,8 @@
 import UIKit
 import VisionKit
 
-/// Live Text for one page, using the system's analyzer and interaction instead of the legacy
-/// Vision request and hand-drawn overlay. Recognised text is highlighted and can be selected,
-/// copied, looked up and translated through the system menu.
+/// Live Text for one page, using the system's analyzer and interaction. Recognised text is
+/// highlighted and can be selected, copied, looked up and translated through the system menu.
 final class ReaderLiveText {
     /// False on devices (and simulators) without Live Text.
     static var isSupported: Bool { ImageAnalyzer.isSupported }
@@ -13,6 +12,18 @@ final class ReaderLiveText {
     private let interaction = ImageAnalysisInteraction()
     private weak var imageView: UIImageView?
     private var task: Task<Void, Never>?
+
+    /// Keeps the analysis and takes no touches: the page shows something else over its
+    /// image (its translation), and the text under it must not be selected through it.
+    var isSuspended = false {
+        didSet {
+            guard isSuspended != oldValue, interaction.analysis != nil else { return }
+            if isSuspended {
+                interaction.resetTextSelection()
+            }
+            applyInteraction()
+        }
+    }
 
     init(imageView: UIImageView) {
         self.imageView = imageView
@@ -30,9 +41,13 @@ final class ReaderLiveText {
             let analysis = try? await Self.analyzer.analyze(image, configuration: configuration)
             guard !Task.isCancelled, let self, let analysis else { return }
             interaction.analysis = analysis
-            interaction.preferredInteractionTypes = .textSelection
-            interaction.selectableItemsHighlighted = true
+            applyInteraction()
         }
+    }
+
+    private func applyInteraction() {
+        interaction.preferredInteractionTypes = isSuspended ? [] : .textSelection
+        interaction.selectableItemsHighlighted = !isSuspended
     }
 
     func clear() {
@@ -53,7 +68,7 @@ final class ReaderLiveText {
     /// Whether a touch at `point` (in the image view's coordinates) belongs to Live Text: it is
     /// on recognised text, or there is a selection that a tap elsewhere should dismiss.
     func wantsTouch(at point: CGPoint) -> Bool {
-        guard interaction.analysis != nil else { return false }
+        guard !isSuspended, interaction.analysis != nil else { return false }
         return interaction.hasInteractiveItem(at: point) || interaction.hasActiveTextSelection
     }
 }

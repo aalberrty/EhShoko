@@ -65,13 +65,13 @@ import Testing
         model.textDidChange("ab")
         model.textDidChange("abc")
         // Only the last keystroke's lookup is still waiting.
-        try await eventually { clock.sleeperCount == 1 }
+        await eventually { clock.sleeperCount == 1 }
         clock.advance(by: TagSuggestionModel.debounce / 2)
         #expect(clock.sleeperCount == 1)
         #expect(fake.lookups.withLock { $0 }.isEmpty)
 
         clock.advance(by: TagSuggestionModel.debounce)
-        try await eventually { !model.suggestions.isEmpty }
+        await eventually { !model.suggestions.isEmpty }
 
         // Earlier keystrokes were cancelled before their lookup ran.
         #expect(fake.lookups.withLock { $0 } == ["abc"])
@@ -99,7 +99,7 @@ import Testing
         model.textDidChange("slow")
         #expect(await startedTexts.next() == "slow")
         model.textDidChange("fast")
-        try await eventually { model.suggestions.first?.suggestion.tag.key == "fast" }
+        await eventually { model.suggestions.first?.suggestion.tag.key == "fast" }
 
         gate.continuation.yield()
         try await Task.sleep(for: .milliseconds(50))
@@ -110,7 +110,7 @@ import Testing
         let fake = FakeSource()
         let model = makeModel(source: fake.source, clock: NoWaitClock())
         model.textDidChange("a")
-        try await eventually { !model.suggestions.isEmpty }
+        await eventually { !model.suggestions.isEmpty }
 
         model.textDidChange("  ")
 
@@ -150,7 +150,7 @@ import Testing
         let fake = FakeSource()
         let model = makeModel(source: fake.source, clock: NoWaitClock())
         model.textDidChange("a")
-        try await eventually { !model.suggestions.isEmpty }
+        await eventually { !model.suggestions.isEmpty }
         #expect(model.suggestions.first?.imageURL == nil)
         #expect(model.suggestions.first?.displayValue == "a 0 ")
 
@@ -160,7 +160,7 @@ import Testing
             $0.showsImagesInTags = true
         }
         withImages.textDidChange("a")
-        try await eventually { !withImages.suggestions.isEmpty }
+        await eventually { !withImages.suggestions.isEmpty }
         #expect(withImages.suggestions.first?.imageURL != nil)
         #expect(withImages.suggestions.first?.displayValue == "a 0 😀")
     }
@@ -181,18 +181,6 @@ import Testing
     @Test func normalisesSpacesAndFullWidthColons() {
         #expect(TagSuggestionModel.normalize("female：glasses   big  breasts") == "female:glasses big breasts")
         #expect(TagSuggestionModel.normalize("a b") == "a b")
-    }
-
-    @Test func completionReplacesTheTypedFragment() {
-        let tag = TagTranslation(namespace: .female, key: "big breasts", value: "")
-        let suggestion = TagSuggestion(
-            tag: tag, weight: 1, keyRange: nil, valueRange: nil,
-            originalKeyword: "f:big bre", matchesNamespace: true
-        )
-
-        #expect(TagSuggestionModel.complete("l:english$ f:big bre", with: suggestion)
-            == "l:english$ f:\"big breasts$\" ")
-        #expect(TagSuggestionModel.complete("", with: suggestion) == "f:\"big breasts$\" ")
     }
 }
 
@@ -222,7 +210,5 @@ import Testing
         #expect(results.items.count == 1)
         let first = try #require(results.items.first)
         #expect(first.displayValue == (first.suggestion.tag.key == "glasses" ? "眼镜" : "手套"))
-        #expect(TagSuggestionModel.complete("l:english$ f:gl", with: first.suggestion)
-            == "l:english$ \(first.suggestion.tag.searchKeyword) ")
     }
 }

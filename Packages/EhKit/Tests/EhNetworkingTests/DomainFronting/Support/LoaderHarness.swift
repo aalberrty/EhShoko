@@ -68,7 +68,6 @@ extension DFLoader {
         )
     }
 
-    /// Runs a load to its end.
     func outcome(of request: URLRequest) async -> LoadOutcome {
         let (events, continuation) = AsyncStream.makeStream(of: DFLoadEvent.self)
         _ = load(request) { event in

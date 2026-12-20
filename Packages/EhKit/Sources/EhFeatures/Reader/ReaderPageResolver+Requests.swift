@@ -26,18 +26,19 @@ extension ReaderPageResolver {
 
     /// The image of one page: from the `imagedispatch` API once the gallery's multi-page
     /// viewer keys are known, from the page's viewer page otherwise. A refetch asks for
-    /// another image server, in either flow the way legacy did.
+    /// another image server, in either flow.
     private func imageWork(for page: Int) -> Work {
         let client = client
         let isRefetch = status(of: page) == .refetching
         if let keys = mpvKeys {
             guard let imageKey = keys.imageKeys[page] else { return { throw AppError.notFound } }
             let gid = gid
-            // Legacy sent the identifier of the page's last dispatch only when reloading.
+            let mpvURL = mpvURL
+            // The identifier of the page's last dispatch is sent only when reloading.
             let identifier = isRefetch ? skipServerIdentifiers[page] : nil
             return {
                 let result = try await client.mpvPageImage(
-                    gid: gid, index: page, mpvKey: keys.mpvKey, imageKey: imageKey,
+                    gid: gid, index: page, mpvKey: keys.mpvKey, imageKey: imageKey, mpvURL: mpvURL,
                     skipServerIdentifier: identifier
                 )
                 return .image(result.image, skipServerIdentifier: result.skipServerIdentifier)

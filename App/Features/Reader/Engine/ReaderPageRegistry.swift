@@ -1,12 +1,17 @@
 import CoreGraphics
+import EhModels
 import Foundation
 
-/// What the engine remembers about pages between the moments their views exist: aspect
-/// ratios, image failures and which image sizes the host has already been told about.
-/// A few numbers per page, so a thousand pages cost next to nothing.
+/// What the engine remembers about pages between the moments their views exist: aspect ratios,
+/// image failures and which image sizes the host has already been told about.
 struct ReaderPageRegistry {
+    struct ImageFailure {
+        var url: URL
+        var reason: ReaderImageFailure?
+    }
+
     private var aspectRatios: [CGFloat?] = []
-    private var failedImages: [Int: URL] = [:]
+    private var failedImages: [Int: ImageFailure] = [:]
     private var reportedPixelSizes: [Int: CGSize] = [:]
 
     /// Ratios this close are the same shape; the difference is rounding in a downsampled decode.
@@ -22,7 +27,7 @@ struct ReaderPageRegistry {
         aspectRatios.indices.contains(page - 1) ? aspectRatios[page - 1] : nil
     }
 
-    /// Records a page's width / height ratio. Returns whether its shape actually changed.
+    /// Returns whether the page's shape actually changed.
     mutating func setAspectRatio(_ ratio: CGFloat?, forPage page: Int) -> Bool {
         guard aspectRatios.indices.contains(page - 1), let ratio = Self.usable(ratio) else { return false }
         if let known = aspectRatios[page - 1], abs(known - ratio) <= known * Self.aspectRatioTolerance {
@@ -32,12 +37,17 @@ struct ReaderPageRegistry {
         return true
     }
 
-    func hasFailedImage(page: Int, url: URL) -> Bool {
-        failedImages[page] == url
+    func imageFailure(page: Int, url: URL) -> ImageFailure? {
+        guard let failure = failedImages[page], failure.url == url else { return nil }
+        return failure
     }
 
-    mutating func setFailedImage(_ url: URL?, forPage page: Int) {
-        failedImages[page] = url
+    mutating func setFailedImage(_ url: URL, reason: ReaderImageFailure?, forPage page: Int) {
+        failedImages[page] = ImageFailure(url: url, reason: reason)
+    }
+
+    mutating func clearFailedImage(forPage page: Int) {
+        failedImages[page] = nil
     }
 
     /// Whether a loaded image's size is news to the host: the first time, and when it changes.

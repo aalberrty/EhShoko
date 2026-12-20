@@ -27,7 +27,6 @@ public nonisolated struct PreviewThumbnail: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// Thumbnails for `urls`, ordered by page.
     public static func sorted(_ urls: [Int: URL]) -> [PreviewThumbnail] {
         urls.sorted { $0.key < $1.key }.map { PreviewThumbnail(index: $0.key, url: $0.value) }
     }

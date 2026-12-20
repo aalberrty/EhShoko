@@ -22,7 +22,7 @@ public final class GalleryInfosModel {
         self.detail = detail
     }
 
-    /// The gallery's torrent page on the selected site, as legacy showed it.
+    /// The gallery's torrent page on the selected site.
     public var torrentURL: URL {
         EhRequestBuilder(host: settings.galleryHost).galleryTorrentsURL(gid: gallery.gid, token: gallery.token)
     }

@@ -9,10 +9,7 @@ import Testing
     // MARK: Update flow
 
     @Test func firstDownloadStoresTranslationsAndMetadata() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
 
         let service = harness.service
         #expect(service.loadingState == .idle)
@@ -38,9 +35,7 @@ import Testing
     }
 
     @Test func noUpdatesKeepsStoredTranslations() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
 
         await harness.service.fetchUpdates()
 
@@ -51,9 +46,7 @@ import Testing
     }
 
     @Test func newerReleaseReplacesTranslations() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
         let later = Samples.releaseDate.addingTimeInterval(86_400)
         harness.remote.publish(
             .simplifiedChinese, date: later, translations: Samples.keyed([Samples.translation(.male, "yaoi", "耽美")])
@@ -62,14 +55,12 @@ import Testing
         await harness.service.fetchUpdates()
 
         #expect(harness.service.translations.keys.sorted() == ["maleyaoi"])
-        #expect(harness.service.updatedDate == later)
+        #expect(harness.service.metadata.updatedDate == later)
         #expect(try await harness.database.tagTranslationCount() == 1)
     }
 
     @Test func languageChangeResetsAndDownloadsTheNewLanguage() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
         harness.languages.set(["ja-JP"])
         harness.remote.publish(
             .japanese, date: Samples.releaseDate.addingTimeInterval(-1),
@@ -78,7 +69,7 @@ import Testing
 
         await harness.service.fetchUpdates()
 
-        #expect(harness.service.language == .japanese)
+        #expect(harness.service.metadata.language == .japanese)
         #expect(harness.service.translations.keys.sorted() == ["femalebig breasts"])
         #expect(harness.service.display(forKey: "femalebig breasts")?.displayValue == "巨乳（日）")
         // The date check started over from the distant past for the new language.
@@ -86,9 +77,7 @@ import Testing
     }
 
     @Test func languageChangeClearsEvenIfTheDownloadFails() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
         harness.languages.set(["en-US"])
 
         await harness.service.fetchUpdates()
@@ -107,16 +96,14 @@ import Testing
     }
 
     @Test func failedDownloadLeavesExistingDataIntact() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
         harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate.addingTimeInterval(60), translations: [:])
         harness.remote.state.withLock { $0.downloadError = URLError(.timedOut) }
 
         await harness.service.fetchUpdates()
 
         #expect(harness.service.loadingState == .failed(.networkingFailed))
-        #expect(harness.service.updatedDate == Samples.releaseDate)
+        #expect(harness.service.metadata.updatedDate == Samples.releaseDate)
         #expect(harness.service.translations.count == 3)
         #expect(try await harness.database.tagTranslationCount() == 3)
     }
@@ -126,12 +113,12 @@ import Testing
         harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: [:])
         await harness.service.fetchUpdates()
         #expect(harness.service.loadingState == .failed(.parseFailed))
-        #expect(harness.service.updatedDate == .distantPast)
+        #expect(harness.service.metadata.updatedDate == .distantPast)
     }
 
     @Test func concurrentCallsShareOneDownload() async throws {
         let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
+        harness.publishChinese()
         let gate = harness.remote.holdReleaseCheck()
         let service = harness.service
 
@@ -163,9 +150,7 @@ import Testing
     // MARK: Custom translations
 
     @Test func customImportReplacesAndBlocksDownloads() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
 
         await harness.service.importCustomTranslations(from: Samples.databaseFile([
             "female": ["big breasts": "自定义巨乳", "glasses": "![图](https://ehgt.org/g.jpg)眼镜"],
@@ -178,18 +163,14 @@ import Testing
         #expect(service.translations.keys.sorted() == ["femalebig breasts", "femaleglasses"])
         #expect(service.display(forKey: "femaleglasses")?.valueImageURL == URL(string: "https://ehgt.org/g.jpg"))
 
-        harness.remote.publish(
-            .simplifiedChinese, date: Samples.releaseDate.addingTimeInterval(60), translations: Samples.chinese
-        )
+        harness.publishChinese(date: Samples.releaseDate.addingTimeInterval(60))
         await service.fetchUpdates()
         #expect(harness.remote.downloadCount == 1)
         #expect(service.display(forKey: "femalebig breasts")?.displayValue == "自定义巨乳")
     }
 
     @Test func invalidCustomFileFailsWithoutChanges() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
 
         await harness.service.importCustomTranslations(from: Data("not json".utf8))
         #expect(harness.service.loadingState == .failed(.parseFailed))
@@ -211,15 +192,13 @@ import Testing
         #expect(try await harness.database.tagTranslationCount() == 0)
         #expect(TagTranslationMetadata(defaults: harness.defaults) == TagTranslationMetadata())
 
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
+        harness.publishChinese()
         await harness.service.fetchUpdates()
         #expect(harness.service.translations.count == 3)
     }
 
     @Test func removeWithoutCustomTranslationsKeepsDownloads() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
         await harness.service.removeCustomTranslations()
         #expect(harness.service.translations.count == 3)
     }
@@ -241,9 +220,7 @@ import Testing
     }
 
     @Test func detailsAreComputedOnDemand() async throws {
-        let harness = try await ServiceHarness.make()
-        harness.remote.publish(.simplifiedChinese, date: Samples.releaseDate, translations: Samples.chinese)
-        await harness.service.fetchUpdates()
+        let harness = try await ServiceHarness.fetched()
 
         let details = await harness.service.details(forKeys: ["femalebig breasts", "femalelolicon", "femalenone"])
 

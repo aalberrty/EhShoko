@@ -1,5 +1,4 @@
 import EhModels
-import EhParser
 import Foundation
 
 /// Typed access to every server operation of the app.
@@ -39,49 +38,15 @@ public struct EhClient: Sendable {
 
 // MARK: Result types
 
-/// One page of a gallery list and the paging information to request the next one.
-public struct GalleryListPage: Sendable {
-    public var galleries: [Gallery]
-    public var pageNumber: PageNumber
-
-    public init(galleries: [Gallery], pageNumber: PageNumber) {
-        self.galleries = galleries
-        self.pageNumber = pageNumber
-    }
-}
-
-/// One page of the favorites list. `sortOrder` is the order the server reports on the first page.
-public struct FavoritesPage: Sendable {
-    public var galleries: [Gallery]
-    public var pageNumber: PageNumber
-    public var sortOrder: FavoritesSortOrder?
-
-    public init(galleries: [Gallery], pageNumber: PageNumber, sortOrder: FavoritesSortOrder?) {
-        self.galleries = galleries
-        self.pageNumber = pageNumber
-        self.sortOrder = sortOrder
-    }
-}
-
 /// The download options of a gallery, with the account's funds when the page shows them.
 public struct ArchiveInfo: Sendable {
     public var archive: GalleryArchive
     public var funds: GalleryFunds?
-
-    public init(archive: GalleryArchive, funds: GalleryFunds?) {
-        self.archive = archive
-        self.funds = funds
-    }
 }
 
 public struct GalleryFunds: Sendable, Hashable {
     public var galleryPoints: String
     public var credits: String
-
-    public init(galleryPoints: String, credits: String) {
-        self.galleryPoints = galleryPoints
-        self.credits = credits
-    }
 }
 
 /// The image of one gallery page, resolved from its viewer page.
@@ -104,11 +69,6 @@ public struct MPVKeys: Sendable, Hashable {
     public var mpvKey: String
     /// Image key per 1-based page index.
     public var imageKeys: [Int: String]
-
-    public init(mpvKey: String, imageKeys: [Int: String]) {
-        self.mpvKey = mpvKey
-        self.imageKeys = imageKeys
-    }
 }
 
 /// The image of one page of a multi-page-viewer gallery.
@@ -116,9 +76,4 @@ public struct MPVPageImage: Sendable, Hashable {
     public var image: PageImage
     /// Pass this back when reloading the page to make the site pick another image server.
     public var skipServerIdentifier: String
-
-    public init(image: PageImage, skipServerIdentifier: String) {
-        self.image = image
-        self.skipServerIdentifier = skipServerIdentifier
-    }
 }

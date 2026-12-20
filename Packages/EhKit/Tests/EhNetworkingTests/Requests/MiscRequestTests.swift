@@ -1,16 +1,11 @@
 import EhModels
-import EhNetworking
+@testable import EhNetworking
 import Foundation
 import Testing
 
 private typealias T = RequestTesting
 
 @Suite struct MiscRequestTests {
-    @Test(arguments: GalleryHost.allCases)
-    func greetingAlwaysUsesEHentaiNews(host: GalleryHost) {
-        T.expectGET(T.builder(host).greeting(), "https://e-hentai.org/news.php")
-    }
-
     @Test(arguments: [
         (TranslatableLanguage.english, "EhPanda-Team/EhTagTranslation_Database_EN"),
         (.japanese, "EhPanda-Team/EhTagTranslation_Database_JPN"),
@@ -20,17 +15,8 @@ private typealias T = RequestTesting
     func tagTranslatorURLs(language: TranslatableLanguage, repo: String) {
         let release = "https://api.github.com/repos/\(repo)/releases/latest"
         let download = "https://github.com/\(repo)/releases/latest/download/db.raw.json"
-        T.expectGET(T.ex.tagTranslatorRelease(language: language), release)
-        T.expectGET(T.ex.tagTranslatorDownload(language: language), download)
         #expect(EhEndpoints.tagTranslatorRelease(language: language).absoluteString == release)
         #expect(EhEndpoints.tagTranslatorDownload(language: language).absoluteString == download)
-    }
-
-    @Test func dataIsAPlainGET() {
-        T.expectGET(
-            T.eh.data(url: T.url("https://ehgt.org/g/t.png?x=1")),
-            "https://ehgt.org/g/t.png?x=1"
-        )
     }
 
     @Test(arguments: GalleryHost.allCases)

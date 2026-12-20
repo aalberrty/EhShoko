@@ -8,7 +8,8 @@ import PackageDescription
 // Dependency direction (each target may only import the ones above it):
 //
 //   EhModels  →  EhParser  →  EhNetworking ┐
-//            └→  EhDatabase ───────────────┴→  EhCore  →  EhFeatures
+//            ├→  EhDatabase ───────────────┼→  EhCore  →  EhFeatures
+//            └→  EhPageTranslation ────────┘
 // Lets `unimplemented` dependency endpoints report issues to Swift Testing.
 let issueReportingTestSupport: Target.Dependency = .product(
     name: "IssueReportingTestSupport", package: "xctest-dynamic-overlay"
@@ -46,18 +47,24 @@ let package = Package(
         .target(name: "EhNetworking", dependencies: ["EhModels", "EhParser"]),
         .testTarget(name: "EhNetworkingTests", dependencies: ["EhNetworking", "EhTestSupport"]),
 
-        // SQLite persistence (GRDB): schema, migrations, queries, legacy Core Data import.
+        // SQLite persistence (GRDB): schema, migrations, queries.
         .target(
             name: "EhDatabase",
             dependencies: ["EhModels", .product(name: "GRDB", package: "GRDB.swift")]
         ),
         .testTarget(name: "EhDatabaseTests", dependencies: ["EhDatabase", "EhTestSupport"]),
 
+        // Page translation: models in, patches out (Core ML, Core Graphics, Core Text, ImageIO).
+        // Needs no database, network or dependencies, so it builds and tests alone.
+        // Its resources are the three subset fonts the translation is lettered in.
+        .target(name: "EhPageTranslation", dependencies: ["EhModels"], resources: [.copy("Resources/Fonts")]),
+        .testTarget(name: "EhPageTranslationTests", dependencies: ["EhPageTranslation"]),
+
         // Dependency keys, settings and UI-independent services built on the layers above.
         .target(
             name: "EhCore",
             dependencies: [
-                "EhModels", "EhParser", "EhNetworking", "EhDatabase",
+                "EhModels", "EhParser", "EhNetworking", "EhDatabase", "EhPageTranslation",
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "OpenCC", package: "SwiftyOpenCC")
             ]

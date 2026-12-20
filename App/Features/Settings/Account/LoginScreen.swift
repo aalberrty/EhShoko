@@ -1,35 +1,24 @@
 import EhFeatures
 import SwiftUI
 
-/// Settings › Account › Login: username / password over a wave background, plus the web login.
+/// The fields are filled cards, not glass; the button that signs in is the one control on glass,
+/// and a failure's web sign-in button under it the other. Nothing scrolls, so neither is glass
+/// inside scrolling content. A failure shows once the sign-in has dropped the keyboard, and
+/// hides while a field is edited.
 struct LoginScreen: View {
     @State private var model = LoginModel()
     @State private var loginTask: Task<Void, Never>?
     @FocusState private var focusedField: LoginModel.Field?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.look) private var look
 
     var body: some View {
         ZStack {
+            look.surface.ignoresSafeArea()
             LoginBackground()
-            VStack(spacing: Tokens.Spacing.large) {
-                LoginField(
-                    title: L10n.Localizable.LoginView.Title.username, text: $model.username,
-                    field: .username, focusedField: $focusedField
-                )
-                LoginField(
-                    title: L10n.Localizable.LoginView.Title.password, text: $model.password,
-                    field: .password, focusedField: $focusedField
-                )
-                LoginButton(isLoading: model.loginState.isLoading, isDisabled: model.isLoginDisabled) {
-                    run { await model.login() }
-                }
-                .padding(.top, Tokens.Spacing.xxLarge)
-            }
-            .frame(maxWidth: 360)
-            .padding(.horizontal, Tokens.Spacing.xxLarge * 2)
+            form
         }
         .onSubmit { run { await model.submit() } }
-        // Two-way sync between the model's focus decisions and the keyboard.
         .onChange(of: model.focusedField) { _, newValue in focusedField = newValue }
         .onChange(of: focusedField) { _, newValue in model.focusedField = newValue }
         .onChange(of: model.didLogin) { _, didLogin in
@@ -64,6 +53,30 @@ struct LoginScreen: View {
         .navigationTitle(L10n.Localizable.LoginView.Title.login)
     }
 
+    private var form: some View {
+        VStack(spacing: Tokens.Spacing.large) {
+            LoginField(
+                title: L10n.Localizable.LoginView.Title.username, text: $model.username,
+                field: .username, focusedField: $focusedField
+            )
+            LoginField(
+                title: L10n.Localizable.LoginView.Title.password, text: $model.password,
+                field: .password, focusedField: $focusedField
+            )
+            LoginButton(isLoading: model.loginState.isLoading, isDisabled: model.isLoginDisabled) {
+                run { await model.login() }
+            }
+            .padding(.top, Tokens.Spacing.xxLarge)
+            // Hidden while a field is edited, so the keyboard never pushes the fields away.
+            if let error = model.loginState.failed, focusedField == nil {
+                LoginFailureView(error: error, webLogin: model.isWebLoginAvailable ? { model.presentWebLogin() } : nil)
+                    .padding(.top, Tokens.Spacing.large)
+            }
+        }
+        .frame(maxWidth: 360)
+        .padding(.horizontal, Tokens.Spacing.xxLarge * 2)
+    }
+
     private var isPresentingWebLogin: Binding<Bool> {
         Binding(get: { model.webLoginURL != nil }, set: { if !$0 { model.webLoginURL = nil } })
     }
@@ -75,11 +88,13 @@ struct LoginScreen: View {
 }
 
 private struct LoginBackground: View {
+    @Environment(\.look) private var look
+
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                WaveForm(color: Color(.systemGray2).opacity(0.2), amplitude: 100, isReversed: true)
-                WaveForm(color: Color(.systemGray).opacity(0.2), amplitude: 120)
+                WaveForm(color: look.fill2, amplitude: 100, isReversed: true)
+                WaveForm(color: look.fill, amplitude: 120)
             }
             .offset(y: proxy.size.height * 0.3)
             .drawingGroup()
@@ -95,13 +110,15 @@ private struct LoginField: View {
     let field: LoginModel.Field
     var focusedField: FocusState<LoginModel.Field?>.Binding
 
+    @Environment(\.look) private var look
+
     private var isPassword: Bool { field == .password }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.small) {
             Text(title)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(look.secondaryLabel)
                 .accessibilityHidden(true)
             Group {
                 if isPassword {
@@ -116,8 +133,12 @@ private struct LoginField: View {
             .submitLabel(isPassword ? .done : .next)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .foregroundStyle(look.label)
             .padding(Tokens.Spacing.medium)
-            .glassSurface(in: .rect(cornerRadius: Tokens.Radius.field), isInteractive: true)
+            .background(look.raised, in: .rect(cornerRadius: Tokens.Radius.field))
+            .overlay {
+                RoundedRectangle(cornerRadius: Tokens.Radius.field).strokeBorder(look.separator, lineWidth: 1)
+            }
         }
     }
 }

@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import EhParser
 
-/// Port of legacy `ListParserTestType`.
 enum ListFixture: String, CaseIterable, CustomTestStringConvertible {
     case frontPageMinimalList = "FrontPageMinimalList"
     case frontPageMinimalPlusList = "FrontPageMinimalPlusList"
@@ -49,7 +48,6 @@ enum ListFixture: String, CaseIterable, CustomTestStringConvertible {
 }
 
 struct ListParserTests {
-    // Legacy `ListParserTests.testExample`.
     @Test(arguments: ListFixture.allCases)
     func galleryAndUploaderCounts(fixture: ListFixture) throws {
         let galleries = try Parser.parseGalleries(doc: parserFixture(fixture.path))
@@ -190,6 +188,15 @@ struct ListPagingParserTests {
         let favorited = try html(##"<div class="ido"><div><div><a href="#">Use Favorited</a></div></div></div>"##)
         #expect(Parser.parseFavoritesSortOrder(doc: posted) == .favoritedTime)
         #expect(Parser.parseFavoritesSortOrder(doc: favorited) == .lastUpdateTime)
+    }
+
+    /// Every real page has navigation links before the toggle; the toggle's own link counts.
+    @Test func favoritesSortOrderSkipsTheLinksBeforeTheToggle() throws {
+        let page = try html(##"""
+            <div id="nb"><a href="/">Front Page</a><a href="/favorites.php">Favorites</a></div>
+            <div class="ido"><div><div><a href="#">Use Favorited</a></div></div></div>
+            """##)
+        #expect(Parser.parseFavoritesSortOrder(doc: page) == .lastUpdateTime)
     }
 
     @Test func favoritesFixtureHasNoSortOrderToggle() throws {

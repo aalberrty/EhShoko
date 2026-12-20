@@ -5,7 +5,7 @@ import Foundation
 import Observation
 
 /// Owns the tag translation database: the in-memory table cells translate from, downloads,
-/// custom translations, suggestions and the one-time legacy import.
+/// custom translations and suggestions.
 ///
 /// Translating a tag is a synchronous dictionary lookup. Everything else (database access,
 /// Markdown, OpenCC, ranking) runs off the main actor; results are published in one assignment.
@@ -55,8 +55,6 @@ public final class TagTranslationService {
         storedMetadata = TagTranslationMetadata(defaults: defaults)
     }
 
-    public var language: TranslatableLanguage? { metadata.language }
-    public var updatedDate: Date { metadata.updatedDate }
     public var hasCustomTranslations: Bool { metadata.hasCustomTranslations }
     /// Legacy's "translator is empty", which hides the translation toggles in settings.
     public var isEmpty: Bool { translations.isEmpty }

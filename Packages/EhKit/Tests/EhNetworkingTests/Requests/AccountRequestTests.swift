@@ -26,20 +26,6 @@ private typealias T = RequestTesting
     }
 
     @Test(arguments: GalleryHost.allCases)
-    func igneousAlwaysLoadsExHentai(host: GalleryHost) {
-        T.expectGET(T.builder(host).igneous(), "https://exhentai.org/")
-    }
-
-    @Test(arguments: GalleryHost.allCases)
-    func settingsPageReads(host: GalleryHost) {
-        let builder = T.builder(host)
-        let expected = T.origin(host) + "/uconfig.php"
-        T.expectGET(builder.favoriteCategories(), expected)
-        T.expectGET(builder.verifyEhProfile(), expected)
-        T.expectGET(builder.ehSetting(), expected)
-    }
-
-    @Test(arguments: GalleryHost.allCases)
     func profileWithoutFieldsPostsAnEmptyForm(host: GalleryHost) {
         T.expectFormPOST(T.builder(host).ehProfile(), T.origin(host) + "/uconfig.php", body: "")
     }
@@ -79,9 +65,9 @@ private typealias T = RequestTesting
     func emptySettingSendsEveryRequiredField(host: GalleryHost) {
         let favorites = (0...9).map { "favorite_\($0)=" }.joined(separator: "&")
         T.expectFormPOST(
-            T.builder(host).submitEhSettingChanges(.empty),
+            T.builder(host).submitEhSettingChanges(EhSetting()),
             T.origin(host) + "/uconfig.php",
-            body: "uh=0&co=-&xr=0&rx=0&ry=0&tl=0&ar=3&dm=0&pp=0&fs=1&ru=&ft=0&wt=0&tf=0&xu="
+            body: "uh=0&co=&xr=0&rx=0&ry=0&tl=0&ar=3&dm=0&pp=0&fs=1&ru=&ft=0&wt=0&tf=0&xu="
                 + "&rc=1&lt=1&tr=1&tp=0&vp=0&cs=1&sc=1&tb=0&pn=0&apply=Apply&ts=1"
                 + "&ct_doujinshi=0&ct_manga=0&ct_artistcg=0&ct_gamecg=0&ct_western=0&ct_non-h=0"
                 + "&ct_imageset=0&ct_cosplay=0&ct_asianporn=0&ct_misc=0&" + favorites
@@ -89,9 +75,9 @@ private typealias T = RequestTesting
     }
 
     @Test func everyValueIsMapped() throws {
-        var setting = EhSetting.empty
+        var setting = EhSetting()
         setting.loadThroughHathSetting = .legacyNo
-        setting.browsingCountry = .afghanistan
+        setting.hahRegion = "AF"
         setting.imageResolution = .x1600
         setting.imageSizeWidth = 1280.9
         setting.imageSizeHeight = 720
@@ -151,14 +137,14 @@ private typealias T = RequestTesting
         (EhSetting.ThumbnailSize.auto, "0"), (.normal, "1"), (.small, "2"), (.large, nil)
     ] as [(EhSetting.ThumbnailSize, String?)])
     func thumbnailSize(size: EhSetting.ThumbnailSize, value: String?) throws {
-        var setting = EhSetting.empty
+        var setting = EhSetting()
         setting.thumbnailConfigSize = size
         let fields = try formFields(T.eh.submitEhSettingChanges(setting))
         #expect(fields.first { $0.0 == "ts" }?.1 == value)
     }
 
     @Test func optionalSettingsInverted() throws {
-        var setting = EhSetting.empty
+        var setting = EhSetting()
         setting.useOriginalImages = false
         setting.useMultiplePageViewer = true
         setting.multiplePageViewerStyle = .alignLeftScaleIfOverWidth
@@ -170,23 +156,11 @@ private typealias T = RequestTesting
     }
 
     @Test func shortArraysAreSkippedInsteadOfCrashing() throws {
-        let setting = EhSetting(
-            ehProfiles: [], isCapableOfCreatingNewProfile: false,
-            capableLoadThroughHathSetting: .anyClient, capableImageResolution: .auto,
-            capableSearchResultCount: .fifty, capableThumbnailConfigRowCount: .four,
-            capableThumbnailConfigSizes: [], loadThroughHathSetting: .anyClient,
-            browsingCountry: .autoDetect, literalBrowsingCountry: "", imageResolution: .auto,
-            imageSizeWidth: 0, imageSizeHeight: 0, galleryName: .default,
-            archiverBehavior: .manualSelectManualStart, displayMode: .compact,
-            showSearchRangeIndicator: true, enableGalleryThumbnailSelector: false,
-            disabledCategories: [true], favoriteCategories: ["A"], favoritesSortOrder: .favoritedTime,
-            ratingsColor: "", tagFilteringThreshold: 0, tagWatchingThreshold: 0,
-            showFilteredRemovalCount: true, excludedLanguages: [], excludedUploaders: "",
-            searchResultCount: .fifty, thumbnailLoadTiming: .onPageLoad, thumbnailConfigSize: .auto,
-            thumbnailConfigRows: .four, coverScaleFactor: 0, viewportVirtualWidth: 0,
-            commentsSortOrder: .oldest, commentVotesShowTiming: .always, tagsSortOrder: .alphabetical,
-            galleryPageNumbering: .none
-        )
+        var setting = EhSetting()
+        setting.disabledCategories = [true]
+        setting.favoriteCategories = ["A"]
+        setting.excludedLanguages = []
+
         let fields = try formFields(T.eh.submitEhSettingChanges(setting))
         #expect(fields.filter { $0.0.hasPrefix("ct_") }.map(\.0) == ["ct_doujinshi"])
         #expect(fields.filter { $0.0.hasPrefix("favorite_") }.map(\.0) == ["favorite_0"])

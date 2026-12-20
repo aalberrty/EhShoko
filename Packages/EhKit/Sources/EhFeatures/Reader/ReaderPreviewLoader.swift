@@ -10,9 +10,6 @@ import Foundation
 /// around its thumb. A preview page lists both, so both ask here, and every fetched page goes
 /// to `onLoad` once, whoever asked for it: the reader keeps both halves and the other part
 /// never has to ask for the same page.
-///
-/// Legacy fetched the thumbnails from the strip's cells, but only built the cells when some
-/// preview was already known, so on a gallery without stored previews the strip never appeared.
 final class ReaderPreviewLoader {
     /// Called once with every preview page that was fetched, before whoever waits for it
     /// continues.
@@ -107,7 +104,7 @@ final class ReaderPreviewLoader {
         // A request that was cancelled or reset is no longer registered; its result is dropped.
         guard fetches[number]?.id == id else { return }
         fetches[number] = nil
-        // Legacy: an empty list is "not found".
+        // An empty list is "not found".
         guard let listed, !listed.isEmpty else {
             failed.insert(number)
             return

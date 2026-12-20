@@ -2,11 +2,9 @@ import EhCore
 import EhModels
 import SwiftUI
 
-/// The reading settings, as a sheet inside the reader (legacy `ReadingSettingView` in the
-/// reader's sheet). Every control writes its `SettingsStore` property, and the reader behind
-/// the sheet follows at once.
+/// The reading settings, as a sheet inside the reader. Every control writes its `SettingsStore`
+/// property, and the reader behind the sheet follows at once.
 struct ReaderSettingsSheet: View {
-    /// The landscape toggle is for iPhone only.
     let showsLandscapeSetting: Bool
 
     @Environment(SettingsStore.self) private var settings
@@ -54,7 +52,7 @@ struct ReaderSettingsSheet: View {
             .navigationTitle(Strings.Title.reading)
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                // Legacy: an iPhone in landscape has no room to pull the sheet down.
+                // An iPhone in landscape has no room to pull the sheet down.
                 if verticalSizeClass == .compact {
                     ToolbarItem(placement: .cancellationAction) {
                         Button {
@@ -62,6 +60,7 @@ struct ReaderSettingsSheet: View {
                         } label: {
                             Image(systemName: "chevron.down")
                         }
+                        .accessibilityLabel(L10n.Localizable.Common.close)
                     }
                 }
             }

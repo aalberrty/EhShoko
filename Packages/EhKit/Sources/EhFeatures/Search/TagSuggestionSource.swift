@@ -7,7 +7,6 @@ import Foundation
 /// translation's Markdown value.
 nonisolated public struct SearchTagSuggestion: Hashable, Identifiable, Sendable {
     public let suggestion: TagSuggestion
-    /// `tag.value` as plain text.
     public let displayValue: String
     public let imageURL: URL?
 
@@ -20,13 +19,12 @@ nonisolated public struct SearchTagSuggestion: Hashable, Identifiable, Sendable 
     /// Suggestions are de-duplicated by the keyword they insert, so it is a stable identity.
     public var id: String { suggestion.tag.searchKeyword }
 
-    /// For "Shows images in tags" off: no image, and emoji removed from the text as in legacy.
+    /// For "Shows images in tags" off: no image, and emoji removed from the text.
     public func withoutImages() -> SearchTagSuggestion {
         SearchTagSuggestion(suggestion: suggestion, displayValue: displayValue.removingEmojiPresentation, imageURL: nil)
     }
 }
 
-/// The first suggestions for a text, and how many matched in all.
 nonisolated public struct TagSuggestionResults: Sendable, Equatable {
     public let items: [SearchTagSuggestion]
     public let matchCount: Int
@@ -41,7 +39,7 @@ nonisolated public struct TagSuggestionResults: Sendable, Equatable {
 
 /// Where the search fields get their tag suggestions. Ranking runs off the main actor.
 nonisolated public struct TagSuggestionSource: Sendable {
-    /// Whether a translation dictionary is installed (legacy hid suggestions without one).
+    /// Whether a translation dictionary is installed; suggestions are hidden without one.
     public var hasTranslations: @Sendable () async -> Bool
     /// Ranked, de-duplicated suggestions for everything typed after the last completed tag;
     /// at most `limit` items, with the total count.
@@ -57,7 +55,6 @@ nonisolated public struct TagSuggestionSource: Sendable {
 
     public static let unavailable = TagSuggestionSource(hasTranslations: { false }, suggestions: { _, _ in .none })
 
-    /// Suggestions from the tag translation dictionary.
     public static func service(_ service: TagTranslationService) -> TagSuggestionSource {
         TagSuggestionSource(
             hasTranslations: { await !service.isEmpty },
@@ -91,7 +88,6 @@ nonisolated enum TagSuggestionSourceKey: DependencyKey {
     }
 
     static let testValue = TagSuggestionSource.unavailable
-    static let previewValue = TagSuggestionSource.unavailable
 }
 
 nonisolated extension DependencyValues {

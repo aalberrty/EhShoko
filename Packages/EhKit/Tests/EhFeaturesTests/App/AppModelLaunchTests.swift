@@ -11,7 +11,6 @@ import Synchronization
 import Testing
 
 /// An `AppModel` whose launch steps are stubs that log what they see.
-@MainActor
 final class LaunchHarness {
     enum StubError: Error { case cannotOpen, cannotDrop }
 
@@ -19,6 +18,8 @@ final class LaunchHarness {
     let settings = SettingsStore(storage: .ephemeral())
     let clock = ShellTestClock()
     let transport = StubTransport()
+    /// The database the launch opened.
+    let database = LockIsolated<AppDatabase?>(nil)
     var model: AppModel!
 
     /// - Parameters:
@@ -26,35 +27,36 @@ final class LaunchHarness {
     ///   - expireGate: holds the post-launch page expiry until opened.
     init(
         openFailures: Int = 0, dropFails: Bool = false, isPad: Bool = false,
-        alternateIconName: String? = nil, biometrics: BiometricsClient = AppFixture.biometrics(),
+        biometrics: BiometricsClient = AppFixture.biometrics(),
         clipboard: ClipboardClient = AppFixture.clipboard(), expireGate: ShellGate? = nil,
-        tagTranslationRemote: TagTranslationRemote? = nil, cookieStorage: HTTPCookieStorage? = nil
+        tagTranslationRemote: TagTranslationRemote? = nil, cookieStorage: HTTPCookieStorage? = nil,
+        seed: (@Sendable (AppDatabase) async throws -> Void)? = nil
     ) {
         let events = events
+        let opened = database
         let opens = LockIsolated(0)
-        let modelBox = LockIsolated<AppModel?>(nil)
         let launchClient = LaunchClient(
             prepareCookies: { events.record("cookies") },
             openDatabase: {
                 events.record("open")
                 let attempt = opens.withValue { $0 += 1; return $0 }
                 if attempt <= openFailures { throw StubError.cannotOpen }
-                return try await AppDatabase.inMemory()
+                let database = try await AppDatabase.inMemory()
+                try await seed?(database)
+                opened.setValue(database)
+                return database
             },
             dropDatabase: {
                 events.record("drop")
                 if dropFails { throw StubError.cannotDrop }
             },
             installDatabase: { _ in events.record("install") },
-            importLegacyData: { _ in
-                events.record("import while \(modelBox.value.map { "\($0.launchState)" } ?? "?")")
-                return .nothingToImport
-            },
             expirePages: { _ in
                 events.record("expire")
                 await expireGate?.wait()
                 events.record("expired")
-            }
+            },
+            removeRetiredModels: { events.record("retired models") }
         )
         let model = withDependencies {
             $0.launchClient = launchClient
@@ -63,12 +65,12 @@ final class LaunchHarness {
             }
             $0.settings = settings
             $0.date = clock.generator
-            $0.continuousClock = ShellInstantClock()
-            $0.applicationClient = AppFixture.application(isPad: isPad, alternateIconName: alternateIconName, events: events)
+            $0.continuousClock = InstantClock()
+            $0.applicationClient = AppFixture.application(isPad: isPad, events: events)
             $0.domainFronting = AppFixture.domainFronting(events: events)
             $0.biometricsClient = biometrics
             $0.clipboardClient = clipboard
-            $0.ehClient = AppFixture.client(transport)
+            $0.ehClient = AppFixture.client(HeadStartTransport(transport))
             if let tagTranslationRemote {
                 $0.tagTranslationRemote = tagTranslationRemote
             }
@@ -79,11 +81,10 @@ final class LaunchHarness {
             AppModel()
         }
         self.model = model
-        modelBox.withValue { $0 = model }
     }
 
-    func launch(isRegularWidth: Bool = false) async {
-        await model.launch(isRegularWidth: isRegularWidth)
+    func launch(firstLists: [GalleryListKind] = []) async {
+        await model.launch(firstLists: firstLists)
     }
 }
 
@@ -110,14 +111,11 @@ final class LaunchHarness {
         let install = try #require(events.index(of: "install"))
         #expect(try #require(events.index(of: "open")) < install)
         #expect(try #require(events.index(of: "cookies")) < install)
-        // The import runs on the installed database, before the tabs exist.
-        #expect(try #require(events.index(of: "import while launching")) > install)
         #expect(try #require(events.index(of: "expire")) > install)
+        #expect(try #require(events.index(of: "retired models")) > install)
         #expect(harness.model.launchState == .ready)
     }
 
-    /// The cache used to get its memory budget from the reader's image pipeline, that is only
-    /// once the reader had been opened, and had no disk limit at all.
     @Test func theImageCacheGetsItsLimitsBeforeTheFirstScreen() async throws {
         let harness = LaunchHarness()
 
@@ -157,15 +155,6 @@ final class LaunchHarness {
         #expect(harness.model.router.presentedGallery?.gid == "3103480")
     }
 
-    @Test(arguments: [(true, ListDisplayMode.thumbnail), (false, .detail)])
-    func registersTheListDisplayModeForTheWidth(isRegularWidth: Bool, expected: ListDisplayMode) async {
-        let harness = LaunchHarness()
-
-        await harness.launch(isRegularWidth: isRegularWidth)
-
-        #expect(harness.settings.listDisplayMode == expected)
-    }
-
     @Test func appliesDomainFrontingBeforeAnyRequest() async throws {
         let harness = LaunchHarness()
         harness.settings.bypassesSNIFiltering = true
@@ -185,6 +174,26 @@ final class LaunchHarness {
         #expect(harness.events.all.contains("orientation \(expected)"))
     }
 
+    /// The launch asks for the first screen's lists, and that screen's models take the answers
+    /// instead of asking again.
+    @Test func theFirstScreensListsAreAskedForOnceAndAhead() async {
+        let harness = LaunchHarness()
+        harness.transport.on(.any, reply: .fixture("Parser/List/FrontPageCompactList.html"))
+        harness.transport.on(.path("/popular"), reply: .fixture("Parser/List/PopularCompactList.html"))
+
+        await harness.launch(firstLists: [.frontpage, .popular])
+        let (popular, frontpage) = withDependencies(from: harness.model) {
+            (HomeModel(), GalleryListModel(source: .frontpage))
+        }
+        await popular.refresh()
+        await frontpage.loadIfNeeded()
+
+        #expect(!popular.entries.isEmpty && !frontpage.entries.isEmpty)
+        let paths = harness.transport.requests.compactMap { $0.url?.path() }
+        #expect(paths.filter { $0 == "/popular" }.count == 1)
+        #expect(paths.filter { $0 == "/" }.count == 1)
+    }
+
     @Test func databaseFailureStopsBeforeTheTabs() async {
         let harness = LaunchHarness(openFailures: 1)
 
@@ -196,7 +205,6 @@ final class LaunchHarness {
         }
         #expect(reason?.contains("cannotOpen") == true)
         #expect(harness.events.index(of: "install") == nil)
-        #expect(!harness.events.all.contains { $0.hasPrefix("import") })
         #expect(harness.events.index(of: "expire") == nil)
     }
 
@@ -285,23 +293,6 @@ final class LaunchHarness {
         #expect(harness.model.launchState == .ready)
     }
 
-    @Test func syncsTheAppIconFromTheSystem() async {
-        let harness = LaunchHarness(alternateIconName: "AppIcon_Ukiyoe")
-
-        await harness.launch()
-
-        #expect(harness.settings.appIconType == .ukiyoe)
-    }
-
-    @Test func keepsTheStoredIconWhenThePrimaryIconIsShown() async {
-        let harness = LaunchHarness(alternateIconName: nil)
-        harness.settings.appIconType = .developer
-
-        await harness.launch()
-
-        #expect(harness.settings.appIconType == .developer)
-    }
-
     @Test func locksAtLaunchWhenAutoLockIsOn() async {
         let harness = LaunchHarness()
         harness.settings.autoLockPolicy = .min5
@@ -312,6 +303,20 @@ final class LaunchHarness {
         #expect(harness.model.lock.isLocked)
         #expect(harness.model.lock.blurRadius == harness.settings.backgroundBlurRadius)
         #expect(harness.model.activationRequest?.work == .authenticate)
+    }
+
+    /// The app lock keeps no front page: one kept before the lock was turned on is deleted at
+    /// launch, and without the lock it stays.
+    @Test(arguments: [(AutoLockPolicy.min5, false), (.never, true)])
+    func theKeptFrontPageGoesAtLaunchUnderTheAppLock(policy: AutoLockPolicy, kept: Bool) async throws {
+        let harness = LaunchHarness(seed: { try await $0.saveListPage(["row"], list: "frontpage", request: "one") })
+        harness.settings.autoLockPolicy = policy
+
+        await harness.launch()
+
+        let database = try #require(harness.database.value)
+        let page = try await database.listPage([String].self, list: "frontpage", request: "one")
+        #expect((page != nil) == kept)
     }
 
     @Test func doesNotLockWithoutAPasscode() async {

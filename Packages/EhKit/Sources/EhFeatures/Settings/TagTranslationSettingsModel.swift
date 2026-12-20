@@ -20,10 +20,10 @@ public final class TagTranslationSettingsModel {
     public var hasCustomTranslations: Bool { service.hasCustomTranslations }
 
     /// The translate / suggestions / images toggles only appear once there is something to
-    /// translate with (legacy).
+    /// translate with.
     public var showsTranslationOptions: Bool { settings.enablesTagsExtension && !service.isEmpty }
 
-    /// Legacy's yellow warning: translation is on but nothing is downloaded.
+    /// Translation is on but nothing is downloaded.
     public var showsEmptyWarning: Bool { settings.translatesTags && service.isEmpty && !isLoading }
 
     /// The last download or import failure worth showing. "No updates" is not a failure here.

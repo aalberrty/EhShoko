@@ -1,19 +1,17 @@
 import EhCore
 import Kingfisher
 
-/// The image cache's limits, applied once by the launch sequence (`ImageCacheClient.configure`).
-///
-/// `ImageCache.default` is the cache of every image in the app: `KFImage` in lists, detail and
-/// Home, and the reader's `ImagePipeline`. Left alone it keeps a quarter of the device's RAM in
-/// bitmaps and any amount of files.
+/// The limits of `ImageCache.default`, the cache of every image in the app, applied once by the
+/// launch sequence. Left alone it keeps a quarter of the device's RAM in bitmaps and any amount
+/// of files.
 nonisolated enum ImageCacheConfiguration {
     static func apply(_ limits: ImageCacheLimits) async {
         let cache = await makeCache(diskBytes: limits.diskBytes)
         await setMemoryLimit(limits.memoryBytes, of: cache)
     }
 
-    /// The first use of `ImageCache.default` creates it, and its directory on disk with it, so
-    /// that happens here, off the main actor.
+    /// The first use of `ImageCache.default` creates it and its directory on disk, so that
+    /// happens here, off the main actor.
     @concurrent
     private static func makeCache(diskBytes: Int) async -> ImageCache {
         let cache = ImageCache.default

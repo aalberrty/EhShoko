@@ -16,7 +16,7 @@ import Testing
         let store = SettingsStore(storage: storage)
         store.apply(.nonDefault)
         #expect(store.setting == .nonDefault)
-        #expect(storage.storedSettingKeys == Set(SettingKey.allCases))
+        #expect(storage.storedSettingKeys == Set(SettingKey.allCases).subtracting(Setting.onlyDefault))
         #expect(SettingsStore(storage: storage).setting == .nonDefault)
     }
 
@@ -30,46 +30,27 @@ import Testing
             store.enablesTagsExtension = true
             expectedKeys.insert(.enablesTagsExtension)
         }
-        let setValue = try #require(Self.setters[key])
-        setValue(store, .nonDefault)
+        let field = try #require(SettingField.all.first { $0.key == key })
+        let nonDefault = PreferenceStorage.ephemeral()
+        SettingsStore(storage: nonDefault).apply(.nonDefault)
+        var setting = store.setting
+        field.load(nonDefault, &setting)
+        store.apply(setting)
+        expectedKeys.subtract(Setting.onlyDefault)
+
         #expect(storage.storedSettingKeys == expectedKeys)
+        #expect(changedFields(of: store.setting) == Set(expectedKeys.map(\.rawValue)))
         #expect(SettingsStore(storage: storage).setting == store.setting)
-        #expect(store.setting != Setting())
     }
 
-    /// Sets one property, through the store's own setter, to its value in the given setting.
-    private static let setters: [SettingKey: @MainActor (SettingsStore, Setting) -> Void] = [
-        .galleryHost: { $0.galleryHost = $1.galleryHost },
-        .showsNewDawnGreeting: { $0.showsNewDawnGreeting = $1.showsNewDawnGreeting },
-        .enablesTagsExtension: { $0.enablesTagsExtension = $1.enablesTagsExtension },
-        .translatesTags: { $0.translatesTags = $1.translatesTags },
-        .showsTagsSearchSuggestion: { $0.showsTagsSearchSuggestion = $1.showsTagsSearchSuggestion },
-        .showsImagesInTags: { $0.showsImagesInTags = $1.showsImagesInTags },
-        .redirectsLinksToSelectedHost: { $0.redirectsLinksToSelectedHost = $1.redirectsLinksToSelectedHost },
-        .detectsLinksFromClipboard: { $0.detectsLinksFromClipboard = $1.detectsLinksFromClipboard },
-        .backgroundBlurRadius: { $0.backgroundBlurRadius = $1.backgroundBlurRadius },
-        .autoLockPolicy: { $0.autoLockPolicy = $1.autoLockPolicy },
-        .listDisplayMode: { $0.listDisplayMode = $1.listDisplayMode },
-        .preferredColorScheme: { $0.preferredColorScheme = $1.preferredColorScheme },
-        .accentColor: { $0.accentColor = $1.accentColor },
-        .appIconType: { $0.appIconType = $1.appIconType },
-        .showsTagsInList: { $0.showsTagsInList = $1.showsTagsInList },
-        .listTagsNumberMaximum: { $0.listTagsNumberMaximum = $1.listTagsNumberMaximum },
-        .displaysJapaneseTitle: { $0.displaysJapaneseTitle = $1.displaysJapaneseTitle },
-        .readingDirection: { $0.readingDirection = $1.readingDirection },
-        .prefetchLimit: { $0.prefetchLimit = $1.prefetchLimit },
-        .enablesLandscape: { $0.enablesLandscape = $1.enablesLandscape },
-        .enablesDualPageMode: { $0.enablesDualPageMode = $1.enablesDualPageMode },
-        .exceptCover: { $0.exceptCover = $1.exceptCover },
-        .contentDividerHeight: { $0.contentDividerHeight = $1.contentDividerHeight },
-        .maximumScaleFactor: { $0.maximumScaleFactor = $1.maximumScaleFactor },
-        // 2.5 stays under the default maximum, so no rule touches the maximum's key.
-        .doubleTapScaleFactor: { store, _ in store.doubleTapScaleFactor = 2.5 },
-        .bypassesSNIFiltering: { $0.bypassesSNIFiltering = $1.bypassesSNIFiltering }
-    ]
+    /// The names of the fields that differ from the defaults.
+    private func changedFields(of setting: Setting) -> Set<String> {
+        let fields = zip(Mirror(reflecting: setting).children, Mirror(reflecting: Setting()).children)
+        return Set(fields.filter { "\($0.value)" != "\($1.value)" }.compactMap(\.0.label))
+    }
 
-    @Test func everyKeyHasASetter() {
-        #expect(Set(Self.setters.keys) == Set(SettingKey.allCases))
+    @Test func everyKeyHasItsField() {
+        #expect(SettingField.all.map(\.key) == SettingKey.allCases)
     }
 
     @Test func assigningTheSameValueWritesNothing() {
@@ -105,6 +86,19 @@ import Testing
         #expect(store.readingDirection == .vertical)
         #expect(store.accentColor == .systemBlue)
         #expect(store.listTagsNumberMaximum == 7)
+    }
+
+    /// Installs from before the list display mode went still hold its value; it is skipped,
+    /// and the settings around it read as stored.
+    @Test func aRemovedSettingsStoredValueIsSkipped() {
+        let storage = PreferenceStorage.ephemeral()
+        storage.defaults.set(1, forKey: "settings.listDisplayMode")
+        storage.defaults.set(2, forKey: "settings.preferredColorScheme")
+        var expected = Setting()
+        expected.preferredColorScheme = .dark
+        let store = SettingsStore(storage: storage)
+        #expect(store.setting == expected)
+        #expect(storage.storedSettingKeys == [.preferredColorScheme])
     }
 
     // MARK: Gallery host
@@ -144,41 +138,6 @@ import Testing
         #expect(store.setting == .nonDefault)
         store.apply(Setting())
         #expect(store.setting == Setting())
-    }
-
-    // MARK: Device default list display mode
-
-    @Test func defaultListDisplayModeAppliesOnceOnAFreshInstall() {
-        let storage = PreferenceStorage.ephemeral()
-        let store = SettingsStore(storage: storage)
-        store.registerDefaultListDisplayMode(.thumbnail)
-        #expect(store.listDisplayMode == .thumbnail)
-        store.registerDefaultListDisplayMode(.detail)
-        #expect(store.listDisplayMode == .thumbnail)
-        #expect(SettingsStore(storage: storage).listDisplayMode == .thumbnail)
-    }
-
-    @Test func defaultListDisplayModeIsStoredEvenWhenItEqualsTheBuiltInDefault() {
-        let storage = PreferenceStorage.ephemeral()
-        let store = SettingsStore(storage: storage)
-        store.registerDefaultListDisplayMode(.detail)
-        store.registerDefaultListDisplayMode(.thumbnail)
-        #expect(store.listDisplayMode == .detail)
-    }
-
-    @Test func defaultListDisplayModeDoesNotOverrideAStoredValue() {
-        let storage = PreferenceStorage.ephemeral()
-        storage.defaults.set(ListDisplayMode.detail.rawValue, forKey: "settings.listDisplayMode")
-        let store = SettingsStore(storage: storage)
-        store.registerDefaultListDisplayMode(.thumbnail)
-        #expect(store.listDisplayMode == .detail)
-    }
-
-    @Test func defaultListDisplayModeDoesNotOverrideAUserChoice() {
-        let store = SettingsStore(storage: .ephemeral())
-        store.listDisplayMode = .thumbnail
-        store.registerDefaultListDisplayMode(.detail)
-        #expect(store.listDisplayMode == .thumbnail)
     }
 
     // MARK: Observation

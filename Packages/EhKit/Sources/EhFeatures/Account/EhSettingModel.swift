@@ -1,5 +1,6 @@
 import Dependencies
 import EhCore
+import EhDatabase
 import EhModels
 import EhNetworking
 import Foundation
@@ -27,6 +28,7 @@ import Observation
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.settings) private var settings
     @ObservationIgnored @Dependency(\.accountSession) private var session
+    @ObservationIgnored @Dependency(\.database) private var database
 
     public init() {}
 
@@ -37,7 +39,7 @@ import Observation
 
     public var isSubmitDisabled: Bool { setting == nil || submittingState.isLoading }
 
-    /// Loads the page unless it is already loaded (legacy loaded on first appear only).
+    /// Loads the page unless it is already loaded.
     public func loadIfNeeded() async {
         guard setting == nil else { return }
         await load()
@@ -96,7 +98,7 @@ import Observation
     }
 
     /// Leaving the screen: the app keeps browsing with its own profile whatever was selected
-    /// here (legacy `setDefaultProfile` on disappear).
+    /// here.
     public func restoreAppProfile() {
         if let value = setting?.appProfile?.value {
             session.selectProfile(value)
@@ -114,6 +116,8 @@ import Observation
         submittingState = .loading
         do {
             apply(try await operation(client))
+            // The front page kept for the next launch may show what these settings now hide.
+            try? await database.deleteListPages()
             submittingState = .idle
         } catch is CancellationError {
             submittingState = .idle
@@ -122,8 +126,7 @@ import Observation
         }
     }
 
-    /// Legacy `setEhSetting`, without its force unwrap: a page with no selected profile
-    /// falls back to the first one.
+    /// A page with no selected profile falls back to the first one.
     func apply(_ setting: EhSetting) {
         let profile = setting.ehProfiles.first(where: \.isSelected) ?? setting.ehProfiles.first
         self.setting = setting

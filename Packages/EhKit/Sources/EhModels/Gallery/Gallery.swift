@@ -55,26 +55,13 @@ public struct Gallery: Identifiable, Codable, Sendable, Hashable, CustomStringCo
 }
 
 extension Gallery {
-    public static var empty: Gallery {
-        .init(
-            gid: UUID().uuidString, token: "", title: "", rating: 0, tags: [],
-            category: .doujinshi, uploader: "", pageCount: 1, postedDate: .now,
-            coverURL: nil, galleryURL: nil
+    /// The same gallery at another address, e.g. on the other site.
+    public func moved(to galleryURL: URL) -> Gallery {
+        Gallery(
+            gid: gid, token: token, title: title, rating: rating, tags: tags, category: category,
+            uploader: uploader, pageCount: pageCount, postedDate: postedDate, coverURL: coverURL,
+            galleryURL: galleryURL, lastOpenDate: lastOpenDate
         )
-    }
-
-    public static let preview = Gallery(
-        gid: UUID().uuidString, token: "", title: "Preview", rating: 3.5, tags: [],
-        category: .doujinshi, uploader: "Anonymous", pageCount: 1, postedDate: .now,
-        coverURL: URL(string: "https://example.com/cover.jpg"),
-        galleryURL: nil
-    )
-
-    public static func mockGalleries(count: Int, randomID: Bool = true) -> [Gallery] {
-        guard randomID, count > 0 else {
-            return Array(repeating: .empty, count: count)
-        }
-        return (0...count).map { _ in .empty }
     }
 
     /// The title up to the first `|`, with bracketed groups removed.
@@ -90,19 +77,4 @@ extension Gallery {
             .map(\.firstLetterCapitalizedText) ?? ""
         return .init(rawValue: rawValue)
     }
-
-    /// All tag contents, capped at `maximum` when it is positive.
-    public func tagContents(maximum: Int) -> [GalleryTag.Content] {
-        let tagContents = tags.flatMap(\.contents)
-        guard maximum > 0 else { return tagContents }
-        return Array(tagContents.prefix(maximum))
-    }
-
-    public var filledCount: Int { Int(rating) }
-    public var halfFilledCount: Int { Int(rating - 0.5) == filledCount ? 1 : 0 }
-    public var notFilledCount: Int { 5 - filledCount - halfFilledCount }
-}
-
-extension Gallery: DateFormattable {
-    public var originalDate: Date { postedDate }
 }
