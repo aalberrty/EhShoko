@@ -1,12 +1,12 @@
 /// Shelf's first screen and the gallery sheet in each look, for what `PlanWalk` does not
 /// pass through: History from Home, the Front Page's filter pill, pull to refresh, re-selecting
-/// a tab, Continue's card, and Sign in over a link's gallery sheet closed with one Close.
+/// a tab, Continue's card, and the sign-in sheet over a link's gallery sheet, each closed by its Close.
 /// Run them with the `offline` fixture: signed out, Rate asks to sign in.
 ///
 /// | Walk | What |
 /// |---|---|
 /// | `home-<look>` | Shelf's preset with that look: the items above on Home and Top. |
-/// | `sheet-<look>` | The gallery in the sheet a link opens (`-HarnessPresentation sheet`), Rate, Sign in over it, Done, Close. |
+/// | `sheet-<look>` | The gallery in the sheet a link opens (`-HarnessPresentation sheet`), Rate, the sign-in sheet over it, its Close, Close. |
 ///
 /// The set `looks` holds all six.
 enum LookWalks {
@@ -75,9 +75,9 @@ enum LookWalks {
         [
             .launch(extra: []), .wait(Screens.readPill), .pause(seconds: 1), .screenshot("gallery-sheet"),
             .tap(Target(matches: [.label("Rate"), .labelPrefix("Rate,")], type: .button)),
-            .wait(Target.label("Sign in")), .pause(seconds: 1), .screenshot("sign-in-over-sheet"),
-        ] + Screens.closeSettings + [
-            // Settings opens with Sign in pushed: back to its root, then Done.
+            .wait(Screens.signInOnWeb), .pause(seconds: 1), .screenshot("sign-in-over-sheet"),
+        ] + Screens.closeSignIn + [
+            // The sign-in sheet has gone; the link's gallery sheet is still there.
             .pause(seconds: 1.5), .wait(Screens.readPill), .screenshot("back-on-sheet"),
             .tap(Screens.close), .pause(seconds: 1.5), .waitGone(Screens.readPill, timeout: 5), .screenshot("sheet-closed"),
         ]
