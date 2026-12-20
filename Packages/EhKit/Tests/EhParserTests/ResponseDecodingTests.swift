@@ -6,7 +6,7 @@ import Testing
 struct DocumentTests {
     @Test func parsesUTF8() throws {
         let doc = try Parser.htmlDocument(data: Data("<p id='x'>héllo</p>".utf8))
-        #expect(doc.at_xpath("//p [@id='x']")?.text == "héllo")
+        #expect(doc.firstElementText(named: "p", id: "x") == "héllo")
     }
 
     @Test func invalidUTF8NeedsRecovery() throws {
@@ -16,7 +16,7 @@ struct DocumentTests {
 
         #expect(throws: AppError.parseFailed) { try Parser.htmlDocument(data: data) }
         let doc = try Parser.htmlDocument(data: data, recoversInvalidUTF8: true)
-        #expect(doc.at_xpath("//p [@id='x']")?.text == "ok \u{FFFD}\u{FFFD} end")
+        #expect(doc.firstElementText(named: "p", id: "x") == "ok \u{FFFD}\u{FFFD} end")
     }
 
     @Test func rippingStopsAtNUL() {
@@ -28,8 +28,37 @@ struct DocumentTests {
 
     @Test func validURLDetection() {
         #expect("https://e-hentai.org/g/1/a/".isValidURL)
+        #expect("https://[::1]:8443/path".isValidURL)
+        #expect(!"https://[not-ipv6]/path".isValidURL)
+        #expect(!"https://e-hentai.org:0/".isValidURL)
+        #expect(!"https://e-hentai.org:65536/".isValidURL)
+        #expect(!"https://-bad.example/".isValidURL)
+        #expect(!"https://bad-.example/".isValidURL)
+        #expect(!"https://__.example/".isValidURL)
         #expect(!"None".isValidURL)
         #expect(!"see https://e-hentai.org/".isValidURL)
+    }
+
+    @Test func unquotedAttributesKeepTrailingSlashAndApostrophes() throws {
+        let doc = try html(
+            #"<a href=https://e-hentai.org/g/123/abc/>Title</a><div title=don't><p id=x>ok</p></div>"#
+        )
+        doc.withHTML { root in
+            let link = root.firstElement(named: "a")
+            #expect(link?.tag.isSelfClosing == false)
+            #expect(link?.attrDecoded("href") == "https://e-hentai.org/g/123/abc/")
+            #expect(link?.inner.textContent() == "Title")
+            let div = root.firstElement(named: "div")
+            #expect(div?.attrDecoded("title") == "don't")
+            #expect(div?.inner.elem("p", id: "x")?.inner.textContent() == "ok")
+        }
+    }
+
+    @Test func html5CommentsCDATAAndEntities() throws {
+        let doc = try html(
+            #"<!--><!---><p id="a"><![CDATA[<b>ignored</b>]]>&#128;&#x99;&AMP;&#000065;&eacute;</p>"#
+        )
+        #expect(doc.firstElementText(named: "p", id: "a") == "€™&Aé")
     }
 }
 

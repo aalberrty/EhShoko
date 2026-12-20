@@ -1,6 +1,8 @@
 import EhDatabase
 import EhModels
+import EhTestSupport
 import Foundation
+import Synchronization
 import Testing
 @testable import EhCore
 
@@ -239,5 +241,44 @@ import Testing
 
         #expect(harness.service.isLoaded)
         #expect(harness.service.translations == prepared.table)
+        #expect(harness.service.revision == 1)
+    }
+
+    @Test func loadRetriesAfterInitialFailureAndBumpsRevision() async throws {
+        enum StubError: Error { case transient }
+        let database = try await TestDatabase.inMemory()
+        let prepared = await TagTranslationService.prepare(Samples.chinese, traditionalChineseFor: nil)
+        try await database.replaceTagTranslations(prepared.rows)
+
+        let attempts = Mutex(0)
+        let provider = AppDatabaseProvider {
+            let attempt = attempts.withLock { $0 += 1; return $0 }
+            if attempt == 1 { throw StubError.transient }
+            return database
+        }
+        let service = TagTranslationService(
+            database: provider, remote: StubTagTranslationRemote().remote, defaults: .ephemeral()
+        )
+
+        await service.load()
+        #expect(!service.isLoaded)
+        #expect(service.translations.isEmpty)
+        #expect(service.revision == 0)
+
+        await service.load()
+        #expect(service.isLoaded)
+        #expect(service.translations == prepared.table)
+        #expect(service.revision == 1)
+        #expect(attempts.withLock { $0 } == 2)
+
+        // Importing a same-count custom DB still bumps `revision` so caches invalidate cleanly.
+        await service.importCustomTranslations(from: Samples.databaseFile([
+            "female": ["a": "一", "b": "二", "c": "三"]
+        ]))
+        #expect(service.translations.count == prepared.table.count)
+        #expect(service.revision == 2)
+
+        await service.removeCustomTranslations()
+        #expect(service.revision == 3)
     }
 }

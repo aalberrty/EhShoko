@@ -192,4 +192,20 @@ import Testing
         await logger.flush()
         #expect(await logger.logFiles().isEmpty)
     }
+
+    @Test func extremeDatesClampWithoutTrapping() {
+        let dates = [
+            Date.distantPast, Date.distantFuture,
+            Date(timeIntervalSince1970: 1e100), Date(timeIntervalSince1970: -1e100),
+            Date(timeIntervalSince1970: .nan)
+        ]
+        let formatter = LogRecord.makeTimestampFormatter()
+        for date in dates {
+            let record = LogRecord(date: date, level: .info, category: "App", fileID: "F", line: 1, message: "ok")
+            var bytes = [UInt8]()
+            record.appendFormatted(to: &bytes)
+            let line = String(decoding: bytes, as: UTF8.self)
+            #expect(formatter.date(from: String(line.prefix(23))) != nil)
+        }
+    }
 }

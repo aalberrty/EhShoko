@@ -3,45 +3,32 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Wall's list of galleries: a wall of covers in three densities, which a pinch or the More
-/// menu changes. Every list is drawn by it when the lists choice is Wall: Front Page,
-/// Popular, Watched, Toplists, History, a favourites folder, search results.
-///
-/// `GalleryListScreen` owns the models, the first load, the sheets and the reader; this view
-/// draws `input.feed`'s entries under `header`, places `input.controls` and reports choices to
-/// `input.perform`. It works out the grid's layout and the cells' style once per change of
-/// what they depend on (the density, the width, the text size, the tag settings, the look),
-/// so a cell reads nothing itself.
-///
-/// The density is `SettingsStore.wallDensity`, which every wall shares. Each wall lays itself
-/// out from its own copy and follows the setting, so that it can change its layout and its
-/// scroll offset together and keep the row at its top where it is.
+/// Wall's cover grid across three densities (Large/Medium/Small), pinch or menu switchable
+/// while keeping the top row anchored in place.
 struct WallListView<Header: View>: View {
     let input: ListDesignInput
     @ViewBuilder var header: Header
 
-    @State private var texts = WallCellTexts()
+    @State private var cache = ListRowCache()
     @State private var prefetcher = ListPrefetcher()
     @State private var tracker = WallListTracker()
+    @State private var rankedPages = RankedPagesCache()
+    @State private var hintBox = WallDensityHintBox()
     @State private var position = ScrollPosition()
-    /// The density this wall is laid out in: its own copy from its first appearance; until
-    /// then `nil`, when it is the setting's.
     @State private var density: WallDensity?
     @State private var cue = WallDensityCue.rest
-    @State private var hint: WallDensityHint?
-    /// The container's width, for the columns; 0 until it is known.
     @State private var width: CGFloat = 0
-    @State private var hasAppeared = false
-    /// For the zoom sources when no stack set the app's namespace (a preview).
     @Namespace private var localZoom
 
     @Environment(SettingsStore.self) private var settings
     @Environment(TagTranslationService.self) private var tagTranslations: TagTranslationService?
+    @Environment(UserStore.self) private var userStore: UserStore?
     @Environment(StackRouter.self) private var stack
     @Environment(\.zoomNamespace) private var zoomNamespace
     @Environment(\.look) private var look
     @Environment(\.lookTint) private var tint
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
     @Environment(\.displayScale) private var displayScale
     @Environment(\.chrome) private var chrome
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
@@ -50,48 +37,28 @@ struct WallListView<Header: View>: View {
     var body: some View {
         let density = density ?? settings.wallDensity
         content(density)
-            // Inside the chrome, so that it lies under the find field and not on its glass.
-            .overlay(alignment: .top) { WallDensityHintView(hint: hint) }
+            .overlay(alignment: .top) { WallDensityHintView(box: hintBox) }
             .modifier(WallListChrome(input: input, density: density, ownFolder: input.ownFolder(hasHeader: hasHeader)) {
                 setDensity($0, from: density)
             })
-            // On whole pixels: iOS 18 reports a width that differs in its last digits after a
-            // density change, which made another layout of the same wall and lost the row a
-            // change before it had kept.
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in
                 width = displayScale > 0 ? (new * displayScale).rounded() / displayScale : new
             }
-            // Another wall changed the setting (a tab's, or a list pushed over this one). A wall
-            // that is off screen follows when it is back: under a pushed screen its scroll
-            // view takes no offset, and it came back laid out anew at the offset it had.
             .onChange(of: settings.wallDensity) { old, new in
                 guard tracker.isOnScreen else { return }
                 setDensity(new, from: self.density ?? old, announces: false)
             }
-            .task(id: hint) {
-                guard hint != nil else { return }
-                try? await Task.sleep(for: .milliseconds(1_500))
-                if !Task.isCancelled { hint = nil }
-            }
             .onAppear {
                 tracker.isOnScreen = true
-                // Its own copy from here on: a wall that read the setting itself was laid out
-                // anew by another wall's change before `onChange` could move its scroll offset
-                // with it, and lost its row. Back on screen, it follows what changed meanwhile.
                 if let own = self.density {
                     setDensity(settings.wallDensity, from: own, announces: false)
                 } else {
                     self.density = settings.wallDensity
                 }
-                // Back from a gallery page pushed over the list, or from a reader it presented:
-                // entries read their reading progress when their page was mapped.
-                if hasAppeared {
-                    Task { await input.feed.refreshReadingProgress() }
-                }
-                hasAppeared = true
             }
             .onDisappear {
                 tracker.isOnScreen = false
+                hintBox.clear()
                 prefetcher.stop()
             }
     }
@@ -99,12 +66,12 @@ struct WallListView<Header: View>: View {
     @ViewBuilder
     private func content(_ density: WallDensity) -> some View {
         if input.feed.phase.replacesList, !hasHeader {
-            // Nothing to scroll: the state takes the screen, where its buttons may be glass.
             WallListState(input: input)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(look.background)
         } else if width > 0 {
             let layout = layout(for: density)
+            let _ = (prefetcher.batch = max(24, layout.columns * 6))
             WallListGrid(
                 input: input, header: header, style: style(layout), layout: layout, pages: pages,
                 primary: headerPrimary, cue: cue, selectedID: stack.sideGallery?.gid,
@@ -112,32 +79,26 @@ struct WallListView<Header: View>: View {
             ) { direction in
                 if let next = density.stepped(direction) { setDensity(next, from: density) }
             }
-            // VoiceOver's zoom, on any cover: the pinch for someone who cannot pinch.
             .accessibilityZoomAction { action in
                 if let next = density.stepped(action.direction == .zoomIn ? 1 : -1) {
                     setDensity(next, from: density)
                 }
             }
         } else {
-            // One layout pass, until the width is known: no cell is made for a guessed width.
             look.background
         }
     }
 
-    /// A first screen or the library passes a header; a list of its own passes none.
     private var hasHeader: Bool { !(Header.self is EmptyView.Type) }
-
     private var isRanked: Bool { input.context.kind == .place(.toplists) }
+    private var showsTags: Bool { settings.showsTagsInList }
 
-    /// Toplists' entries by page; `nil` for every other list.
     private var pages: RankedPages? {
         let feed = input.feed
         guard isRanked, feed.phase == .content else { return nil }
-        return RankedPages(entries: feed.entries, pageStarts: feed.pageStarts, findText: feed.findText)
+        return rankedPages.pages(for: feed.entries, pageStarts: feed.pageStarts, findText: feed.findText)
     }
 
-    /// The filter pill or the sort menu, where the bar does not hold them and no first screen
-    /// draws the list's heading; not over a list that cannot be shown (signed out, failed).
     private var headerPrimary: ListPrimaryControl? {
         guard input.context.drawsHeadingLine, !chrome.barHoldsPrimaryControl else { return nil }
         switch input.feed.phase {
@@ -146,19 +107,17 @@ struct WallListView<Header: View>: View {
         }
     }
 
-    // MARK: Layout and style
-
-    private var showsTags: Bool { settings.showsTagsInList }
-
     private func layout(for density: WallDensity) -> WallGridLayout {
-        texts.prepare(WallCellTexts.Inputs(
-            look: look, tint: tint, typeSize: typeSize,
+        let facts = Self.facts(for: input.context.kind)
+        cache.prepare(ListRowCache.Inputs(
+            look: look, tint: tint, typeSize: typeSize, legibilityWeight: legibilityWeight,
             translations: settings.translatesTags ? tagTranslations : nil,
-            translationCount: settings.translatesTags ? tagTranslations?.translations.count ?? 0 : 0
+            translationRevision: settings.translatesTags ? tagTranslations?.revision ?? 0 : 0,
+            folderNames: facts == .favorites ? (0..<10).map { userStore?.favoriteFolderName($0) ?? "" } : []
         ))
         return WallGridLayout(
             width: width, density: density,
-            captionHeight: texts.metrics.captionHeight(for: density, showsTags: showsTags),
+            captionHeight: cache.gridMetrics.captionHeight(for: density, showsTags: showsTags),
             usesLargeText: typeSize.isAccessibilitySize, displayScale: displayScale
         )
     }
@@ -169,16 +128,14 @@ struct WallListView<Header: View>: View {
             rowSpacing: layout.rowSpacing, facts: Self.facts(for: input.context.kind),
             tagLimit: layout.density == .large && showsTags ? tagsThatFit(layout) : 0,
             isDimmed: input.feed.staleError?.isNetworkError == true, isSpoken: ListSpokenRows.isOn(isVoiceOverOn),
-            zoom: zoomNamespace ?? localZoom, texts: texts, textsRevision: texts.revision
+            zoom: zoomNamespace ?? localZoom, cache: cache, cacheRevision: cache.revision
         )
     }
 
-    /// Up to three chips, at most the setting's maximum (0 is none) and no more than a cell's
-    /// width shows.
     private func tagsThatFit(_ layout: WallGridLayout) -> Int {
         let setting = settings.listTagsNumberMaximum
         let cap = setting > 0 ? min(setting, 3) : 3
-        return min(cap, max(Int((layout.cellWidth / texts.metrics.chipWidth).rounded(.up)), 1))
+        return min(cap, max(Int((layout.cellWidth / cache.gridMetrics.chipWidth).rounded(.up)), 1))
     }
 
     private static func facts(for kind: ListKind) -> WallCellStyle.Facts {
@@ -189,49 +146,303 @@ struct WallListView<Header: View>: View {
         }
     }
 
-    // MARK: Density
-
     private func map(for density: WallDensity) -> WallGridMap {
         WallGridMap(
             layout: layout(for: density), sections: pages?.sections ?? [input.feed.entries.count],
-            top: tracker.cellsTop, dividerHeight: texts.metrics.dividerHeight
+            top: tracker.cellsTop, dividerHeight: cache.gridMetrics.dividerHeight
         )
     }
 
-    /// Changes the density at once, with the row nearest the top edge kept where it is: the
-    /// layout and the scroll offset change in one transaction without animation, and what
-    /// moves is the wall as a whole, for a moment (`WallDensityCue`). Animating the cells to
-    /// their new places is not possible with a lazy grid: it shows the old layout at the new
-    /// offset for a frame or two, and can crash.
     private func setDensity(_ next: WallDensity, from current: WallDensity, announces: Bool = true) {
         guard next != current else { return }
         let old = map(for: current)
         let new = map(for: next)
-        // The row an earlier change kept, until the wall is somewhere else: taking the top
-        // row's first entry again at every step lets the place slip back a little each time.
         let kept = tracker.kept(in: old)
         let change = old.offset(keeping: kept?.anchor, from: kept?.offset ?? tracker.offset, in: new)
         var transaction = Transaction(animation: nil)
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             density = next
-            if change.anchor != nil {
-                position.scrollTo(y: change.offset)
-            }
+            if change.anchor != nil { position.scrollTo(y: change.offset) }
             cue = WallDensityCue(from: old.layout, to: new.layout, moves: !reduceMotion)
         }
         tracker.keep(change.anchor, at: change.offset, in: new)
-        // After the frame that shows the new layout: the scale and the fade settle.
         Task { cue = .rest }
-        if settings.wallDensity != next {
-            settings.wallDensity = next
-        }
+        if settings.wallDensity != next { settings.wallDensity = next }
         guard announces else { return }
-        let columns = Dictionary(uniqueKeysWithValues: WallDensity.allCases.map { density in
-            (density, WallGridLayout.columns(width: width, density: density, usesLargeText: typeSize.isAccessibilitySize))
+        let columns = Dictionary(uniqueKeysWithValues: WallDensity.allCases.map {
+            ($0, WallGridLayout.columns(width: width, density: $0, usesLargeText: typeSize.isAccessibilitySize))
         })
-        let hint = WallDensityHint(density: next, columns: columns, serial: (self.hint?.serial ?? 0) + 1)
-        self.hint = hint
-        AccessibilityNotification.Announcement(hint.announcement).post()
+        let shown = hintBox.show(density: next, columns: columns)
+        AccessibilityNotification.Announcement(shown.announcement).post()
+    }
+}
+
+// MARK: - Grid & Paged Window
+
+private struct WallListGrid<Header: View>: View {
+    let input: ListDesignInput
+    let header: Header
+    let style: WallCellStyle
+    let layout: WallGridLayout
+    let pages: RankedPages?
+    let primary: ListPrimaryControl?
+    let cue: WallDensityCue
+    let selectedID: String?
+    let prefetcher: ListPrefetcher
+    let tracker: WallListTracker
+    @Binding var position: ScrollPosition
+    let step: (Int) -> Void
+
+    @State private var lastDrawn = ListPageSpans.Drawn()
+    @Environment(\.openGallery) private var openGallery
+    @Environment(\.look) private var look
+
+    private static var stateHeight: CGFloat { 360 }
+
+    var body: some View {
+        if let pages {
+            let spans = ListPageSpans(
+                pages: pages.sections, columns: layout.columns, rowHeight: layout.pitch,
+                dividerHeight: style.cache.gridMetrics.dividerHeight
+            )
+            scroll(pages: spans) { numbered(pages, spans: spans) }
+        } else {
+            scroll(pages: nil) { plain(input.feed.entries, phase: input.feed.phase) }
+        }
+    }
+
+    private func scroll(pages: ListPageSpans?, @ViewBuilder content: () -> some View) -> some View {
+        let feed = input.feed
+        let entries = feed.entries
+        let stepSize = max(layout.pitch / 2, 44)
+        let targetOffset = tracker.pendingKeptOffset
+        return ScrollView {
+            content()
+                .transaction(value: ListEntriesKey(entries)) { $0.animation = nil }
+                .background { ScrollViewPinch(onStep: step) }
+        }
+        .scrollPosition($position)
+        .animation(.snappy(duration: 0.25)) { $0.scaleEffect(cue.scale).opacity(cue.opacity) }
+        .onScrollGeometryChange(for: WallScrollSample.self) { geometry in
+            let place = WallListTracker.Place(geometry)
+            return WallScrollSample(
+                bucket: Int((place.offset / stepSize).rounded()),
+                topInset: Int(place.topInset.rounded()),
+                height: Int(place.height.rounded()),
+                end: pages == nil ? ListEndWatch.sample(geometry) : .away,
+                atTarget: targetOffset.map { abs(place.offset - $0) < 1 } ?? false,
+                place: place
+            )
+        } action: { _, sample in
+            tracker.moved(to: sample.place)
+            guard let pages else {
+                if tracker.end.isReached(sample.end) { feed.loadNextPageAhead() }
+                return
+            }
+            let drawn = tracker.drawn(of: pages)
+            if drawn != lastDrawn { lastDrawn = drawn }
+        }
+        .onScrollPhaseChange { [tracker] _, phase, context in
+            tracker.moved(to: WallListTracker.Place(context.geometry))
+            if phase == .interacting || phase == .decelerating { tracker.forget() }
+        }
+        .background(look.background)
+        .refreshable { [weak source = feed.source, surrounding = feed.surroundingRefresh] in
+            await ListFeed.refresh(source: source, surrounding: surrounding)
+        }
+        .onChange(of: ListEntriesKey(entries), initial: true) { old, new in
+            if old.first != new.first || new.count < old.count { tracker.end.reset() }
+            prefetcher.update(entries)
+            tracker.forget()
+        }
+        .onChange(of: ListFeedIdentityKey(feed, entries: entries)) { _, _ in
+            tracker.end.reset()
+            style.cache.resetEntries()
+        }
+    }
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: layout.columnSpacing, alignment: .top), count: layout.columns)
+    }
+
+    private var top: some View {
+        WallListTop(input: input, primary: primary)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("WallListGrid")).maxY } action: { [tracker] in
+                tracker.cellsTop = $0
+            }
+    }
+
+    private func plain(_ entries: [GalleryEntry], phase: ListFeed.Phase) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            VStack(alignment: .leading, spacing: 0) {
+                top
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
+                    switch phase {
+                    case .loading:
+                        placeholders(layout.columns * Self.placeholderRows(layout.density))
+                    case .content:
+                        cells(entries[...])
+                        if input.feed.footer == .loading {
+                            let trailing = (layout.columns - entries.count % layout.columns) % layout.columns
+                            placeholders(trailing + layout.columns)
+                        }
+                    case .signedOut, .empty, .failed:
+                        EmptyView()
+                    }
+                }
+                .id(WallArrangement(layout))
+                LazyVStack(spacing: 0) { footer(phase) }
+                    .frame(minHeight: Self.footerMinimum(phase), alignment: .top)
+            }
+            .padding(.horizontal, WallGridLayout.margin)
+        }
+        .coordinateSpace(.named("WallListGrid"))
+    }
+
+    private func numbered(_ pages: RankedPages, spans: ListPageSpans) -> some View {
+        let drawn = tracker.drawn(of: spans)
+        let last = lastDrawn
+        return VStack(alignment: .leading, spacing: 0) {
+            header
+            VStack(alignment: .leading, spacing: 0) {
+                top
+                page(pages.first, number: nil, index: 0, of: spans, drawn: drawn)
+                ForEach(pages.later) { later in
+                    page(later.rows, number: later.number, index: later.index, of: spans, drawn: drawn)
+                }
+                if input.feed.footer == .loading {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 0) { placeholders(layout.columns) }
+                }
+                if drawn.asksForMore, input.feed.footer != .failed {
+                    Color.clear.frame(height: 0).loadsNextPage(of: input.feed)
+                }
+                LazyVStack(spacing: 0) { footer(.content) }
+                    .frame(minHeight: ListFooter.minimumHeight, alignment: .top)
+            }
+            .padding(.horizontal, WallGridLayout.margin)
+        }
+        .coordinateSpace(.named("WallListGrid"))
+        .transaction(value: drawn.pages) { $0.animation = nil }
+        .onChange(of: drawn) { _, drawn in
+            if drawn != last { lastDrawn = drawn }
+        }
+    }
+
+    private func page(
+        _ rows: ArraySlice<RankedEntry>, number: Int?, index: Int, of spans: ListPageSpans, drawn: ListPageSpans.Drawn
+    ) -> some View {
+        WallListPage(
+            rows: rows, number: number, isNear: drawn.pages.contains(index), height: spans.height(ofPage: index),
+            dividerHeight: spans.dividerHeight, layout: layout, style: style, selectedID: selectedID,
+            actions: input.actions, prefetcher: prefetcher
+        )
+        .equatable()
+    }
+
+    private static func placeholderRows(_ density: WallDensity) -> Int {
+        switch density {
+        case .large: 3
+        case .medium: 4
+        case .small: 7
+        }
+    }
+
+    private func placeholders(_ count: Int) -> some View {
+        ForEach(0..<count, id: \.self) { _ in WallPlaceholderCell(style: style) }
+    }
+
+    private func cells(_ entries: ArraySlice<GalleryEntry>) -> some View {
+        let offersMove = input.context.signInKind == .favorites
+        return ForEach(entries) { entry in
+            Button { openGallery(entry.gallery) } label: {
+                WallCoverCell(entry: entry, isSelected: entry.id == selectedID, style: style).equatable()
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .galleryContextMenu(entry, actions: input.actions, offersMove: offersMove)
+            .onAppear { prefetcher.appeared(entry.id) }
+        }
+    }
+
+    private static func footerMinimum(_ phase: ListFeed.Phase) -> CGFloat {
+        switch phase {
+        case .content: ListFooter.minimumHeight
+        case .signedOut, .empty, .failed: stateHeight
+        case .loading: 0
+        }
+    }
+
+    @ViewBuilder
+    private func footer(_ phase: ListFeed.Phase) -> some View {
+        switch phase {
+        case .content:
+            ListFooter(feed: input.feed, showsProgress: false)
+        case .signedOut, .empty, .failed:
+            WallListState(input: input)
+                .statusActionForm(.filled)
+                .frame(maxWidth: .infinity, minHeight: Self.stateHeight)
+        case .loading:
+            EmptyView()
+        }
+    }
+}
+
+private struct WallListPage: View, Equatable {
+    let rows: ArraySlice<RankedEntry>
+    let number: Int?
+    let isNear: Bool
+    let height: CGFloat
+    let dividerHeight: CGFloat
+    let layout: WallGridLayout
+    let style: WallCellStyle
+    let selectedID: String?
+    let actions: GalleryActionsModel
+    let prefetcher: ListPrefetcher
+
+    @Environment(\.openGallery) private var openGallery
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.isNear == rhs.isNear && lhs.number == rhs.number && lhs.height == rhs.height
+            && lhs.dividerHeight == rhs.dividerHeight && lhs.layout == rhs.layout && lhs.style == rhs.style
+            && lhs.selectedID == rhs.selectedID && lhs.rows == rhs.rows
+    }
+
+    var body: some View {
+        if isNear {
+            let width = CGFloat(layout.columns) * layout.cellWidth
+                + CGFloat(layout.columns - 1) * layout.columnSpacing
+            let columns = Array(
+                repeating: GridItem(.flexible(), spacing: layout.columnSpacing, alignment: .top),
+                count: layout.columns
+            )
+            VStack(alignment: .leading, spacing: 0) {
+                if let number {
+                    ListPageDivider(page: number)
+                        .padding(.horizontal, 6)
+                        .frame(height: dividerHeight)
+                        .spokenOnlyOnScreen()
+                }
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
+                    ForEach(rows) { row in
+                        Button { openGallery(row.entry.gallery) } label: {
+                            WallCoverCell(
+                                entry: row.entry, rank: row.rank, isSelected: row.id == selectedID, style: style
+                            )
+                            .equatable()
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .galleryContextMenu(row.entry, actions: actions)
+                        .onAppear { prefetcher.appeared(row.id) }
+                    }
+                }
+                .frame(width: width, height: height, alignment: .top)
+                .id(WallArrangement(layout))
+            }
+        } else {
+            Color.clear.frame(height: height + (number == nil ? 0 : dividerHeight))
+        }
     }
 }

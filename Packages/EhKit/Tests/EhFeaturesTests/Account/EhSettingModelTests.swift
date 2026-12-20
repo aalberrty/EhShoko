@@ -52,7 +52,10 @@ import Testing
     @Test func pageWithoutASelectedProfileFallsBackToTheFirst() async throws {
         let harness = try await AccountHarness()
         let model = harness.make { EhSettingModel() }
-        let profiles = [EhProfile(value: 1, name: "Default", isSelected: false), EhProfile(value: 4, name: "Other", isSelected: false)]
+        let profiles = [
+            EhProfile(value: 1, name: "Default", isSelected: false),
+            EhProfile(value: 4, name: "Other", isSelected: false)
+        ]
         let setting = EhSetting(profiles: profiles)
 
         model.apply(setting)
@@ -132,7 +135,10 @@ import Testing
     @Test func nonDefaultProfileCanBeDeletedAndMadeDefault() async throws {
         let harness = try await AccountHarness()
         let model = harness.make { EhSettingModel() }
-        let profiles = [EhProfile(value: 1, name: "Default", isSelected: false), EhProfile(value: 3, name: "Other", isSelected: true)]
+        let profiles = [
+            EhProfile(value: 1, name: "Default", isSelected: false),
+            EhProfile(value: 3, name: "Other", isSelected: true)
+        ]
         model.apply(EhSetting(profiles: profiles))
         harness.transport.on(.settingsPost, reply: AccountFixture.settings)
 
@@ -154,17 +160,30 @@ import Testing
         #expect(harness.cookie(CookieName.selectedProfile, GalleryHost.ehentai.url) == "2")
     }
 
-    @Test func webViewFollowsHostAndDomainFronting() async throws {
+    @Test func submitRealignsSelectedProfileAndCachesCapableOptions() async throws {
+        let harness = try await AccountHarness()
+        let model = await loadedModel(harness)
+        #expect(model.capableLoadThroughHathSettings == model.setting?.capableLoadThroughHathSettings)
+        #expect(model.capableImageResolutions == model.setting?.capableImageResolutions)
+        #expect(model.capableSearchResultCounts == model.setting?.capableSearchResultCounts)
+        #expect(model.capableThumbnailConfigRowCounts == model.setting?.capableThumbnailConfigRowCounts)
+
+        // Simulate a child navigation link firing `onDisappear` -> `restoreAppProfile()`.
+        model.restoreAppProfile()
+        #expect(harness.cookie(CookieName.selectedProfile, GalleryHost.ehentai.url) == "2")
+
+        harness.transport.on(.settingsPost, reply: AccountFixture.settings)
+        await model.submit()
+
+        #expect(harness.cookie(CookieName.selectedProfile, GalleryHost.ehentai.url) == "1")
+    }
+
+    @Test func webViewFollowsHost() async throws {
         let harness = try await AccountHarness()
         harness.settings.galleryHost = .exhentai
         let model = harness.make { EhSettingModel() }
         model.presentWebView()
         #expect(model.destination == .webView(URL(string: "https://exhentai.org/uconfig.php")!))
-
-        model.destination = nil
-        harness.settings.bypassesSNIFiltering = true
-        model.presentWebView()
-        #expect(model.destination == nil)
     }
 }
 

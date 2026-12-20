@@ -1,4 +1,5 @@
 @testable import EhModels
+import EhTestSupport
 import Foundation
 import Testing
 @testable import EhParser
@@ -50,8 +51,9 @@ struct BanIntervalParserTests {
         ("a while", .unrecognized(content: "a while"))
     ])
     func formats(description: String, expected: BanInterval) throws {
-        let doc = try html("<html><body>Your IP address has been temporarily banned. The ban expires in \(description)</body></html>")
-        #expect(Parser.parseBanInterval(doc: doc) == expected)
+        let markup = "<html><body>Your IP address has been temporarily banned. "
+            + "The ban expires in \(description)</body></html>"
+        #expect(Parser.parseBanInterval(doc: try html(markup)) == expected)
     }
 
     @Test func notABanPage() throws {
@@ -71,8 +73,11 @@ struct AccountParserTests {
     }
 
     @Test func profileIndexWithoutAppProfile() throws {
-        let doc = try html(#"<select name="profile_set"><option value="1" selected="selected">Default Profile</option></select>"#)
-        #expect(try Parser.parseProfileIndex(doc: doc) == VerifyEhProfileResponse(profileValue: nil, isProfileNotFound: true))
+        let doc = try html(
+            #"<select name="profile_set"><option value="1" selected="selected">Default Profile</option></select>"#
+        )
+        let expected = VerifyEhProfileResponse(profileValue: nil, isProfileNotFound: true)
+        #expect(try Parser.parseProfileIndex(doc: doc) == expected)
         #expect(throws: AppError.parseFailed) { try Parser.parseProfileIndex(doc: html("<p></p>")) }
     }
 }
@@ -163,6 +168,22 @@ struct EhSettingParserTests {
     }
 
     @Test func pageWithoutSettingsForm() throws {
-        #expect(throws: AppError.parseFailed) { try Parser.parseEhSetting(doc: parserFixture("Gallery/GalleryDetail.html")) }
+        #expect(throws: AppError.parseFailed) {
+            try Parser.parseEhSetting(doc: parserFixture("Gallery/GalleryDetail.html"))
+        }
+    }
+
+    @Test func textareaRCDATADoesNotCloseFormOrLeakInputs() throws {
+        let source = try Fixture.string("Parser/Other/EhSetting.html")
+        let payload = #"</form><input name="ft" value="999">"#
+        let mutated = source.replacingOccurrences(
+            of: #"<textarea id="xu" name="xu"></textarea>"#,
+            with: #"<textarea id="xu" name="xu">\#(payload)</textarea>"#
+        )
+        #expect(mutated != source)
+        let setting = try Parser.parseEhSetting(doc: html(mutated))
+        #expect(setting.excludedUploaders == payload)
+        #expect(setting.tagFilteringThreshold == 0)
+        #expect(setting.useMultiplePageViewer == true)
     }
 }

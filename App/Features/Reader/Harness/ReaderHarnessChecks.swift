@@ -2,8 +2,8 @@
 import EhFeatures
 import UIKit
 
-// The harness's checks of the closing page's slot. Each opens its own readers, takes no
-// touch, and writes a report whose last line is `##### done`.
+// Scripted checks (`calls`, `firstpage`, `rotation`, `walk`, `translation`).
+// `Scripts/harness_check.sh` polls `<check>-report.txt` until it ends with `^##### done`.
 extension ReaderHarnessSession {
     func run(_ check: String) async {
         ReaderHarnessFiles.log("==== check \(check), iOS \(UIDevice.current.systemVersion), \(UIDevice.current.name)")
@@ -15,10 +15,8 @@ extension ReaderHarnessSession {
         case "translation": await checkTranslation()
         default: ReaderHarnessFiles.log("! unknown check \(check)")
         }
-        // The harness's pages are of no use to the next launch.
-        await ImagePipeline.cache.clearCache()
+        await ImagePipeline.shared.clearAll()
         status = "\(check): done"
-        // A script that waits for the app's end goes on at once, with the report written.
         if UserDefaults.standard.bool(forKey: "ReaderHarnessExitWhenDone") {
             ReaderHarnessFiles.flush()
             exit(0)
@@ -30,10 +28,6 @@ extension ReaderHarnessSession {
         ReaderHarnessFiles.write(["\(title) (\(device))"], to: report)
     }
 
-    // MARK: Recorded calls
-
-    /// The scripted run in every reading mode with the slot off and on, and the two records
-    /// compared (`ReaderHarnessComparison`). The records are kept beside the report.
     private func checkCalls() async {
         let report = "calls-report.txt"
         begin(report, "Recorded calls with the closing page's slot off and on")
@@ -41,10 +35,10 @@ extension ReaderHarnessSession {
         for mode in ReaderHarnessMode.all where options.modes.isEmpty || options.modes.contains(mode.name) {
             status = "calls: \(mode.name)"
             let off = await record(mode, hasTrailer: false, tag: "off")
-            let on = await record(mode, hasTrailer: true, tag: "on")
-            let comparison = ReaderHarnessComparison(off: off.lines, on: on.lines, lastPage: mode.setup.pageCount)
+            let withSlot = await record(mode, hasTrailer: true, tag: "on")
+            let comparison = ReaderHarnessComparison(off: off.lines, on: withSlot.lines, lastPage: mode.setup.pageCount)
             var lines = ["", "##### \(mode.name)"] + comparison.report
-            lines += ["notes, slot off:"] + off.notes + ["notes, slot on:"] + on.notes
+            lines += ["notes, slot off:"] + off.notes + ["notes, slot on:"] + withSlot.notes
             summary.append("\(mode.name): \(comparison.verdict.rawValue)")
             if mode.measuresNoise {
                 let again = await record(mode, hasTrailer: false, tag: "off2")
@@ -67,10 +61,6 @@ extension ReaderHarnessSession {
         return (run.recorder.lines, run.notes)
     }
 
-    // MARK: First page
-
-    /// How long the first page takes with the slot off and on, in turn, where the slot is out
-    /// of reach and where its place is tiled or on screen from the start.
     private func checkFirstPage() async {
         let report = "firstpage-report.txt"
         begin(report, "First page shown, in ms after the reader is made, with the slot off and on")
@@ -92,18 +82,14 @@ extension ReaderHarnessSession {
             var delays: [Bool: [Double]] = [false: [], true: []]
             var made = 0
             for round in 0..<options.repeatCount {
-                // In turn, and the other one first every second round.
                 for hasTrailer in round.isMultiple(of: 2) ? [false, true] : [true, false] {
                     let run = await open(setup.with { $0.hasTrailer = hasTrailer })
                     for _ in 0..<600 where run.model.firstPageDelay == nil {
                         try? await Task.sleep(for: .milliseconds(100))
                     }
-                    // Where the slot's place is tiled, its content is made after the first page.
                     try? await Task.sleep(for: .milliseconds(700))
                     delays[hasTrailer]?.append((run.model.firstPageDelay ?? -1) * 1_000)
-                    if hasTrailer, run.engine?.snapshot?.isTrailerMade == true {
-                        made += 1
-                    }
+                    if hasTrailer, run.engine?.snapshot?.isTrailerMade == true { made += 1 }
                 }
             }
             ReaderHarnessFiles.append([
@@ -125,10 +111,6 @@ extension ReaderHarnessSession {
         return String(format: "median %.0f (%.0f to %.0f, n = %d): %@", median, least, most, values.count, list)
     }
 
-    // MARK: Rotation
-
-    /// Turning the screen, and changing the reading direction, at the end of the gallery: the
-    /// closing page stays on screen, and the way back returns to where the reader came from.
     private func checkRotation() async {
         let report = ReaderHarnessExpectations(name: "rotation-report.txt", title: "Turning the screen at the end")
         let single = ReaderHarnessSetup.scripted("turn-single", direction: .leftToRight)
@@ -148,21 +130,24 @@ extension ReaderHarnessSession {
             let run = await open(setup)
             await run.settle()
             await run.jump(to: 60)
-            if startsOnSlot {
-                await run.step(1, animated: false)
-            }
-            report.expect("portrait: " + (startsOnSlot ? "on the closing page" : "on page 60"), run,
-                          page: 60, isAtEnd: startsOnSlot, slot: startsOnSlot ? .whole : .none)
+            if startsOnSlot { await run.step(1, animated: false) }
+            report.expect(
+                "portrait: " + (startsOnSlot ? "on the closing page" : "on page 60"), run,
+                page: 60, isAtEnd: startsOnSlot, slot: startsOnSlot ? .whole : .none
+            )
             await turn(toLandscape: true)
             await run.settle()
-            report.expect("landscape: " + (isBeside ? "page 60 and the closing page" : "the closing page alone"), run,
-                          page: 60, isAtEnd: true, slot: isBeside ? .half : .whole)
+            report.expect(
+                "landscape: " + (isBeside ? "page 60 and the closing page" : "the closing page alone"), run,
+                page: 60, isAtEnd: true, slot: isBeside ? .half : .whole
+            )
             await turn(toLandscape: false)
             await run.settle()
-            report.expect("portrait again: " + (startsOnSlot ? "the closing page" : "page 60"), run,
-                          page: 60, isAtEnd: startsOnSlot, slot: startsOnSlot ? .whole : .none)
+            report.expect(
+                "portrait again: " + (startsOnSlot ? "the closing page" : "page 60"), run,
+                page: 60, isAtEnd: startsOnSlot, slot: startsOnSlot ? .whole : .none
+            )
         }
-
         status = "rotation: direction"
         report.section("the strip's closing block, to pages and back")
         let run = await open(.scripted("turn-vertical", direction: .vertical))
@@ -183,51 +168,55 @@ extension ReaderHarnessSession {
         report.finish()
     }
 
-    // MARK: Behaviour
-
-    /// What the slot does when the reader is told to go somewhere, reloads, or loses the slot.
     private func checkWalk() async {
         let report = ReaderHarnessExpectations(name: "walk-report.txt", title: "The slot's behaviour")
         for direction in [ReaderDirection.leftToRight, .vertical] {
-            let name = direction == .vertical ? "vertical" : "left to right"
-            // How much of the view the slot covers when the reader is on it.
-            let onSlot = direction == .vertical ? ReaderHarnessExpectations.Slot.some : .whole
-            status = "walk: \(name)"
-            report.section("\(name): steps and jumps")
-            let run = await open(.scripted("walk-\(name)", direction: direction))
-            await run.settle()
-            await run.jump(to: 60)
-            report.expect("the last page does not show the slot", run, page: 60, isAtEnd: false, slot: .none)
-            report.expect("a step on reaches the slot", await run.step(1, animated: true), run.state)
-            report.expect("on the slot", run, page: 60, isAtEnd: true, slot: onSlot)
-            report.expect("there is no step past it", await run.step(1, animated: true) == false, run.state)
-            report.expect("a step back leaves it", await run.step(-1, animated: true), run.state)
-            report.expect("on the last page", run, page: 60, isAtEnd: false, slot: .none)
-            await run.step(1, animated: false)
-            await run.jump(to: 60)
-            report.expect("going to the last page leaves the slot", run, page: 60, isAtEnd: false, slot: .none)
-
-            report.section("\(name): a reload on the slot")
-            await run.step(1, animated: false)
-            run.model.resetPages()
-            await run.settle()
-            report.expect("the reader is still on it", run, page: 60, isAtEnd: true, slot: onSlot)
-
-            report.section("\(name): the slot switched off and on")
-            run.model.showsClosingSlot = false
-            await run.settle()
-            report.expect("off: on the last page, nothing kept", run, page: 60, isAtEnd: false, slot: .none)
-            report.expect("off: its content is gone", run.engine?.snapshot?.isTrailerMade == false, run.state)
-            report.expect("off: there is no step on", await run.step(1, animated: false) == false, run.state)
-            run.model.showsClosingSlot = true
-            await run.settle()
-            report.expect("on again: still on the last page", run, page: 60, isAtEnd: false, slot: .none)
-            report.expect("on again: a step on reaches it", await run.step(1, animated: false), run.state)
-            report.expect("on the slot", run, page: 60, isAtEnd: true, slot: onSlot)
-            let asked = run.recorder.lines.count { $0 == "D makeTrailer" }
-            report.expect("its content was asked for once per slot", asked == 2, "asked \(asked) times")
+            await checkWalkDirection(direction, report: report)
         }
+        await checkWalkEdgeCases(report: report)
+        report.finish()
+    }
 
+    private func checkWalkDirection(_ direction: ReaderDirection, report: ReaderHarnessExpectations) async {
+        let name = direction == .vertical ? "vertical" : "left to right"
+        let onSlot = direction == .vertical ? ReaderHarnessExpectations.Slot.some : .whole
+        status = "walk: \(name)"
+        report.section("\(name): steps and jumps")
+        let run = await open(.scripted("walk-\(name)", direction: direction))
+        await run.settle()
+        await run.jump(to: 60)
+        report.expect("the last page does not show the slot", run, page: 60, isAtEnd: false, slot: .none)
+        report.expect("a step on reaches the slot", await run.step(1, animated: true), run.state)
+        report.expect("on the slot", run, page: 60, isAtEnd: true, slot: onSlot)
+        report.expect("there is no step past it", await run.step(1, animated: true) == false, run.state)
+        report.expect("a step back leaves it", await run.step(-1, animated: true), run.state)
+        report.expect("on the last page", run, page: 60, isAtEnd: false, slot: .none)
+        await run.step(1, animated: false)
+        await run.jump(to: 60)
+        report.expect("going to the last page leaves the slot", run, page: 60, isAtEnd: false, slot: .none)
+
+        report.section("\(name): a reload on the slot")
+        await run.step(1, animated: false)
+        run.model.resetPages()
+        await run.settle()
+        report.expect("the reader is still on it", run, page: 60, isAtEnd: true, slot: onSlot)
+
+        report.section("\(name): the slot switched off and on")
+        run.model.showsClosingSlot = false
+        await run.settle()
+        report.expect("off: on the last page, nothing kept", run, page: 60, isAtEnd: false, slot: .none)
+        report.expect("off: its content is gone", run.engine?.snapshot?.isTrailerMade == false, run.state)
+        report.expect("off: there is no step on", await run.step(1, animated: false) == false, run.state)
+        run.model.showsClosingSlot = true
+        await run.settle()
+        report.expect("on again: still on the last page", run, page: 60, isAtEnd: false, slot: .none)
+        report.expect("on again: a step on reaches it", await run.step(1, animated: false), run.state)
+        report.expect("on the slot", run, page: 60, isAtEnd: true, slot: onSlot)
+        let asked = run.recorder.lines.count { $0 == "D makeTrailer" }
+        report.expect("its content was asked for once per slot", asked == 2, "asked \(asked) times")
+    }
+
+    private func checkWalkEdgeCases(report: ReaderHarnessExpectations) async {
         status = "walk: height"
         report.section("vertical: the content asks for more height")
         let strip = await open(ReaderHarnessSetup.scripted("walk-height", direction: .vertical).with {
@@ -256,7 +245,6 @@ extension ReaderHarnessSession {
             $0.knowsAspectRatios = false
         })
         await late.settle()
-        // Its pages changed height under it; the slot must not have come up with them.
         report.expect("the last page rests on the bottom edge", late, page: 60, isAtEnd: false, slot: .none)
         let slotIsAway = { late.slotOnScreen.height < 1 && !late.model.isAtEnd }
         await turn(toLandscape: true)
@@ -278,21 +266,12 @@ extension ReaderHarnessSession {
         await two.step(-1, animated: true)
         report.expect("back on the spread", two, page: 1, isAtEnd: false, slot: .none)
         await turn(toLandscape: false)
-        report.finish()
     }
 }
 
-/// A check's report: one line per expectation, `ok` or `FAILED`, with the reader's state.
+/// Writes `ok` / `FAILED` expectation lines and the terminating `##### done` marker.
 final class ReaderHarnessExpectations {
-    /// How much of the engine's view the slot covers.
-    enum Slot {
-        case none
-        /// Some of it: the strip's block.
-        case some
-        /// One of two columns: beside the last page.
-        case half
-        case whole
-    }
+    enum Slot { case none, some, half, whole }
 
     private let name: String
     private var failures = 0
@@ -307,7 +286,6 @@ final class ReaderHarnessExpectations {
         ReaderHarnessFiles.append(["", "##### \(title)"], to: name)
     }
 
-    /// A line that is no expectation: a measurement.
     func note(_ line: String) {
         ReaderHarnessFiles.append([line], to: name)
     }
@@ -317,7 +295,6 @@ final class ReaderHarnessExpectations {
         ReaderHarnessFiles.append(["\(isMet ? "ok    " : "FAILED") \(what)  [\(detail)]"], to: name)
     }
 
-    /// The reader is on `page`, on the slot or not, and the slot covers that much of the view.
     func expect(_ what: String, _ run: ReaderHarnessRun, page: Int, isAtEnd: Bool, slot: Slot) {
         guard let snapshot = run.engine?.snapshot else {
             expect(what, false, "no engine")
@@ -325,15 +302,90 @@ final class ReaderHarnessExpectations {
         }
         let covered = run.slotOnScreen
         let view = snapshot.viewSize
-        let coversAsExpected = switch slot {
+        let covers = switch slot {
         case .none: covered.width < 1 || covered.height < 1
         case .some: covered.width > view.width - 1 && covered.height > view.height * 0.5
         case .half: abs(covered.width - view.width / 2) < 1 && covered.height > view.height - 1
         case .whole: covered.width > view.width - 1 && covered.height > view.height - 1
         }
         let isMet = snapshot.currentPage == page && snapshot.isTrailerCurrent == isAtEnd
-            && run.model.isAtEnd == isAtEnd && coversAsExpected
+            && run.model.isAtEnd == isAtEnd && covers
         expect(what, isMet, run.state)
+    }
+
+    func expectPlaced(_ what: String, _ run: ReaderHarnessRun) {
+        guard let host = run.engine?.view else {
+            expect(what, false, "no engine")
+            return
+        }
+        var worst = 0.0
+        var count = 0
+        var problems: [String] = []
+        let shown = run.pageViews.filter(\.showsTranslation)
+        for pageView in shown {
+            guard let overlay = pageView.translation.view,
+                  let expected = ReaderHarnessPatches.patches(forPage: pageView.page)
+            else { continue }
+            let layers = overlay.layer.sublayers ?? []
+            if layers.count != expected.patches.count {
+                problems.append("page \(pageView.page): \(layers.count) layers for \(expected.patches.count) patches")
+                continue
+            }
+            let image = pageView.convert(pageView.imageRect, to: host)
+            for (layer, patch) in zip(layers, expected.patches) {
+                let onScreen = overlay.convert(layer.frame, to: host)
+                let wanted = CGRect(
+                    x: image.minX + patch.rect.minX / expected.pageSize.width * image.width,
+                    y: image.minY + patch.rect.minY / expected.pageSize.height * image.height,
+                    width: patch.rect.width / expected.pageSize.width * image.width,
+                    height: patch.rect.height / expected.pageSize.height * image.height
+                )
+                worst = max(
+                    worst, abs(onScreen.minX - wanted.minX), abs(onScreen.minY - wanted.minY),
+                    abs(onScreen.maxX - wanted.maxX), abs(onScreen.maxY - wanted.maxY)
+                )
+                count += 1
+            }
+        }
+        let zoom = run.engine?.snapshot?.zoomScales.max() ?? 1
+        let detail = String(
+            format: "%d patches on pages %@, furthest edge %.3f pt off, zoom %.2f, view %.0f×%.0f",
+            count, shown.map { "\($0.page)" }.joined(separator: ","), worst, zoom, host.bounds.width, host.bounds.height
+        )
+        let passed = problems.isEmpty && count > 0 && worst < 0.1
+        expect(what, passed, problems.isEmpty ? detail : problems.joined(separator: "; "))
+    }
+
+    func expectCut(_ what: String, _ run: ReaderHarnessRun, fraction: Double) {
+        guard let error = Self.cutError(run, fraction: fraction) else {
+            expect(what, false, "no engine or no overlay shown: \(run.translationState)")
+            return
+        }
+        expect(
+            what, error.count > 0 && error.worst < 0.1,
+            String(format: "%d overlays on pages %@, furthest edge %.3f pt off", error.count, error.pages, error.worst)
+        )
+    }
+
+    static func cutError(_ run: ReaderHarnessRun, fraction: Double) -> (count: Int, worst: Double, pages: String)? {
+        guard let host = run.engine?.view else { return nil }
+        let line = host.bounds.minX + host.bounds.width * fraction
+        var worst = 0.0
+        var pages: [Int] = []
+        for pageView in run.pageViews where pageView.showsTranslation {
+            guard let overlay = pageView.translation.view, overlay.window != nil else { continue }
+            let image = pageView.convert(pageView.imageRect, to: host)
+            let shown = overlay.convert(overlay.bounds, to: host)
+            let start = min(max(line, image.minX), image.maxX)
+            worst = max(
+                worst, abs(shown.minX - start), abs(shown.maxX - image.maxX),
+                abs(shown.minY - image.minY), abs(shown.maxY - image.maxY)
+            )
+            if !overlay.clipsToBounds { worst = .infinity }
+            pages.append(pageView.page)
+        }
+        guard !pages.isEmpty else { return nil }
+        return (pages.count, worst, pages.map(String.init).joined(separator: ","))
     }
 
     func finish() {

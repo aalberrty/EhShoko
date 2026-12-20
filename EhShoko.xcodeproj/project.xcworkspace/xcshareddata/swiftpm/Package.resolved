@@ -1,5 +1,5 @@
 {
-  "originHash" : "1efbd7feccc8bf55ad7f2ee9d58e0e03416744cd43e407b90cab86a7dc1f74dc",
+  "originHash" : "bc87eddc3d73fd8c7dfedc7a5480287e6e001671833c05f35be4f43c779d598c",
   "pins" : [
     {
       "identity" : "combine-schedulers",
@@ -17,24 +17,6 @@
       "state" : {
         "revision" : "92a554cd0d5e8d67cb18993c6054e73fe42c066c",
         "version" : "7.12.0"
-      }
-    },
-    {
-      "identity" : "kanna",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/tid-kijyun/Kanna",
-      "state" : {
-        "revision" : "3c73af6d3859d9240db60aef233941a715387744",
-        "version" : "6.1.0"
-      }
-    },
-    {
-      "identity" : "kingfisher",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/onevcat/Kingfisher",
-      "state" : {
-        "revision" : "80e7d020ea0a76b65431ebba839046cea2e7ea8e",
-        "version" : "8.15.0"
       }
     },
     {
@@ -71,15 +53,6 @@
       "state" : {
         "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
         "version" : "604.0.0"
-      }
-    },
-    {
-      "identity" : "swiftyopencc",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ddddxxx/SwiftyOpenCC",
-      "state" : {
-        "revision" : "1d8105a0f7199c90af722bff62728050c858e777",
-        "version" : "2.0.0-beta"
       }
     },
     {

@@ -289,4 +289,11 @@ import Testing
         #expect(map.rowTop(ofEntry: 3) == 260)
         #expect(map.anchor(at: 250) == 3)
     }
+
+    @Test func multipleLeadingEmptySectionsNeverReturnNegativeAnchor() {
+        let map = map(sections: [0, 0, 5], top: 0, divider: 30)
+        #expect(map.anchor(at: 0) == nil)
+        #expect(map.anchor(at: 10) == nil)
+        #expect(map.anchor(at: 35) == 0)
+    }
 }

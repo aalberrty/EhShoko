@@ -52,6 +52,11 @@ struct ArchiveParserTests {
         #expect(throws: AppError.parseFailed) { try Parser.parseCurrentFunds(doc: html("<p>Nope</p>")) }
     }
 
+    @Test func incompleteArchiveCellDoesNotReuseResolutionAsPrice() throws {
+        let doc = try html("<table><tr><td><p>1280x</p><p>56.12 MiB</p></td></tr></table>")
+        #expect(try Parser.parseGalleryArchive(doc: doc).hathArchives.isEmpty)
+    }
+
     @Test func downloadCommandResponseNamesResolutionAndClient() throws {
         let doc = try html(
             #"<div id="db"><p>A 1280x resolution download has been queued for client MyClient.</p>"#
@@ -62,14 +67,16 @@ struct ArchiveParserTests {
 
     @Test func downloadCommandResponseForOriginal() throws {
         let doc = try html(
-            #"<div id="db"><p>An original resolution download has been queued for client </p><p>Downloads soon.</p></div>"#
+            #"<div id="db"><p>An original resolution download has been queued for client </p>"#
+            + #"<p>Downloads soon.</p></div>"#
         )
         #expect(try Parser.parseDownloadCommandResponse(doc: doc) == "Original")
     }
 
     @Test func downloadCommandResponseOtherwiseVerbatim() throws {
         let doc = try html(#"<div id="db"><p>You must have a H@H client</p><p>assigned to your account.</p></div>"#)
-        #expect(try Parser.parseDownloadCommandResponse(doc: doc) == "You must have a H@H client assigned to your account.")
+        let expected = "You must have a H@H client assigned to your account."
+        #expect(try Parser.parseDownloadCommandResponse(doc: doc) == expected)
         #expect(throws: AppError.parseFailed) { try Parser.parseDownloadCommandResponse(doc: html("<p></p>")) }
     }
 }
@@ -78,7 +85,8 @@ struct TorrentParserTests {
     @Test func torrents() throws {
         let doc = try html("""
         <form method="post"><table>
-        <tr><td>Posted: 2023-09-08 00:35</td><td>Size: 47.27 MiB</td><td>Seeds: 3</td><td>Peers: 1</td><td>Downloads: 120</td></tr>
+        <tr><td>Posted: 2023-09-08 00:35</td><td>Size: 47.27 MiB</td>\
+        <td>Seeds: 3</td><td>Peers: 1</td><td>Downloads: 120</td></tr>
         <tr><td>Uploader: someone</td></tr>
         <tr><td><a href="https://ehtracker.org/get/1/abcdef0123456789.torrent">Gallery Title.zip</a></td></tr>
         </table></form>

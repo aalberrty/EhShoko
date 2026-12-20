@@ -3,54 +3,39 @@ import EhCore
 import EhDatabase
 import EhModels
 import EhNetworking
+import Foundation
 import Observation
 
-/// A paginated list of galleries from one `GalleryListSource`.
-///
-/// **Driving it from a view.** Loads run in tasks the model owns, so pushing a gallery on top
-/// of the list does not abandon them; they are cancelled when the model goes away or when the
-/// list is replaced. The view's tasks only start them and wait for them; a cancelled view task
-/// stops waiting at once, so it does not keep the model alive:
-/// - `.task(id: model.loadTrigger) { await model.loadIfNeeded() }` performs the first load, and
-///   loads again after `retry()`, `reload()`, `reset(to:)` or `jumpToPage(_:)`, when the screen
-///   swaps in another list (a Toplists period, a Favorites folder), and from the start when
-///   the app moves to the other site (`GalleryListModel+Triggers`);
-/// - `.refreshable { await model.refresh() }`;
-/// - the list calls `loadMore()` about one screen before its end, and the pagination footer runs
-///   `.task(id: model.paginationTrigger) { model.loadMore() }`, so the next page loads when the
-///   end of the list comes into view all the same, again after each page lands while the end is
-///   still visible, and after `retryLoadMore()`.
+/// Paginated gallery list backed by one `GalleryListSource`.
 @Observable
 public final class GalleryListModel {
     public enum FooterPhase: Equatable, Sendable {
-        /// More pages follow.
         case idle
         case loading
         case failed
-        /// No more pages.
         case end
     }
 
     public private(set) var source: GalleryListSource
-    /// Built off the main actor as each page arrives.
     public internal(set) var entries: [GalleryEntry] = [] {
-        didSet { updateVisibleEntries() }
-    }
-    /// `entries` whose raw title contains `titleFilter`.
-    public private(set) var visibleEntries: [GalleryEntry] = []
-    public var titleFilter = "" {
         didSet {
-            if titleFilter != oldValue { updateVisibleEntries() }
+            if !suppressesFilterRebuild, !titleFilter.isEmpty {
+                filteredEntries = GalleryListPaging.filtered(entries, byTitle: titleFilter)
+            }
         }
     }
-    /// Where each loaded page starts in `entries`, for the "Page 2" dividers of numbered lists
-    /// (Toplists). Empty for every other list.
+    private var filteredEntries: [GalleryEntry] = []
+    public var titleFilter = "" {
+        didSet {
+            guard titleFilter != oldValue else { return }
+            filteredEntries = titleFilter.isEmpty ? [] : GalleryListPaging.filtered(entries, byTitle: titleFilter)
+        }
+    }
     public internal(set) var pageStarts: [PageStart] = []
     public private(set) var pageNumber = PageNumber()
     public private(set) var loadingState: LoadingState = .idle
     public private(set) var footerState: LoadingState = .idle
     public private(set) var needsLogin = false
-    /// Favourites only.
     public private(set) var favoritesSortOrder: FavoritesSortOrder?
     private(set) var loadRequest = 0
     public private(set) var paginationTrigger = PaginationTrigger(pagesLoaded: 0, retries: 0)
@@ -58,17 +43,13 @@ public final class GalleryListModel {
 
     @ObservationIgnored private var firstRequest: PageRequest = .first
     @ObservationIgnored private var needsLoad = true
-    /// Bumped by every load that replaces the list; results of older loads are dropped.
     @ObservationIgnored private var generation = 0
-    /// Every gallery loaded in this generation, also those dropped since, so that a later page
-    /// does not bring one back.
     @ObservationIgnored private var entryIDs = Set<String>()
+    @ObservationIgnored private var droppedFavoriteIDs = Set<String>()
+    @ObservationIgnored private var suppressesFilterRebuild = false
     @ObservationIgnored private let tasks = ModelTasks()
-    /// Each is cleared by its own completion, or by whatever bumps `generation`.
     @ObservationIgnored private var firstPageLoad: Task<Void, Never>?
     @ObservationIgnored private var nextPageLoad: Task<Void, Never>?
-    /// The site the shown galleries came from; `nil` before the first load and for lists that
-    /// always come from one site.
     @ObservationIgnored var loadedSite: GalleryHost?
 
     @ObservationIgnored @Dependency(\.ehClient) private var client
@@ -84,6 +65,11 @@ public final class GalleryListModel {
 
     // MARK: Derived state
 
+    /// Computed directly from `entries` when unfiltered to avoid a second observable mutation and copy.
+    public var visibleEntries: [GalleryEntry] {
+        titleFilter.isEmpty ? entries : filteredEntries
+    }
+
     public var footerPhase: FooterPhase {
         switch footerState {
         case .loading: .loading
@@ -92,25 +78,16 @@ public final class GalleryListModel {
         }
     }
 
-    /// Changes whenever the view should run `loadIfNeeded()` again, also when it is handed a
-    /// different list.
     public var loadTrigger: LoadTrigger {
         LoadTrigger(list: ObjectIdentifier(self), request: loadRequest, site: siteInUse)
     }
 
     public var hasNextPage: Bool { nextRequest != nil }
-
-    public var canJumpPage: Bool {
-        source.supportsPageJump && !pageNumber.isSinglePage
-    }
-
-    /// The last page, 1-based, for numbered sources.
+    public var canJumpPage: Bool { source.supportsPageJump && !pageNumber.isSinglePage }
     public var maximumPage: Int { pageNumber.maximum + 1 }
 
     // MARK: Commands
 
-    /// Checks the login first, so a screen that needed one loads by itself once the user comes
-    /// back logged in.
     public func loadIfNeeded() async {
         if isFromOtherSite {
             loadedSite = nil
@@ -120,7 +97,6 @@ public final class GalleryListModel {
         await loadFirstPage(firstRequest)
     }
 
-    /// Keeps the current galleries on screen until the first page arrives.
     public func refresh() async {
         guard updateLoginState() else { return }
         await loadFirstPage(.first)
@@ -135,15 +111,11 @@ public final class GalleryListModel {
         startOver(from: .first)
     }
 
-    /// Switches to `source` and loads it, even when it is the current one: a resubmitted keyword
-    /// reloads.
     public func reset(to source: GalleryListSource) {
         self.source = source
         startOver(from: .first)
     }
 
-    /// Loads the given 1-based page of a numbered source. Returns `false`, changing nothing, when
-    /// `input` is not a page number between 1 and `maximumPage`.
     @discardableResult
     public func jumpToPage(_ input: String) -> Bool {
         guard source.supportsPageJump,
@@ -154,9 +126,6 @@ public final class GalleryListModel {
         return true
     }
 
-    /// Asks for the next page, unless one is on its way, and returns its load. Skips pages that
-    /// come back empty. A caller cancelled before the load starts (a footer row that scrolled away
-    /// as the previous page landed) starts nothing; once started, the load outlives the caller.
     @discardableResult
     public func loadMore() -> Task<Void, Never>? {
         if let nextPageLoad { return nextPageLoad }
@@ -177,9 +146,6 @@ public final class GalleryListModel {
         return load
     }
 
-    /// Reads the reading progress of the loaded galleries again, in one query. Rows read it when
-    /// their page is mapped and do not follow it, so whoever presented a reader over the list
-    /// calls this when it closes.
     public func refreshReadingProgress() async {
         let gids = entries.map(\.id)
         guard !gids.isEmpty else { return }
@@ -187,11 +153,16 @@ public final class GalleryListModel {
         guard let progress = try? await database.readingProgress(gids: gids),
               token == generation, entries.count >= gids.count
         else { return }
-        // In the same generation entries are only appended, so the first `gids.count` are the
-        // ones read; pages appended meanwhile were mapped with the progress as it is now.
-        let refreshed = GalleryListPaging.withReadingProgress(Array(entries.prefix(gids.count)), progress)
-        guard refreshed != Array(entries.prefix(gids.count)) else { return }
-        entries = refreshed + entries.dropFirst(gids.count)
+        var updated = entries
+        var changed = false
+        for index in 0..<gids.count {
+            let value = progress[updated[index].id]
+            if updated[index].readingProgress != value {
+                updated[index].readingProgress = value
+                changed = true
+            }
+        }
+        if changed { entries = updated }
     }
 
     public func retryLoadMore() {
@@ -202,8 +173,6 @@ public final class GalleryListModel {
 
     // MARK: Loading
 
-    /// Waits until the caller is cancelled. While a first page is already loading, waits for
-    /// that one instead.
     private func loadFirstPage(_ request: PageRequest) async {
         if let firstPageLoad {
             await firstPageLoad.waitUnlessCancelled()
@@ -215,7 +184,7 @@ public final class GalleryListModel {
         firstRequest = request
         loadedSite = siteInUse
         loadingState = .loading
-        // A next page still in flight belongs to the list being replaced.
+        tasks.cancel(TaskKey.storedPage)
         cancelNextPage()
         let fetch = pageFetch(from: request)
         let stored = request == .first ? storedPage() : nil
@@ -227,7 +196,6 @@ public final class GalleryListModel {
             if case .success(let result) = outcome { await stored?.keep(result.page) }
         }
         firstPageLoad = load
-        // Only the list's very first load shows what it kept from the last launch.
         if let stored, token == 1 {
             tasks.run(TaskKey.storedPage) { [weak self, source] in
                 async let result = stored.read(of: source)
@@ -239,26 +207,21 @@ public final class GalleryListModel {
         await load.waitUnlessCancelled()
     }
 
-    /// Too late once the site's page is in, or the list was loaded again. A load that failed
-    /// meanwhile stays failed, and the rows show as a failed refresh's do.
     private func showStored(_ result: PageResult, token: Int, signpost: PerformanceInterval) {
         guard token == generation, entries.isEmpty, needsLoad else { return }
-        let state = loadingState
-        replace(with: result)
-        loadingState = state
+        replace(with: result, updateLoadingState: false)
         signpost.event("Stored")
     }
 
     private func finishFirstPage(_ outcome: Outcome<PageResult>, token: Int, previous: LoadingState) {
         guard token == generation else { return }
         firstPageLoad = nil
+        tasks.cancel(TaskKey.storedPage)
         switch outcome {
         case .success(let result):
             replace(with: result)
             needsLoad = false
-            if !entries.isEmpty {
-                PerformanceSignposts.contentShown(source.signpostName)
-            }
+            if !entries.isEmpty { PerformanceSignposts.contentShown(source.signpostName) }
         case .failure(let error):
             loadingState = .failed(error)
         case .cancelled:
@@ -286,8 +249,6 @@ public final class GalleryListModel {
         footerState = .idle
     }
 
-    /// Holds what the request needs but not the model, so a load in flight does not keep a
-    /// released model alive.
     private func pageFetch(from request: PageRequest) -> @Sendable () async throws -> PageResult {
         let source = source
         let filter = source.filterRange.map { filterStore[$0] } ?? Filter()
@@ -300,8 +261,6 @@ public final class GalleryListModel {
         }
     }
 
-    /// An empty page with a next page asks for the next one straight away. The page's entries are
-    /// built here, off the main actor, so a row never parses anything.
     @concurrent
     nonisolated private static func fetchSkippingEmptyPages(
         from request: PageRequest, of source: GalleryListSource, filter: Filter, client: EhClient,
@@ -319,25 +278,36 @@ public final class GalleryListModel {
         }
     }
 
-    private func replace(with result: PageResult) {
+    private func replace(with result: PageResult, updateLoadingState: Bool = true) {
         let unique = GalleryListPaging.deduplicated(result.entries, excluding: [])
+        droppedFavoriteIDs = []
         entryIDs = Set(unique.map(\.id))
         entries = unique
         pageStarts = source.paging == .numbered && !unique.isEmpty
             ? [PageStart(page: result.page.pageNumber.current + 1, index: 0)] : []
         apply(result)
         footerState = .idle
-        loadingState = unique.isEmpty ? .failed(.notFound) : .idle
+        if updateLoadingState {
+            loadingState = unique.isEmpty ? .failed(.notFound) : .idle
+        }
     }
 
     private func append(_ result: PageResult) {
-        let unique = GalleryListPaging.deduplicated(result.entries, excluding: entryIDs)
+        let excluded = droppedFavoriteIDs.isEmpty ? entryIDs : entryIDs.union(droppedFavoriteIDs)
+        let unique = GalleryListPaging.deduplicated(result.entries, excluding: excluded)
         entryIDs.formUnion(unique.map(\.id))
         if !unique.isEmpty {
             if source.paging == .numbered {
                 pageStarts.append(PageStart(page: result.page.pageNumber.current + 1, index: entries.count))
             }
+            // Filter only the appended slice instead of rescanning all `entries` on every page (avoids O(N^2)).
+            suppressesFilterRebuild = true
             entries.append(contentsOf: unique)
+            suppressesFilterRebuild = false
+            if !titleFilter.isEmpty {
+                let matched = GalleryListPaging.filtered(unique, byTitle: titleFilter)
+                if !matched.isEmpty { filteredEntries.append(contentsOf: matched) }
+            }
         }
         apply(result)
     }
@@ -358,9 +328,11 @@ public final class GalleryListModel {
     private func startOver(from request: PageRequest) {
         generation += 1
         tasks.cancel(TaskKey.firstPage)
+        tasks.cancel(TaskKey.storedPage)
         firstPageLoad = nil
         cancelNextPage()
         entryIDs = []
+        droppedFavoriteIDs = []
         entries = []
         pageStarts = []
         pageNumber = PageNumber()
@@ -374,14 +346,8 @@ public final class GalleryListModel {
 
     private func updateLoginState() -> Bool {
         let needsLogin = source.requiresLogin && !cookieStore.didLogin
-        if self.needsLogin != needsLogin {
-            self.needsLogin = needsLogin
-        }
+        if self.needsLogin != needsLogin { self.needsLogin = needsLogin }
         return !needsLogin
-    }
-
-    private func updateVisibleEntries() {
-        visibleEntries = GalleryListPaging.filtered(entries, byTitle: titleFilter)
     }
 
     private enum TaskKey {
@@ -391,8 +357,111 @@ public final class GalleryListModel {
     }
 }
 
+// MARK: - Favorites overlay, stored page & triggers
+
+extension GalleryListModel {
+    public struct LoadTrigger: Hashable, Sendable {
+        let list: ObjectIdentifier
+        let request: Int
+        let site: GalleryHost?
+    }
+
+    public struct PaginationTrigger: Hashable, Sendable {
+        let pagesLoaded: Int
+        let retries: Int
+    }
+
+    var siteInUse: GalleryHost? { source.followsSite ? settings.galleryHost : nil }
+
+    var isFromOtherSite: Bool {
+        guard let loadedSite, let siteInUse else { return false }
+        return loadedSite != siteInUse
+    }
+
+    public func applyFavoriteChanges(_ changes: [String: FavoriteChange]) {
+        guard case .favorites(let folder, _, _) = source else { return }
+        let dropped = Set(changes.compactMap { gid, change in Self.leaves(folder, by: change) ? gid : nil })
+        droppedFavoriteIDs = dropped
+        guard !dropped.isEmpty, entries.contains(where: { dropped.contains($0.id) }) else { return }
+        pageStarts = pageStarts.map { start in
+            let above = entries[..<min(start.index, entries.count)].count(where: { dropped.contains($0.id) })
+            return PageStart(page: start.page, index: start.index - above)
+        }
+        entryIDs.subtract(dropped)
+        suppressesFilterRebuild = true
+        entries.removeAll { dropped.contains($0.id) }
+        suppressesFilterRebuild = false
+        if !titleFilter.isEmpty {
+            filteredEntries.removeAll { dropped.contains($0.id) }
+        }
+        if entries.isEmpty { reload() }
+    }
+
+    nonisolated static func leaves(_ folder: Int, by change: FavoriteChange) -> Bool {
+        switch change {
+        case .removed: true
+        case .added(let to): folder != -1 && to != folder
+        }
+    }
+
+    nonisolated static func entries(for page: GalleryListPage, database: AppDatabase) async -> [GalleryEntry] {
+        let entries = GalleryEntry.entries(for: page.galleries, marks: page.favoriteMarks)
+        guard !entries.isEmpty else { return entries }
+        let progress = (try? await database.readingProgress(gids: entries.map(\.id))) ?? [:]
+        return GalleryListPaging.withReadingProgress(entries, progress)
+    }
+
+    func storedPage() -> StoredListPage? {
+        guard case .frontpage = source, settings.autoLockPolicy == .never else { return nil }
+        let host = settings.galleryHost
+        let filter = source.filterRange.map { filterStore[$0] } ?? Filter()
+        guard let address = source.request(filter: filter, EhRequestBuilder(host: host)).url?.absoluteString
+        else { return nil }
+        let profile = cookieStore.cookie(named: CookieName.selectedProfile, for: host.url).rawValue
+        return StoredListPage(
+            request: "\(address) \(cookieStore.memberID(for: host)) \(profile)", database: database
+        )
+    }
+}
+
+public nonisolated struct PageStart: Hashable, Sendable, Identifiable {
+    public let page: Int
+    public let index: Int
+
+    public var id: Int { page }
+
+    public init(page: Int, index: Int) {
+        self.page = page
+        self.index = index
+    }
+}
+
 nonisolated struct PageResult: Sendable {
     let page: GalleryListPage
     let entries: [GalleryEntry]
     let next: PageRequest?
+}
+
+nonisolated struct StoredListPage: Sendable {
+    static let list = "frontpage"
+    static let patience: Duration = .milliseconds(150)
+
+    let request: String
+    let database: AppDatabase
+
+    @concurrent
+    func read(of source: GalleryListSource) async -> PageResult? {
+        guard let page = try? await database.listPage(GalleryListPage.self, list: Self.list, request: request)
+        else { return nil }
+        let entries = await GalleryListModel.entries(for: page, database: database)
+        return PageResult(page: page, entries: entries, next: GalleryListPaging.nextRequest(
+            after: page, of: source, requested: .first
+        ))
+    }
+
+    @concurrent
+    func keep(_ page: GalleryListPage) async {
+        guard !page.galleries.isEmpty else { return }
+        try? await database.saveListPage(page, list: Self.list, request: request)
+    }
 }

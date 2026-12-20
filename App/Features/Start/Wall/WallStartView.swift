@@ -2,25 +2,12 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// Wall's first screen: the current place's list, whatever place that
-/// is. On Front Page the list has no title and the Continue banner is its header when Continue
-/// is not in the bar's chrome. Other places are their list as it is anywhere else, with its own
-/// title.
-///
-/// The navigation bar stays on Front Page under both bars, empty but for the list's More menu
-/// (Find, Reload, the densities) as one floating button: hidden, it took that menu with it.
-/// It also brings the system's edge under the status bar, which keeps the status bar legible
-/// over the covers.
-///
-/// It keeps no account button: Settings is in the place menu, and under `tabs` the shell adds
-/// the button around this screen.
+/// Wall's first screen: the current place's list, with Continue banner on Front Page when not in chrome.
 struct WallStartView: View {
     @Environment(AppRouter.self) private var appRouter
     @Environment(\.chrome) private var chrome
 
     var body: some View {
-        // Under `command` the place menu replaces the root's list in place; under `tabs` the
-        // root is Front Page.
         switch chrome.bar == .command ? appRouter.rootPlace : .start {
         case .start:
             GalleryListScreen(context: .place(.frontpage, embedsInStart: true)) {
@@ -28,14 +15,105 @@ struct WallStartView: View {
                     WallContinueBanner()
                 }
             }
-            // No title is drawn, but the bar keeps the place's name, as Shelf's Home does: for
-            // Back and the app switcher, and as the bar's name for VoiceOver, which otherwise
-            // read the hosting controller's type name.
             .hiddenBarTitle(GalleryListKind.frontpage.title)
         case .list(.favorites):
             LibraryScreen()
         case .list(let kind):
             GalleryListScreen(context: .place(kind))
         }
+    }
+}
+
+private struct WallContinueBanner: View {
+    @Environment(ContinueModel.self) private var continueModel
+    @Environment(\.openContinueReader) private var openContinueReader
+
+    var body: some View {
+        if let item = continueModel.first {
+            Button {
+                openContinueReader(item, from: .card)
+            } label: {
+                WallContinueBannerContent(item: item)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Localizable.Shell.Continue.reading)
+            .accessibilityValue(item.spokenProgress)
+            .padding(.horizontal, 6)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
+        }
+    }
+}
+
+private struct WallContinueBannerContent: View {
+    let item: ContinueItem
+
+    @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
+    @Environment(\.onTint) private var onTint
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private static let height: CGFloat = 76
+    private static let cornerRadius: CGFloat = 22
+    private static let coverSize = CGSize(width: 42, height: 60)
+    private static let playDiameter: CGFloat = 44
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        HStack(spacing: 12) {
+            CoverImage(url: item.gallery.coverURL, size: Self.coverSize, cornerRadius: 8)
+                .readerSource(.continueCard(gid: item.gallery.gid))
+            details
+            Image(systemName: "play.fill")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(onTint)
+                .frame(width: Self.playDiameter, height: Self.playDiameter)
+                .background(tint, in: .circle)
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 14)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
+        .background(look.surface, in: shape)
+        .contentShape(shape)
+    }
+
+    private var details: some View {
+        let isLarge = dynamicTypeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(L10n.Localizable.Shell.Continue.title)
+                .font(.caption2.bold())
+                .tracking(0.6)
+                .textCase(.uppercase)
+                .foregroundStyle(look.secondaryLabel)
+                .lineLimit(1)
+            Text(item.title.core)
+                .font(.subheadline.weight(.semibold))
+                .lookTitleDesign()
+                .foregroundStyle(look.label)
+                .lineLimit(isLarge ? 2 : 1)
+                .padding(.top, 1)
+                .padding(.bottom, 6)
+            if isLarge {
+                VStack(alignment: .leading, spacing: 4) {
+                    ContinueProgressBar(fraction: item.fraction)
+                    count
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ContinueProgressBar(fraction: item.fraction)
+                    count
+                }
+            }
+        }
+    }
+
+    private var count: some View {
+        Text(L10n.Localizable.Gallery.Continue.short(item.page, item.pageCount))
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(look.secondaryLabel)
+            .lineLimit(1)
+            .fixedSize()
     }
 }

@@ -1,124 +1,216 @@
 import EhCore
 import EhFeatures
 import EhModels
+import SwiftUI
 import UIKit
 
-// Pages are 1-based everywhere, to match the site.
+// MARK: - Engine DataSource & Delegate
 
-/// Where the engine gets its pages from. It asks, it never observes: after anything changes,
-/// tell it with `reloadPage(_:)` or `reloadData()`.
+/// Pull-based page provider for `ReaderEngineViewController` (1-based pages).
 @MainActor
 protocol ReaderEngineDataSource: AnyObject {
     var pageCount: Int { get }
-
-    func pageState(at page: Int) -> ReaderPageState
-
-    /// Width / height of the page's image when the host already knows it. The engine remembers the
-    /// sizes of the images it loads itself, so `nil` is always fine; a known ratio just gives the
-    /// page its final shape before its image arrives.
-    func aspectRatio(at page: Int) -> CGFloat?
-
-    /// Why a failed page could not be resolved, for the line under "This page didn't load"; `nil`
-    /// when there is nothing to say.
-    func failureReason(at page: Int) -> AppError?
-
-    /// How many pages have failed in all, counting images that did not load. A failed page offers
-    /// to reload them all from two on. Read after every reload and failure, so it must cost
-    /// nothing.
     var failedPageCount: Int { get }
-
-    /// Whether something that is not a page follows the last page: the trailer, which holds the
-    /// closing page. Read with `pageCount` on every reload, long before anything of it is shown, so
-    /// answering must cost nothing and create nothing.
     var hasTrailer: Bool { get }
-
-    /// The trailer's content. Asked once, when the trailer is about to be shown and never
-    /// earlier, so this is the place to create what the content needs. The engine keeps the
-    /// controller as a child for as long as it lives.
-    ///
-    /// In the paged directions the content fills the trailer's slot: the viewport, or the half
-    /// beside a last page that is alone. In the vertical direction it is as tall as its view's
-    /// `sizeThatFits` says for the strip's width and a height of 0, and at least 70% of the
-    /// viewport; a later change of that height is announced with `preferredContentSize`.
+    func pageState(at page: Int) -> ReaderPageState
+    func aspectRatio(at page: Int) -> CGFloat?
+    func failureReason(at page: Int) -> AppError?
     func makeTrailerViewController() -> UIViewController?
-
-    /// The page's translation to lay over its image, or `nil` for a page that has none.
-    ///
-    /// Not asked until the host has set a display other than `.original`
-    /// (`setTranslationDisplay(_:)`). From then on it is asked when a page gets a view and when
-    /// the host reports a change (`reloadTranslation(_:)`), also while the original shows.
     func translationOverlay(at page: Int) -> PageTranslationOverlay?
 }
 
 extension ReaderEngineDataSource {
-    func failureReason(at page: Int) -> AppError? { nil }
-
-    func translationOverlay(at page: Int) -> PageTranslationOverlay? { nil }
-
     var failedPageCount: Int { 0 }
-
     var hasTrailer: Bool { false }
-
+    func failureReason(at page: Int) -> AppError? { nil }
     func makeTrailerViewController() -> UIViewController? { nil }
+    func translationOverlay(at page: Int) -> PageTranslationOverlay? { nil }
 }
 
-/// What the engine reports back.
 @MainActor
 protocol ReaderEngineDelegate: AnyObject {
-    /// The page the reader is on changed, by scrolling, paging or a command.
     func readerDidChangeCurrentPage(_ page: Int)
-
-    /// These pages are on screen or about to be, nearest first. Resolve the pending ones and call
-    /// `reloadPage(_:)` for each as it resolves. Resolved pages are included too, and a page can be
-    /// announced again after `reloadData()`.
     func readerNeedsPages(_ pages: [Int])
-
-    /// These pages moved out of reach again; work started for them can be cancelled.
     func readerNoLongerNeedsPages(_ pages: [Int])
-
-    /// The retry button of a page was tapped. The engine does nothing by itself: resolve again or
-    /// not, then call `reloadPage(_:)`, which also clears an image failure and loads again.
     func readerDidRequestRetry(page: Int)
-
-    /// "Reload all N failed pages" was tapped. Retry what failed, then call `reloadPage(_:)` for
-    /// each.
     func readerDidRequestRetryAllFailed()
-
-    /// A page's image is on screen. `pixelSize` is the size it was decoded at: the image's
-    /// proportions, but possibly smaller than the original. Reported once per page and again only
-    /// if the size changes.
     func readerDidLoadImage(page: Int, pixelSize: CGSize)
-
-    /// Downloading or decoding a page's image failed. The page shows a retry button until
-    /// `reloadPage(_:)` or `reloadData()`.
     func readerDidFailToLoadImage(page: Int)
-
     func readerDidTapToTogglePanel()
-
     func readerContextMenu(for page: Int) -> UIMenu?
-
-    /// The trailer became what the reader is on, or stopped being it. It is not a page: the
-    /// current page meanwhile is the last page. It is also current while it shares the screen with
-    /// a last page that is alone.
     func readerDidChangeTrailerVisibility(_ isCurrent: Bool)
-
-    /// The pages the reader is on changed, nearest first: the current page and what shares the
-    /// screen with it (the other page of a spread, or every partly visible page in the vertical
-    /// direction). Never empty. Where it changes together with the current page, this comes first.
     func readerDidChangePagesOnScreen(_ pages: [Int])
-
-    /// A page's translation could not be shown: its patch file is missing or unreadable. The page
-    /// shows the original. Have the page drawn again, then call `reloadTranslation(_:)`. Reported
-    /// once for a page.
     func readerDidFailToShowTranslation(page: Int)
 }
 
 extension ReaderEngineDelegate {
     func readerDidRequestRetryAllFailed() {}
-
     func readerDidChangePagesOnScreen(_ pages: [Int]) {}
-
     func readerDidFailToShowTranslation(page: Int) {}
-
     func readerDidChangeTrailerVisibility(_ isCurrent: Bool) {}
 }
+
+// MARK: - SwiftUI Bridge & Command Proxy
+
+struct ReaderEngineView: UIViewControllerRepresentable {
+    var configuration: ReaderConfiguration
+    var initialPage = 1
+    var proxy: ReaderEngineProxy
+    var dataSource: any ReaderEngineDataSource
+    var delegate: any ReaderEngineDelegate
+    #if DEBUG || HARNESS
+    var probe: ((ReaderEngineProbeEvent) -> Void)?
+    #endif
+
+    func makeUIViewController(context: Context) -> ReaderEngineViewController {
+        let controller = ReaderEngineViewController(configuration: configuration, initialPage: initialPage)
+        #if DEBUG || HARNESS
+        controller.probe = probe
+        #endif
+        controller.delegate = delegate
+        controller.dataSource = dataSource
+        proxy.attach(to: controller)
+        return controller
+    }
+
+    func updateUIViewController(_ controller: ReaderEngineViewController, context: Context) {
+        controller.delegate = delegate
+        controller.dataSource = dataSource
+        controller.apply(configuration)
+        proxy.attach(to: controller)
+    }
+}
+
+final class ReaderEngineProxy {
+    private weak var engine: ReaderEngineViewController?
+    private var pendingPage: Int?
+    private var translationDisplay = ReaderTranslationDisplay.original
+
+    init() {}
+
+    func scrollToPage(_ page: Int, animated: Bool = false) {
+        guard let engine else {
+            pendingPage = page
+            return
+        }
+        engine.scrollToPage(page, animated: animated)
+    }
+
+    @discardableResult
+    func advance(animated: Bool = true) -> Bool {
+        engine?.advance(animated: animated) ?? false
+    }
+
+    func reloadPage(_ page: Int) { engine?.reloadPage(page) }
+    func reloadData() { engine?.reloadData() }
+    func reloadTranslation(_ page: Int) { engine?.reloadTranslation(page) }
+
+    func setTranslationDisplay(_ display: ReaderTranslationDisplay) {
+        translationDisplay = display
+        engine?.setTranslationDisplay(display)
+    }
+
+    #if DEBUG || HARNESS
+    var inspectedEngine: ReaderEngineViewController? { engine }
+    #endif
+
+    fileprivate func attach(to controller: ReaderEngineViewController) {
+        guard engine !== controller else { return }
+        engine = controller
+        controller.setTranslationDisplay(translationDisplay)
+        if let pendingPage {
+            self.pendingPage = nil
+            controller.scrollToPage(pendingPage, animated: false)
+        }
+    }
+}
+
+// MARK: - Content Host & View Protocols
+
+struct ReaderDecodeRequest: Equatable {
+    var target: ImageDecodeTarget
+    var keepsInMemory: Bool
+}
+
+protocol ReaderContentHost: AnyObject {
+    func aspectRatio(forPage page: Int) -> CGFloat?
+    func configure(_ pageView: ReaderPageView, forPage page: Int, request: ReaderDecodeRequest)
+    func contentDidChangeCurrentPage(_ page: Int)
+    func contentDidChangeVisiblePages()
+    func contentDidMove()
+    func trailerView(isOnScreen: Bool, isMoving: Bool) -> ReaderTrailerView?
+    func trailerFittingHeight(forWidth width: CGFloat) -> CGFloat
+    func contentDidChangeTrailer(_ state: ReaderTrailerState)
+}
+
+protocol ReaderContentView: UIScrollView {
+    var host: ReaderContentHost? { get set }
+    var currentPage: Int { get }
+    var trailerState: ReaderTrailerState { get }
+    var visiblePages: ClosedRange<Int>? { get }
+    var pagesOnScreen: [Int] { get }
+    var loadedPages: ClosedRange<Int>? { get }
+    var prefetchDecodeTarget: ImageDecodeTarget? { get }
+
+    func apply(_ configuration: ReaderConfiguration)
+    func scroll(toPage page: Int, animated: Bool)
+    func advance(by offset: Int, animated: Bool) -> Bool
+    func pageView(forPage page: Int) -> ReaderPageView?
+    func forEachPageView(_ body: (ReaderPageView) -> Void)
+    func placeTrailerIfNeeded()
+    func aspectRatioDidChange(forPage page: Int)
+    func toggleZoom(at point: CGPoint)
+    func drainPools()
+}
+
+extension UIColor {
+    static let readerBackground = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? .systemGray6 : .systemGray4
+    }
+}
+
+// MARK: - Harness Inspection
+
+#if DEBUG || HARNESS
+enum ReaderEngineProbeEvent {
+    case prefetch(visible: ClosedRange<Int>?, loaded: ClosedRange<Int>?)
+    case configure(page: Int, request: ReaderDecodeRequest)
+    case pageContent(page: Int)
+}
+
+struct ReaderEngineSnapshot {
+    var currentPage: Int
+    var isTrailerCurrent: Bool
+    var isTrailerMade: Bool
+    var trailerFrame: CGRect?
+    var isPaged: Bool
+    var viewSize: CGSize
+    var contentOffset: CGPoint
+    var contentSize: CGSize
+    var zoomScales: [CGFloat]
+    var loadedPages: ClosedRange<Int>?
+}
+
+extension ReaderEngineViewController {
+    var snapshot: ReaderEngineSnapshot? {
+        guard let content else { return nil }
+        let spreads = content.subviews.compactMap { $0 as? ReaderSpreadView }.sorted { $0.frame.minX < $1.frame.minX }
+        return ReaderEngineSnapshot(
+            currentPage: currentPage,
+            isTrailerCurrent: isTrailerCurrent,
+            isTrailerMade: trailer != nil,
+            trailerFrame: trailer.flatMap { $0.superview == nil ? nil : $0.convert($0.bounds, to: view) },
+            isPaged: content is ReaderPagedView,
+            viewSize: view.bounds.size,
+            contentOffset: content.contentOffset,
+            contentSize: content.contentSize,
+            zoomScales: content is ReaderPagedView ? spreads.map(\.zoomScale) : [content.zoomScale],
+            loadedPages: content.loadedPages
+        )
+    }
+
+    func step(by offset: Int, animated: Bool) -> Bool {
+        content?.advance(by: offset, animated: animated) ?? false
+    }
+}
+#endif

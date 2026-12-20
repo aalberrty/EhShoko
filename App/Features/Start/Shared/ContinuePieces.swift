@@ -22,7 +22,11 @@ struct ContinueProgressBar: View {
     var body: some View {
         Capsule()
             .fill(look.fill2)
-            .overlay { Fill(fraction: fraction).fill(.tint) }
+            .overlay {
+                Fill(fraction: fraction)
+                    .fill(.tint)
+                    .flipsForRightToLeftLayoutDirection(true)
+            }
             .frame(height: 4)
     }
 

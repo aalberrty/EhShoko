@@ -3,25 +3,16 @@ import EhFeatures
 import EhModels
 import SwiftUI
 
-/// The `tabs` bar: the system's tab bar with Home, Watched, Top, Library and the search tab,
-/// each a stack of its own, and Continue as the bar's accessory.
-///
-/// The bar itself, its glass and its minimising are the system's. What this folder adds: the
-/// accessory's content and when it is on (`TabsBarAccessoryHost`), the capsule that stands
-/// in for it on the older systems (`TabsBarLegacyAccessory`), the Library tab's switch
-/// (`TabsBarLibraryTab`), where the search tab's scope comes from, and what the bar does for
-/// each tab's stack (`TabsBarStack`): hiding itself on gallery routes and counting the
-/// re-selections for the list at the root. What must stay: one `StackHost` per tab; the bar
-/// hidden from the path, never by the destination; the style chosen from the settings alone;
-/// the accessory and the style never added, removed or changed with an `if`, which rebuilds
-/// every tab. The side pane goes around the tab view, never into a tab (`TabsBarSidePane`).
+/// The `tabs` bar shell: system `TabView` with five stacks, Continue accessory, and an outer
+/// `SidePane` wrapping the entire `TabView` (never inside a tab).
 struct TabsShell: View {
     let model: AppModel
 
-    /// The scope the search surface starts on: where the search tab was entered from.
     @State private var searchScope = SearchScope.everywhere
-    /// The Library tab's Favourites / History switch, which another tab can set.
+    /// Owned strictly by `TabsShell` and passed directly (never via `EnvironmentValues`, which
+    /// outlives a destroyed `TabView` when switching bars and would leak `TabsBar*` objects).
     @State private var library = TabsBarLibrarySwitch()
+    @Environment(AccountSession.self) private var accountSession
     @Environment(SettingsStore.self) private var settings
 
     var body: some View {
@@ -39,7 +30,6 @@ struct TabsShell: View {
                 .modifier(TabsBarStack(tab: .watched))
             }
             Tab(L10n.Localizable.Shell.Tab.top, systemImage: "chart.bar", value: AppTab.top) {
-                // No account button: the list's page menu is in that position.
                 StackHost(router: router.top) {
                     GalleryListScreen(context: .top)
                 }
@@ -53,10 +43,9 @@ struct TabsShell: View {
             }
             Tab(value: AppTab.search, role: .search) {
                 StackHost(router: router.search) {
-                    SearchSurface(scope: searchScope)
+                    SearchSurface(scope: accountSession.isLoggedIn ? searchScope : .everywhere)
                 }
                 .modifier(TabsBarStack(tab: .search))
-                // Continue is not on the search surface, only on the results pushed over it.
                 .environment(\.tabsBarHoldsSearchSurface, true)
             }
         }
@@ -66,12 +55,12 @@ struct TabsShell: View {
         .modifier(TabsBarSidePane(router: router))
         .environment(\.tabsBarKeepsLegacyAccessory, true)
         .environment(\.showLibraryHistory, TabsBarHistoryOpener(router: router, library: library))
+        .onChange(of: accountSession.isLoggedIn) { _, isLoggedIn in
+            if !isLoggedIn { searchScope = .everywhere }
+        }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: model.tabReselectionFeedback)
     }
 
-    /// Routed through the model so that re-selecting a tab pops or reloads it, with haptics.
-    /// A tap on the minimised bar only expands it and does not come through here, so getting
-    /// the bar back never pops a stack.
     private var selection: Binding<AppTab> {
         Binding(
             get: { model.router.selectedTab },
@@ -85,10 +74,9 @@ struct TabsShell: View {
         )
     }
 
-    /// History, like every other list, has no scope of its own and gives Everywhere, as the
-    /// History place does under the command bar.
     private func scope(from tab: AppTab) -> SearchScope {
-        switch tab {
+        guard accountSession.isLoggedIn else { return .everywhere }
+        return switch tab {
         case .library: library.segment == .favorites ? .favorites : .everywhere
         case .watched: .watched
         case .home, .top, .search: .everywhere
@@ -96,11 +84,7 @@ struct TabsShell: View {
     }
 }
 
-/// The side pane of every tab's stack, around the whole tab view and holding the selected
-/// tab's gallery (`SidePane`). Never inside a tab: there the system builds again what a stack's
-/// root screen presents when the width class changes, and closes the pane when the tab bar
-/// becomes the sidebar. Its own modifier, so a change of tab runs this body and not the tab
-/// view's.
+/// Separate modifier around `TabView` so tab switches do not re-evaluate `TabsShell.body`.
 private struct TabsBarSidePane: ViewModifier {
     let router: AppRouter
 
@@ -109,10 +93,7 @@ private struct TabsBarSidePane: ViewModifier {
     }
 }
 
-/// The tab view's style, from the settings alone: changing it rebuilds every tab, so it
-/// never follows the width. On an iPad both styles float the bar at the top; the adaptable
-/// one can turn into the system's sidebar. With a leading column (Ledger's Index) the bar
-/// stays a bar, or there would be two sidebars side by side.
+/// Chosen strictly from settings (never width) because switching tab view styles rebuilds every tab.
 private struct TabsBarStyle: ViewModifier {
     let hasLeadingColumn: Bool
 
@@ -122,5 +103,126 @@ private struct TabsBarStyle: ViewModifier {
         } else {
             content.tabViewStyle(.sidebarAdaptable)
         }
+    }
+}
+
+// MARK: - Per-Tab Stack Modifiers
+
+extension EnvironmentValues {
+    @Entry var tabsBarRootReselections = 0
+}
+
+struct TabsBarStack: ViewModifier {
+    let tab: AppTab
+    @Environment(AppRouter.self) private var appRouter
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.tabsBarRootReselections, appRouter.rootReselectionCount(for: tab))
+            .modifier(TabsBarHiding(tab: tab))
+            .modifier(TabsBarLegacyEdgeReader(tab: tab))
+            .modifier(TabsBarTitleRow())
+    }
+}
+
+private struct TabsBarTitleRow: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.verticalSizeClass) private var height
+
+    func body(content: Content) -> some View {
+        content.environment(\.titleSharesRowWithTabBar, width == .regular && height == .regular)
+    }
+}
+
+/// Hides the tab bar from the tab root on iOS 26.0 ONLY where `RoutedStack`'s inner request can be
+/// dropped; MUST NOT run on iOS 18 (where duplicate visibility requests fight and hang layout).
+private struct TabsBarHiding: ViewModifier {
+    let tab: AppTab
+    @Environment(AppRouter.self) private var appRouter
+
+    func body(content: Content) -> some View {
+        if TabAccessoryKind.isIOS26_0 {
+            content.toolbarVisibility(
+                appRouter.stack(for: tab).hidesBrowseChrome ? .hidden : .automatic, for: .tabBar
+            )
+        } else {
+            content
+        }
+    }
+}
+
+// MARK: - Library Tab Switch
+
+nonisolated enum TabsBarLibrarySegment: Hashable, Sendable {
+    case favorites
+    case history
+}
+
+/// Owned by `TabsShell` (never stored in `EnvironmentValues`) to prevent leaks across bar switches.
+@Observable
+final class TabsBarLibrarySwitch {
+    var segment = TabsBarLibrarySegment.favorites
+    @ObservationIgnored private(set) lazy var favorites = FavoritesModel()
+}
+
+nonisolated struct TabsBarHistoryOpener {
+    private weak var router: AppRouter?
+    private weak var library: TabsBarLibrarySwitch?
+
+    init(router: AppRouter?, library: TabsBarLibrarySwitch?) {
+        self.router = router
+        self.library = library
+    }
+
+    @MainActor
+    @discardableResult
+    func callAsFunction() -> Bool {
+        guard let router, let library else { return false }
+        library.segment = .history
+        router.library.popToRoot()
+        router.library.closeSidePane()
+        if router.selectedTab != .library {
+            router.select(.library)
+        }
+        return true
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var showLibraryHistory = TabsBarHistoryOpener(router: nil, library: nil)
+}
+
+struct TabsBarLibraryTab: View {
+    let library: TabsBarLibrarySwitch
+
+    var body: some View {
+        Group {
+            switch library.segment {
+            case .favorites: LibraryScreen(model: library.favorites)
+            case .history: GalleryListScreen(context: .place(.history, heading: .screen))
+            }
+        }
+        .leadingLargeTitle(L10n.Localizable.Shell.Tab.library)
+        .topBar {
+            TabsBarLibraryPicker(library: library)
+        }
+    }
+}
+
+private struct TabsBarLibraryPicker: View {
+    @Bindable var library: TabsBarLibrarySwitch
+    private static let maximumWidth: CGFloat = 420
+
+    var body: some View {
+        Picker(L10n.Localizable.Shell.Tab.library, selection: $library.segment) {
+            Text(L10n.Localizable.Shell.Library.favorites).tag(TabsBarLibrarySegment.favorites)
+            Text(L10n.Localizable.HistoryView.Title.history).tag(TabsBarLibrarySegment.history)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: Self.maximumWidth)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity)
     }
 }

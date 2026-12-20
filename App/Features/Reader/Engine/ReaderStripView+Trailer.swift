@@ -1,19 +1,71 @@
 import EhFeatures
 import UIKit
 
-// The trailer in the vertical strip: a block after the last page and one more gap, as wide as the
-// strip. It is part of the zoomed container, so it scrolls and zooms with the pages, but it is not
-// tiled like them: one view, the engine's, placed while its block is within the tiled band. Its
-// geometry comes from `ReaderStripLayout`.
+// MARK: - Strip Scrolling & Commands
+
 extension ReaderStripView {
-    /// Puts the trailer's view in its place while that place is within the band the pages are tiled
-    /// for, and takes it out otherwise. Until its content exists the host is asked for it here, and
-    /// may answer that this is not the moment.
+    func scroll(toPage page: Int, animated: Bool) {
+        guard pageCount > 0 else { return }
+        let page = min(max(page, 1), pageCount)
+        requestedPage = page
+        isTrailerRequested = false
+        guard viewportSize.width > 0 else {
+            reportedPage = page
+            return
+        }
+        scroll(toY: offsetY(forPage: page), animated: animated)
+    }
+
+    private func scrollToTrailer(animated: Bool) {
+        guard let offset = layout.trailerOffset(viewportHeight: viewportHeight) else { return }
+        requestedPage = nil
+        isTrailerRequested = true
+        scroll(toY: offset * zoomScale, animated: animated)
+    }
+
+    func scroll(toY y: CGFloat, animated: Bool) {
+        let target = CGPoint(x: contentOffset.x, y: y)
+        let distance = target.y - contentOffset.y
+        guard animated, abs(distance) > 0.5, window != nil, !UIAccessibility.isReduceMotionEnabled else {
+            isAnimatingScroll = false
+            setContentOffset(target, animated: false)
+            setNeedsLayout()
+            return
+        }
+        let reach = bounds.height * 1.5
+        if abs(distance) > reach {
+            setContentOffset(CGPoint(x: target.x, y: target.y - (distance > 0 ? reach : -reach)), animated: false)
+        }
+        isAnimatingScroll = true
+        setContentOffset(target, animated: true)
+    }
+
+    func advance(by offset: Int, animated: Bool) -> Bool {
+        let isOnTrailer = isTrailerRequested || (requestedPage == nil && reportedTrailer)
+        let page = (isOnTrailer ? pageCount + 1 : requestedPage ?? reportedPage) + offset
+        if page == pageCount + 1, hasTrailer, !isOnTrailer {
+            scrollToTrailer(animated: animated)
+            return true
+        }
+        guard page >= 1, page <= pageCount else { return false }
+        scroll(toPage: page, animated: animated)
+        return true
+    }
+
+    func holdTrailer() -> Bool {
+        guard reportedTrailer || isTrailerRequested else { return false }
+        isTrailerRequested = true
+        requestedPage = nil
+        return true
+    }
+}
+
+// MARK: - Strip Trailer Placement
+
+extension ReaderStripView {
     func placeTrailer(fromY minY: CGFloat, toY maxY: CGFloat) {
         guard let frame = layout.trailerFrame, frame.maxY > minY, frame.minY < maxY else {
-            if let trailer, trailer.superview === container {
-                trailer.removeFromSuperview()
-            }
+            if let trailer, trailer.superview === container { trailer.removeFromSuperview() }
             trailer = nil
             return
         }
@@ -24,19 +76,13 @@ extension ReaderStripView {
         trailer = view
         UIView.performWithoutAnimation {
             container.addSubview(view)
-            // Now that it exists, its content may ask for more than the least height.
-            if applyTrailerHeight() {
-                followRequestedTrailer()
-            }
+            if applyTrailerHeight() { followRequestedTrailer() }
             view.frame = layout.trailerFrame ?? frame
         }
     }
 
-    func placeTrailerIfNeeded() {
-        setNeedsLayout()
-    }
+    func placeTrailerIfNeeded() { setNeedsLayout() }
 
-    /// At least 70% of the viewport, and as much as its content asks for at the strip's width.
     var trailerHeight: CGFloat {
         guard hasTrailer, viewportSize.height > 0 else { return 0 }
         let scale = layout.displayScale
@@ -45,8 +91,6 @@ extension ReaderStripView {
         return max(least, (fitting * scale).rounded(.up) / scale)
     }
 
-    /// Measures the trailer again and returns whether its height changed. The trailer is below
-    /// every page, so a new height moves nothing above it.
     @discardableResult
     private func applyTrailerHeight() -> Bool {
         let height = trailerHeight
@@ -55,27 +99,19 @@ extension ReaderStripView {
         let wasAdjusting = isAdjusting
         isAdjusting = true
         updateContentGeometry()
-        if let trailer, let frame = layout.trailerFrame {
-            trailer.frame = frame
-        }
+        if let trailer, let frame = layout.trailerFrame { trailer.frame = frame }
         clampOffsetIfIdle()
         isAdjusting = wasAdjusting
         return true
     }
 
-    /// The strip was told to show the trailer and its height has just been measured for the first
-    /// time: where it is shown from may have moved.
     private func followRequestedTrailer() {
         guard isTrailerRequested, !isDragging, !isDecelerating,
               let offset = layout.trailerOffset(viewportHeight: viewportHeight)
         else { return }
         let target = CGPoint(x: contentOffset.x, y: offset * zoomScale)
         guard abs(target.y - contentOffset.y) > 0.5 else { return }
-        if isAnimatingScroll {
-            setContentOffset(target, animated: true)
-        } else {
-            contentOffset = target
-        }
+        if isAnimatingScroll { setContentOffset(target, animated: true) } else { contentOffset = target }
     }
 
     func trailerFittingHeightDidChange() {
@@ -84,9 +120,7 @@ extension ReaderStripView {
         let before = contentOffset
         var changed = false
         UIView.performWithoutAnimation { changed = applyTrailerHeight() }
-        if changed, restingAtEnd {
-            stayAtEnd(from: before)
-        }
+        if changed, restingAtEnd { stayAtEnd(from: before) }
         setNeedsLayout()
     }
 
@@ -97,14 +131,9 @@ extension ReaderStripView {
         return contentOffset.y >= max(contentSize.height - bounds.height, 0) - 0.5
     }
 
-    /// Glides from `offset` to the strip's new end. The trailer's content grew or shrank under it,
-    /// as the closing page does when a design's controls come to cover more of the screen: kept at
-    /// the end, the column keeps clear of them.
     private func stayAtEnd(from offset: CGPoint) {
         let target = CGPoint(x: contentOffset.x, y: max(contentSize.height - bounds.height, 0))
         guard abs(target.y - offset.y) > 0.5 else { return }
-        // A strip that got shorter has already been brought back in range; start from where
-        // it was, out of range for the moment, so that the move is seen.
         contentOffset = CGPoint(x: contentOffset.x, y: offset.y)
         UIView.animate(springDuration: 0.35, bounce: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
             self.contentOffset = target

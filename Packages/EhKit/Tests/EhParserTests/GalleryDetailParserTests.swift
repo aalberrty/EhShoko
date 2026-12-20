@@ -1,6 +1,5 @@
 import EhModels
 import Foundation
-import Kanna
 import Testing
 @testable import EhParser
 
@@ -169,8 +168,7 @@ struct GalleryDetailFailureTests {
         let doc = try html(
             ##"<p class="g2 gsp"><a href="#" onclick="return popUp('https://e-hentai.org/archiver.php?gid=1&amp;token=t',480,320)">Archive Download</a></p>"##
         )
-        let node = try #require(doc.at_xpath("//p"))
-        #expect(try Parser.parseArchiveURL(node: node).absoluteString == "https://e-hentai.org/archiver.php?gid=1&token=t")
+        #expect(try Parser.parseArchiveURL(doc: doc).absoluteString == "https://e-hentai.org/archiver.php?gid=1&token=t")
     }
 
     @Test func visibilityReason() throws {
@@ -190,7 +188,7 @@ struct TagWeaknessParserTests {
     }
 
     @Test func dashedAndDottedTagsAreWeak() throws {
-        let html = """
+        let markup = """
         <html><body><div id="taglist"><table>\
         <tr><td class="tc">female:</td><td>\
         <div id="td_female:glasses" class="gt" style="opacity:1.0"><a id="ta_female:glasses" class="">glasses</a></div>\
@@ -198,9 +196,8 @@ struct TagWeaknessParserTests {
         <div id="td_female:maid" class="gtw" style="opacity:1.0"><a id="ta_female:maid" class="tup">maid</a></div>\
         </td></tr></table></div></body></html>
         """
-        let doc = try #require(try? Kanna.HTML(html: html, encoding: .utf8))
-        let node = try #require(doc.at_xpath("//div [@id='taglist']"))
-        let contents = try DetailParser.parseGalleryTags(node: node).flatMap(\.contents)
+        let doc = try html(markup)
+        let contents = DetailParser.parseGalleryTags(doc: doc).flatMap(\.contents)
         #expect(contents.map(\.text) == ["glasses", "twintails", "maid"])
         #expect(contents.map(\.isWeak) == [false, true, true])
         #expect(contents[2].isVotedUp)

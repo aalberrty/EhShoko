@@ -1,15 +1,13 @@
 import EhCore
 import EhFeatures
+import EhModels
 import SwiftUI
 
-/// Shelf's reader controls: a top group (Close, the title with the page, Share and More) and a
-/// bottom panel (the strip of thumbnails, the slider, and Auto-play, the reading direction and
-/// Settings), each in a glass container of its own.
-///
-/// Both stay in the hierarchy while hidden (`ReaderControlsLayer`), and slide a little as they
-/// fade: the top group up, the panel down. They float over the engine without changing its
-/// layout, so this design never sets the viewport, and showing or hiding them re-renders
-/// nothing of the engine. The strip's thumbnails load while the panel shows.
+// MARK: - ShelfReaderControls
+
+/// Shelf's floating reader controls: top bar and bottom panel in glass containers.
+/// Dynamic observation (`sliderPage`, `previewURLs`, translation status) is gated behind `isShown`
+/// so hidden controls perform zero work on page turns while staying mounted for smooth fade transitions.
 struct ShelfReaderControls: View {
     let model: ReaderModel
     let viewport: ReaderViewport
@@ -20,11 +18,10 @@ struct ShelfReaderControls: View {
 
     var body: some View {
         let isShown = model.showsPanel
-        // Reduce Motion: they fade in place.
         let slide = reduceMotion ? 0 : ShelfReaderMetrics.slide
         VStack(spacing: 0) {
             ReaderControlsLayer(isShown: isShown, spacing: ShelfReaderMetrics.topSpacing) {
-                ShelfReaderTopBar(model: model, spreads: spreads)
+                ShelfReaderTopBar(model: model, spreads: spreads, isShown: isShown)
             }
             .padding(.horizontal, ReaderMetrics.edgeInset)
             .padding(.top, ReaderMetrics.topInset)
@@ -33,18 +30,16 @@ struct ShelfReaderControls: View {
             Spacer(minLength: 0)
 
             ReaderControlsLayer(isShown: isShown) {
-                ShelfReaderBottom(model: model, isReversed: settings.readingDirection == .rightToLeft)
+                ShelfReaderBottom(
+                    model: model, isReversed: settings.readingDirection == .rightToLeft, isShown: isShown
+                )
             }
             .frame(maxWidth: ShelfReaderMetrics.panelMaximumWidth)
             .padding(.horizontal, ShelfReaderMetrics.panelInset)
             .padding(.bottom, shape.bottom(inset: ShelfReaderMetrics.panelInset))
             .offset(y: isShown ? 0 : slide)
         }
-        // The groups keep their size, as the other designs' controls do: their text stops
-        // growing at the largest standard size, and the large content viewer names a button.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        // The panel sits as far from the bottom edge as from the sides where the screen has
-        // room below the home indicator, so it measures from the edge itself.
         .ignoresSafeArea(.container, edges: .bottom)
         .onGeometryChange(for: ReaderScreenShape.self) { ReaderScreenShape($0) } action: { shape = $0 }
         .animation(.smooth(duration: 0.3), value: isShown)
@@ -52,8 +47,6 @@ struct ShelfReaderControls: View {
         .readerDestinationSheets(model)
     }
 
-    /// Two pages side by side, as the engine decides it (`ReaderConfiguration.usesDualPage`):
-    /// in a paged direction, with the setting on, on a screen wider than tall.
     private var spreads: ReaderSpreads {
         ReaderSpreads(isLandscape: shape.isLandscape, settings: settings)
     }
@@ -65,4 +58,229 @@ nonisolated enum ShelfReaderMetrics {
     static let panelMaximumWidth: CGFloat = 560
     static let panelCornerRadius: CGFloat = 34
     static let slide: CGFloat = 40
+}
+
+// MARK: - Top Bar
+
+private struct ShelfReaderTopBar: View {
+    let model: ReaderModel
+    let spreads: ReaderSpreads
+    let isShown: Bool
+
+    var body: some View {
+        HStack(spacing: ShelfReaderMetrics.topSpacing) {
+            ReaderCloseControl()
+            ShelfReaderTitleCapsule(model: model, spreads: spreads, isShown: isShown)
+            ShelfReaderActionGroup(model: model, offersDualPage: spreads.offersDualPage)
+        }
+    }
+}
+
+private struct ShelfReaderTitleCapsule: View {
+    private struct Snapshot {
+        var title = ""
+        var subtitle = ""
+    }
+
+    let model: ReaderModel
+    let spreads: ReaderSpreads
+    let isShown: Bool
+
+    @Environment(SettingsStore.self) private var settings
+    @Environment(\.look) private var look
+    @State private var frozen = ReaderFrozenBox(Snapshot())
+
+    var body: some View {
+        let shown: Snapshot
+        if isShown {
+            let fresh = Snapshot(
+                title: model.shortTitle(prefersJapanese: settings.displaysJapaneseTitle),
+                subtitle: spreads.text(for: ReaderPagePosition(model: model))
+            )
+            frozen.value = fresh
+            shown = fresh
+        } else {
+            shown = frozen.value
+        }
+        return VStack(spacing: 1) {
+            Text(shown.title)
+                .font(.footnote.weight(.semibold))
+                .fontDesign(look.titleDesign)
+                .foregroundStyle(look.label)
+            Text(shown.subtitle)
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(look.secondaryLabel)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, Tokens.Spacing.large)
+        .padding(.vertical, Tokens.Spacing.xSmall)
+        .frame(maxWidth: .infinity, minHeight: ReaderMetrics.closeSize)
+        .glassSurface(in: .capsule)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ShelfReaderActionGroup: View {
+    let model: ReaderModel
+    let offersDualPage: Bool
+
+    @Environment(SettingsStore.self) private var settings
+    @Environment(\.look) private var look
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                model.perform(.share, page: model.currentPage)
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .frame(width: ReaderMetrics.closeSize, height: ReaderMetrics.closeSize)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel(L10n.Localizable.ReadingView.ContextMenu.Button.share)
+            .accessibilityShowsLargeContentViewer {
+                Label(L10n.Localizable.ReadingView.ContextMenu.Button.share, systemImage: "square.and.arrow.up")
+            }
+            ReaderMoreButton(
+                size: ReaderMetrics.closeSize, weight: .medium, maximumTextSize: .extraExtraExtraLarge
+            ) { [model, settings, offersDualPage] in
+                let groups = ReaderMenuGroups(model: model, settings: settings, offersDualPage: offersDualPage)
+                return [
+                    groups.page(without: .share),
+                    groups.options(),
+                    groups.group([groups.retryFailed, groups.reloadAll]),
+                ]
+            }
+        }
+        .buttonStyle(.plain)
+        .font(.body.weight(.medium))
+        .foregroundStyle(look.label)
+        .glassSurface(in: .capsule, isInteractive: true)
+    }
+}
+
+// MARK: - Bottom Panel & Buttons
+
+private struct ShelfReaderBottom: View {
+    let model: ReaderModel
+    let isReversed: Bool
+    let isShown: Bool
+
+    var body: some View {
+        ShelfReaderPanel(model: model, isReversed: isReversed, isShown: isShown)
+            .overlay(alignment: .top) {
+                ShelfTranslationCapsuleSlot(model: model, isShown: isShown)
+                    .alignmentGuide(.top) { $0[.bottom] + Tokens.Spacing.medium }
+            }
+    }
+}
+
+private struct ShelfReaderPanel: View {
+    let model: ReaderModel
+    let isReversed: Bool
+    let isShown: Bool
+
+    @Environment(\.lookTint) private var tint
+    private static let shape = RoundedRectangle(cornerRadius: ShelfReaderMetrics.panelCornerRadius, style: .continuous)
+    private static let padding = EdgeInsets(top: 12, leading: 14, bottom: 10, trailing: 14)
+
+    var body: some View {
+        let hasStrip = model.pageCount > 1
+        VStack(spacing: 0) {
+            if hasStrip {
+                ReaderThumbnailStrip(
+                    model: model, length: 9, isReversed: isReversed,
+                    width: 36, currentWidth: 45, outline: tint, outlineOffset: 1.5,
+                    othersOpacity: 0.72, spacing: 6, isShown: isShown
+                )
+                .fixedSize()
+                .frame(maxWidth: .infinity)
+                .frame(height: 66)
+                .padding(.horizontal, -Self.padding.leading)
+                ReaderSliderRow(model: model, isReversed: isReversed, isShown: isShown)
+                    .frame(minHeight: 36)
+            }
+            ShelfReaderButtonRow(model: model, isShown: isShown)
+                .padding(.top, hasStrip ? 6 : 0)
+        }
+        .padding(Self.padding)
+        .clipShape(Self.shape)
+        .glassSurface(in: Self.shape, isInteractive: true)
+    }
+}
+
+private struct ShelfReaderButtonRow: View {
+    let model: ReaderModel
+    let isShown: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ReaderAutoPlayMenu(model: model, select: model.setAutoPlay) { isOn in
+                ShelfPanelButtonLabel(title: L10n.Localizable.Reader.autoplay, symbol: "timer", isOn: isOn)
+            }
+            ShelfDirectionButton()
+            ShelfTranslateSlot(model: model, isShown: isShown)
+            Button {
+                model.showSettings()
+            } label: {
+                ShelfPanelButtonLabel(title: L10n.Localizable.Reader.settings, symbol: "textformat.size")
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct ShelfDirectionButton: View {
+    @Environment(SettingsStore.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        let direction = settings.readingDirection
+        Menu {
+            Section(L10n.Localizable.ReadingSettingView.Title.direction) {
+                Picker(L10n.Localizable.ReadingSettingView.Title.direction, selection: $settings.readingDirection) {
+                    ForEach(ReadingDirection.allCases) { direction in
+                        Label(direction.localizedName, systemImage: direction.symbolName).tag(direction)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            }
+        } label: {
+            ShelfPanelButtonLabel(title: direction.localizedName, symbol: direction.symbolName)
+        }
+        .accessibilityLabel(L10n.Localizable.ReadingSettingView.Title.direction)
+        .accessibilityValue(direction.localizedName)
+    }
+}
+
+struct ShelfPanelButtonLabel: View {
+    let title: String
+    let symbol: String
+    var isOn = false
+    var isMarked = false
+
+    @Environment(\.look) private var look
+    @Environment(\.lookTint) private var tint
+    private static let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .readerTranslationMark(isMarked)
+                .frame(height: 24)
+            Text(title)
+                .font(.caption2.weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(isOn ? tint : look.label)
+        .padding(.horizontal, Tokens.Spacing.xSmall)
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .background { Self.shape.fill(isOn ? tint.opacity(0.2) : .clear) }
+        .contentShape(Self.shape)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
+    }
 }

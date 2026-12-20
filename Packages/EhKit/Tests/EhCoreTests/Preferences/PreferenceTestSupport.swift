@@ -65,7 +65,6 @@ extension Setting {
         setting.contentDividerHeight = 10
         setting.maximumScaleFactor = 6
         setting.doubleTapScaleFactor = 4.5
-        setting.bypassesSNIFiltering = true
         setting.designBar = .command
         setting.designStart = .wall
         setting.designList = .ledger

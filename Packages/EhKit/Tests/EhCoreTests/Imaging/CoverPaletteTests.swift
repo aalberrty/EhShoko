@@ -64,6 +64,15 @@ import Testing
         #expect(CoverPaletteExtractor.palette(fromRGBA: rgba([Pixel(1, 2, 3, alpha: 10)])) == nil)
     }
 
+    @Test func unpremultipliesTranslucentPixels() throws {
+        // Premultiplied (200, 100, 50) at alpha 180 -> (141, 71, 35, 180).
+        let translucent = Pixel(141, 71, 35, alpha: 180)
+        let palette = try #require(
+            CoverPaletteExtractor.palette(fromRGBA: rgba(Array(repeating: translucent, count: 16)))
+        )
+        #expect(palette.colors[0].isClose(to: Pixel(200, 100, 50).rgb, tolerance: 0.01))
+    }
+
     @Test func readsAPaletteFromAnImage() throws {
         let image = try #require(Self.image(width: 100, height: 100) { context in
             context.setFillColor(red: 0.1, green: 0.2, blue: 0.8, alpha: 1)

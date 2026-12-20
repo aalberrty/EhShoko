@@ -744,7 +744,6 @@ internal enum L10n {
     }
     internal enum LaboratorySettingView {
       internal enum Title {
-        internal static let bypassesSNIFiltering = L10n.tr("Localizable", "laboratory_setting_view.title.bypasses_SNI_filtering", fallback: "Bypass SNI filtering")
         internal static let laboratory = L10n.tr("Localizable", "laboratory_setting_view.title.laboratory", fallback: "Laboratory")
       }
     }

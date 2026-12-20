@@ -1,21 +1,24 @@
+import EhCore
 import EhFeatures
+import EhModels
 import SwiftUI
 
+// MARK: - Field Bar & Scope Menu
+
 extension View {
-    /// Places the search field bar as the surface's own bottom bar: on the keyboard, or on the
-    /// keys row above it, while the field has focus; above the tab bar under `tabs` and at the
-    /// bottom edge under `command` while it has not. The content scrolls under it and puts the
-    /// keyboard away when dragged.
-    ///
-    /// `content` is the bar's row: the capsule with the field and one or two circles.
     func searchFieldBar(@ViewBuilder _ content: () -> some View) -> some View {
         scrollDismissesKeyboard(.interactively)
             .bottomBar(spacing: 0) { SearchFieldBar(content: content()) }
     }
+
+    func searchListRow(insets: EdgeInsets, separator: SearchRowSeparator) -> some View {
+        listRowInsets(insets)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(separator == .none ? .hidden : .automatic, edges: .top)
+            .listRowSeparator(separator == .below ? .automatic : .hidden, edges: .bottom)
+    }
 }
 
-/// The field bar's row: one glass container, so the capsule and its circles blend as the
-/// system's controls do, 12 pt from the sides and 8 pt above the keyboard.
 private struct SearchFieldBar<Content: View>: View {
     let content: Content
 
@@ -28,14 +31,11 @@ private struct SearchFieldBar<Content: View>: View {
     }
 }
 
-/// The bar's controls are 52 pt high, growing with Dynamic Type to 64 pt and no further, so
-/// at the largest sizes the field keeps most of the width.
 private enum SearchFieldControl {
     static let height: CGFloat = 52
     static func size(scaled: CGFloat) -> CGFloat { min(scaled, 64) }
 }
 
-/// The glass capsule that holds the field, with the scope menu or a magnifier before it.
 struct SearchFieldCapsule<Leading: View, Field: View>: View {
     @ViewBuilder let leading: Leading
     @ViewBuilder let field: Field
@@ -43,22 +43,16 @@ struct SearchFieldCapsule<Leading: View, Field: View>: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            leading
-                // The symbols stop growing before the field does.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            leading.dynamicTypeSize(...DynamicTypeSize.accessibility1)
             field
         }
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .frame(maxWidth: .infinity, minHeight: SearchFieldControl.size(scaled: height))
-        // Interactive: on iOS 26 the glass answers the touch while the field under it still
-        // takes the tap and places the caret.
         .glassSurface(in: .capsule, isInteractive: true)
     }
 }
 
-/// A round glass button beside the capsule: Filters, Close, Clear. `title` is what VoiceOver
-/// and the large content viewer say. Disabled, its symbol is dimmed.
 struct SearchFieldCircleButton: View {
     let systemImage: String
     let title: String
@@ -78,10 +72,7 @@ struct SearchFieldCircleButton: View {
                 .frame(width: size, height: size)
                 .overlay(alignment: .topTrailing) {
                     if showsDot {
-                        Circle()
-                            .fill(.orange)
-                            .frame(width: 9, height: 9)
-                            .padding(size * 0.2)
+                        Circle().fill(.orange).frame(width: 9, height: 9).padding(size * 0.2)
                     }
                 }
                 .contentShape(.circle)
@@ -90,23 +81,143 @@ struct SearchFieldCircleButton: View {
         .glassSurface(in: .circle, isInteractive: true)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityLabel(title)
-        .accessibilityShowsLargeContentViewer {
-            Label(title, systemImage: systemImage)
+        .accessibilityShowsLargeContentViewer { Label(title, systemImage: systemImage) }
+    }
+}
+
+struct SearchFiltersButton: View {
+    let model: SearchSurfaceModel
+
+    @Environment(FilterStore.self) private var filterStore
+
+    var body: some View {
+        let summary = model.scope.filterRange.map { FilterSummary(filterStore[$0]) }
+        let narrowing = summary.flatMap { $0.isDefault ? nil : $0.longText }
+        SearchFieldCircleButton(
+            systemImage: "line.3.horizontal.decrease",
+            title: L10n.Localizable.ToolbarItem.Button.filters,
+            showsDot: narrowing != nil
+        ) {
+            model.root.showFilters()
+        }
+        .accessibilityValue(narrowing ?? "")
+        .disabled(model.scope.filterRange == nil)
+    }
+}
+
+struct SearchScopeMenu: View {
+    @Bindable var model: SearchSurfaceModel
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Menu {
+            Picker(selection: $model.scope) {
+                ForEach(SearchScope.allCases, id: \.self) { scope in
+                    option(scope).tag(scope)
+                }
+            } label: {
+                EmptyView()
+            }
+        } label: {
+            HStack(spacing: 2) {
+                Image(systemName: "magnifyingglass")
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+            }
+            .foregroundStyle(look.secondaryLabel)
+            .frame(minWidth: 32, minHeight: 44)
+            .contentShape(.rect)
+            .accessibilityHidden(true)
+        }
+        .accessibilityLabel(L10n.Localizable.Search.scope)
+        .accessibilityValue(model.scope.localizedName)
+    }
+
+    @ViewBuilder
+    private func option(_ scope: SearchScope) -> some View {
+        if model.isAvailable(scope) {
+            Label(scope.localizedName, systemImage: scope.systemImage)
+        } else {
+            Label {
+                Text(scope.localizedName)
+                Text(L10n.Localizable.Search.Scope.signin)
+            } icon: {
+                Image(systemName: scope.systemImage)
+            }
+            .selectionDisabled()
         }
     }
 }
 
-/// The Filters circle (Shelf leading, Ledger trailing): opens Filters on the scope's set.
-/// Favourites have no filters, so it is dimmed there.
-struct SearchFiltersButton: View {
-    let model: SearchSurfaceModel
+// MARK: - Idle Shelves & Hint
+
+struct QuickSearchChips: View {
+    let keywords: [SearchKeyword]
+    let height: CGFloat
+    let ground: Color
+    let margin: CGFloat
+
+    @Environment(\.searchFieldController) private var field
+    @Environment(\.look) private var look
 
     var body: some View {
-        SearchFieldCircleButton(
-            systemImage: "line.3.horizontal.decrease", title: L10n.Localizable.ToolbarItem.Button.filters
-        ) {
-            model.root.showFilters()
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 8) {
+                ForEach(keywords, id: \.self) { keyword in
+                    Button { field.search(keyword.keyword) } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "bookmark").foregroundStyle(.tint).accessibilityHidden(true)
+                            Text(keyword.title).lookSyntaxDesign().foregroundStyle(look.label)
+                        }
+                        .font(.footnote)
+                        .lineLimit(1)
+                        .padding(.leading, 10)
+                        .padding(.trailing, 13)
+                        .frame(minHeight: height)
+                        .background(ground, in: .capsule)
+                        .padding(.vertical, (44 - height) / 2)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
-        .disabled(model.scope.filterRange == nil)
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, margin, for: .scrollContent)
+    }
+}
+
+struct RecentlySeenCovers: View {
+    let galleries: [Gallery]
+    @Environment(\.openGallery) private var openGallery
+    private static let cover = CGSize(width: 62, height: 89)
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 10) {
+                ForEach(galleries) { gallery in
+                    Button { openGallery(gallery, from: .recentlySeen) } label: {
+                        CoverImage(url: gallery.coverURL, size: Self.cover, cornerRadius: 8)
+                            .galleryZoomSource(gallery.gid, from: .recentlySeen)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(gallery.trimmedTitle)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+    }
+}
+
+struct SearchHint: View {
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Text(L10n.Localizable.Search.hint)
+            .font(.subheadline)
+            .foregroundStyle(look.secondaryLabel)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 40)
     }
 }

@@ -67,7 +67,6 @@ final class LaunchHarness {
             $0.date = clock.generator
             $0.continuousClock = InstantClock()
             $0.applicationClient = AppFixture.application(isPad: isPad, events: events)
-            $0.domainFronting = AppFixture.domainFronting(events: events)
             $0.biometricsClient = biometrics
             $0.clipboardClient = clipboard
             $0.ehClient = AppFixture.client(HeadStartTransport(transport))
@@ -155,16 +154,6 @@ final class LaunchHarness {
         #expect(harness.model.router.presentedGallery?.gid == "3103480")
     }
 
-    @Test func appliesDomainFrontingBeforeAnyRequest() async throws {
-        let harness = LaunchHarness()
-        harness.settings.bypassesSNIFiltering = true
-
-        await harness.launch()
-
-        let applied = try #require(harness.events.index(of: "domainFronting true"))
-        #expect(applied < (try #require(harness.events.index(of: "install"))))
-    }
-
     @Test(arguments: [(false, OrientationLock.portrait), (true, .unlocked)])
     func appliesTheDefaultOrientation(isPad: Bool, expected: OrientationLock) async {
         let harness = LaunchHarness(isPad: isPad)
@@ -222,7 +211,10 @@ final class LaunchHarness {
 
         await harness.launch()
 
-        #expect(harness.events.all.filter { ["open", "drop", "install"].contains($0) } == ["open", "drop", "open", "install"])
+        #expect(
+            harness.events.all.filter { ["open", "drop", "install"].contains($0) }
+                == ["open", "drop", "open", "install"]
+        )
         #expect(harness.model.launchState == .ready)
     }
 
@@ -360,17 +352,6 @@ final class LaunchHarness {
         harness.model.scenePhaseChanged(to: .inactive)
 
         #expect(harness.model.lock.blurRadius == 0)
-    }
-
-    @Test func followsTheDomainFrontingSetting() async {
-        let harness = LaunchHarness()
-        let following = Task { await harness.model.followDomainFrontingSetting() }
-        defer { following.cancel() }
-
-        harness.settings.bypassesSNIFiltering = true
-        await shellWaitUntil { harness.events.all.contains("domainFronting true") }
-        harness.settings.bypassesSNIFiltering = false
-        await shellWaitUntil { harness.events.all.contains("domainFronting false") }
     }
 }
 

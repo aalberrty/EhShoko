@@ -1,177 +1,139 @@
 import EhModels
 import Foundation
-import Kanna
 
-// MARK: Comment
+// MARK: Comments
 
 extension Parser {
     /// The comments on a gallery detail page.
-    ///
-    /// - Note: Strips each comment body's `div` and `span` children from `doc` while parsing
-    ///   (see `parseCommentContent(node:)`), as legacy did.
     public static func parseComments(doc: HTMLDocument) -> [GalleryComment] {
+        doc.withHTML { root in
+            var cdivs = [HTMLSlice]()
+            root.forEachElement(named: "div", where: { $0.attr("id")?.equalsASCII("cdiv") == true }) {
+                cdivs.append($0.inner)
+            }
+            return parseComments(in: cdivs)
+        }
+    }
+
+    static func parseComments(in cdivs: [HTMLSlice]) -> [GalleryComment] {
         var comments = [GalleryComment]()
-        for link in doc.xpath("//div [@id='cdiv']") {
-            for c1Link in link.xpath("//div [@class='c1']") {
-                if let comment = parseComment(c1Link: c1Link) {
-                    comments.append(comment)
-                }
+        for cdiv in cdivs {
+            cdiv.eachElem("div", cls: "c1") {
+                if let comment = parseComment(in: $0.inner) { comments.append(comment) }
             }
         }
         return comments
     }
 
-    private static func parseComment(c1Link: Kanna.XMLElement) -> GalleryComment? {
-        guard let c3Node = c1Link.at_xpath("//div [@class='c3']")?.text,
-              let c6Node = c1Link.at_xpath("//div [@class='c6']"),
-              let commentID = c6Node["id"]?
-                .replacingOccurrences(of: "comment_", with: ""),
-              let rangeA = c3Node.range(of: "Posted on "),
-              // The site separates the author with a no-break space: "by: &nbsp; ".
-              let rangeB = c3Node.range(of: " by: \u{00A0} "),
-              rangeA.upperBound <= rangeB.lowerBound
+    private static func parseComment(in box: HTMLSlice) -> GalleryComment? {
+        guard let header = box.elem("div", cls: "c3")?.inner.textContent(),
+              let bodyElem = box.elem("div", cls: "c6"),
+              let commentID = bodyElem.attrDecoded("id")?.replacingOccurrences(of: "comment_", with: ""),
+              let rangeA = header.range(of: "Posted on "),
+              let rangeB = header.range(of: " by: \u{00A0} ", range: rangeA.upperBound..<header.endIndex),
+              let commentDate = DateParse.commentDate(String(header[rangeA.upperBound..<rangeB.lowerBound]))
         else { return nil }
-
-        var score: String?
-        if let c5Node = c1Link.at_xpath("//div [@class='c5 nosel']") {
-            score = c5Node.at_xpath("//span")?.text
-        }
-        let author = String(c3Node[rangeB.upperBound...])
-        let commentTime = String(c3Node[rangeA.upperBound..<rangeB.lowerBound])
-
-        var votedUp = false
-        var votedDown = false
-        var votable = false
-        var editable = false
-        if let c4Link = c1Link.at_xpath("//div [@class='c4 nosel']") {
-            for aLink in c4Link.xpath("//a") {
-                guard let aId = aLink["id"],
-                      let aStyle = aLink["style"]
-                else {
-                    if let aOnclick = aLink["onclick"],
-                       aOnclick.contains("edit_comment") {
-                        editable = true
-                    }
-                    continue
-                }
-
-                if aId.contains("vote_up") {
-                    votable = true
-                }
-                if aId.contains("vote_up") && aStyle.contains("blue") {
-                    votedUp = true
-                }
-                if aId.contains("vote_down") && aStyle.contains("blue") {
-                    votedDown = true
-                }
-            }
-        }
-
-        guard let commentDate = try? parseDate(time: commentTime, format: DateFormat.comment)
-        else { return nil }
-
+        let score = box.elem("div", cls: "c5 nosel")?.inner.firstElement(named: "span")?.inner.textContent()
+        let flags = parseCommentActions(in: box)
         return GalleryComment(
-            votedUp: votedUp,
-            votedDown: votedDown,
-            votable: votable,
-            editable: editable,
-            score: score,
-            author: author,
-            contents: parseCommentContent(node: c6Node),
-            commentID: commentID,
-            commentDate: commentDate
+            votedUp: flags.votedUp, votedDown: flags.votedDown, votable: flags.votable, editable: flags.editable,
+            score: score, author: String(header[rangeB.upperBound...]),
+            contents: parseCommentContent(in: bodyElem.inner), commentID: commentID, commentDate: commentDate
         )
     }
-}
 
-// MARK: CommentContent
-
-extension Parser {
-    /// Splits a comment body into runs of text, links and images.
-    ///
-    /// - Note: Mutates `node`: removes its `div` descendants and `span` children.
-    public static func parseCommentContent(node: Kanna.XMLElement) -> [CommentContent] {
-        var contents = [CommentContent]()
-
-        for div in node.xpath("//div") {
-            node.removeChild(div)
-        }
-        for span in node.xpath("span") {
-            node.removeChild(span)
-        }
-
-        func withLineBreaks(_ html: String?) -> String? {
-            html?.replacingOccurrences(of: "<br>", with: "\n").replacingOccurrences(of: "</span>", with: "")
-        }
-        guard var rest = withLineBreaks(node.innerHTML) else { return [] }
-
-        // An image inside a link belongs to the link.
-        for link in node.xpath(".//*[self::a or self::img[not(ancestor::a)]]") {
-            guard let html = withLineBreaks(link.toHTML), let range = rest.range(of: html) else {
-                if contents.isEmpty { appendPlainText(rest, to: &contents) }
-                return contents
+    private static func parseCommentActions(
+        in box: HTMLSlice
+    ) -> (votedUp: Bool, votedDown: Bool, votable: Bool, editable: Bool) {
+        var (votedUp, votedDown, votable, editable) = (false, false, false, false)
+        box.elem("div", cls: "c4 nosel")?.inner.forEachTag(named: "a") { link in
+            guard let linkID = link.attr("id"), let style = link.attr("style") else {
+                if link.attr("onclick")?.containsASCII("edit_comment") == true { editable = true }
+                return
             }
-            appendPlainText(String(rest[..<range.lowerBound]), to: &contents)
-            appendLinkOrImage(link, to: &contents)
-            rest.removeSubrange(..<range.upperBound)
+            if linkID.containsASCII("vote_up") { votable = true }
+            if linkID.containsASCII("vote_up") && style.containsASCII("blue") { votedUp = true }
+            if linkID.containsASCII("vote_down") && style.containsASCII("blue") { votedDown = true }
         }
-        appendPlainText(rest, to: &contents)
+        return (votedUp, votedDown, votable, editable)
+    }
+
+    public static func parseCommentContent(html: String) -> [CommentContent] {
+        var copy = html
+        return copy.withUTF8 { buf in
+            parseCommentContent(in: HTMLSlice(raw: UnsafeRawBufferPointer(buf), start: 0, end: buf.count))
+        }
+    }
+
+    private static func parseCommentContent(in slice: HTMLSlice) -> [CommentContent] {
+        var contents = [CommentContent]()
+        var textBuf = ""
+        var pos = slice.start
+        while let token = slice.nextToken(from: pos) {
+            if token.start > pos { textBuf.append(slice.sub(pos, token.start).decodedString()) }
+            switch token {
+            case .skip(_, let skipEnd), .close(_, _, let skipEnd): pos = skipEnd
+            case .open(let tag): pos = handleCommentTag(tag, in: slice, textBuf: &textBuf, contents: &contents)
+            }
+        }
+        if pos < slice.end { textBuf.append(slice.sub(pos, slice.end).decodedString()) }
+        flushCommentText(&textBuf, into: &contents)
         return contents
     }
 
-    /// Appends a run of the body's HTML between links and images as text.
-    private static func appendPlainText(_ html: String, to contents: inout [CommentContent]) {
-        let trimmed = decodedText(html).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        contents.append(CommentContent(type: .plainText, text: trimmed))
-    }
-
-    /// The text of a run of the body's HTML, which is cut from `innerHTML` and so still holds
-    /// entities (`&gt;GURU`, `&amp;`, `&nbsp;`). libxml decodes them, and drops any tag the
-    /// splitting left behind, the same way it reads a link's text. Line breaks are newlines
-    /// by now, which it keeps.
-    static func decodedText(_ html: String) -> String {
-        guard html.contains("&") || html.contains("<"),
-              let document = try? Kanna.HTML(html: html, encoding: .utf8),
-              let text = document.body?.text
-        else { return html }
-        return text
-    }
-
-    private static func appendLinkOrImage(_ link: Kanna.XMLElement, to contents: inout [CommentContent]) {
-        if let href = link["href"], let url = URL(string: href) {
-            if let imgSrc = link.at_xpath("//img")?["src"],
-               let imgURL = URL(string: imgSrc)
-            {
-                if let content = contents.last, content.type == .linkedImg {
-                    contents.removeLast()
-                    contents.append(
-                        CommentContent(
-                            type: .doubleLinkedImg,
-                            link: content.link,
-                            imgURL: content.imgURL,
-                            secondLink: url,
-                            secondImgURL: imgURL
-                        )
+    private static func handleCommentTag(
+        _ tag: HTMLTag, in slice: HTMLSlice, textBuf: inout String, contents: inout [CommentContent]
+    ) -> Int {
+        if tag.name.equalsLowerASCII("div") || tag.name.equalsLowerASCII("span") {
+            return slice.closeElement(tag).outerEnd
+        }
+        if tag.name.equalsLowerASCII("br") {
+            textBuf.append("\n")
+            return tag.openEnd
+        }
+        if tag.name.equalsLowerASCII("a") {
+            flushCommentText(&textBuf, into: &contents)
+            let elem = slice.closeElement(tag)
+            appendCommentAnchor(elem, into: &contents)
+            return elem.outerEnd
+        }
+        if tag.name.equalsLowerASCII("img") {
+            flushCommentText(&textBuf, into: &contents)
+            if let src = tag.attrDecoded("src"), let url = URL(string: src) {
+                if let prev = contents.last, prev.type == .singleImg {
+                    contents[contents.count - 1] = CommentContent(
+                        type: .doubleImg, imgURL: prev.imgURL, secondImgURL: url
                     )
                 } else {
-                    contents.append(CommentContent(type: .linkedImg, link: url, imgURL: imgURL))
+                    contents.append(CommentContent(type: .singleImg, imgURL: url))
                 }
-            } else if let text = link.text {
-                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty {
-                    contents.append(CommentContent(type: .linkedText, text: trimmed, link: url))
-                }
-            } else {
-                contents.append(CommentContent(type: .singleLink, link: url))
             }
-        } else if let src = link["src"], let url = URL(string: src) {
-            if let content = contents.last, content.type == .singleImg {
+        }
+        return tag.openEnd
+    }
+
+    private static func flushCommentText(_ textBuf: inout String, into contents: inout [CommentContent]) {
+        let trimmed = textBuf.trimmingCharacters(in: .whitespacesAndNewlines)
+        textBuf.removeAll(keepingCapacity: true)
+        if !trimmed.isEmpty { contents.append(CommentContent(type: .plainText, text: trimmed)) }
+    }
+
+    private static func appendCommentAnchor(_ elem: HTMLElement, into contents: inout [CommentContent]) {
+        guard let href = elem.attrDecoded("href"), let url = URL(string: href) else { return }
+        if let imgSrc = elem.inner.firstTag(named: "img")?.attrDecoded("src"), let imgURL = URL(string: imgSrc) {
+            let item: CommentContent
+            if let prev = contents.last, prev.type == .linkedImg {
                 contents.removeLast()
-                contents.append(CommentContent(type: .doubleImg, imgURL: content.imgURL, secondImgURL: url))
+                item = CommentContent(
+                    type: .doubleLinkedImg, link: prev.link, imgURL: prev.imgURL, secondLink: url, secondImgURL: imgURL
+                )
             } else {
-                contents.append(CommentContent(type: .singleImg, imgURL: url))
+                item = CommentContent(type: .linkedImg, link: url, imgURL: imgURL)
             }
+            contents.append(item)
+        } else {
+            let trimmed = elem.inner.textContent().trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty { contents.append(CommentContent(type: .linkedText, text: trimmed, link: url)) }
         }
     }
 }

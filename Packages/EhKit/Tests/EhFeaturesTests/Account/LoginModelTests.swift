@@ -74,7 +74,9 @@ import Testing
 
     @Test func challengedSignInFailsAndLeadsToTheWebSignIn() async throws {
         let harness = try await AccountHarness()
-        harness.transport.on(.login, reply: .html(SitePages.challenge, status: 403, headers: SitePages.challengeHeaders))
+        harness.transport.on(
+            .login, reply: .html(SitePages.challenge, status: 403, headers: SitePages.challengeHeaders)
+        )
         let model = harness.make { LoginModel() }
         model.username = "user"
         model.password = "pass"
@@ -103,19 +105,6 @@ import Testing
     }
 
     // MARK: Web login
-
-    @Test func webLoginIsUnavailableWithDomainFronting() async throws {
-        let harness = try await AccountHarness()
-        let model = harness.make { LoginModel() }
-        model.presentWebLogin()
-        #expect(model.webLoginURL == EhEndpoints.webLogin)
-
-        model.webLoginURL = nil
-        harness.settings.bypassesSNIFiltering = true
-        #expect(!model.isWebLoginAvailable)
-        model.presentWebLogin()
-        #expect(model.webLoginURL == nil)
-    }
 
     @Test func webLoginAdoptsTheForumCookies() async throws {
         let harness = try await AccountHarness()
