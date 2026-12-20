@@ -157,28 +157,34 @@ struct TagTranslationSection: View {
     }
 }
 
+/// Experimental user-facing features housed in Settings › Laboratory.
+/// Add an entry to `all` to automatically surface Laboratory in Settings and render it below.
+struct LaboratoryFeature: Identifiable {
+    let id: String
+    let makeRow: @MainActor () -> AnyView
+
+    static let all: [LaboratoryFeature] = []
+}
+
 struct LaboratorySettingsScreen: View {
-    @Environment(SettingsStore.self) private var settings
-    @Environment(\.look) private var look
+    static var hasContent: Bool {
+        #if DEBUG
+        true
+        #else
+        !LaboratoryFeature.all.isEmpty
+        #endif
+    }
 
     var body: some View {
-        @Bindable var settings = settings
         Form {
-            Section {
-                Toggle(isOn: $settings.bypassesSNIFiltering) {
-                    Label {
-                        Text(L10n.Localizable.LaboratorySettingView.Title.bypassesSNIFiltering)
-                            .foregroundStyle(look.label)
-                    } icon: {
-                        let style = settings.bypassesSNIFiltering
-                            ? AnyShapeStyle(.tint) : AnyShapeStyle(look.secondaryLabel)
-                        Image(systemName: "theatermasks")
-                            .foregroundStyle(style)
-                            .accessibilityHidden(true)
+            if !LaboratoryFeature.all.isEmpty {
+                Section {
+                    ForEach(LaboratoryFeature.all) { feature in
+                        feature.makeRow()
                     }
                 }
+                .settingsRow()
             }
-            .settingsRow()
             #if DEBUG
             Section {
                 ReaderHarnessLauncher()
@@ -190,7 +196,5 @@ struct LaboratorySettingsScreen: View {
         }
         .settingsFormStyle()
         .navigationTitle(L10n.Localizable.LaboratorySettingView.Title.laboratory)
-        .animation(.default, value: settings.bypassesSNIFiltering)
-        .sensoryFeedback(.impact(flexibility: .soft), trigger: settings.bypassesSNIFiltering)
     }
 }

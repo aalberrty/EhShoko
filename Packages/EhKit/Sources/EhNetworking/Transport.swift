@@ -1,5 +1,4 @@
 import Foundation
-import os
 import Synchronization
 
 public protocol HTTPTransport: Sendable {
@@ -11,10 +10,6 @@ public struct HTTPResponse: Sendable {
     public let response: HTTPURLResponse
     public init(data: Data, response: HTTPURLResponse) { self.data = data; self.response = response }
     public var statusCode: Int { response.statusCode }
-}
-
-enum NetworkLog {
-    static let logger = Logger(subsystem: "app.ehshoko", category: "network")
 }
 
 extension URLError {
@@ -115,48 +110,26 @@ public struct RetryingTransport: HTTPTransport {
 
 // MARK: URLSessionTransport
 
-/// Live `HTTPTransport` with lazy domain-fronted session construction, tuned URLCache,
-/// and HTTP/3 opt-in on Cloudflare-backed hosts when direct.
+/// Live `HTTPTransport` with tuned `URLCache` and HTTP/3 opt-in on Cloudflare-backed hosts.
 public final class URLSessionTransport: HTTPTransport {
-    private struct FrontedConfig: @unchecked Sendable { let configuration: URLSessionConfiguration }
-    private struct State { var frontingEnabled: Bool; var frontedSession: URLSession? }
+    private let session: URLSession
 
-    private let directSession: URLSession
-    private let frontedConfig: FrontedConfig
-    private let state: Mutex<State>
-
-    public convenience init(cookieStorage: HTTPCookieStorage = .shared, isDomainFrontingEnabled: Bool = false) {
-        self.init(
-            configuration: Self.makeConfiguration(cookieStorage: cookieStorage),
-            isDomainFrontingEnabled: isDomainFrontingEnabled
-        )
+    public convenience init(cookieStorage: HTTPCookieStorage = .shared) {
+        self.init(configuration: Self.makeConfiguration(cookieStorage: cookieStorage))
     }
 
-    init(configuration: URLSessionConfiguration, isDomainFrontingEnabled: Bool) {
-        let direct = configuration.copy() as? URLSessionConfiguration ?? configuration
-        let fronted = configuration.copy() as? URLSessionConfiguration ?? configuration
-        fronted.setDomainFronting(true)
-        directSession = URLSession(configuration: direct)
-        frontedConfig = FrontedConfig(configuration: fronted)
-        let initialFronted: URLSession? = isDomainFrontingEnabled ? URLSession(configuration: fronted) : nil
-        state = Mutex(State(frontingEnabled: isDomainFrontingEnabled, frontedSession: initialFronted))
+    init(configuration: URLSessionConfiguration) {
+        session = URLSession(configuration: configuration)
     }
 
     deinit {
-        directSession.finishTasksAndInvalidate()
-        state.withLock { $0.frontedSession }?.finishTasksAndInvalidate()
-    }
-
-    public var isDomainFrontingEnabled: Bool {
-        get { state.withLock { $0.frontingEnabled } }
-        set { state.withLock { $0.frontingEnabled = newValue } }
+        session.finishTasksAndInvalidate()
     }
 
     public func send(_ request: URLRequest) async throws -> HTTPResponse {
         if Task.isCancelled { throw URLError(.cancelled) }
-        let (session, isFronted) = sessionForCurrentMode()
         var outgoing = request
-        if !isFronted, let host = outgoing.url?.host()?.lowercased(), host == "e-hentai.org" {
+        if let host = outgoing.url?.host()?.lowercased(), host == "e-hentai.org" {
             // Only Cloudflare-backed `e-hentai.org` speaks HTTP/3; LeaseWeb `ehgt.org` does not.
             outgoing.assumesHTTP3Capable = true
         }
@@ -169,18 +142,6 @@ public final class URLSessionTransport: HTTPTransport {
         }
         guard let httpResponse = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return HTTPResponse(data: data, response: httpResponse)
-    }
-
-    var currentSession: URLSession { sessionForCurrentMode().session }
-
-    private func sessionForCurrentMode() -> (session: URLSession, isFronted: Bool) {
-        state.withLock { state in
-            guard state.frontingEnabled else { return (directSession, false) }
-            if let existing = state.frontedSession { return (existing, true) }
-            let session = URLSession(configuration: frontedConfig.configuration)
-            state.frontedSession = session
-            return (session, true)
-        }
     }
 
     static func makeConfiguration(cookieStorage: HTTPCookieStorage) -> URLSessionConfiguration {

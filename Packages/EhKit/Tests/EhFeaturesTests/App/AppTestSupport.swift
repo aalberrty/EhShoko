@@ -112,17 +112,6 @@ nonisolated enum AppFixture {
             setOrientationLock: { events.record("orientation \($0)") }
         )
     }
-
-    static func domainFronting(events: ShellEventLog) -> DomainFrontingClient {
-        let enabled = LockIsolated(false)
-        return DomainFrontingClient(
-            isEnabled: { enabled.value },
-            setEnabled: { value in
-                enabled.setValue(value)
-                events.record("domainFronting \(value)")
-            }
-        )
-    }
 }
 
 /// Polls `condition` on the main actor until it holds, failing after `timeout`.

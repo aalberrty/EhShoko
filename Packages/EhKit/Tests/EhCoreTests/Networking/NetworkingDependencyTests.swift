@@ -47,37 +47,13 @@ struct NetworkingDependencyTests {
         let name = "ehshoko_test_shared_\(UUID().uuidString)"
         let url = GalleryHost.ehentai.url
         CookieStore.liveValue.setOrEditCookie(for: url, name: name, value: "1")
-        defer { HTTPCookieStorage.shared.cookies(for: url)?.filter { $0.name == name }.forEach(HTTPCookieStorage.shared.deleteCookie) }
+        defer {
+            HTTPCookieStorage.shared.cookies(for: url)?
+                .filter { $0.name == name }
+                .forEach(HTTPCookieStorage.shared.deleteCookie)
+        }
 
         #expect(HTTPCookieStorage.shared.cookies(for: url)?.contains { $0.name == name } == true)
-    }
-
-    @Test func domainFrontingSwitchFlipsTheTransportFlag() {
-        let transport = URLSessionTransport(cookieStorage: InMemoryCookieStorage())
-        let domainFronting = DomainFrontingClient.transport(transport)
-        #expect(!domainFronting.isEnabled())
-
-        domainFronting.setEnabled(true)
-        #expect(transport.isDomainFrontingEnabled)
-        #expect(domainFronting.isEnabled())
-
-        domainFronting.setEnabled(false)
-        #expect(!transport.isDomainFrontingEnabled)
-    }
-
-    @Test func liveDomainFrontingActsOnTheLiveTransport() {
-        let original = LiveNetwork.transport.isDomainFrontingEnabled
-        defer { LiveNetwork.transport.isDomainFrontingEnabled = original }
-
-        DomainFrontingClient.liveValue.setEnabled(!original)
-
-        #expect(LiveNetwork.transport.isDomainFrontingEnabled == !original)
-    }
-
-    @Test func testDomainFrontingReportsIssues() {
-        @Dependency(\.domainFronting) var domainFronting
-        withKnownIssue { domainFronting.setEnabled(true) }
-        withKnownIssue { _ = domainFronting.isEnabled() }
     }
 
     @Test func liveHostFollowsTheGalleryHostDefault() {

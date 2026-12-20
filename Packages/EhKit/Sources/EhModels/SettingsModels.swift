@@ -197,7 +197,6 @@ public struct Setting: Sendable, Equatable {
     public var prefetchLimit = 10
     public var enablesLandscape = false, enablesDualPageMode = false, exceptCover = false
     public var contentDividerHeight: Double = 0, maximumScaleFactor: Double = 3, doubleTapScaleFactor: Double = 2
-    public var bypassesSNIFiltering = false
 
     public var designBar: BarStyle = .tabs
     public var designStart: DesignStyle = .shelf, designList: DesignStyle = .shelf

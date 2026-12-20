@@ -12,7 +12,9 @@ import Testing
         let harness = try await AccountHarness()
         harness.setLogin(on: .ehentai)
         harness.setExpiredCookie(CookieName.ipbPassHash, on: .exhentai)
-        harness.cookies.setOrEditCookie(for: GalleryHost.exhentai.url, name: CookieName.igneous, value: CookieValueConstant.mystery)
+        harness.cookies.setOrEditCookie(
+            for: GalleryHost.exhentai.url, name: CookieName.igneous, value: CookieValueConstant.mystery
+        )
         let model = harness.make { AccountSettingModel() }
 
         model.loadCookies()
@@ -129,15 +131,6 @@ import Testing
         model.presentTagsManagement()
 
         #expect(model.destination == .webView(URL(string: "https://exhentai.org/mytags")!))
-    }
-
-    @Test func tagsManagementIsUnavailableWithDomainFronting() async throws {
-        let harness = try await AccountHarness()
-        harness.settings.bypassesSNIFiltering = true
-        let model = harness.make { AccountSettingModel() }
-        #expect(!model.isTagsManagementAvailable)
-        model.presentTagsManagement()
-        #expect(model.destination == nil)
     }
 
     @Test func logoutClearsAndReloadsTheFields() async throws {

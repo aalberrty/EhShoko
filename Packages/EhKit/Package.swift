@@ -41,7 +41,7 @@ let package = Package(
         ),
         .testTarget(name: "EhParserTests", dependencies: ["EhParser", "EhTestSupport"]),
 
-        // HTTP transport, cookies, URL building, domain fronting and the typed `EhClient`.
+        // HTTP transport, cookies, URL building and the typed `EhClient`.
         .target(name: "EhNetworking", dependencies: ["EhModels", "EhParser"]),
         .testTarget(name: "EhNetworkingTests", dependencies: ["EhNetworking", "EhTestSupport"]),
 

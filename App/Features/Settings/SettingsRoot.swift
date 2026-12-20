@@ -13,7 +13,9 @@ struct SettingsScreen: View {
                 row(.general, "gearshape", RouteTitle.general)
                 row(.reading, "book", RouteTitle.reading)
                 row(.pageTranslation, "translate", L10n.Localizable.Settings.translation)
-                row(.laboratory, "flask", RouteTitle.laboratory)
+                if LaboratorySettingsScreen.hasContent {
+                    row(.laboratory, "flask", RouteTitle.laboratory)
+                }
                 row(.about, "info.circle", RouteTitle.about, Bundle.main.appVersionString)
             }
             .settingsRow()

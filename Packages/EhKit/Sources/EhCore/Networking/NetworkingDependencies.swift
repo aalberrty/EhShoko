@@ -41,31 +41,6 @@ struct UnimplementedTransport: HTTPTransport {
     }
 }
 
-public struct DomainFrontingClient: Sendable {
-    public var isEnabled: @Sendable () -> Bool
-    public var setEnabled: @Sendable (Bool) -> Void
-
-    public init(isEnabled: @escaping @Sendable () -> Bool, setEnabled: @escaping @Sendable (Bool) -> Void) {
-        self.isEnabled = isEnabled
-        self.setEnabled = setEnabled
-    }
-
-    public static func transport(_ transport: URLSessionTransport) -> DomainFrontingClient {
-        DomainFrontingClient(
-            isEnabled: { transport.isDomainFrontingEnabled },
-            setEnabled: { transport.isDomainFrontingEnabled = $0 }
-        )
-    }
-}
-
-extension DomainFrontingClient: DependencyKey {
-    public static let liveValue = DomainFrontingClient.transport(LiveNetwork.transport)
-    public static let testValue = DomainFrontingClient(
-        isEnabled: unimplemented("DomainFrontingClient.isEnabled", placeholder: false),
-        setEnabled: unimplemented("DomainFrontingClient.setEnabled")
-    )
-}
-
 /// Relays ExHentai access refusals from any request to the account session listener.
 public final class ExhentaiRefusals: Sendable {
     private let listener = Mutex<(@Sendable () -> Void)?>(nil)
@@ -90,10 +65,6 @@ extension DependencyValues {
     public var ehClient: EhClient {
         get { self[EhClient.self] }
         set { self[EhClient.self] = newValue }
-    }
-    public var domainFronting: DomainFrontingClient {
-        get { self[DomainFrontingClient.self] }
-        set { self[DomainFrontingClient.self] = newValue }
     }
     public var exhentaiRefusals: ExhentaiRefusals {
         get { self[ExhentaiRefusals.self] }

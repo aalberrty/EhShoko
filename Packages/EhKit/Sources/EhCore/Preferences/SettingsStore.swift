@@ -166,7 +166,7 @@ enum SettingKey: String, CaseIterable, Sendable {
     case redirectsLinksToSelectedHost, detectsLinksFromClipboard, backgroundBlurRadius, autoLockPolicy
     case preferredColorScheme, accentColor, showsTagsInList, listTagsNumberMaximum, displaysJapaneseTitle
     case readingDirection, prefetchLimit, enablesLandscape, enablesDualPageMode, exceptCover
-    case contentDividerHeight, maximumScaleFactor, doubleTapScaleFactor, bypassesSNIFiltering
+    case contentDividerHeight, maximumScaleFactor, doubleTapScaleFactor
     case designBar, designStart, designList, designGallery, designReader, designSearch
     case designLibrary, designLook, designCustom
     case wallDensity, ledgerShowsCovers, lastFavoriteFolder, lastPlace, experienceOfferShown
@@ -213,7 +213,7 @@ struct SettingField: Sendable {
         .init(.prefetchLimit, \.prefetchLimit), .init(.enablesLandscape, \.enablesLandscape),
         .init(.enablesDualPageMode, \.enablesDualPageMode), .init(.exceptCover, \.exceptCover),
         .init(.contentDividerHeight, \.contentDividerHeight), .init(.maximumScaleFactor, \.maximumScaleFactor),
-        .init(.doubleTapScaleFactor, \.doubleTapScaleFactor), .init(.bypassesSNIFiltering, \.bypassesSNIFiltering),
+        .init(.doubleTapScaleFactor, \.doubleTapScaleFactor),
         .init(.designBar, \.designBar), .init(.designStart, \.designStart),
         .init(.designList, \.designList), .init(.designGallery, \.designGallery),
         .init(.designReader, \.designReader), .init(.designSearch, \.designSearch),

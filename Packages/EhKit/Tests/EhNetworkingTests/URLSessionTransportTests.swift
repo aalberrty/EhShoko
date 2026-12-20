@@ -21,10 +21,10 @@ private final class LocalProtocol: URLProtocol, @unchecked Sendable {
 }
 
 struct URLSessionTransportTests {
-    func makeTransport(fronting: Bool = false) -> URLSessionTransport {
+    func makeTransport() -> URLSessionTransport {
         let configuration = URLSessionTransport.makeConfiguration(cookieStorage: .shared)
         configuration.protocolClasses = [LocalProtocol.self] + (configuration.protocolClasses ?? [])
-        return URLSessionTransport(configuration: configuration, isDomainFrontingEnabled: fronting)
+        return URLSessionTransport(configuration: configuration)
     }
 
     @Test func returnsErrorStatusesInsteadOfThrowing() async throws {
@@ -58,20 +58,6 @@ struct URLSessionTransportTests {
         await #expect(throws: URLError(.cancelled)) { try await task.value }
     }
 
-    @Test func domainFrontingCanBeSwitchedAtRuntime() {
-        let transport = makeTransport()
-        #expect(!transport.isDomainFrontingEnabled)
-        #expect(!transport.currentSession.configuration.isDomainFrontingEnabled)
-
-        transport.isDomainFrontingEnabled = true
-        #expect(transport.isDomainFrontingEnabled)
-        #expect(transport.currentSession.configuration.isDomainFrontingEnabled)
-        #expect(transport.currentSession.configuration.protocolClasses?.first == DFURLProtocol.self)
-
-        transport.isDomainFrontingEnabled = false
-        #expect(!transport.currentSession.configuration.isDomainFrontingEnabled)
-    }
-
     @Test func configurationUsesInjectedCookiesAndRaisedLimits() {
         let storage = InMemoryCookieStorage()
         let configuration = URLSessionTransport.makeConfiguration(cookieStorage: storage)
@@ -80,6 +66,5 @@ struct URLSessionTransportTests {
         #expect(configuration.httpMaximumConnectionsPerHost > 6)
         #expect(configuration.timeoutIntervalForRequest == 15)
         #expect(configuration.timeoutIntervalForResource == 120)
-        #expect(!configuration.isDomainFrontingEnabled)
     }
 }

@@ -52,7 +52,7 @@ struct AppShellView: View {
         .task(id: model.launchAttempt) {
             await model.launch(firstLists: StartStructure.firstLists(settings))
         }
-        .task { await model.followDomainFrontingSetting() }
+        .task { await model.followTagExtensionSetting() }
     }
 }
 

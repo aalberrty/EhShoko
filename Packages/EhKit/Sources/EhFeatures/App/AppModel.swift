@@ -44,13 +44,11 @@ public final class AppModel {
     @ObservationIgnored var scenePhase: ScenePhase?
     @ObservationIgnored var dropsDatabaseBeforeLaunch = false
     @ObservationIgnored var hasConfiguredImageCache = false
-    @ObservationIgnored var hasAppliedDomainFronting = false
     @ObservationIgnored private var activationCount = 0
 
     @ObservationIgnored @Dependency(\.launchClient) var launchClient
     @ObservationIgnored @Dependency(\.settings) var settings
     @ObservationIgnored @Dependency(\.applicationClient) var application
-    @ObservationIgnored @Dependency(\.domainFronting) var domainFronting
     @ObservationIgnored @Dependency(\.imageCacheClient) var imageCache
     @ObservationIgnored @Dependency(\.accountSession) var account
     @ObservationIgnored @Dependency(\.tagTranslationService) var tagTranslations
@@ -154,10 +152,6 @@ extension AppModel {
         launchState = .launching
         guard await dropDatabaseIfRequested() else { return }
 
-        // Avoid touching URLSession transport synchronously on launch when SNI bypass is off.
-        if settings.bypassesSNIFiltering {
-            applyDomainFronting(true)
-        }
         application.setOrientationLock(application.isPad() ? .unlocked : .portrait)
 
         let needsLaunchLock = settings.autoLockPolicy != .never
@@ -195,21 +189,7 @@ extension AppModel {
         await runPostLaunchWork(database: database, needsPasscodeCheck: !needsLaunchLock)
     }
 
-    public func followDomainFrontingSetting() async {
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.observeDomainFrontingSetting() }
-            group.addTask { await self.observeTagExtensionSetting() }
-        }
-    }
-
-    private func observeDomainFrontingSetting() async {
-        await forEachObservedValue(of: { [settings] in settings.bypassesSNIFiltering }) { enabled in
-            guard enabled || hasAppliedDomainFronting else { return }
-            applyDomainFronting(enabled)
-        }
-    }
-
-    private func observeTagExtensionSetting() async {
+    public func followTagExtensionSetting() async {
         var wasEnabled = settings.enablesTagsExtension
         await forEachObservedValue(of: { [settings] in settings.enablesTagsExtension }) { enabled in
             let toggledOn = enabled && !wasEnabled
@@ -292,12 +272,6 @@ extension AppModel {
         guard settings.enablesTagsExtension else { return }
         await tagTranslations.load()
         await tagTranslations.fetchUpdates()
-    }
-
-    func applyDomainFronting(_ enabled: Bool) {
-        hasAppliedDomainFronting = true
-        guard domainFronting.isEnabled() != enabled else { return }
-        domainFronting.setEnabled(enabled)
     }
 }
 

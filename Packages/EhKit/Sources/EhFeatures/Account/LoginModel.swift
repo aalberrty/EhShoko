@@ -24,12 +24,10 @@ import Observation
     @ObservationIgnored @Dependency(\.ehClient) private var client
     @ObservationIgnored @Dependency(\.cookieStore) private var cookies
     @ObservationIgnored @Dependency(\.accountSession) private var session
-    @ObservationIgnored @Dependency(\.settings) private var settings
 
     public init() {}
 
     public var isLoginDisabled: Bool { username.isEmpty || password.isEmpty }
-    public var isWebLoginAvailable: Bool { !settings.bypassesSNIFiltering }
 
     public func submit() async {
         if focusedField == .username {
@@ -56,7 +54,6 @@ import Observation
     }
 
     public func presentWebLogin() {
-        guard isWebLoginAvailable else { return }
         webLoginURL = EhEndpoints.webLogin
     }
 

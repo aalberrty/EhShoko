@@ -1,4 +1,6 @@
+#if DEBUG || HARNESS
 import Dependencies
+#endif
 import EhCore
 import SwiftUI
 
@@ -8,11 +10,10 @@ struct MainApp: App {
 
     init() {
         PerformanceSignposts.appStarted()
+        #if DEBUG || HARNESS
         // Runs before anything reads a dependency; touches neither disk nor URLSession.
         // The image cache, whose creation does, gets its limits in the launch sequence.
         prepareDependencies {
-            $0.domainFronting = .appWide
-            #if DEBUG || HARNESS
             // The part harness, launched as the whole app, runs on a database and a client
             // of its own.
             if HarnessRequest.atLaunch == .part {
@@ -23,8 +24,8 @@ struct MainApp: App {
             if HarnessRequest.atLaunch == .translation {
                 TranslationHarnessStore.install(in: &$0)
             }
-            #endif
         }
+        #endif
     }
 
     var body: some Scene {

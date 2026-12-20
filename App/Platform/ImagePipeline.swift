@@ -41,8 +41,6 @@ nonisolated final class ImagePipeline: @unchecked Sendable {
         installBackgroundEvictionIfNeeded()
     }
 
-    func setDomainFronting(_ enabled: Bool) { session.setDomainFronting(enabled) }
-
     #if DEBUG || HARNESS
     func installURLProtocol(_ protocolClass: AnyClass) { session.installURLProtocol(protocolClass) }
     static func installURLProtocol(_ protocolClass: AnyClass) { shared.installURLProtocol(protocolClass) }

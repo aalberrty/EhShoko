@@ -178,17 +178,12 @@ import Testing
         #expect(harness.cookie(CookieName.selectedProfile, GalleryHost.ehentai.url) == "1")
     }
 
-    @Test func webViewFollowsHostAndDomainFronting() async throws {
+    @Test func webViewFollowsHost() async throws {
         let harness = try await AccountHarness()
         harness.settings.galleryHost = .exhentai
         let model = harness.make { EhSettingModel() }
         model.presentWebView()
         #expect(model.destination == .webView(URL(string: "https://exhentai.org/uconfig.php")!))
-
-        model.destination = nil
-        harness.settings.bypassesSNIFiltering = true
-        model.presentWebView()
-        #expect(model.destination == nil)
     }
 }
 

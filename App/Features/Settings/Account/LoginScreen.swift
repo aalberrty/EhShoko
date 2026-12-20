@@ -42,11 +42,9 @@ struct LoginScreen: View {
         .sensoryFeedback(.impact(weight: .light), trigger: model.webLoginURL) { _, new in new != nil }
         .animation(.default, value: model.loginState)
         .toolbar {
-            if model.isWebLoginAvailable {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { model.presentWebLogin() } label: {
-                        Label(L10n.Localizable.LoginView.Title.login, systemImage: "globe")
-                    }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { model.presentWebLogin() } label: {
+                    Label(L10n.Localizable.LoginView.Title.login, systemImage: "globe")
                 }
             }
         }
@@ -82,10 +80,8 @@ struct LoginScreen: View {
         return VStack(spacing: Tokens.Spacing.medium) {
             if let title { Text(title).font(.headline).fontDesign(look.titleDesign).foregroundStyle(look.label) }
             Text(body).font(.subheadline).foregroundStyle(look.secondaryLabel)
-            if model.isWebLoginAvailable {
-                Button(L10n.Localizable.LoginView.Button.webLogin, systemImage: "globe") { model.presentWebLogin() }
-                    .glassButtonStyle().buttonBorderShape(.capsule).padding(.top, Tokens.Spacing.small)
-            }
+            Button(L10n.Localizable.LoginView.Button.webLogin, systemImage: "globe") { model.presentWebLogin() }
+                .glassButtonStyle().buttonBorderShape(.capsule).padding(.top, Tokens.Spacing.small)
         }
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }

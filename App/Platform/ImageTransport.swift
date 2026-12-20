@@ -1,5 +1,4 @@
 import CryptoKit
-import EhNetworking
 import Foundation
 import Synchronization
 
@@ -291,7 +290,7 @@ nonisolated final class ImageDownloadSession: NSObject, URLSessionDataDelegate, 
     }
 
     private struct State {
-        var session: URLSession?, domainFronting = false, extraProtocols: [AnyClass] = []
+        var session: URLSession?, extraProtocols: [AnyClass] = []
         var nextWaiterID = 0, slots: [Int: Slot] = [:], inFlight: [URL: Entry] = [:]
     }
     private let state = Mutex(State())
@@ -301,13 +300,6 @@ nonisolated final class ImageDownloadSession: NSObject, URLSessionDataDelegate, 
         queue.qualityOfService = .userInitiated
         return queue
     }()
-
-    func setDomainFronting(_ enabled: Bool) {
-        reconfigure {
-            guard $0.domainFronting != enabled else { return false }
-            $0.domainFronting = enabled; return true
-        }
-    }
 
     func installURLProtocol(_ protocolClass: AnyClass) {
         reconfigure {
@@ -411,7 +403,6 @@ nonisolated final class ImageDownloadSession: NSObject, URLSessionDataDelegate, 
         config.requestCachePolicy = .reloadIgnoringLocalCacheData; config.urlCache = nil
         config.timeoutIntervalForRequest = 15; config.timeoutIntervalForResource = 120
         config.httpMaximumConnectionsPerHost = 6
-        if store.domainFronting { config.setDomainFronting(true) }
         if !store.extraProtocols.isEmpty {
             config.protocolClasses = store.extraProtocols + (config.protocolClasses ?? [])
         }

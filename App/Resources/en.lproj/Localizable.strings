@@ -231,7 +231,6 @@
 
 // MARK: LaboratorySettingView
 "laboratory_setting_view.title.laboratory" = "Laboratory";
-"laboratory_setting_view.title.bypasses_SNI_filtering" = "Bypass SNI filtering";
 
 // MARK: AboutView
 "about_view.title.ehShoko" = "EhShoko";

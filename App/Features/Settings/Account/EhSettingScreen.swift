@@ -51,11 +51,9 @@ struct EhSettingScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
-        if model.isWebViewAvailable {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { model.presentWebView() } label: {
-                    Label(L10n.Localizable.AccountSettingView.Button.accountConfiguration, systemImage: "globe")
-                }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { model.presentWebView() } label: {
+                Label(L10n.Localizable.AccountSettingView.Button.accountConfiguration, systemImage: "globe")
             }
         }
         ToolbarItem(placement: .confirmationAction) {

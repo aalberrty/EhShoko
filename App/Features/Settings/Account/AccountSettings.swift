@@ -123,16 +123,14 @@ struct SiteAccountSection: View {
     var body: some View {
         @Bindable var settings = settings
         Section {
-            if model.isTagsManagementAvailable {
-                Button { model.presentTagsManagement() } label: {
-                    HStack {
-                        Text(L10n.Localizable.AccountSettingView.Button.tagsManagement).foregroundStyle(look.label)
-                        Spacer()
-                        Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
-                    }
-                    .contentShape(.rect)
+            Button { model.presentTagsManagement() } label: {
+                HStack {
+                    Text(L10n.Localizable.AccountSettingView.Button.tagsManagement).foregroundStyle(look.label)
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
+                .contentShape(.rect)
             }
             Toggle(L10n.Localizable.AccountSettingView.Title.showsNewDawnGreeting, isOn: $settings.showsNewDawnGreeting)
         }

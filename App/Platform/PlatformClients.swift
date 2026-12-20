@@ -1,6 +1,5 @@
 import Dependencies
 import EhCore
-import EhNetworking
 import Foundation
 import ImageIO
 import Photos
@@ -8,23 +7,10 @@ import Synchronization
 import TipKit
 import UIKit
 
-// MARK: - Image Configuration & Domain Fronting
+// MARK: - Image Configuration
 
 nonisolated enum ImageCacheConfiguration {
     static func apply(_ limits: ImageCacheLimits) async { ImagePipeline.shared.applyLimits(limits) }
-}
-
-extension DomainFrontingClient {
-    /// Switches the app's HTTP transport and `ImagePipeline` together.
-    /// Defers `liveValue` until first call so cold launch does not eagerly initialize
-    /// `URLSession` or read `HTTPCookieStorage.shared` from disk before frame 0.
-    nonisolated static let appWide = DomainFrontingClient(
-        isEnabled: { DomainFrontingClient.liveValue.isEnabled() },
-        setEnabled: { enabled in
-            DomainFrontingClient.liveValue.setEnabled(enabled)
-            ImagePipeline.shared.setDomainFronting(enabled)
-        }
-    )
 }
 
 // MARK: - Live Platform Dependency Clients

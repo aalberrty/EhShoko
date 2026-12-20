@@ -46,7 +46,6 @@ import Observation
 
     public var isLoggedIn: Bool { session.isLoggedIn }
     public var cookieRevision: Int { session.cookieRevision }
-    public var isTagsManagementAvailable: Bool { !settings.bypassesSNIFiltering }
 
     public func loadCookies() {
         loadedRevision = session.cookieRevision
@@ -94,7 +93,6 @@ import Observation
     }
 
     public func presentTagsManagement() {
-        guard isTagsManagementAvailable else { return }
         destination = .webView(EhRequestBuilder(host: settings.galleryHost).myTagsURL)
     }
 
@@ -148,7 +146,6 @@ import Observation
     public init() {}
 
     public var galleryHost: GalleryHost { settings.galleryHost }
-    public var isWebViewAvailable: Bool { !settings.bypassesSNIFiltering }
     public var isSubmitDisabled: Bool { setting == nil || submittingState.isLoading }
 
     public func loadIfNeeded() async {
@@ -201,7 +198,6 @@ import Observation
     }
 
     public func presentWebView() {
-        guard isWebViewAvailable else { return }
         destination = .webView(galleryHost.url.appending(path: "uconfig.php"))
     }
 
