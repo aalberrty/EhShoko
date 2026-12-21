@@ -31,7 +31,6 @@ private typealias T = RequestTesting
         #expect(EhEndpoints.ehentai.absoluteString == "https://e-hentai.org/")
         #expect(EhEndpoints.exhentai.absoluteString == "https://exhentai.org/")
         #expect(EhEndpoints.forum.absoluteString == "https://forums.e-hentai.org/index.php")
-        #expect(EhEndpoints.login.absoluteString == "https://forums.e-hentai.org/index.php?act=Login&CODE=01")
         #expect(EhEndpoints.webLogin.absoluteString == "https://forums.e-hentai.org/index.php?act=Login")
         #expect(EhEndpoints.news.absoluteString == "https://e-hentai.org/news.php")
         #expect(EhEndpoints.toplist.absoluteString == "https://e-hentai.org/toplist.php")

@@ -5,7 +5,7 @@ import EhNetworking
 import SwiftUI
 
 /// Global modal presentations above the bar switch: Settings, deep-link gallery sheet, daily
-/// greeting, Continue reader, post-install offer, and link HUD.
+/// greeting, sign-in, Continue reader, post-install offer, and link HUD.
 /// Static environment openers and background tasks live here so modal state updates never invalidate them.
 struct ShellPresentations: ViewModifier {
     let model: AppModel
@@ -56,12 +56,12 @@ private struct ShellModalPresentations: ViewModifier {
             .sheet(isPresented: settingsBinding(isAtRoot: order.settingsAtRoot)) {
                 SettingsSheet(router: router)
                     .modifier(GallerySheet(router: router, isActive: true))
-                    .newDawnSheet(router: router, isTopmost: router.presentedGallery == nil)
+                    .topmostSheets(router: router, isTopmost: router.presentedGallery == nil)
             }
             .modifier(GallerySheet(
                 router: router, isActive: order.galleryAtRoot, holdsSettings: order.settingsOverGallery
             ))
-            .newDawnSheet(
+            .topmostSheets(
                 router: router, isTopmost: router.presentedGallery == nil && !router.isSettingsPresented
             )
             .onChange(of: order) { _, order in sheetOrder = order }
@@ -140,12 +140,6 @@ struct SettingsSheet: View {
     }
 }
 
-extension AppRouter {
-    func presentSignIn() {
-        presentSettings([.settings(.login)])
-    }
-}
-
 // MARK: - Deep-Link Gallery Sheet & Sheet Ordering
 
 struct GallerySheet: ViewModifier {
@@ -161,9 +155,9 @@ struct GallerySheet: ViewModifier {
                 .environment(\.chrome, chrome.presented(isSheet: true))
                 .sheet(isPresented: settings) {
                     SettingsSheet(router: router)
-                        .newDawnSheet(router: router, isTopmost: true)
+                        .topmostSheets(router: router, isTopmost: true)
                 }
-                .newDawnSheet(router: router, isTopmost: !holdsSettings)
+                .topmostSheets(router: router, isTopmost: !holdsSettings)
         }
     }
 
@@ -277,7 +271,7 @@ extension EnvironmentValues {
     @Entry var openContinueReader = ContinueReaderOpener(router: nil, origin: nil)
 }
 
-// MARK: - Experience Offer & New Dawn Greeting
+// MARK: - Experience Offer, New Dawn Greeting & Topmost Sheets
 
 private struct ExperienceOfferSlot: ViewModifier {
     let offer: ExperienceOfferModel
@@ -303,8 +297,11 @@ private struct ExperienceOfferSlot: ViewModifier {
 }
 
 extension View {
-    func newDawnSheet(router: AppRouter, isTopmost: Bool) -> some View {
+    /// The sheets that rise over whichever surface is on top (a screen, Settings or the gallery
+    /// sheet): the daily greeting and the sign-in.
+    func topmostSheets(router: AppRouter, isTopmost: Bool) -> some View {
         modifier(NewDawnPresenter(router: router, isTopmost: isTopmost))
+            .signInSheet(router: router, isTopmost: isTopmost)
     }
 }
 

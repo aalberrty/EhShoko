@@ -4,7 +4,7 @@ import EhModels
 import EhNetworking
 import Observation
 
-/// App-level navigation state: tabs, command-bar place, Settings sheet, deep-link gallery sheet,
+/// App-level navigation state: tabs, command-bar place, Settings sheet, sign-in sheet, deep-link gallery sheet,
 /// and global overlays (Continue reader, greeting, install offer).
 @Observable
 public final class AppRouter {
@@ -18,6 +18,7 @@ public final class AppRouter {
 
     public let settings = StackRouter()
     public private(set) var isSettingsPresented = false
+    public private(set) var isSignInPresented = false
 
     public private(set) var presentedGallery: Gallery?
     public let presented = StackRouter()
@@ -29,6 +30,7 @@ public final class AppRouter {
     public private(set) var rootPlace: Place = .start
 
     @ObservationIgnored private var shownTabs: Set<AppTab> = []
+    @ObservationIgnored private var showsCookiesAfterSignIn = false
     @ObservationIgnored public private(set) var presentedGalleryTarget: GalleryLinkTarget?
 
     public init() {}
@@ -112,9 +114,31 @@ public final class AppRouter {
         isSettingsPresented = false
     }
 
+    /// The sign-in sheet rises over whatever is on top: a screen, Settings or a gallery sheet.
+    public func presentSignIn() {
+        isSignInPresented = true
+    }
+
+    public func dismissSignIn() {
+        isSignInPresented = false
+    }
+
+    /// The sign-in sheet's other way in: it closes, and Settings then shows the cookies.
+    public func signInWithCookies() {
+        showsCookiesAfterSignIn = true
+        isSignInPresented = false
+    }
+
+    /// The sign-in sheet has left the screen, so another sheet can come up.
+    public func signInDidClose() {
+        guard showsCookiesAfterSignIn else { return }
+        showsCookiesAfterSignIn = false
+        presentSettings([.settings(.account)])
+    }
+
     public func showsOffer(isUnlocked: Bool) -> Bool {
         offer && isUnlocked && presentedGreeting == nil && presentedGallery == nil
-            && !isSettingsPresented && reading == nil
+            && !isSettingsPresented && !isSignInPresented && reading == nil
     }
 
     public func present(_ gallery: Gallery, target: GalleryLinkTarget? = nil) {

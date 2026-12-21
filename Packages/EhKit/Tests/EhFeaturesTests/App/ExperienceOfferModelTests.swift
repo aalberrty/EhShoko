@@ -77,10 +77,15 @@ import Testing
 
     @Test func itWaitsForSettingsAndTheReader() {
         let harness = OfferHarness()
-        harness.router.presentSettings([.settings(.login)])
+        harness.router.presentSettings([.settings(.account)])
         harness.activate()
         #expect(!harness.model.isPresented)
         harness.router.dismissSettings()
+        #expect(harness.model.isPresented)
+
+        harness.router.presentSignIn()
+        #expect(!harness.model.isPresented)
+        harness.router.dismissSignIn()
         #expect(harness.model.isPresented)
 
         harness.router.reading = ReadingRequest(gallery: AppFixture.gallery(), page: 1)

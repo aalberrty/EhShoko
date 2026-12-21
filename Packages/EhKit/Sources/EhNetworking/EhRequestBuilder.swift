@@ -77,13 +77,6 @@ extension EhRequestBuilder {
 // MARK: Account, gallery, operations & reader
 
 extension EhRequestBuilder {
-    public func login(username: String, password: String) -> URLRequest {
-        RequestEncoding.postForm(EhEndpoints.login, fields: [
-            ("b", "d"), ("bt", "1-1"), ("CookieDate", "1"),
-            ("UserName", username), ("PassWord", password), ("ipb_login_submit", "Login!")
-        ])
-    }
-
     public func ehProfile(action: EhProfileAction? = nil, name: String? = nil, set: Int? = nil) -> URLRequest {
         var fields: [(String, String)] = []
         if let action { fields.append(("profile_action", action.rawValue)) }
@@ -188,9 +181,6 @@ public enum EhEndpoints {
     public static let ehentai = GalleryHost.ehentai.url
     public static let exhentai = GalleryHost.exhentai.url
     public static let forum = URL(string: "https://forums.e-hentai.org/index.php")!
-    public static let login = forum.appendingQueryItems([
-        URLQueryItem(name: "act", value: "Login"), URLQueryItem(name: "CODE", value: "01")
-    ])
     public static let webLogin = forum.appendingQueryItems([URLQueryItem(name: "act", value: "Login")])
     public static let news = ehentai.appendingPathComponent("news.php")
     public static let toplist = ehentai.appendingPathComponent("toplist.php")

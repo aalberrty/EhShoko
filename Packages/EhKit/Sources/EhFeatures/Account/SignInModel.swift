@@ -6,75 +6,63 @@ import EhParser
 import Foundation
 import Observation
 
-/// Credentials and web sign-in screen model.
-@Observable public final class LoginModel {
-    nonisolated public enum Field: Hashable, Sendable {
-        case username
-        case password
+/// The sign-in sheet: it offers the forum's page, shows it, and says who signed in.
+@Observable public final class SignInModel {
+    nonisolated public enum Step: Hashable, Sendable {
+        /// The half sheet with the two ways in.
+        case start
+        /// The forum's own page, at full height.
+        case web(URL)
+        /// Signed in: the half sheet says so and then closes.
+        case done
     }
 
-    public var username = ""
-    public var password = ""
-    public var focusedField: Field?
-    public private(set) var loginState: LoadingState = .idle
-    public private(set) var attemptCount = 0
-    public private(set) var didLogin = false
-    public var webLoginURL: URL?
+    /// How long the sheet stays to say who signed in.
+    public static let confirmationTime = Duration.milliseconds(1400)
 
-    @ObservationIgnored @Dependency(\.ehClient) private var client
+    public private(set) var step: Step = .start
+    /// The forum's page ended without the forum's sign-in.
+    public private(set) var didFail = false
+    /// The confirmation was shown; the sheet closes.
+    public private(set) var isFinished = false
+
     @ObservationIgnored @Dependency(\.cookieStore) private var cookies
     @ObservationIgnored @Dependency(\.accountSession) private var session
+    @ObservationIgnored @Dependency(\.continuousClock) private var clock
 
     public init() {}
 
-    public var isLoginDisabled: Bool { username.isEmpty || password.isEmpty }
-
-    public func submit() async {
-        if focusedField == .username {
-            focusedField = .password
-        } else {
-            await login()
-        }
+    public var isOnWebPage: Bool {
+        if case .web = step { true } else { false }
     }
 
-    public func login() async {
-        guard !isLoginDisabled, !loginState.isLoading else { return }
-        focusedField = nil
-        loginState = .loading
-        attemptCount += 1
-        do {
-            try await client.login(username: username, password: password)
-            succeed()
-        } catch is CancellationError {
-            loginState = .idle
-        } catch {
-            loginState = .failed(error as? AppError ?? .unknown)
-            session.cookiesDidChange()
-        }
+    public func openWebPage() {
+        guard step == .start else { return }
+        didFail = false
+        step = .web(EhEndpoints.webLogin)
     }
 
-    public func presentWebLogin() {
-        webLoginURL = EhEndpoints.webLogin
-    }
-
-    public func webLoginDidFinish(cookies webCookies: [WebCookie]) {
-        webLoginURL = nil
+    public func webSignInDidFinish(cookies webCookies: [WebCookie]) {
+        guard isOnWebPage else { return }
         for cookie in webCookies {
             guard let domain = cookie.adoptedDomain, !cookie.value.isEmpty else { continue }
             cookies.adoptCookie(name: cookie.name, value: cookie.value, domain: domain)
         }
         if cookies.didLogin {
-            succeed()
+            session.loginDidComplete()
+            step = .done
         } else {
-            loginState = .failed(.unknown)
+            didFail = true
+            step = .start
             session.cookiesDidChange()
         }
     }
 
-    private func succeed() {
-        loginState = .idle
-        session.loginDidComplete()
-        didLogin = true
+    /// Run by the sheet while it shows the confirmation; cancelled when the sheet goes away.
+    public func confirm() async {
+        guard step == .done, !isFinished else { return }
+        do { try await clock.sleep(for: Self.confirmationTime) } catch { return }
+        isFinished = true
     }
 }
 

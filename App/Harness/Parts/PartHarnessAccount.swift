@@ -11,15 +11,12 @@ import UIKit
 
 /// Isolated account, cookie jar, and recording transport for `-Harness part`.
 nonisolated struct PartHarnessAccount: Sendable {
-    enum SignInAnswer: String { case challenge, rejected }
-
     var isSignedIn = false
     var loadsLists = false
     var showsGalleryNotice = false
     var hasProfile = false
     var signInAfter: Double?
     var latency = 0.3
-    var signInAnswer: SignInAnswer?
 
     static let atLaunch: PartHarnessAccount = {
         let defaults = UserDefaults.standard
@@ -31,8 +28,7 @@ nonisolated struct PartHarnessAccount: Sendable {
             hasProfile: defaults.bool(forKey: "HarnessProfile"),
             signInAfter: after > 0 ? after : nil,
             latency: defaults.object(forKey: "HarnessLatency") != nil
-                ? max(defaults.double(forKey: "HarnessLatency"), 0) : 0.3,
-            signInAnswer: defaults.string(forKey: "HarnessSignInAnswer").flatMap(SignInAnswer.init)
+                ? max(defaults.double(forKey: "HarnessLatency"), 0) : 0.3
         )
     }()
 
@@ -171,14 +167,6 @@ nonisolated struct PartHarnessTransport: HTTPTransport {
     }
 
     private func answer(to url: URL, method: String) async -> Answer {
-        if method == "POST", url.host == PartHarnessSiteNotices.forumHost, let sample = account.signInAnswer {
-            return sample == .challenge
-                ? Answer(
-                    body: PartHarnessSiteNotices.challenge, outcome: "challenge", status: 403,
-                    headers: ["cf-mitigated": "challenge"]
-                )
-                : Answer(body: "<html><body></body></html>", outcome: "rejected")
-        }
         if url.path == "/gallerypopups.php", cookies.didLogin {
             return Answer(body: "<html></html>", outcome: "accepted")
         }
@@ -267,10 +255,6 @@ nonisolated struct PartHarnessTransport: HTTPTransport {
 }
 
 nonisolated enum PartHarnessSiteNotices {
-    static let forumHost = "forums.e-hentai.org"
-    static let challenge = "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title></head><body>"
-        + "<noscript><span id=\"challenge-error-text\">Enable JavaScript and cookies to continue</span></noscript>"
-        + "<script>window._cf_chl_opt = {};</script></body></html>"
     static let removal = "<html><head><title>Gallery Not Available</title></head><body>"
         + "<div class=\"d\"><p>This gallery has been removed or is unavailable.</p></div></body></html>"
 }

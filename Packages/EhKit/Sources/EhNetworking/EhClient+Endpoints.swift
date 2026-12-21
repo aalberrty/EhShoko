@@ -21,15 +21,6 @@ extension EhClient {
         }
     }
 
-    public func login(username: String, password: String) async throws {
-        try await perform { builder in
-            let response = try await send(builder.login(username: username, password: password))
-            if ResponseClassifier.isChallenge(response) { throw AppError.challenged }
-            cookies.setCredentials(response: response.response)
-            guard cookies.didLogin else { throw AppError.loginNotAccepted }
-        }
-    }
-
     public func fetchIgneous() async throws {
         try await perform { _ in
             let response = try await send(RequestEncoding.get(EhEndpoints.exhentai))

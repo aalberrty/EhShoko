@@ -112,7 +112,6 @@ import Synchronization
 extension StubTransport.Matcher {
     static let settingsPage = StubTransport.Matcher.method("GET") && .path("/uconfig.php")
     static let settingsPost = StubTransport.Matcher.method("POST") && .path("/uconfig.php")
-    static let login = StubTransport.Matcher.method("POST") && .host("forums.e-hentai.org")
     static let igneous = StubTransport.Matcher.method("GET") && .host("exhentai.org") && .path("/")
 }
 
@@ -131,10 +130,6 @@ enum AccountFixture {
     static func setCookie(_ header: String) -> StubTransport.Reply {
         .status(200, headers: ["Set-Cookie": header])
     }
-
-    static let loginCookies = setCookie(
-        "ipb_member_id=42; path=/; domain=.e-hentai.org, ipb_pass_hash=secret; path=/; domain=.e-hentai.org"
-    )
 }
 
 /// Collects values from `@Sendable` closures.

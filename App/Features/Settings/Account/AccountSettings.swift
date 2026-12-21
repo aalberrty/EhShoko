@@ -44,10 +44,34 @@ struct AccountPicture<Fallback: View>: View {
     }
 }
 
+/// The account's round picture: the forum's picture kept on the device, else a person symbol.
+struct AccountPortrait: View {
+    let pictureFile: String?
+    let size: CGFloat
+    @Environment(\.look) private var look
+
+    var body: some View {
+        if let pictureFile { AccountPicture(fileName: pictureFile, size: size) { symbol } } else { symbol }
+    }
+
+    private var symbol: some View {
+        Image(systemName: "person.crop.circle").font(.system(size: size * 0.5))
+            .foregroundStyle(look.secondaryLabel)
+            .frame(width: size, height: size).background(look.fill, in: .circle)
+            .accessibilityHidden(true)
+    }
+}
+
+extension UserStore {
+    /// The forum name, when the profile page gave one.
+    var knownName: String? { displayName?.isEmpty == false ? displayName : nil }
+}
+
 struct SettingsAccountSection: View {
     @State private var model = AccountSettingModel()
     @State private var logoutCount = 0
     @Environment(UserStore.self) private var user
+    @Environment(AppRouter.self) private var appRouter: AppRouter?
     @Environment(\.look) private var look
 
     private typealias Words = L10n.Localizable.Settings.Account
@@ -86,7 +110,8 @@ struct SettingsAccountSection: View {
                     }
                 }
             } else {
-                NavigationLink(value: Route.settings(.login)) {
+                // The sign-in is a sheet of its own, over Settings.
+                Button { appRouter?.presentSignIn() } label: {
                     SettingsRowLabel(
                         symbol: "person.badge.key",
                         title: L10n.Localizable.AccountSettingView.Button.login, role: .tinted
@@ -105,29 +130,21 @@ struct SettingsAccountSection: View {
     }
 
     private var header: some View {
-        let displayName = user.displayName?.isEmpty == false ? user.displayName : nil
+        let displayName = user.knownName
         let credits = user.credits?.isEmpty == false ? user.credits : nil
         let title = model.isLoggedIn ? (displayName ?? Words.signedIn) : Words.signedOut
         let subtitle: String? = if !model.isLoggedIn { nil }
         else if let credits { Words.SignedIn.credits(credits) }
         else { displayName == nil ? nil : Words.signedIn }
         return HStack(spacing: Tokens.Spacing.medium) {
-            if model.isLoggedIn, let file = user.pictureFile {
-                AccountPicture(fileName: file, size: Self.avatarSize) { defaultAvatar }.accessibilityHidden(true)
-            } else { defaultAvatar }
+            AccountPortrait(pictureFile: model.isLoggedIn ? user.pictureFile : nil, size: Self.avatarSize)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Tokens.Spacing.xxSmall) {
                 Text(title).font(.title3.weight(.semibold)).foregroundStyle(look.label)
                 if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(look.secondaryLabel) }
             }
         }
         .padding(.vertical, Tokens.Spacing.xSmall).accessibilityElement(children: .combine)
-    }
-
-    private var defaultAvatar: some View {
-        Image(systemName: "person.crop.circle").font(.system(size: Self.avatarSize * 0.5))
-            .foregroundStyle(look.secondaryLabel)
-            .frame(width: Self.avatarSize, height: Self.avatarSize).background(look.fill, in: .circle)
-            .accessibilityHidden(true)
     }
 }
 
