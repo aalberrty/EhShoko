@@ -53,7 +53,7 @@ Translate Japanese pages into Simplified Chinese **on the device**: EhShoko find
 
 ## Install
 
-EhShoko is not on the App Store. Download the unsigned `.ipa` from [Releases](https://github.com/aalberrty/EhShoko/releases/latest) and sign it with your own Apple ID, for example with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io). With a free Apple ID the app has to be refreshed every 7 days.
+Download the unsigned `.ipa` from [Releases](https://github.com/aalberrty/EhShoko/releases/latest) and sign it with your own Apple ID, for example with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io). 
 
 Requires iOS or iPadOS 18 or later.
 
@@ -72,5 +72,3 @@ The app target holds only views. Everything else (parsing, networking, the datab
 ## Licence
 
 The source is published to be read, and you may use the app privately and non-commercially. See [LICENSE](LICENSE).
-
-<sub>The screenshots show the real app with sample content made for this page: every cover, title and comic page is invented, and the translated text in them is illustrative.</sub>
