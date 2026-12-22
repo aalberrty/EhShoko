@@ -53,7 +53,7 @@ EhShoko 是一款非官方的 E-Hentai 画廊浏览与阅读 App，支持 iPhone
 
 ## 安装
 
-EhShoko 不在 App Store 上架。请在 [Releases](https://github.com/aalberrty/EhShoko/releases/latest) 下载未签名的 `.ipa`，用自己的 Apple ID 签名安装，例如通过 [AltStore](https://altstore.io) 或 [SideStore](https://sidestore.io)。免费 Apple ID 签名的 App 需要每 7 天续签一次。
+请在 [Releases](https://github.com/aalberrty/EhShoko/releases/latest) 下载未签名的 `.ipa`，用自己的 Apple ID 签名安装，例如通过 [AltStore](https://altstore.io) 或 [SideStore](https://sidestore.io)。免费 Apple ID 签名的 App 需要每 7 天续签一次。
 
 需要 iOS 或 iPadOS 18 或更高版本。
 
@@ -72,5 +72,3 @@ App target 里只有界面。其余部分（解析、网络、数据库、各页
 ## 许可
 
 源码公开供阅读，你可以出于个人、非商业目的使用本 App。详见 [LICENSE](LICENSE)。
-
-<sub>截图是真实的 App 界面，内容为本页专门制作的示例：封面、标题和漫画页均为虚构，图中译文仅作示意。</sub>
